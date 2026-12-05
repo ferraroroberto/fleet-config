@@ -205,7 +205,7 @@ upkeep) on this branch. Integration rules:
 ### 3d. Load run (diffs with background or timing code)
 
 Races that pass on this fast box fail on the slower Mac nightly. Re-run the
-touched unit tests once under a CPU burn, deterministically triggered, with
+relevant unit tests once under a CPU burn, deterministically triggered, with
 the fleet-config venv interpreter the other helpers here use:
 
 ```
@@ -220,6 +220,7 @@ background and wait for it inside this turn. Act on its last line:
 - `LOAD_RUN=skipped reason=…` → nothing ran under load (no background code, no
   touched test, or another lane gating); carry on.
 - `LOAD_RUN=unknown` (exit 3) → carry on; never report it as a pass.
+  `reason=timeout` is not a red: no override is needed.
 
 The line goes verbatim into the step-4 PR body's Validation and the step-7 summary.
 
