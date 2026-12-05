@@ -122,6 +122,15 @@ def _reader_cases(check: _Checker, root: Path) -> None:
     check("sweep_spawn: a linked worktree reads its primary's default branch",
           tip is not None and committed_tree.default_commit(linked) == tip)
 
+    # A PATH holding only the launcher, laid out as Git for Windows ships it.
+    install = root.parent / "git-install"
+    launcher, real = install / "cmd" / "git.exe", install / "mingw64" / "bin" / "git.exe"
+    for stub in (launcher, real):
+        stub.parent.mkdir(parents=True)
+        stub.write_bytes(b"")
+    check("sweep_spawn: the reader starts the real git behind a launcher, so killing it stops it",
+          git_run.killable_git(str(launcher)) == str(real) and git_run.killable_git(str(real)) == "git")
+
     with committed_tree.CommittedReader([primary]) as reader:
         reader.has_commit(tip)
         reader._process.kill()
