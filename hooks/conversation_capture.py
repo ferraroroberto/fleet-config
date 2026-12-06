@@ -17,6 +17,7 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from glob import escape as glob_escape
 from pathlib import Path
 from typing import Optional
 
@@ -40,6 +41,9 @@ _LEADING_SLASH_RE = re.compile(r"\A/([A-Za-z0-9][\w-]*)(?=\s|\Z)")
 # the weaker fallback used when a source records no timestamp at all.
 _MARKER_SKEW_SECONDS = 5
 _MARKER_MAX_AGE_SECONDS = 12 * 3600
+
+# Session ids reach a filename, so only this shape is trusted as a marker suffix.
+_SESSION_ID_SAFE_RE = re.compile(r"\A[A-Za-z0-9][A-Za-z0-9_-]{0,127}\Z")
 
 
 # --------------------------------------------------------------- capture config
@@ -203,6 +207,65 @@ def transcript_start_time(entries: list[dict]) -> Optional[datetime]:
         if earliest is None or stamped < earliest:
             earliest = stamped
     return earliest
+
+
+def session_marker_path(cfg: CaptureConfig, session_id: str) -> Optional[Path]:
+    """``<active_marker>.<session_id>``: the marker only that session's Stop reads.
+
+    One shared marker per checkout lets two concurrent sessions take each other's
+    skill, so a writer that knows its session id names the file after it.
+    ``None`` for an id that is not a plain token, which never reaches a path.
+    """
+    if not _SESSION_ID_SAFE_RE.match(session_id or ""):
+        return None
+    return cfg.root / f"{cfg.active_marker}.{session_id}"
+
+
+def _sweep_dead_session_markers(cfg: CaptureConfig) -> None:
+    """Delete session-keyed markers older than the age bound.
+
+    A session killed before its Stop fires leaves its keyed marker behind, and no
+    other session ever reads it, so nothing else would remove it.
+    """
+    cutoff = datetime.now(timezone.utc).timestamp() - _MARKER_MAX_AGE_SECONDS
+    try:
+        keyed = list(cfg.root.glob(f"{glob_escape(cfg.active_marker)}.*"))
+    except OSError:
+        return
+    for path in keyed:
+        try:
+            if path.stat().st_mtime < cutoff:
+                path.unlink()
+        except OSError:
+            continue
+
+
+def take_marker(
+    cfg: CaptureConfig, session_id: str, transcript: Transcript, known: set
+) -> tuple[Optional[str], str]:
+    """Consume this session's marker; ``(skill_or_None, state)`` for the breadcrumb.
+
+    The session-keyed marker is read first and trusted without the timestamp
+    check: its name proves which session wrote it. Only without one does the
+    shared marker apply, under :func:`marker_is_current`. A marker is deleted
+    even when rejected, so it never lingers to mislead a later session.
+    """
+    _sweep_dead_session_markers(cfg)
+    keyed = session_marker_path(cfg, session_id)
+    for path in [p for p in (keyed, cfg.root / cfg.active_marker) if p is not None]:
+        try:
+            written_at = path.stat().st_mtime
+            skill = path.read_text(encoding="utf-8", errors="replace").strip()
+            path.unlink()
+        except OSError:
+            continue
+        if skill not in known:
+            return None, "unknown_skill"
+        if path is not keyed and not marker_is_current(written_at, transcript):
+            logger.warning("Capture routing: ignored %r marker predating this session", skill)
+            return None, "stale"
+        return skill, "current"
+    return None, "absent"
 
 
 def marker_is_current(written_at: float, transcript: Transcript) -> bool:
@@ -663,22 +726,7 @@ def main() -> int:
     if cfg.routing == "skills":
         skills_root = cfg.root / cfg.skills_dir
         known = scan_known_skills(skills_root)
-        marker = cfg.root / cfg.active_marker
-        skill, written_at = None, None
-        try:
-            written_at = marker.stat().st_mtime
-            skill = marker.read_text(encoding="utf-8", errors="replace").strip()
-            marker.unlink()  # one-shot, even when rejected below — never let it linger
-        except OSError:
-            skill, written_at = None, None
-        event["marker"] = "absent" if skill is None else "current"
-        if skill is not None and skill not in known:
-            event["marker"] = "unknown_skill"
-            skill = None
-        elif skill is not None and not marker_is_current(written_at, transcript):
-            logger.warning("Capture routing: ignored %r marker predating this session", skill)
-            event["marker"] = "stale"
-            skill = None
+        skill, event["marker"] = take_marker(cfg, str(payload.get("session_id") or ""), transcript, known)
         event["route"] = "marker" if skill else "inferred"
         event["rule"] = "marker" if skill else ""
         if not skill:
