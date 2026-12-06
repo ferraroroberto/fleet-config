@@ -3,7 +3,7 @@
 A session is lost forever when its Stop hook never fires, or fires against a
 hosting process that had not yet loaded the capture hook — a long-running
 ``codex app-server`` started before ``codex-hooks.json`` gained a ``Stop``
-entry never fires it. This is the supported replacement for recovering such a
+entry never fires it, and a Copilot session may fire no hook at all. This is the supported replacement for recovering such a
 session by hand: it walks a harness's own stored-transcript store, finds
 sessions whose recorded ``cwd`` resolves to a registered ``capture = true``
 project, and runs each one through the same
@@ -26,6 +26,7 @@ not reliably on ``PATH`` here; see ``_lib.find_python_executable``)::
 
     …/python.exe hooks/conversation/backfill.py --project life-os
     …/python.exe hooks/conversation/backfill.py --project life-os --harness codex
+    …/python.exe hooks/conversation/backfill.py --project <name> --harness copilot
     …/python.exe hooks/conversation/backfill.py --project life-os --dry-run
 """
 
@@ -35,6 +36,7 @@ import argparse
 import json
 import logging
 import os
+import re
 import sys
 from pathlib import Path
 from typing import Optional
@@ -74,13 +76,19 @@ def codex_store() -> Path:
     return Path(root) if root else Path.home() / ".codex" / "sessions"
 
 
+def copilot_store() -> Path:
+    root = os.environ.get("COPILOT_SESSION_STATE_DIR")
+    return Path(root) if root else Path.home() / ".copilot" / "session-state"
+
+
 def _peek_cwd(path: Path, *, max_lines: int = 50) -> str:
     """Best-effort ``cwd`` from the first few JSON lines of a stored transcript.
 
     A cheap peek — cwd identification doesn't need the full parse
     :func:`transcript_readers.read_transcript` does, and these stores can hold
-    thousands of files. Checks both a top-level ``cwd`` (Claude entries) and a
-    ``payload.cwd`` (Codex ``session_meta``).
+    thousands of files. Checks a top-level ``cwd`` (Claude entries), a
+    ``payload.cwd`` (Codex ``session_meta``) and a ``data.context.cwd``
+    (Copilot ``session.start``).
     """
     try:
         with path.open(encoding="utf-8-sig") as fh:
@@ -104,6 +112,11 @@ def _peek_cwd(path: Path, *, max_lines: int = 50) -> str:
                     value = payload.get("cwd")
                     if isinstance(value, str) and value:
                         return value
+                data = entry.get("data")
+                context = data.get("context") if isinstance(data, dict) else None
+                value = context.get("cwd") if isinstance(context, dict) else None
+                if isinstance(value, str) and value:
+                    return value
     except OSError:
         return ""
     return ""
@@ -141,7 +154,44 @@ def find_codex_sources(project_name: str, registry) -> "list[Path]":
     return found
 
 
-_FINDERS = {"claude": find_claude_sources, "codex": find_codex_sources}
+def _workspace_cwd(folder: Path) -> str:
+    """``cwd`` from a Copilot session folder's ``workspace.yaml``, or ``""``.
+
+    One flat ``cwd: <path>`` line is all that is read, so no YAML parser is
+    needed; a quoted value is unwrapped.
+    """
+    try:
+        text = (folder / "workspace.yaml").read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeError):
+        return ""
+    match = re.search(r"^cwd:[ \t]*(.+?)[ \t]*$", text, re.MULTILINE)
+    value = match.group(1) if match else ""
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+        value = value[1:-1]
+    return value
+
+
+def find_copilot_sources(project_name: str, registry) -> "list[Path]":
+    """Copilot's ``session-state/<id>/events.jsonl`` for sessions run in the project.
+
+    ``workspace.yaml`` names the folder the session ran in; a session missing
+    it falls back to the ``session.start`` event's own ``cwd``.
+    """
+    store = copilot_store()
+    if not store.is_dir():
+        return []
+    found = []
+    for folder in store.iterdir():
+        events = folder / "events.jsonl"
+        if not events.is_file():
+            continue
+        cwd_value = _workspace_cwd(folder) or _peek_cwd(events)
+        if cwd_value and _belongs_to_project(cwd_value, project_name, registry):
+            found.append(events)
+    return found
+
+
+_FINDERS = {"claude": find_claude_sources, "codex": find_codex_sources, "copilot": find_copilot_sources}
 
 
 def backfill_project(

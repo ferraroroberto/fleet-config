@@ -97,6 +97,7 @@ MAX_BODY_CHARS = 200_000
 RESUME_COMMANDS = {
     "claude": "claude --resume {sid}",
     "codex": "codex resume {sid}",
+    "copilot": "copilot --resume={sid}",
 }
 
 

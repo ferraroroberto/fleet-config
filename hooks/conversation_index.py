@@ -396,7 +396,7 @@ def index_dir(conv_dir: Path, label: str, *, force: bool = False) -> int:
         body = digest(strip_capture_header(text))
         if body is None:
             continue  # hub down — fail-open, retry next run
-        turns = len(re.findall(r"^\*\*(?:You|Claude|Codex|Assistant)\*\*:", text, re.MULTILINE))
+        turns = len(re.findall(r"^\*\*(?:You|Claude|Codex|Copilot|Assistant)\*\*:", text, re.MULTILINE))
         head = parse_capture_header(text)
         entries[fn] = Entry(
             file=fn, mtime=st.st_mtime, turns=turns, body=body,

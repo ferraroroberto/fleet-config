@@ -37,12 +37,15 @@ SID_CLAUDE = "44444444-4444-4444-8444-444444444444"
 tmp = Path(tempfile.mkdtemp(prefix="conv_backfill_"))
 saved_claude_env = _lib.os.environ.get("CLAUDE_TRANSCRIPTS_DIR")
 saved_codex_env = _lib.os.environ.get("CODEX_SESSIONS_DIR")
+saved_copilot_env = _lib.os.environ.get("COPILOT_SESSION_STATE_DIR")
 try:
     root = tmp / "testproj"
     other_root = tmp / "otherproj"
     (root / ".claude" / "skills" / "demo-skill").mkdir(parents=True)
     (root / ".claude" / "skills" / "probe").mkdir(parents=True)
     other_root.mkdir(parents=True)
+    copilot_root = tmp / "copilotproj"
+    copilot_root.mkdir()
 
     claude_store = tmp / "claude-projects"
     codex_store = tmp / "codex-sessions"
@@ -59,6 +62,11 @@ try:
         f'skills_dir = ".claude/skills"\n'
         f'conversations_dir = "conversations"\n'
         f'active_marker = ".active-skill"\n'
+        f'\n[copilotproj]\n'
+        f'cwd_prefix = "{str(copilot_root).replace(chr(92), "/")}"\n'
+        f'capture = true\n'
+        f'capture_harnesses = ["claude", "copilot"]\n'
+        f'conversations_dir = "conversations"\n'
         f'\n[otherproj]\n'
         f'cwd_prefix = "{str(other_root).replace(chr(92), "/")}"\n',
         encoding="utf-8",
@@ -70,6 +78,9 @@ try:
 
     _lib.os.environ["CLAUDE_TRANSCRIPTS_DIR"] = str(claude_store)
     _lib.os.environ["CODEX_SESSIONS_DIR"] = str(codex_store)
+    copilot_store = tmp / "copilot-session-state"
+    copilot_store.mkdir()
+    _lib.os.environ["COPILOT_SESSION_STATE_DIR"] = str(copilot_store)
 
     # ---- a Codex rollout mentioning a known skill by path, no marker at all ----
     codex_dir = codex_store / "2026" / "08" / "01"
@@ -198,7 +209,60 @@ try:
     check(len(archived) == 2,
           "both no-skill-mention sessions (Codex and Claude) fall through to _archive")
 
+    # ---- Copilot (#2461): session-state/<id>/{workspace.yaml,events.jsonl} ----
+    def copilot_session(sid, cwd, turns, *, yaml_cwd=True):
+        folder = copilot_store / sid
+        folder.mkdir()
+        if yaml_cwd:
+            (folder / "workspace.yaml").write_text(
+                f"id: {sid}\ncwd: {cwd}\nbranch: main\ncreated_at: 2026-08-04T07:00:00Z\n", encoding="utf-8")
+        rows = [{"type": "session.start", "timestamp": "2026-08-04T07:00:00Z", "id": "s0", "parentId": None,
+                 "data": {"sessionId": sid, "version": 1, "producer": "copilot-agent",
+                          "copilotVersion": "1.0.121", "context": {"cwd": str(cwd)}}}]
+        for i, (kind, text) in enumerate(turns, 1):
+            rows.append({"type": kind, "timestamp": f"2026-08-04T07:00:{i:02d}Z", "id": f"e{i}",
+                         "parentId": None, "data": {"content": text}})
+        (folder / "events.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+        return folder / "events.jsonl"
+
+    SID_COP = "5c0a1f00-0000-4000-8000-00000000c001"
+    SID_COP_OTHER = "5c0a1f00-0000-4000-8000-00000000c002"
+    SID_COP_NOYAML = "5c0a1f00-0000-4000-8000-00000000c003"
+    turns = [("user.message", "copilot lost-hook question"), ("assistant.message", "copilot answer")]
+    cop_path = copilot_session(SID_COP, copilot_root, turns)
+    copilot_session(SID_COP_OTHER, other_root, turns)
+    cop_noyaml = copilot_session(SID_COP_NOYAML, copilot_root / "sub", turns, yaml_cwd=False)
+    # A store folder with no events.jsonl (never conversed) must not crash discovery.
+    (copilot_store / "empty-folder").mkdir()
+
+    cop_project = next(p for p in registry.projects if p.name == "copilotproj")
+    cop_cfg = cb.capture_config_from_project(cop_project)
+    found_cop = cb.find_copilot_sources("copilotproj", registry)
+    check(sorted(found_cop) == sorted([cop_path, cop_noyaml]),
+          "find_copilot_sources: workspace.yaml cwd (events.jsonl start cwd as fallback) scopes to the project")
+
+    check(cb.backfill_project(project, cfg, harnesses=["copilot"], registry=registry)["written"] == 0,
+          "a project whose registry entry lacks copilot recovers none via its default harness list")
+    cop_stats = cb.backfill_project(cop_project, cop_cfg, registry=registry)
+    check(cop_stats == {"scanned": 2, "written": 2},
+          f"copilot backfill recovers the sessions whose hook never fired (got {cop_stats})")
+    cop_files = sorted((copilot_root / "conversations").glob("*.md"))
+    check(len(cop_files) == 2 and all(f.name.startswith("2026-08-04-0700-") for f in cop_files),
+          "copilot capture is stamped from the session's own start")
+    cop_text = cop_files[0].read_text(encoding="utf-8")
+    cop_header = __import__("conversation_capture").parse_capture_header(cop_text)
+    check(cop_header.get("agent") == "copilot" and "**Copilot**: copilot answer" in cop_text,
+          "backfilled copilot capture carries the copilot identity and label")
+    cop_before = [f.read_bytes() for f in cop_files]
+    again = cb.backfill_project(cop_project, cop_cfg, registry=registry)
+    check(again["written"] == 0 and [f.read_bytes() for f in cop_files] == cop_before,
+          "re-running the copilot backfill is a byte-identical no-op")
+
 finally:
+    if saved_copilot_env is None:
+        _lib.os.environ.pop("COPILOT_SESSION_STATE_DIR", None)
+    else:
+        _lib.os.environ["COPILOT_SESSION_STATE_DIR"] = saved_copilot_env
     if saved_claude_env is None:
         _lib.os.environ.pop("CLAUDE_TRANSCRIPTS_DIR", None)
     else:
