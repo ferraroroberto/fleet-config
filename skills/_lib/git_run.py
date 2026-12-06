@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -157,6 +158,20 @@ def run_git_bytes(
     )
 
 
+def killable_git(found: Optional[str]) -> str:
+    """The program to start for a git process the caller must be able to kill.
+
+    `found` is where `git` resolves on PATH. Git for Windows puts a launcher
+    there (`cmd/git.exe`): killing it leaves the real git child serving the same
+    pipes, so the real binary beside it is started instead when it exists.
+    """
+    if found:
+        real = Path(found).parent.parent / "mingw64" / "bin" / Path(found).name
+        if real.is_file():
+            return str(real)
+    return "git"
+
+
 def popen_git(args: Sequence[str], *, extra_env: Optional[Mapping[str, str]] = None) -> subprocess.Popen:
     """A long-lived `git <args>` answering requests on stdin with bytes on stdout.
 
@@ -166,8 +181,8 @@ def popen_git(args: Sequence[str], *, extra_env: Optional[Mapping[str, str]] = N
     """
     base = {**os.environ, **extra_env} if extra_env else None
     return subprocess.Popen(
-        ["git", *args], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-        creationflags=NO_WINDOW, env=git_env(base),
+        [killable_git(shutil.which("git")), *args], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL, creationflags=NO_WINDOW, env=git_env(base),
     )
 
 
