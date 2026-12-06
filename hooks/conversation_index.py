@@ -91,8 +91,14 @@ TITLES_NAME = "titles.json"
 # ended). Small on purpose: at SessionStart the previous conversation is over, so
 # this only guards the narrow race of a Stop write landing as a new session begins.
 SETTLE_SECONDS = 45
-# Cap the transcript sent to the digest model — keeps the call cheap.
-MAX_DIGEST_CHARS = 12_000
+# Cap the transcript sent to the digest model — keeps the call cheap. Over the
+# cap the model sees the start and the end, not the start alone: the prompt asks
+# for the outcome and what is still open, and in a long session both sit at the
+# end. The tail gets the larger share for that reason.
+DIGEST_HEAD_CHARS = 4_000
+DIGEST_TAIL_CHARS = 8_000
+MAX_DIGEST_CHARS = DIGEST_HEAD_CHARS + DIGEST_TAIL_CHARS
+DIGEST_ELISION = "\n\n[... middle of the conversation omitted ...]\n\n"
 
 # Everything from this marker to EOF is owned by the consumer's decay/recap step
 # (monthly "period summary" blocks for squashed-away old conversations) and is
@@ -320,9 +326,17 @@ def render_index(label: str, entries: "dict[str, Entry]", tail: str = "") -> str
     return body
 
 
+def digest_window(text: str) -> str:
+    """The slice of a capture sent to the digest model: all of it when it fits,
+    else its head and tail around an explicit omission marker."""
+    if len(text) <= MAX_DIGEST_CHARS:
+        return text
+    return text[:DIGEST_HEAD_CHARS] + DIGEST_ELISION + text[-DIGEST_TAIL_CHARS:]
+
+
 def digest(text: str) -> "str | None":
     """Distil a capture's markdown into a 2-line body, or ``None`` if hub down."""
-    out = hub_client.complete(DIGEST_PROMPT + text[:MAX_DIGEST_CHARS], max_tokens=300)
+    out = hub_client.complete(DIGEST_PROMPT + digest_window(text), max_tokens=300)
     if not out:
         return None
     topic = summary = ""

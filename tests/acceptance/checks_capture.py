@@ -167,6 +167,22 @@ def _conversation_index_unit_checks() -> Tuple[int, int]:
         ci.index_dir(tmp, "t")
         check("index_dir: decay zone preserved across re-index",
               "squashed" in (tmp / "index.md").read_text(encoding="utf-8"))
+
+        # A long capture's outcome sits at its end: the digest model must be
+        # sent the tail, and the middle must be marked as omitted.
+        sent: list = []
+        ci.hub_client.complete = lambda prompt, **k: sent.append(prompt) or "Topic: t\nSummary: none"
+        long_text = ("**You**: opening question\n" + "filler line\n" * 5000
+                     + "**Claude**: OUTCOME-ONLY-IN-TAIL, still open: rotate the key\n")
+        ci.digest(long_text)
+        check("digest: a long capture's tail reaches the model",
+              len(sent) == 1 and "OUTCOME-ONLY-IN-TAIL" in sent[0] and "opening question" in sent[0])
+        check("digest: omission marked, prompt stays bounded",
+              ci.DIGEST_ELISION in sent[0]
+              and len(sent[0]) <= len(ci.DIGEST_PROMPT) + ci.MAX_DIGEST_CHARS + len(ci.DIGEST_ELISION))
+        short = "**You**: x\n**Claude**: y\n"
+        check("digest_window: a capture under the cap is sent whole",
+              ci.digest_window(short) == short)
     finally:
         ci.hub_client.complete = saved
         shutil.rmtree(tmp, ignore_errors=True)
