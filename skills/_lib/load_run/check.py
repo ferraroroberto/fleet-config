@@ -3,21 +3,25 @@
 The fast development box passes tests that read background work before it
 finished; the slower Mac nightly fails them a night later. When the branch diff
 touches threads, executors, background tasks or timing code, this re-runs the
-unit tests the diff touched under ``tests/_lib/cpu_burn.py``'s below-normal
-burners, so such a race goes red before the merge.
+unit tests that exercise that code under ``tests/_lib/cpu_burn.py``'s
+below-normal burners, so such a race goes red before the merge.
 
     load_run/check.py [<repo-root>] [--base <ref>]
 
-Touched tests are the changed test files plus every test file named after, or
-importing, a changed module. Browser tests (the paths of ``.fleet.toml``
-``[ci.nightly] e2e``) are left out. The burn holds the box load lock
-exclusively and never waits for it: another lane's gate holding the lock skips
-the run, since the burn would slow that gate.
+The tests picked are the changed test files plus every test file named after, or
+importing, a changed module whose own diff lines touch that code; the diff's
+other modules pull nothing in, so a wide diff still fits the time budget.
+Browser tests (the paths of ``.fleet.toml`` ``[ci.nightly] e2e``) are left out.
+The burn holds the box load lock exclusively and never waits for it: another
+lane's gate holding the lock skips the run, since the burn would slow that gate.
 
 The last stdout line is the verdict:
 
 * ``LOAD_RUN=pass tests=N seconds=S`` (exit 0).
 * ``LOAD_RUN=fail tests=N failed=<paths>`` (exit 1): blocks like a red gate.
+* ``LOAD_RUN=unknown reason=timeout tests=N finished=M`` (exit 3): a command ran
+  out of time and none that ended was red. ``M`` counts the test files of the
+  commands that ended; a pytest repo runs them all in one, so it reads 0 there.
 * ``LOAD_RUN=skipped reason=<why>`` (exit 0): nothing ran under load.
 * ``LOAD_RUN=unknown reason=<why>`` (exit 3): the diff, interpreter or lock
   state could not be read. Never a pass.
@@ -55,7 +59,7 @@ BURNERS_PER_CORE = 4
 # Starting the burners returns once each is spawned, not once it spins: an
 # interpreter takes a moment to boot, and a test run inside that window ran idle.
 BURN_WARMUP_SECONDS = 5.0
-# A touched test that hangs under load is a finding, not a reason to wait on.
+# Per command. Running out establishes neither a race nor its absence.
 COMMAND_TIMEOUT_SECONDS = 600
 FAIL_TAIL_LINES = 30
 
@@ -147,7 +151,7 @@ def module_import(repo: Path, path: str) -> Optional[Tuple[re.Pattern, str]]:
 
 def touched_tests(repo: Path, changed: Iterable[str], tracked: Sequence[str],
                   exclude: Sequence[str]) -> List[str]:
-    """Changed tests plus the tests named after, or importing, a changed module."""
+    """The test files in ``changed`` plus those named after, or importing, a module in it."""
     def kept(path: str) -> bool:
         return is_test_file(path) and not any(path.startswith(p) for p in exclude)             and (repo / path).is_file()
 
@@ -256,7 +260,9 @@ def check(repo: Path, base: Optional[str] = None, *, diff: Diff = _git_diff,
     listing = tracked(repo)
     if listing is None:
         return verdict("unknown", "reason=the tracked files could not be listed")
-    tests = touched_tests(repo, changed, listing, browser_prefixes(repo))
+    # A trigger that is itself a test file is already among the changed tests.
+    scope = [p for p in changed if is_test_file(p)] + [p for p in triggers if not is_test_file(p)]
+    tests = touched_tests(repo, scope, listing, browser_prefixes(repo))
     if not tests:
         return verdict("skipped", f"reason=no unit test touches the changed code ({', '.join(triggers)})")
     interpreter = python(repo)
@@ -272,21 +278,29 @@ def check(repo: Path, base: Optional[str] = None, *, diff: Diff = _git_diff,
            f"triggered by {', '.join(triggers)}")
     started = time.monotonic()
     try:
-        results = run(commands(interpreter, tests, uses_pytest(repo)), repo)
+        argvs = commands(interpreter, tests, uses_pytest(repo))
+        results = run(argvs, repo)
     finally:
         box_lock.release(marker)
     seconds = time.monotonic() - started
-    failed = [(label, code, tail) for label, code, tail in results if code != 0]
+    failed = [(label, code, tail) for label, code, tail in results if code not in (0, None)]
+    hung = [(label, tail) for label, code, tail in results if code is None]
     for label, code, tail in failed:
-        report(f"❌ load run: {label} exited {'timeout' if code is None else code}\n{tail}")
+        report(f"❌ load run: {label} exited {code}\n{tail}")
+    for label, tail in hung:
+        report(f"⚠️ load run: {label} ran out of time\n{tail}")
     if failed:
         return verdict("fail", f"tests={len(tests)} failed={','.join(label for label, _c, _t in failed)}")
+    if hung:
+        finished = sum(len(set(argv) & set(tests))
+                       for (_l, argv), (_label, code, _t) in zip(argvs, results) if code is not None)
+        return verdict("unknown", f"reason=timeout tests={len(tests)} finished={finished}")
     return verdict("pass", f"tests={len(tests)} seconds={seconds:.0f}")
 
 
 def main(argv: Optional[List[str]] = None) -> int:
     ensure_utf8_stdio()
-    parser = argparse.ArgumentParser(description="Re-run the touched unit tests under load for /issue-finish.")
+    parser = argparse.ArgumentParser(description="Re-run a diff's relevant unit tests under load for /issue-finish.")
     parser.add_argument("repo", type=Path, nargs="?", default=Path.cwd())
     parser.add_argument("--base", help="ref the branch diff is taken against; default: origin's HEAD")
     args = parser.parse_args(argv)

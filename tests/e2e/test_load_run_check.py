@@ -96,7 +96,8 @@ with tempfile.TemporaryDirectory() as td:
 
     marker = Path(td) / "burn.marker"
 
-    def run_check(diff=("app/board.py", WORKER), lock=(marker, None), results=None, python=interpreter):
+    def run_check(diff=("app/board.py", WORKER), lock=(marker, None), results=None, python=interpreter,
+                  listing=tracked, also_changed=()):
         calls: list = []
         if lock[0] is not None:
             lock[0].write_text("", encoding="utf-8")
@@ -108,8 +109,8 @@ with tempfile.TemporaryDirectory() as td:
         names, text = diff if diff is not None else (None, None)
         code, line = lr.check(
             repo, "origin/main",
-            diff=lambda _r, _b: None if names is None else ([names], text),
-            tracked=lambda _r: tracked, python=lambda _r: python,
+            diff=lambda _r, _b: None if names is None else ([names, *also_changed], text),
+            tracked=lambda _r: listing, python=lambda _r: python,
             acquire=lambda _n: lock, run=run, report=lambda _line: None)
         return code, line, calls, lock[0] is not None and not lock[0].exists()
 
@@ -125,8 +126,20 @@ with tempfile.TemporaryDirectory() as td:
     code, line, _c, released = run_check(results=[("pytest", 1, "assert status == 'done'")])
     check(code == 1 and line == "LOAD_RUN=fail tests=2 failed=pytest", f"fail: {line}")
     check(released, "the lock is released after a red run too")
-    code, line, _c, _r = run_check(results=[("pytest", None, "timed out")])
-    check(code == 1 and line.startswith("LOAD_RUN=fail"), f"a hang under load is a failure: {line}")
+
+    # ---- scope: only the code that triggered the run pulls in importers, plus the changed tests ----
+    (repo / "app" / "config.py").write_text("", encoding="utf-8")
+    (repo / "tests" / "unit" / "test_settings.py").write_text("from app.config import load\n", encoding="utf-8")
+    wide = [*tracked, "app/config.py", "tests/unit/test_settings.py"]
+    code, line, calls, _r = run_check(listing=wide, also_changed=("app/config.py", "tests/unit/test_other.py"))
+    ran = [a for a in calls[0][0][0][1] if a.startswith("tests/")] if calls else []
+    check(ran == ["tests/unit/test_other.py", "tests/unit/test_answers.py", "tests/unit/test_board.py"],
+          f"an unrelated changed module does not drag its tests under load: {ran}")
+
+    # ---- timeout: nothing was established, so unknown with counts; a real red still fails ----
+    code, line, _c, released = run_check(results=[("pytest", None, "timed out")])
+    check(code == 3 and line == "LOAD_RUN=unknown reason=timeout tests=2 finished=0", f"timeout: {line}")
+    check(released, "the lock is released after a timeout too")
 
     # ---- skipped, each with its reason; nothing runs ----
     code, line, calls, _r = run_check(diff=("README.md", DOCS))
@@ -152,6 +165,13 @@ with tempfile.TemporaryDirectory() as td:
     labels = [label for label, _a in calls[0][0]] if calls else []
     check(code == 0 and labels == ["tests/unit/test_answers.py", "tests/unit/test_board.py"],
           f"script-style: one command per test file: {labels}")
+    one_hung = [("tests/unit/test_answers.py", 0, ""), ("tests/unit/test_board.py", None, "timed out")]
+    code, line, _c, _r = run_check(results=one_hung)
+    check(code == 3 and line == "LOAD_RUN=unknown reason=timeout tests=2 finished=1", f"one file hung: {line}")
+    code, line, _c, _r = run_check(results=[("tests/unit/test_answers.py", None, "timed out"),
+                                            ("tests/unit/test_board.py", 1, "assert False")])
+    check(code == 1 and line == "LOAD_RUN=fail tests=2 failed=tests/unit/test_board.py",
+          f"a real failure beside a timeout still fails, naming only the red: {line}")
 
 # ---- the real runner: a script-style test imports a repo-root package, as the repo's own suite does ----
 # The interpreter is stood in for in-process (no spawn): it runs the file with the path a
