@@ -373,6 +373,36 @@ class CaptureTests(unittest.TestCase):
         self.assertEqual(clash.read_text(encoding='utf-8'), 'unrelated')
         self.assertTrue(archived.exists())
 
+    def test_session_keyed_marker_is_not_taken_by_a_concurrent_session(self):
+        """#2456: two sessions stopping in one checkout each route on their own marker."""
+        skills = self._skills_project('alpha', 'beta')
+        now = time.time()
+        (self.root / f'.active-skill.{SID}').write_text('alpha', encoding='utf-8')
+        # The other session stops first; it must neither consume nor adopt SID's marker.
+        self.capture(stamped(self._turns('Synthetic opener one', OTHER), now), sid=OTHER)
+        self.assertTrue((self.root / f'.active-skill.{SID}').exists())
+        self.assertEqual(len(list((self.root / 'conversations' / '_archive').glob('*.md'))), 1)
+        self.assertFalse((skills / 'alpha' / 'conversations').exists())
+        self.capture(stamped(self._turns('Synthetic opener two', SID), now), sid=SID)
+        self.assertEqual(len(list((skills / 'alpha' / 'conversations').glob('*.md'))), 1)
+        self.assertFalse((self.root / f'.active-skill.{SID}').exists())
+        self.assertEqual((self.events()[-1]['route'], self.events()[-1]['skill']), ('marker', 'alpha'))
+
+    def test_session_keyed_marker_wins_over_the_shared_one_and_old_ones_are_swept(self):
+        skills = self._skills_project('alpha', 'beta')
+        now = time.time()
+        shared = self.root / '.active-skill'
+        shared.write_text('beta', encoding='utf-8')
+        (self.root / f'.active-skill.{SID}').write_text('alpha', encoding='utf-8')
+        dead = self.root / f'.active-skill.{THIRD}'
+        dead.write_text('beta', encoding='utf-8')
+        old = now - cc._MARKER_MAX_AGE_SECONDS - 60
+        os.utime(dead, (old, old))
+        self.capture(stamped(self._turns('Synthetic opener', SID), now), sid=SID)
+        self.assertEqual(len(list((skills / 'alpha' / 'conversations').glob('*.md'))), 1)
+        self.assertTrue(shared.exists())  # another session's shared marker is left for its own Stop
+        self.assertFalse(dead.exists())
+
     def test_marker_provenance_falls_back_to_age_without_timestamps(self):
         """An unstamped source cannot prove provenance, so bound the marker by age."""
         undated = tr.Transcript('ok', 'codex', SID, entries=[{'type': 'session_meta'}])
