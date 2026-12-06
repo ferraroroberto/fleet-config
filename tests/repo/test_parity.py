@@ -1,6 +1,6 @@
 """Unit tests for skills/_lib/parity/check.py, with `gh` replaced: no network, no process.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/repo/test_parity.py`  (also invoked by tests/run_acceptance.py)
+Run: `tests/repo/test_parity.py` with this repo's .venv Python  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

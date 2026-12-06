@@ -320,8 +320,8 @@ Decision below is driven by the project's `## CI expectations` block
     the worktree, `land-primary`, its `PRIMARY=` line).
 - Confirm the issue closed (`gh issue view <N>` → `CLOSED`). If it didn't
   auto-close, close it manually with a comment referencing the merge commit.
-- **Sibling counterpart** ([parity](E:/automation/fleet-config/docs/skills/parity.md)), after the close:
-  `E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/skills/_lib/parity/check.py <repo>#<N>`.
+- **Sibling counterpart** (fleet-config's docs/skills/parity.md), after the close, with the same interpreter:
+  `… $HOME/.claude/skills/_lib/parity/check.py <repo>#<N>`.
   Its `PARITY=` line goes verbatim into step 7 only (it may name a private repo). A report, never a blocker:
   `open` and `unknown` (exit 3) change nothing else, and `unknown` is never reported as `done` or `none`.
 - **Owner check** ([owner-check](E:/automation/fleet-config/docs/owner-check.md)), after the close:
