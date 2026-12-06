@@ -85,6 +85,23 @@ def alive(pids: dict[str, int]) -> set[str]:
     return {role for role, pid in pids.items() if pid in running}
 
 
+def settled(pids: dict[str, int], gone: set[str], timeout: float = 30.0) -> set[str]:
+    """The roles still running once every role in ``gone`` has had time to exit.
+
+    A forced stop returns before the process table drops the process, and a slow
+    teardown (a box running several gates) keeps it listed past the end of the
+    restart. One probe straight after ``launch`` would read such a role as running,
+    so the probe repeats while a role that should be gone is still listed. The wait
+    is bounded: a role that never leaves is a real failure and stays in the result.
+    """
+    end = time.time() + timeout
+    left = alive(pids)
+    while left & gone and time.time() < end:
+        time.sleep(0.2)
+        left = alive(pids)
+    return left
+
+
 def build_app(base: Path) -> str:
     """The throwaway app every case restarts: a repo and a ``.venv`` holding the two scripts."""
     head = init_repo(base / "repo")
@@ -95,8 +112,11 @@ def build_app(base: Path) -> str:
     return head
 
 
-def restart(base: Path, head: str, extra: list[str]) -> tuple[subprocess.CompletedProcess, dict[str, int], set[str]]:
-    """Start a tree, restart it with ``extra`` arguments, report which roles survived, then clear it."""
+def restart(base: Path, head: str, extra: list[str], gone: set[str]) -> tuple[subprocess.CompletedProcess, dict[str, int], set[str]]:
+    """Start a tree, restart it with ``extra`` arguments, report which roles survived, then clear it.
+
+    ``gone`` names the roles the restart is meant to stop; they are given time to exit before the survivors are read.
+    """
     venv = base / ".venv"
     for stale in venv.glob("*.pid"):
         stale.unlink()
@@ -114,7 +134,7 @@ def restart(base: Path, head: str, extra: list[str]) -> tuple[subprocess.Complet
         "-TrayLaunch", f"{venv / 'stub_server.py'} {port} {head}",
         "-VersionUrl", f"http://127.0.0.1:{port}/api/version", "-VerifyTimeoutSeconds", "30", "-Restart", *extra,
     ])
-    left = alive(pids)
+    left = settled(pids, gone)
     kill_under(base)
     return res, pids, left
 
@@ -127,11 +147,11 @@ tmp = Path(tempfile.mkdtemp(prefix="trayspare_"))
 try:
     base = tmp / "app"
     head = build_app(base)
-    res, _pids, left = restart(base, head, [])
+    res, _pids, left = restart(base, head, [], set(ROLES))
     detail = f"rc={res.returncode} left={sorted(left)} out={res.stdout[-300:]!r} err={res.stderr[-300:]!r}"
     check(res.returncode == 0 and not left, f"without -SpareMatch the whole tray tree is stopped ({detail})")
 
-    res, pids, left = restart(base, head, ["-SpareMatch", SPARE])
+    res, pids, left = restart(base, head, ["-SpareMatch", SPARE], {"tray", "hub", "helper"})
     detail = f"rc={res.returncode} left={sorted(left)} out={res.stdout[-300:]!r} err={res.stderr[-300:]!r}"
     check(res.returncode == 0 and "from a new process" in res.stdout, f"a restart with -SpareMatch passes ({detail})")
     check("kept-server" in left, f"the matching grandchild keeps its PID across the restart ({detail})")
@@ -139,7 +159,7 @@ try:
     check(not left & {"tray", "hub", "helper"}, f"the rest of the tray tree is stopped ({detail})")
     check(f"(PID {pids.get('kept-server')}) running" in res.stdout, f"the restart names what it left running ({detail})")
 
-    res, _pids, left = restart(base, head, ["-SpareMatch", "(unclosed"])
+    res, _pids, left = restart(base, head, ["-SpareMatch", "(unclosed"], set())
     detail = f"rc={res.returncode} left={sorted(left)} err={res.stderr[-300:]!r}"
     # PowerShell wraps a thrown message at the console width, so whitespace is dropped before the match.
     said = "".join((res.stdout + res.stderr).split())
