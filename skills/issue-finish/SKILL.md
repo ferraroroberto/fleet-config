@@ -320,6 +320,10 @@ Decision below is driven by the project's `## CI expectations` block
     the worktree, `land-primary`, its `PRIMARY=` line).
 - Confirm the issue closed (`gh issue view <N>` → `CLOSED`). If it didn't
   auto-close, close it manually with a comment referencing the merge commit.
+- **Sibling counterpart** (fleet-config's docs/skills/parity.md), after the close, with the same interpreter:
+  `… $HOME/.claude/skills/_lib/parity/check.py <repo>#<N>`.
+  Its `PARITY=` line goes verbatim into step 7 only (it may name a private repo). A report, never a blocker:
+  `open` and `unknown` (exit 3) change nothing else, and `unknown` is never reported as `done` or `none`.
 - **Owner check** ([owner-check](E:/automation/fleet-config/docs/owner-check.md)), after the close:
   `E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/skills/_lib/owner_check/cli.py finish <repo>#<N> --pr <PR> --verified yes|scheduled|no [--gap <class>:<criterion> …] --try "<what Roberto does>" --run "<where>: <exact command, URL or screen>" [--run …] --expect "<what success looks like>" [--proof <URL> …]`.
   `--run` (where: `terminal`, `elevated`, `browser`, `phone`, `screen`) is what he copies: never a secret or config value, never an invented command.
@@ -405,7 +409,7 @@ listed individually (verifier named), the UX-conformance gate decision (ran / sk
 any drift fixed, the `VISUAL_PROOF=` line and the proof page `SENT=` line — step 3b), the `/e2e` report block (source, tier + reason,
 result, maintenance — step 3c), the deploy-coverage decision (n/a / not
 touched / confirmed live / merged but not yet live / unknown — step 6b),
-the live build line, the step-4 `Merge danger:` line, and the step-5 `OWNER_CHECK=` line. **Worktree mode also carries step 5's `PRIMARY=` line
+the live build line, the step-4 `Merge danger:` line, and the step-5 `PARITY=` and `OWNER_CHECK=` lines. **Worktree mode also carries step 5's `PRIMARY=` line
 verbatim** — `PRIMARY=live behind=0`, `stale` or `unknown` with its `reason=` — right
 next to the merge result, with any `RESTORED_UNTRACKED=`/`KEPT_ASIDE=` line
 (both modes; a `KEPT_ASIDE` file is only in its stash dir and needs a human). Merged and live are two facts; a summary reporting

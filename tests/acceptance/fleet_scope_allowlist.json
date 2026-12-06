@@ -35,6 +35,11 @@
     "reason": "resolves bare issue numbers the user typed; a named issue must resolve even in a dormant repo"
   },
   {
+    "pattern": "gh_search_issues",
+    "files": ["skills/_lib/parity/check.py"],
+    "reason": "looks up the issues that name one given issue, not which repos a run reaches; an open counterpart in a dormant repo must still be reported"
+  },
+  {
     "pattern": "iterdir_git",
     "files": ["hooks/backup/select.py"],
     "reason": "the daily backup never skips a repo for being idle"

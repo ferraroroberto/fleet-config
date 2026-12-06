@@ -504,6 +504,11 @@ _STANDALONE_UNIT_CHECKS: Tuple[Tuple[str, str, str], ...] = (
      "a branch that adds a `[DEBUG-<id>]` tagged line is refused before the "
      "PR, committed, uncommitted or untracked, a clean branch passes, and an "
      "unresolvable base reports not confirmed rather than clean"),
+    ("parity", "repo/test_parity.py",
+     "/issue-finish's sibling-counterpart report -- an open sibling named, a "
+     "link carried only by the sibling found, no link as none, and an "
+     "unreadable issue, sibling or timeline as unknown, never done -- with gh "
+     "replaced (fleet-config#2411)"),
     ("glossary_check", "repo/test_glossary_check.py",
      "an avoided glossary word in a text is flagged with its term in any "
      "casing, from the repo or fleet glossary, and an unreadable text or "
