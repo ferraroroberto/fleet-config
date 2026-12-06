@@ -33,6 +33,21 @@ SPAWN_SETTLE = timedelta(seconds=120)
 WORKER_CAP_SCOPES = ("chief", "all")
 DEFAULT_WORKER_CAP_SCOPE = "chief"
 
+# The Board columns a lane's session card can sit in: Claude's turn and Your turn. The
+# third column, `other`, holds open PRs plus job and CI cards, none of which is a
+# session, so a worker count or a repo-occupancy map built from it would count a PR.
+WORKER_COLUMNS = ("claude_turn", "your_turn")
+
+# Every column a session lookup scans: the worker columns plus `other`. A lookup by
+# session id must not miss a card the launcher filed in a column this code does not
+# know about, and a non-session card there carries no `session_id` to match.
+SESSION_COLUMNS = (*WORKER_COLUMNS, "other")
+
+
+def _cards(columns: Dict[str, Any], names: Tuple[str, ...]) -> List[Dict[str, Any]]:
+    """The cards of the named Board columns, in column order; an absent or null column adds none."""
+    return [card for name in names for card in (columns.get(name) or [])]
+
 
 def read_worker_cap(raw: Any) -> Optional[int]:
     """The cap from the settings' raw `worker_cap`: the default when absent, None when it is not a
@@ -167,7 +182,7 @@ def repo_occupancy(
     leaves it off, so its occupancy gate is unchanged.
     """
     occ: Dict[str, Dict[str, Any]] = {}
-    cards = list(columns.get("claude_turn") or []) + list(columns.get("your_turn") or [])
+    cards = _cards(columns, WORKER_COLUMNS)
     for card in cards:
         if not _holds_a_live_pty(card) or _is_channel_session(card):
             continue
@@ -225,7 +240,7 @@ def alive_worker_count(
     chief recorded at dispatch count, so a session the owner opened himself
     holds no slot. `None` is the `all` scope, every card above.
     """
-    cards = list(columns.get("claude_turn") or []) + list(columns.get("your_turn") or [])
+    cards = _cards(columns, WORKER_COLUMNS)
     return sum(
         1
         for c in cards
@@ -248,7 +263,7 @@ def find_chief_session(columns: Dict[str, Any]) -> Optional[str]:
     can push a chief-managed worker's blocked-on-input notification into
     chief's own session instead of the human ping.
     """
-    cards = list(columns.get("claude_turn") or []) + list(columns.get("your_turn") or [])
+    cards = _cards(columns, WORKER_COLUMNS)
     for card in cards:
         if card.get("alive") and card.get("label") == "chief":
             sid = card.get("session_id")
@@ -274,8 +289,7 @@ def resolve_session_id(sid: str, columns: Dict[str, Any]) -> Tuple[Optional[str]
     """
     live_ids = sorted({
         str(card["session_id"])
-        for bucket in (columns.get("claude_turn"), columns.get("your_turn"), columns.get("other"))
-        for card in (bucket or [])
+        for card in _cards(columns, SESSION_COLUMNS)
         if card.get("alive") and card.get("session_id")
     })
     if sid in live_ids:
@@ -293,28 +307,25 @@ def find_session_status(columns: Dict[str, Any], sid: str) -> Optional[str]:
     """Status of the live session card matching `sid` (any column), or None
     if no card matches. Used to tell a busy target from a stuck one before
     calling a non-advancing exchange "stranded"."""
-    for bucket in (columns.get("claude_turn"), columns.get("your_turn"), columns.get("other")):
-        for card in bucket or []:
-            if str(card.get("session_id") or "") == sid:
-                return card.get("status")
+    for card in _cards(columns, SESSION_COLUMNS):
+        if str(card.get("session_id") or "") == sid:
+            return card.get("status")
     return None
 
 
 def session_holds_live_pty(columns: Dict[str, Any], sid: str) -> bool:
     """True when a card for `sid` in any column still holds a live PTY."""
-    for bucket in (columns.get("claude_turn"), columns.get("your_turn"), columns.get("other")):
-        for card in bucket or []:
-            if str(card.get("session_id") or "") == sid and _holds_a_live_pty(card):
-                return True
-    return False
+    return any(
+        str(card.get("session_id") or "") == sid and _holds_a_live_pty(card)
+        for card in _cards(columns, SESSION_COLUMNS)
+    )
 
 
 def live_session_ids(columns: Dict[str, Any]) -> List[str]:
     """Session ids of every card that holds a live PTY, in any column."""
     return [
         str(card.get("session_id") or "")
-        for bucket in (columns.get("claude_turn"), columns.get("your_turn"), columns.get("other"))
-        for card in bucket or []
+        for card in _cards(columns, SESSION_COLUMNS)
         if _holds_a_live_pty(card)
     ]
 
@@ -329,8 +340,7 @@ def chief_lanes_in_flight(
     them yet. A mark whose stamp cannot be read counts as recent: its age is not established."""
     listed = {
         str(card.get("session_id") or "")
-        for bucket in (columns.get("claude_turn"), columns.get("your_turn"), columns.get("other"))
-        for card in bucket or []
+        for card in _cards(columns, SESSION_COLUMNS)
     }
     live = set(live_session_ids(columns))
     spawning = {sid for sid, row in managed.items() if sid not in listed and _recently_marked(row, now)}
