@@ -45,6 +45,7 @@ from tray_fixture import (  # noqa: E402
     free_port,
     init_repo,
     kill_under,
+    pid_running,
     run_ps,
 )
 
@@ -166,30 +167,13 @@ def spawn(script: Path, *args: str) -> tuple[subprocess.Popen, int]:
     return proc, int(proc.stdout.readline())
 
 
-def alive(pid: int) -> bool:
-    """Whether ``pid`` is still running, asked of the OS directly: a ``tasklist`` spawn per poll
-    would spend the unit's spawn budget on bookkeeping."""
-    import ctypes
-
-    kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
-    kernel32.OpenProcess.restype = ctypes.c_void_p
-    handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
-    if not handle:
-        return False
-    try:
-        code = ctypes.c_ulong()
-        return bool(kernel32.GetExitCodeProcess(ctypes.c_void_p(handle), ctypes.byref(code))) and code.value == 259
-    finally:
-        kernel32.CloseHandle(ctypes.c_void_p(handle))
-
-
 def wait_dead(pid: int, seconds: float = 10) -> bool:
     end = time.time() + seconds
     while time.time() < end:
-        if not alive(pid):
+        if not pid_running(pid):
             return True
         time.sleep(0.2)
-    return not alive(pid)
+    return not pid_running(pid)
 
 
 def script_action(action: str, venv: Path, *extra: str) -> subprocess.CompletedProcess:
@@ -249,7 +233,7 @@ try:
         proc, pid = spawn(holder, str(port), tag)
         spawned.append(proc)
         res = script_action("reclaim", venv, "-Ports", str(port))
-        check(res.returncode == 0 and "not this repo's process" in res.stdout and alive(pid),
+        check(res.returncode == 0 and "not this repo's process" in res.stdout and pid_running(pid),
               f"reclaim leaves {label} alive (rc={res.returncode} out={res.stdout[-200:]!r})")
         proc.kill()
 
@@ -264,7 +248,7 @@ try:
         "TL_SCRIPT": str(SCRIPT), "TL_VENV": str(venv), "TL_SCRIPTDIR": str(repo), "TL_PORTS": str(port),
         "TL_NO_STOP": "1", "TL_TABLE": str(table)})
     check("SURVIVORS=1" in res.stdout and f"FAILED: old holder PID {pid} is still running on :{port}" in res.stdout
-          and alive(pid),
+          and pid_running(pid),
           f"an owned holder that survives the stop is counted as a failed reclaim (out={res.stdout[-300:]!r} "
           f"err={res.stderr[-200:]!r})")
     check("LISTENERS=0.0.0.0|11,::|12,100.64.0.1|13" in res.stdout.splitlines(),
@@ -301,7 +285,7 @@ try:
           f"a restart from the other spelling replaces the webapp (rc={res.returncode} out={res.stdout[-300:]!r} "
           f"err={res.stderr[-300:]!r})")
     check(wait_dead(old_web.pid), "the old webapp process is gone after the restart")
-    check(alive(host_pid) and f":{host_port}" not in res.stdout,
+    check(pid_running(host_pid) and f":{host_port}" not in res.stdout,
           "a restart whose -Ports leaves the session-host's port out leaves the session-host alive")
     # positive control: the same session-host IS this repo's, so naming its port reclaims it
     res = script_action("reclaim", venv, "-ScriptDir", str(repo), "-Ports", str(host_port))
@@ -323,7 +307,7 @@ try:
     check(res.returncode == 0 and f"Reclaiming :{scripts_port} from PID {scripts_pid}" in res.stdout
           and wait_dead(scripts_pid),
           f"reclaim stops this repo's session-host launched from scripts/ (rc={res.returncode} out={res.stdout[-200:]!r})")
-    check(alive(foreign_pid) and f"Reclaiming :{foreign_port}" not in res.stdout,
+    check(pid_running(foreign_pid) and f"Reclaiming :{foreign_port}" not in res.stdout,
           "reclaim leaves another repo's scripts/ session-host alone")
 finally:
     for p in spawned:

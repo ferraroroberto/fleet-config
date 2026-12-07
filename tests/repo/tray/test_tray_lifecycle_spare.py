@@ -29,6 +29,7 @@ from tray_fixture import (  # noqa: E402
     free_port,
     init_repo,
     kill_under,
+    pid_running,
     run_ps,
 )
 
@@ -79,19 +80,17 @@ def tree_pids(venv: Path) -> dict[str, int]:
 
 
 def alive(pids: dict[str, int]) -> set[str]:
-    ids = ",".join(str(pid) for pid in pids.values())
-    res = run_ps(["-Command", f"(Get-Process -Id {ids} -ErrorAction SilentlyContinue).Id"])
-    running = {int(line) for line in res.stdout.split()}
-    return {role for role, pid in pids.items() if pid in running}
+    return {role for role, pid in pids.items() if pid_running(pid)}
 
 
 def settled(pids: dict[str, int], gone: set[str], timeout: float = 30.0) -> set[str]:
     """The roles still running once every role in ``gone`` has had time to exit.
 
-    A forced stop returns before the process table drops the process, and a slow
-    teardown (a box running several gates) keeps it listed past the end of the
+    A forced stop returns before the process has exited, and a slow
+    teardown (a box running several gates) keeps it running past the end of the
     restart. One probe straight after ``launch`` would read such a role as running,
-    so the probe repeats while a role that should be gone is still listed. The wait
+    so the probe repeats while a role that should be gone still runs. It asks the OS,
+    so a poll spawns nothing and the unit's spawn count does not follow box load. The wait
     is bounded: a role that never leaves is a real failure and stays in the result.
     """
     end = time.time() + timeout
