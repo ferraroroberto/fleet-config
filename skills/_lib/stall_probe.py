@@ -229,7 +229,7 @@ def tcp_states() -> Dict[str, Any]:
 
 def running_jobs(base_url: str = launcher_scheme.DEFAULT_BASE_URL) -> Any:
     """Ids of the launcher jobs running now; raises when the launcher cannot be read, so the caller records why."""
-    jobs = launcher_scheme.request(base_url, "/api/jobs", timeout=JOBS_API_TIMEOUT_S).get("jobs") or []
+    jobs = launcher_scheme.request(base_url, "/api/jobs", timeout=JOBS_API_TIMEOUT_S, origin=launcher_scheme.JOB).get("jobs") or []
     return sorted(str(job.get("id")) for job in jobs if job.get("running") is True)
 
 

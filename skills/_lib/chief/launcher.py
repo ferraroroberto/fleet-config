@@ -207,10 +207,12 @@ def _request(
     method: str = "GET",
     body: Optional[dict] = None,
     timeout: float = REQUEST_TIMEOUT,
+    origin: str = launcher_scheme.CHIEF,
 ) -> Dict[str, Any]:
-    """One JSON call to the launcher, over the scheme its port serves (`launcher_scheme.request`)."""
+    """One JSON call to the launcher, over the scheme its port serves (`launcher_scheme.request`),
+    tagged with the `X-Launcher-Origin` of whoever is calling (the chief unless a helper says otherwise)."""
     assert_loopback(base_url.rstrip("/") + path)
-    return launcher_scheme.request(base_url, path, method=method, body=body, timeout=timeout)
+    return launcher_scheme.request(base_url, path, method=method, body=body, timeout=timeout, origin=origin)
 
 
 def fetch_issue_state(repo: str, number: int, owner: str = DEFAULT_OWNER) -> Dict[str, Any]:

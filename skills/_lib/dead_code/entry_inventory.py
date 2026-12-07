@@ -107,7 +107,7 @@ def _local_to_utc(stamp: Optional[str]) -> Optional[str]:
 
 
 def collect_jobs(repo: Path, base_url: str = launcher_scheme.DEFAULT_BASE_URL) -> List[Dict[str, Any]]:
-    jobs = launcher_scheme.request(base_url, "/api/jobs", timeout=60).get("jobs") or []
+    jobs = launcher_scheme.request(base_url, "/api/jobs", timeout=60, origin=launcher_scheme.LANE).get("jobs") or []
     out = []
     for job in jobs:
         target = _repo_rel(repo, str(job.get("script_path") or ""))

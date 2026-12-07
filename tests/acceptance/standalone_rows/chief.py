@@ -87,6 +87,11 @@ _CHIEF_UNIT_CHECKS: Tuple[Tuple[str, str, str], ...] = (
      "plain and TLS servers, a stale-scheme read retried once, a dropped "
      "write reported WRONG_SCHEME and never resent, refused vs dropped kept "
      "apart"),
+    ("chief_launcher_origin", "chief_ops/test_launcher_origin.py",
+     "every launcher call sends `X-Launcher-Origin` -- the chief's reads and writes chief, "
+     "send_file and the dead-code inventory lane, the stall probe job, a declared override or a "
+     "Job's environment outranking the helper's default, owner never declarable, and the idle "
+     "hook's chief lookup running as a lane (fleet-config#2410)"),
     ("chief_drain", "chief_ops/test_drain.py",
      "chief_ops drain -- the auto_drain switch (off, missing and unreadable "
      "do nothing), every intake exclusion, dry-run writing nothing, and "

@@ -22,17 +22,32 @@ from __future__ import annotations
 
 import http.client
 import json
+import os
 import socket
 import ssl
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, Mapping, Optional, Tuple
 
 LOOPBACK_HOSTS = {"127.0.0.1", "::1", "localhost"}
 
 # The scheme here is a hint; `resolve` swaps in the one the port serves.
 DEFAULT_BASE_URL = "https://127.0.0.1:8445"
+
+# app-launcher tags each usage event and session open with where it came from (its
+# docs/usage-origins.md); a caller with no browser says so with this header, else it is counted
+# as `unknown`. These are the four values it accepts from a script; `owner` cannot be declared.
+ORIGIN_HEADER = "X-Launcher-Origin"
+CHIEF, LANE, JOB, TEST = "chief", "lane", "job", "test"
+ORIGINS = (CHIEF, LANE, JOB, TEST)
+
+# One process says what it is without its callers knowing: a hook that spawns a helper sets this
+# for the child, a test sets it to `test`.
+ORIGIN_ENV_VAR = "FLEET_LAUNCHER_ORIGIN"
+# The launcher stamps these on a Job's child (a session id wins when both are set, as in send_file).
+_JOB_ENV_VAR = "APP_LAUNCHER_JOB_ID"
+_SESSION_ENV_VAR = "APP_LAUNCHER_SESSION_ID"
 
 # Loopback answers in milliseconds; a port silent this long is treated as unknown, not as a scheme.
 PROBE_TIMEOUT = 2.0
@@ -46,6 +61,22 @@ _schemes: Dict[Tuple[str, int], str] = {}
 
 class WrongSchemeError(urllib.error.URLError):
     """The port answered in the other protocol: the request was never handled as HTTP."""
+
+
+def resolve_origin(default: str, env: Optional[Mapping[str, str]] = None) -> str:
+    """The origin this process sends: a declared override, else `job` inside a launcher Job
+    with no session of its own, else `default` (what the calling helper is).
+
+    A Job's child runs the same helpers as the chief or a lane, so the environment outranks the
+    helper's default: a scheduled run is a Job whichever script it reached the launcher through.
+    """
+    source = os.environ if env is None else env
+    declared = str(source.get(ORIGIN_ENV_VAR) or "").strip().lower()
+    if declared in ORIGINS:
+        return declared
+    if str(source.get(_JOB_ENV_VAR) or "").strip() and not str(source.get(_SESSION_ENV_VAR) or "").strip():
+        return JOB
+    return default
 
 
 def _split(base_url: str) -> Tuple[urllib.parse.SplitResult, str, int]:
@@ -119,8 +150,10 @@ def _ssl_context() -> ssl.SSLContext:
     return ctx
 
 
-def _open(url: str, method: str, data: Optional[bytes], timeout: float) -> Any:
-    headers = {"Content-Type": "application/json"} if data is not None else {}
+def _open(url: str, method: str, data: Optional[bytes], timeout: float, origin: str) -> Any:
+    headers = {ORIGIN_HEADER: origin}
+    if data is not None:
+        headers["Content-Type"] = "application/json"
     req = urllib.request.Request(url, data=data, method=method, headers=headers)  # noqa: S310 -- loopback asserted by the caller
     context = _ssl_context() if url.startswith("https://") else None
     with urllib.request.urlopen(req, timeout=timeout, context=context) as resp:  # noqa: S310 -- loopback asserted by the caller
@@ -146,7 +179,7 @@ def _scheme(url: str) -> str:
 
 
 def request(base_url: str, path: str, method: str = "GET", body: Optional[dict] = None,
-            timeout: float = 10.0) -> Any:
+            timeout: float = 10.0, origin: str = CHIEF) -> Any:
     """One JSON call to the loopback webapp at `base_url`, over the scheme its port serves.
 
     When the port turns out to serve the other scheme (the launcher restarted in
@@ -155,13 +188,17 @@ def request(base_url: str, path: str, method: str = "GET", body: Optional[dict] 
     new scheme. A write dropped over plain HTTP is never resent: it raises
     `WrongSchemeError` and the next call uses the new scheme. An HTTP status is
     the launcher answering, so it is raised as it is and never retried here.
+
+    Every call carries `X-Launcher-Origin`: `origin` is what the calling helper is, and
+    `resolve_origin` lets the environment override it.
     """
     if not is_loopback(base_url):
         raise ValueError(f"refusing a non-loopback launcher host {urllib.parse.urlsplit(base_url).hostname!r}")
     data = json.dumps(body).encode("utf-8") if body is not None else None
+    origin = resolve_origin(origin)
     first = resolve(base_url)
     try:
-        return _open(first.rstrip("/") + path, method, data, timeout)
+        return _open(first.rstrip("/") + path, method, data, timeout, origin)
     except urllib.error.HTTPError:
         raise
     except (OSError, http.client.HTTPException) as exc:
@@ -172,7 +209,7 @@ def request(base_url: str, path: str, method: str = "GET", body: Optional[dict] 
         if _scheme(second) == _scheme(first):
             raise
         if method == "GET" or _handshake_failed(exc):
-            return _open(second.rstrip("/") + path, method, data, timeout)
+            return _open(second.rstrip("/") + path, method, data, timeout, origin)
         raise WrongSchemeError(
             f"the launcher now serves {_scheme(second)}; "
             f"{method} {path} was dropped over {_scheme(first)} and not resent"
