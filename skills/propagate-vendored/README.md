@@ -105,6 +105,9 @@ The missing half is a catalog of what the scaffold *publishes*:
 `architecture/README.md`). With it, `vendored_drift.py scan` can hash every
 fleet repo's copy of a known component path and report `undeclared_carriers`
 alongside `adopters`, and this skill states both counts in every report.
+A catalog entry may also set `dest`, where adopters keep the component when that differs from the scaffold's `src`
+(default: `src`). The scan reads the tip at the catalog's current `src`, finds carriers and adds missing siblings at
+the catalog `dest`, and a re-vendor of a moved component writes the new `src` into the adopter's entry and keeps its `dest`.
 
 Two rules follow, and both are about not overclaiming:
 

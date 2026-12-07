@@ -53,7 +53,7 @@ def short(sha: Optional[str]) -> str:
 def _entry(row: Dict[str, object], action: str, reason: str, files: List[str], old_sha: Optional[str]) -> Dict[str, object]:
     return {
         "component": row["component"], "action": action, "reason": reason,
-        "src": row.get("src") or row.get("path"), "dest": row.get("dest") or row.get("path"),
+        "src": row.get("head_src") or row.get("src") or row.get("path"), "dest": row.get("dest") or row.get("path"),
         "old_sha": old_sha, "new_sha": row.get("head_sha"), "files": files,
     }
 

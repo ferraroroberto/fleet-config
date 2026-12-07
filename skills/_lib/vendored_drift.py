@@ -28,7 +28,7 @@ about the repos that didn't:
      stale with nobody told. One repo out of seven was reached that way.
      Answering it needs the other half of the manifest picture: the scaffold's
      own `[components]` catalog, the canonical `key -> src` map of what it
-     publishes (`parse_scaffold_catalog`).
+     publishes (`scaffold_catalog`).
 
 A fourth is about what a wave would *change* for a behind adopter:
 
@@ -128,6 +128,15 @@ def parse_vendored_manifest(toml_text: str) -> Dict[str, Dict[str, str]]:
     return {name: dict(entry) for name, entry in vendored.items() if isinstance(entry, dict)}
 
 
+def _catalog_entries(toml_text: str) -> Dict[str, Dict[str, object]]:
+    """The readable `[components]` entries (a table with a non-empty string `src`); `{}` when there are none."""
+    table = tomllib.loads(toml_text).get("components")
+    if not isinstance(table, dict):
+        return {}
+    return {name: entry for name, entry in table.items()
+            if isinstance(entry, dict) and isinstance(entry.get("src"), str) and entry["src"]}
+
+
 def parse_scaffold_catalog(toml_text: str) -> Dict[str, str]:
     """Parse `project-scaffolding`'s `[components]` catalog -> ``{key: src}``.
 
@@ -143,41 +152,43 @@ def parse_scaffold_catalog(toml_text: str) -> Dict[str, str]:
     a malformed entry is dropped for the same read-only-detector reason
     `parse_vendored_manifest` drops one.
     """
-    data = tomllib.loads(toml_text)
-    table = data.get("components")
-    if not isinstance(table, dict):
-        return {}
-    out: Dict[str, str] = {}
-    for name, entry in table.items():
-        if isinstance(entry, dict) and isinstance(entry.get("src"), str) and entry["src"]:
-            out[name] = entry["src"]
-    return out
+    return {name: entry["src"] for name, entry in _catalog_entries(toml_text).items()}
 
 
-def scaffold_catalog(scaffold_root: Path) -> tuple[Dict[str, str], Optional[str]]:
-    """`parse_scaffold_catalog` over the scaffold's working-tree `.fleet.toml`.
+def parse_scaffold_dests(toml_text: str) -> Dict[str, str]:
+    """The same catalog -> ``{key: dest}``: where an adopter keeps the component, `src` unless the entry sets `dest`.
 
-    Returns `(catalog, error)`. `error` is a human-readable reason the catalog
+    The scaffold may move a component's `src` without moving the copies adopters hold, so the two paths are
+    independent and a scan must use each in its own role."""
+    return {name: entry["dest"] if isinstance(entry.get("dest"), str) and entry["dest"] else entry["src"]
+            for name, entry in _catalog_entries(toml_text).items()}
+
+
+def scaffold_catalog(scaffold_root: Path) -> tuple[Dict[str, str], Dict[str, str], Optional[str]]:
+    """The scaffold's working-tree `[components]` catalog -> `(catalog, dests, error)`.
+
+    `catalog` is ``{key: src}`` and `dests` ``{key: dest}`` (`parse_scaffold_catalog`, `parse_scaffold_dests`).
+    `error` is a human-readable reason the catalog
     could not be established — a missing file, invalid TOML, or no `[components]`
-    table — and is `None` only on a real, non-empty catalog. Two return values
-    rather than one, because an empty dict has to mean *unknown* here, never
+    table — and is `None` only on a real, non-empty catalog. A separate value
+    rather than an empty dict alone, because an empty catalog has to mean *unknown* here, never
     *nothing to find*.
     """
     path = scaffold_root / ".fleet.toml"
     try:
         text = path.read_text(encoding="utf-8")
     except OSError as exc:
-        return {}, f"cannot read the scaffold catalog at {path}: {exc}"
+        return {}, {}, f"cannot read the scaffold catalog at {path}: {exc}"
     try:
-        catalog = parse_scaffold_catalog(text)
+        catalog, dests = parse_scaffold_catalog(text), parse_scaffold_dests(text)
     except tomllib.TOMLDecodeError as exc:
-        return {}, f"invalid TOML in {path}: {exc}"
+        return {}, {}, f"invalid TOML in {path}: {exc}"
     if not catalog:
-        return {}, (
+        return {}, {}, (
             f"no [components] table in {path} — undeclared-carrier detection cannot run "
             "(update the project-scaffolding checkout; project-scaffolding#230)"
         )
-    return catalog, None
+    return catalog, dests, None
 
 
 def parse_scaffold_requires(toml_text: str) -> tuple[Dict[str, List[str]], List[Dict[str, str]]]:
@@ -541,7 +552,7 @@ def scan_fleet(
     head_texts: Dict[str, Dict[str, str]] = {}
     contract_cache: Dict[tuple, Dict[str, object]] = {}
 
-    catalog, catalog_error = scaffold_catalog(scaffold_root)
+    catalog, dests, catalog_error = scaffold_catalog(scaffold_root)
     component_filter, edges, problems, blocked = _resolve_requires(
         scaffold_root, head_ref, component_filter, catalog, head_cache)
 
@@ -581,28 +592,31 @@ def scan_fleet(
             repo_dir, [str(e["dest"]) for e in manifest.values() if e.get("dest")])
 
         adopters.extend(_adopter_rows(scaffold_root, head_ref, head_sha, repo_name, repo_dir, manifest,
-                                      component_filter, (head_cache, head_texts, contract_cache), errors))
+                                      component_filter, (head_cache, head_texts, contract_cache), errors, catalog))
 
     if catalog_error:
         errors.append({"repo": "project-scaffolding", "error": catalog_error})
     errors.extend({"repo": "project-scaffolding", "kind": "requires", **p} for p in problems)
     carriers = scan_undeclared_carriers(scaffold_root, repos, manifests, catalog, head_ref, head_cache,
                                         component_filter=component_filter, scaffold_resolved=scaffold_resolved,
-                                        forked=forked)
+                                        forked=forked, dests=dests)
     report = _scan_report(scaffold_root, head_ref, head_sha, repos, adopters, no_manifest, errors,
                           catalog, catalog_error, carriers, unreadable, ignore_blocks, forks)
     report["requires"] = _requires_report(edges, blocked, catalog, manifests, carriers, scaffold_resolved, repos,
-                                          head_sha, forked)
+                                          head_sha, forked, dests)
     return report
 
 
 def _adopter_rows(scaffold_root: Path, head_ref: str, head_sha: str, repo_name: str, repo_dir: Path,
                   manifest: Dict[str, Dict[str, str]], component_filter: Optional[object],
-                  caches: tuple, errors: List[Dict[str, str]]) -> List[Dict[str, object]]:
+                  caches: tuple, errors: List[Dict[str, str]],
+                  catalog: Optional[Dict[str, str]] = None) -> List[Dict[str, object]]:
     """The two drift signals for each `[vendored]` entry of one repo; a malformed entry is an error, not a row.
 
     `caches` is the scan's `(head_cache, head_texts, contract_cache)`, shared across repos so the scaffold is read
-    once per component."""
+    once per component. The tip is read at the catalog's current `src` for the component, because the `src` an
+    adopter recorded can name a path the scaffold has since moved; the pinned side keeps the recorded `src`, which
+    still exists at the recorded sha. A component the catalog lacks keeps the recorded `src` for both."""
     head_cache, head_texts, contract_cache = caches
     rows: List[Dict[str, object]] = []
     for component, entry in manifest.items():
@@ -613,15 +627,19 @@ def _adopter_rows(scaffold_root: Path, head_ref: str, head_sha: str, repo_name: 
             errors.append({"repo": repo_name, "component": component, "error": "manifest entry missing src/sha/dest"})
             continue
 
+        head_src = (catalog or {}).get(component, src)
         result = classify_adopter(hash_component_local(repo_dir, dest),
                                   hash_dir_at_ref(scaffold_root, sha, src),
-                                  _head_files(scaffold_root, head_ref, src, head_cache))
+                                  _head_files(scaffold_root, head_ref, head_src, head_cache))
         row: Dict[str, object] = {
             "repo": repo_name, "component": component, "src": src, "dest": dest,
             "pinned_sha": sha, "head_sha": head_sha, **result,
         }
+        if head_src != src:
+            row["head_src"] = head_src
         if result["behind_head"]:
-            row["contract"] = _contract_for(scaffold_root, head_ref, sha, src, head_texts, contract_cache)
+            row["contract"] = _contract_for(scaffold_root, head_ref, sha, src, head_texts, contract_cache,
+                                            head_src)
         rows.append(row)
     return rows
 
@@ -647,13 +665,13 @@ def _resolve_requires(
 
 
 def _requires_report(edges, blocked, catalog, manifests, carriers, scaffold_resolved, repos, head_sha,
-                     forked) -> Dict[str, object]:
+                     forked, dests: Optional[Dict[str, str]] = None) -> Dict[str, object]:
     """The report's `requires` block: the edges followed, what they block, and the siblings to add."""
     return {
         "edges": [{"component": c, "requires": d} for c, d in edges],
         "blocked": blocked,
         "missing": _missing_requires(edges, catalog, manifests, carriers, blocked, scaffold_resolved, repos, head_sha,
-                                     forked),
+                                     forked, dests),
     }
 
 
@@ -668,6 +686,7 @@ def _missing_requires(
     edges: List[tuple[str, str]], catalog: Dict[str, str], manifests: Dict[str, Dict[str, Dict[str, str]]],
     carriers: List[Dict[str, object]], blocked: Dict[str, str], scaffold_resolved: Path,
     repos: Dict[str, Path], head_sha: str, forked: Dict[str, frozenset],
+    dests: Optional[Dict[str, str]] = None,
 ) -> List[Dict[str, object]]:
     """Repos that hold (or will hold) a component but neither declare nor carry what it requires.
 
@@ -696,7 +715,8 @@ def _missing_requires(
                     row["required_by"].append(component)
                 elif dep not in holds and (repo_name, dep) not in carried and dep not in forked.get(repo_name, ()):
                     rows[(repo_name, dep)] = {
-                        "repo": repo_name, "component": dep, "src": catalog[dep], "dest": catalog[dep],
+                        "repo": repo_name, "component": dep, "src": catalog[dep],
+                        "dest": (dests or {}).get(dep, catalog[dep]),
                         "head_sha": head_sha, "required_by": [component]}
                     holds.add(dep)
                     changed = True
@@ -705,14 +725,18 @@ def _missing_requires(
 
 def _contract_for(scaffold_root: Path, head_ref: str, sha: str, src: str,
                   head_texts: Dict[str, Dict[str, str]],
-                  contract_cache: Dict[tuple, Dict[str, object]]) -> Dict[str, object]:
-    """The selector-contract change from a pinned sha to the tip, cached per (sha, src)."""
-    if src not in head_texts:
-        head_texts[src] = contract_texts_at_ref(scaffold_root, head_ref, src)
-    if (sha, src) not in contract_cache:
-        contract_cache[(sha, src)] = contract_change(
-            contract_texts_at_ref(scaffold_root, sha, src), head_texts[src])
-    return contract_cache[(sha, src)]
+                  contract_cache: Dict[tuple, Dict[str, object]],
+                  head_src: Optional[str] = None) -> Dict[str, object]:
+    """The selector-contract change from a pinned sha to the tip, cached per (sha, src, head src).
+
+    `src` is read at the pinned sha, `head_src` (default `src`) at the tip: they differ after the scaffold moves a component."""
+    head_src = head_src or src
+    if head_src not in head_texts:
+        head_texts[head_src] = contract_texts_at_ref(scaffold_root, head_ref, head_src)
+    if (sha, src, head_src) not in contract_cache:
+        contract_cache[(sha, src, head_src)] = contract_change(
+            contract_texts_at_ref(scaffold_root, sha, src), head_texts[head_src])
+    return contract_cache[(sha, src, head_src)]
 
 
 def _scan_report(scaffold_root: Path, head_ref: str, head_sha: str, repos: Dict[str, Path],
@@ -774,12 +798,14 @@ def scan_undeclared_carriers(
     component_filter: Optional[str] = None,
     scaffold_resolved: Optional[Path] = None,
     forked: Optional[Dict[str, frozenset]] = None,
+    dests: Optional[Dict[str, str]] = None,
 ) -> List[Dict[str, object]]:
     """Repos holding a catalogued component's files without declaring it.
 
     For every component in the scaffold's `[components]` catalog, look at the
-    conventional destination — the same relative path the scaffold keeps it at,
-    which is what `/propagate-vendored` defaults `dest` to — in every fleet repo
+    conventional destination — the catalog's `dest`, which is the scaffold's own
+    path unless the entry says otherwise and is what `/propagate-vendored`
+    defaults an adopter's `dest` to — in every fleet repo
     that has no `[vendored]` entry for it. A path that exists there is a
     **carrier**: the repo has the component, the manifest doesn't say so, and
     every propagation wave has been skipping it silently. A component the repo
@@ -817,7 +843,8 @@ def scan_undeclared_carriers(
                 continue
             if component in declared or component in (forked or {}).get(repo_name, ()):
                 continue
-            local = hash_component_local(repo_dir, src)
+            dest = (dests or {}).get(component, src)
+            local = hash_component_local(repo_dir, dest)
             if not local:
                 continue
             if src not in head_cache:
@@ -826,7 +853,8 @@ def scan_undeclared_carriers(
             carriers.append({
                 "repo": repo_name,
                 "component": component,
-                "path": src,
+                "src": src,
+                "path": dest,
                 "matches_head": not diff,
                 "diff_files": diff,
             })
