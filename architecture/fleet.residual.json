@@ -225,6 +225,11 @@
       "nm": "Oracle to GCP",
       "repo": "oracle-to-gcp",
       "ds": "Oracle SQL → BigQuery translator prototype with mock validation."
+    },
+    {
+      "ic": "🔒",
+      "nm": "semantic-workbench",
+      "ds": "Private fleet repo."
     }
   ],
   "external": [

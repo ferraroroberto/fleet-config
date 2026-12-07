@@ -107,7 +107,7 @@ window.CONFIG = {
   "skills_universal": [
     {
       "nm": "codebase-audit",
-      "ds": "Audit a codebase's resting state against its CLAUDE.md and senior-dev standards — duplication, stale/dead code, convention drift,…",
+      "ds": "Audit a codebase's resting state against its CLAUDE.md and senior-dev standards and propose a deterministic gate rule for each ki…",
       "scope": "repo"
     },
     {
@@ -219,7 +219,7 @@ window.CONFIG = {
   "skills_fleet": [
     {
       "nm": "audit-fleet",
-      "ds": "Run /codebase-audit across every repo in the E:\\automation fleet in one pass, emitting one weekly digest (GitHub comment + Telegr…",
+      "ds": "Run /codebase-audit across every repo in the E:\\automation fleet in one pass, emitting one monthly digest of proposed gate rules…",
       "sched": true
     },
     {
@@ -579,7 +579,7 @@ window.CONFIG = {
       "ev": "Stop (opt-in per project)",
       "block": false,
       "reach": "Claude + Codex",
-      "ds": "Opt-in Stop capture for native Claude/Codex stored transcripts."
+      "ds": "Opt-in Stop capture for native Claude/Codex/Copilot stored transcripts."
     },
     {
       "nm": "session_index",
@@ -678,9 +678,9 @@ window.CONFIG = {
     }
   ],
   "coverage": {
-    "total": 32,
-    "claude_md": "31/32",
-    "fleet_toml": "32/32"
+    "total": 33,
+    "claude_md": "31/33",
+    "fleet_toml": "32/33"
   },
   "principles": [
     [
