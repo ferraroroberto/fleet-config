@@ -14,6 +14,7 @@ import io
 import json
 import os
 import subprocess
+import sys
 import threading
 from pathlib import Path
 from unittest import mock
@@ -119,7 +120,12 @@ def _fake_run(argv, **kwargs):
     return subprocess.CompletedProcess(argv, 1, stdout="", stderr="")
 
 
-with mock.patch.object(notify_on_idle.subprocess, "run", _fake_run), contextlib.redirect_stderr(io.StringIO()):
+# `chief_live` returns before spawning when the venv python is absent (a fresh clone has none), so the
+# paths it checks are pinned to files that exist wherever the suite runs.
+with (mock.patch.object(notify_on_idle.subprocess, "run", _fake_run),
+      mock.patch.object(notify_on_idle, "CHIEF_OPS_PYTHON", Path(sys.executable)),
+      mock.patch.object(notify_on_idle, "CHIEF_OPS", Path(__file__)),
+      contextlib.redirect_stderr(io.StringIO())):
     notify_on_idle.chief_live()
 check((_captured.get("env") or {}).get("FLEET_LAUNCHER_ORIGIN") == "lane",
       f"notify_on_idle's chief-sid lookup runs as a lane ({sorted(_captured)})")
