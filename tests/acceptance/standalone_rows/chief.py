@@ -93,6 +93,12 @@ _CHIEF_UNIT_CHECKS: Tuple[Tuple[str, str, str], ...] = (
      "dispatch filling free slots from the top of its own rows, skipping "
      "busy repos and stopping on a refusal or unconfirmed dispatch, against "
      "a fake launcher (fleet-config#1881), and the SLOTS_IDLE line and the slots-idle read behind the chief's Stop-hook hold (fleet-config#1941)"),
+    ("chief_autopilot", "chief_ops/test_chief_autopilot.py",
+     "chief_ops autopilot -- a finished chief lane closed out in order (stop, plan merged, "
+     "sweep, ack) with only its event retired, every missing check or owner hand-off, open "
+     "issue, unmerged PR, unverified checkout or failed step left for the chief and "
+     "journalled with actor autopilot, dry-run changing nothing, and an unconfirmed "
+     "dispatch looked for, never re-dispatched (app-launcher#2904)"),
     ("chief_drain_triggers", "chief_ops/test_drain_triggers.py",
      "chief_ops drain queue triggers -- a label, a red default-branch workflow and a schedule "
      "each add one plan row carrying `trigger`, only behind their own switch, only for "

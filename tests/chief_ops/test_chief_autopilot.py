@@ -1,0 +1,295 @@
+"""chief_ops autopilot: a finished lane closed out in order, every other event left for the chief.
+
+A synthetic mailbox, chief-managed registry, plan and journal in a throwaway state dir; GitHub,
+the checkout, the Board, `stop`, `sweep` and `drain` are all replaced, so nothing reaches a live
+launcher or `gh`.
+
+Run: `.venv/Scripts/python.exe tests/chief_ops/test_chief_autopilot.py` from the repo root  (also invoked by tests/run_acceptance.py)
+"""
+from __future__ import annotations
+
+import argparse
+import contextlib
+import io
+import json
+import os
+import shutil
+import tempfile
+from pathlib import Path
+
+from _suite import _h, _session_card, check, co  # noqa: E402
+
+# isort: split
+import chief_managed  # noqa: E402
+import chief_plan  # noqa: E402
+from chief import autopilot, commands, drain, journal, launcher, mailbox  # noqa: E402
+
+_TMP = Path(tempfile.mkdtemp(prefix="chief_autopilot_"))
+os.environ["CLAUDE_HOOKS_STATE_DIR"] = str(_TMP / "state")
+os.environ.pop(co.LAUNCHER_SESSION_ID_ENV_VAR, None)
+
+_SID = "aaaaaaaa11112222333344445555666f"
+_DONE = "Merged PR #12, gate PASS. VISUAL_PROOF=fresh\nOWNER_CHECK=none\nMAC_PREMERGE=pass\nBranch deleted."
+
+
+class World:
+    """One scenario: a fresh state dir, mailbox, plan, registry and fakes that log every call."""
+
+    def __init__(self, *, issue=None, prs_merged=True, verify=("CLEAN", ""), live=True,
+                 stop_rc=0, sweep_rc=0, drain_out="DRAIN=done added=0 dispatched=0\n", boards=None):
+        self.root = Path(tempfile.mkdtemp(dir=_TMP))
+        os.environ["CLAUDE_HOOKS_STATE_DIR"] = str(self.root / "state")
+        self.inbox = self.root / "inbox"
+        self.plan = self.root / "state" / "chief-plan.json"
+        self.calls = []
+        self.issue = issue or {"state": "CLOSED", "stateReason": "COMPLETED", "labels": [], "prs": [("app-a", 12)]}
+        self.prs_merged, self.verify_result = prs_merged, verify
+        self.live, self.stop_rc, self.sweep_rc, self.drain_out = live, stop_rc, sweep_rc, drain_out
+        self.boards = list(boards or [])
+        self.now = 0.0
+        chief_managed.mark(_SID, "app-a", 7, dispatch_id="d1")
+
+        def seed(doc):
+            chief_plan.add_item(doc, "app-a#7", "the lane's issue", status="building")
+            chief_plan.add_item(doc, "app-a#9", "the next queued issue")
+        chief_plan.update(self.plan, seed, reset=True)
+
+    def event(self, eid="e1", kind="turn-end", excerpt=_DONE, sid=_SID, number=7, ms=1000, **extra):
+        body = {"v": 2, "id": eid, "kind": kind, "launcher_sid": sid, "repo": "app-a", "number": number,
+                "dispatch_id": "d1", "excerpt": excerpt, **extra}
+        self.inbox.mkdir(parents=True, exist_ok=True)
+        path = self.inbox / f"{ms}-{eid}.json"
+        path.write_text(json.dumps(body), encoding="utf-8")
+        return path
+
+    def facts(self):
+        def issue(repo, number):
+            self.calls.append(("issue", f"{repo}#{number}"))
+            return self.issue
+
+        def pr_merged(repo, number):
+            self.calls.append(("pr", f"{repo}#{number}"))
+            return self.prs_merged
+
+        def verify(repo):
+            self.calls.append(("verify", repo))
+            return self.verify_result
+
+        def sleep(seconds):
+            self.now += seconds
+        return autopilot.Facts(issue=issue, pr_merged=pr_merged, verify=verify, sleep=sleep, clock=lambda: self.now)
+
+    def board(self):
+        if self.boards:
+            return self.boards.pop(0) if len(self.boards) > 1 else self.boards[0]
+        cards = [_session_card(session_id=_SID, project="app-a")] if self.live else []
+        return {"live_sessions": {"available": True}, "columns": {"claude_turn": cards}}
+
+    def run(self, dry_run=False):
+        prior = (launcher._request, commands.cmd_stop, commands.cmd_sweep, drain.cmd_drain)
+
+        def request(base_url, path, **_kw):
+            self.calls.append(("board", path))
+            return self.board()
+
+        def stop(ns):
+            self.calls.append(("stop", ns.sid))
+            print("STOPPED" if self.stop_rc == 0 else "UNCONFIRMED=timeout")
+            return self.stop_rc
+
+        def sweep(ns):
+            self.calls.append(("sweep", ns.apply))
+            return self.sweep_rc
+
+        def fake_drain(ns):
+            self.calls.append(("drain", ns.dry_run))
+            print(self.drain_out, end="")
+            return 0
+        launcher._request, commands.cmd_stop, commands.cmd_sweep, drain.cmd_drain = request, stop, sweep, fake_drain
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                rc = autopilot.cmd_autopilot(argparse.Namespace(
+                    dry_run=dry_run, plan_file=str(self.plan), inbox=str(self.inbox), base_url="http://x"),
+                    facts=self.facts())
+        finally:
+            launcher._request, commands.cmd_stop, commands.cmd_sweep, drain.cmd_drain = prior
+        return rc, out.getvalue()
+
+    def journal(self):
+        return journal.read_entries(journal.journal_for_plan(self.plan))
+
+    def files(self):
+        root = sorted(p.name for p in self.inbox.glob("*.json"))
+        claimed = sorted(p.name for p in (self.inbox / ".claimed").glob("*.json"))
+        return root, claimed
+
+    def status(self, ref="app-a#7"):
+        doc = chief_plan.load(self.plan)
+        return next(r["status"] for r in doc["queue"] if f"{r['repo']}{r['ref']}" == ref)
+
+    def kinds(self):
+        return [c[0] for c in self.calls if c[0] in ("stop", "sweep", "drain")]
+
+
+# ---- dry run: nothing claimed, nothing changed ---------------------------------------
+
+w = World()
+w.event("e1")
+w.event("e2", sid="bbbbbbbb", number=8, ms=1001)  # not chief-managed
+w.event("e3", kind="needs-input", ms=1002)
+w.event("e4", kind="job-failed", ms=1003)
+before = w.files()
+rc, out = w.run(dry_run=True)
+check(w.files() == before, f"dry-run claims and removes no file (got {w.files()})")
+check(w.status() == "building", "dry-run leaves the plan row untouched")
+check(out.count("AUTOPILOT_EVENT") == 2, f"one AUTOPILOT_EVENT line per worker event only (got {out!r})")
+check("id=e1 ref=app-a#7 action=would-close" in out, "the finished lane reads would-close")
+check("id=e2 ref=app-a#8 action=left reason=not chief-managed" in out, "a human-started session is left")
+check(w.kinds() == ["drain"] and ("drain", True) in w.calls, "dry-run never stops or sweeps, and drains as a dry run")
+check(any(e["text"].startswith("would: close out app-a#7") and e.get("actor") == "autopilot" for e in w.journal()),
+      "dry-run journals a would: note with actor autopilot")
+check(out.rstrip().endswith("AUTOPILOT=dry-run closed=1 left=1 unknown=0") and rc == 0, f"the dry-run summary (got {out!r})")
+
+# ---- a finished lane: stop, plan merged, sweep, ack, in that order -----------------------
+
+w = World()
+w.event("e1")
+w.event("e9", kind="needs-input", ms=1005)
+rc, out = w.run()
+check(w.kinds() == ["stop", "sweep", "drain"], f"stop, then sweep, then one drain (got {w.kinds()})")
+check(w.status() == "merged", "the plan row is merged")
+check(w.files() == (["1005-e9.json"], []), f"only that event's file is gone; the needs-input stays (got {w.files()})")
+entries = w.journal()
+check(any(e["kind"] == "merged" and e.get("actor") == "autopilot" for e in entries),
+      "the plan's merged entry is journalled as the autopilot's")
+check(any(e["kind"] == "note" and e["text"].startswith("closed out app-a#7") and e.get("actor") == "autopilot"
+          for e in entries), "a closed-out note is journalled with actor autopilot")
+check("action=closed" in out and rc == 0, f"the event reads closed (got {out!r})")
+
+# A session already gone is not stopped; the rest still runs.
+w = World(live=False)
+w.event("e1")
+w.run()
+check(w.kinds() == ["sweep", "drain"] and w.status() == "merged", f"a gone session is not stopped (got {w.kinds()})")
+
+# ---- a step that fails puts the event back, unclaimed -------------------------------------
+
+for label, kwargs in (("stop", {"stop_rc": 1}), ("sweep", {"sweep_rc": 1})):
+    w = World(**kwargs)
+    w.event("e1")
+    rc, out = w.run()
+    check(w.files() == (["1000-e1.json"], []), f"a failed {label} returns the event under its own name (got {w.files()})")
+    check(any(e["kind"] == "failed" and e.get("actor") == "autopilot" and label in e["text"] for e in w.journal()),
+          f"a failed {label} journals failed with its reason")
+    check("action=unknown" in out and rc == 1, f"a failed {label} reads unknown and exits 1")
+
+# ---- the owner's condition: a report that shows something missing ---------------------------
+
+_GAPS = {
+    "VISUAL_PROOF=stale": "Merged. VISUAL_PROOF=stale",
+    "VISUAL_PROOF=missing": "Merged. VISUAL_PROOF=missing",
+    "OWNER_CHECK=refused": "Merged. OWNER_CHECK=refused APPLIED=no reason=x",
+    "OWNER_CHECK=unknown": "Merged. OWNER_CHECK=unknown reason=x",
+    "OWNER_CHECK=required": "Merged. OWNER_CHECK=required APPLIED=yes label=needs-validation",
+    "MAC_PREMERGE=unknown": "Merged. MAC_PREMERGE=unknown reason=host down",
+    "MAC_PREMERGE=fail": "Merged. MAC_PREMERGE=fail",
+    # term-name-exempt: the owner named in a lane's report is the hand-off under test
+    "hands a step to the owner (roberto)": "Merged. Roberto can check the new card.",
+    "hands a step to the owner (on the iphone)": "Merged; the swipe needs a look on the iPhone.",
+    "asks a question": "Merged. Should the old row go too?",
+    "no report excerpt": None,
+}
+for reason, excerpt in _GAPS.items():
+    w = World()
+    w.event("e1", excerpt=excerpt)
+    rc, out = w.run()
+    check(w.files() == (["1000-e1.json"], []) and "stop" not in w.kinds(),
+          f"{reason}: the event stays unclaimed and nothing is stopped")
+    check(f"action=left reason={reason}" in out, f"{reason}: printed as left (got {out!r})")
+    check(any(e["kind"] == "failed" and reason in e["text"] and e.get("actor") == "autopilot" for e in w.journal()),
+          f"{reason}: journalled with its reason")
+
+w = World()
+w.event("e1", busy=True)
+check("reason=turn ended busy" in w.run()[1], "a turn that ended busy is left")
+
+for label in ("needs-owner", "needs-validation"):
+    w = World(issue={"state": "CLOSED", "stateReason": "COMPLETED", "labels": [label], "prs": [("app-a", 12)]})
+    w.event("e1")
+    rc, out = w.run()
+    check(f"reason=issue labelled {label}" in out and w.files()[0] == ["1000-e1.json"], f"an issue labelled {label} is left")
+
+# ---- not finished: left untouched and not journalled ---------------------------------------
+
+w = World(issue={"state": "OPEN", "labels": [], "prs": []})
+w.event("e1")
+rc, out = w.run()
+check("reason=issue open" in out and w.journal() == [] and w.files()[0] == ["1000-e1.json"],
+      "a lane whose issue is open is left, unjournalled")
+w = World(prs_merged=False)
+w.event("e1")
+check("reason=closing PR not merged" in w.run()[1], "a closing PR that is not merged is left")
+w = World(verify=("DIRTY", "on a feature branch"))
+w.event("e1")
+check("reason=verify dirty: on a feature branch" in w.run()[1], "a checkout that does not verify is left")
+w = World(verify=("UNKNOWN", "not a git repo"))
+w.event("e1")
+rc, out = w.run()
+check("action=unknown" in out and rc == 1 and w.files()[0] == ["1000-e1.json"], "an unreadable checkout is unknown")
+w = World(issue={"error": "gh issue view failed"})
+w.event("e1")
+rc, out = w.run()
+check("action=unknown reason=issue unread" in out and rc == 1, "an unread issue is unknown, never closed")
+
+# ---- the ledger: a judged event is not read again ----------------------------------------
+
+w = World(prs_merged=False)
+w.event("e1")
+w.run()
+first = [c for c in w.calls if c[0] == "issue"]
+w.calls.clear()
+rc, out = w.run()
+check(len(first) == 1 and not [c for c in w.calls if c[0] == "issue"] and "AUTOPILOT_EVENT" not in out,
+      "a left event is remembered and not judged again")
+w = World(issue={"error": "x"})
+w.event("e1")
+w.run()
+w.calls.clear()
+w.run()
+check([c for c in w.calls if c[0] == "issue"], "an unknown is judged again on the next pass")
+
+# ---- the unconfirmed-dispatch retry --------------------------------------------------------
+
+# The no-session-id form names no repo on its DISPATCH line; drain's stop line still does.
+_UNCONF = "DISPATCH=unconfirmed reason=no-session-id\nDRAIN_STOPPED=app-a#9 reason=unconfirmed\n"
+_EMPTY = {"live_sessions": {"available": True}, "columns": {"claude_turn": []}}
+_NEW = {"live_sessions": {"available": True},
+        "columns": {"claude_turn": [_session_card(session_id="cccccccc", project="app-a")]}}
+w = World(drain_out=_UNCONF, boards=[_EMPTY, _NEW])
+rc, out = w.run()
+managed, _ = chief_managed.read_marks()
+check("AUTOPILOT_RECOVERED=app-a#9 session=cccccccc plan=recorded" in out and managed.get("cccccccc", {}).get("number") == 9,
+      f"a lane that surfaces is marked chief-managed (got {out!r})")
+check(w.kinds().count("drain") == 1, "the drain runs once: nothing is dispatched again")
+w = World(drain_out=_UNCONF, boards=[_EMPTY])
+rc, out = w.run()
+check("AUTOPILOT_RECOVERED=none ref=app-a#9 reason=not-on-board" in out and w.now >= autopilot.UNCONFIRMED_POLL_SECONDS,
+      "a lane that never surfaces is reported after the poll")
+check(any(e["kind"] == "failed" and "not dispatched again" in e["text"] for e in w.journal()),
+      "the missing lane is journalled as failed")
+
+# ---- the pieces ---------------------------------------------------------------------------
+
+check(journal.make_entry("note", "x").get("actor") is None, "the chief's own entries carry no actor field")
+try:
+    journal.make_entry("note", "x", actor="someone")
+    check(False, "an unknown actor is refused")
+except ValueError:
+    check(True, "an unknown actor is refused")
+check(mailbox.claim_one(_TMP, _TMP / "missing-1.json") is None, "claiming a file that is gone returns None")
+check(co.cli.build_parser("x").parse_args(["autopilot", "--dry-run"]).func is autopilot.cmd_autopilot,
+      "`chief_ops.py autopilot` reaches cmd_autopilot")
+
+shutil.rmtree(_TMP, ignore_errors=True)
+_h.report_and_exit("test_chief_autopilot")
