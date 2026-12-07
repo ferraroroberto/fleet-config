@@ -48,9 +48,10 @@ SLOW = 1.2
 SID = "a1b2c3d4" * 4
 CARD = {"session_id": SID, "alive": True, "kind": "pty", "project": "fleet-config", "status": "working"}
 READ = {"available": True}
-ALIVE = {"columns": {"claude_turn": [CARD]}, "live_sessions": READ}
-GONE = {"columns": {"claude_turn": [dict(CARD, alive=False)]}, "live_sessions": READ}
-EMPTY = {"columns": {}, "live_sessions": READ}
+FRESH = {"stale": False, "age_seconds": 0.0}
+ALIVE = {"columns": {"claude_turn": [CARD]}, "live_sessions": READ, **FRESH}
+GONE = {"columns": {"claude_turn": [dict(CARD, alive=False)]}, "live_sessions": READ, **FRESH}
+EMPTY = {"columns": {}, "live_sessions": READ, **FRESH}
 
 
 class Launcher:
