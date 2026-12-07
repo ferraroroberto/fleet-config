@@ -31,6 +31,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple
 
+import chief_plan
 import gh_issue_fetch
 import git_run
 from fleet_core import fleet_repo_scan
@@ -99,13 +100,14 @@ def eligibility(issue: Dict[str, Any]) -> Optional[str]:
     return None
 
 
-def _clean_title(title: str, fallback: str) -> str:
-    return (re.sub(r"\s+", " ", title or "").strip() or fallback)[:200]
+def clean_title(title: str, fallback: str) -> str:
+    """An issue title as one plan line: whitespace flattened, `fallback` when empty, plan-length capped."""
+    return (re.sub(r"\s+", " ", title or "").strip() or fallback)[: chief_plan.MAX_TEXT]
 
 
 def _add(issue: Dict[str, Any], trigger: str, kind: str, brief: str = "") -> Dict[str, Any]:
     add: Dict[str, Any] = {"ref": _ref(issue), "kind": kind, "model": None, "trigger": trigger,
-                           "title": _clean_title(issue.get("title") or "", trigger)}
+                           "title": clean_title(issue.get("title") or "", trigger)}
     if brief:
         add["brief"] = brief
     return add

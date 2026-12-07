@@ -163,11 +163,6 @@ def plan_refs(doc: Dict[str, Any]) -> Set[str]:
     return {ref.lower() for ref in refs}
 
 
-def _clean_title(title: str, fallback: str) -> str:
-    text = re.sub(r"\s+", " ", title or "").strip()
-    return (text or fallback)[: chief_plan.MAX_TEXT]
-
-
 def select_intake(
     issues: List[Dict[str, Any]],
     doc: Dict[str, Any],
@@ -205,7 +200,7 @@ def select_intake(
             reason = "auto-ship-off"
         else:
             adds.append({"ref": ref, "kind": kind, "model": KIND_MODELS.get(kind, DEFAULT_MODEL),
-                         "title": _clean_title(issue.get("title") or "", kind)})
+                         "title": triggers.clean_title(issue.get("title") or "", kind)})
             continue
         skips.append((ref, reason))
     adds.sort(key=lambda add: add["kind"] != CI_RED_KIND)  # stable: each group keeps fetch order
