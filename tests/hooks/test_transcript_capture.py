@@ -42,6 +42,28 @@ def codex(sid=SID, parent=None):
               for i, (role, text) in enumerate([('UserMessage', PROMPT), ('AgentMessage', 'Lunar gardens answer')])]]
 
 
+def copilot(sid=SID, version=1, producer='copilot-agent'):
+    """A synthetic ``events.jsonl`` in the shape Copilot CLI 1.0.121 stores.
+
+    Pins the contract the reader relies on: one ``session.start``, turns in
+    ``user.message``/``assistant.message`` ``data.content``, injected context in
+    ``transformedContent`` (never captured), tool-only assistant turns with an
+    empty ``content``, and subagent events carrying a top-level ``agentId``.
+    """
+    def row(i, kind, **data):
+        return {'type': kind, 'data': data, 'id': f'e{i}', 'timestamp': f'2026-09-05T12:00:0{i}Z', 'parentId': None}
+    return [
+        row(0, 'session.start', sessionId=sid, version=version, producer=producer,
+            copilotVersion='1.0.121', startTime='2026-09-05T12:00:00Z', context={'cwd': 'X:/scratch'}),
+        row(1, 'user.message', content=PROMPT, transformedContent='Injected skill text: do not capture',
+            messageId='m1', delivery='idle'),
+        row(2, 'assistant.message', content='', toolRequests=[{'name': 'view'}], messageId='m2'),
+        {**row(3, 'assistant.message', content='Subagent aside: do not capture', messageId='m3'), 'agentId': 'sub-1'},
+        row(4, 'assistant.message', content='Lunar gardens answer', toolRequests=[], messageId='m4'),
+        row(5, 'session.shutdown', shutdownType='routine'),
+    ]
+
+
 def stamped(records, when):
     """Re-stamp a fixture onto a real wall clock; marker provenance compares the two."""
     iso = datetime.fromtimestamp(when, timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z')
@@ -517,6 +539,53 @@ class CaptureTests(unittest.TestCase):
         claude_doc = cc.render_markdown('d', messages, agent='claude')
         codex_doc = cc.render_markdown('d', messages, agent='codex')
         self.assertEqual(claude_doc.replace('Claude', 'X'), codex_doc.replace('Codex', 'X'))
+
+    def test_copilot_turns_identity_and_per_project_opt_in(self):
+        """#2461: a project listing copilot captures it; one that does not captures nothing."""
+        self.assertEqual(self.capture(copilot()), [])
+        self.assertEqual(self.events()[-1]['detail'], 'harness not allowed')
+        self.project.extra['capture_harnesses'] = ['claude', 'copilot']
+        files = self.capture(copilot())  # Copilot's Claude-format Stop payload carries no agent hint
+        self.assertEqual(len(files), 1)
+        text = files[0].read_text(encoding='utf-8')
+        header = cc.parse_capture_header(text)
+        self.assertEqual((header['agent'], header['sid'], header['turns']), ('copilot', SID, '2'))
+        self.assertIn('**Copilot**: Lunar gardens answer', text)
+        self.assertIn(f'**You**: {PROMPT}', text)
+        for leaked in ('Injected skill text', 'Subagent aside'):
+            self.assertNotIn(leaked, text)
+        self.assertEqual(cs.resume_command('copilot', SID), f'copilot --resume={SID}')
+
+    def test_copilot_resume_updates_same_capture(self):
+        self.project.extra['capture_harnesses'] = ['copilot']
+        first = self.capture(copilot())[0]
+        resumed = copilot()
+        resumed.insert(-1, {'type': 'session.resume', 'data': {}, 'id': 'r1', 'timestamp': '2026-09-05T12:01:00Z'})
+        resumed.insert(-1, {'type': 'user.message', 'data': {'content': 'second turn'}, 'id': 'u2',
+                            'timestamp': '2026-09-05T12:01:01Z'})
+        resumed.insert(-1, {'type': 'assistant.message', 'data': {'content': 'second answer'}, 'id': 'a2',
+                            'timestamp': '2026-09-05T12:01:02Z'})
+        self.assertEqual(self.capture(resumed), [first])
+        self.assertEqual(first.read_text(encoding='utf-8').count('**You**:'), 2)
+
+    def test_copilot_schema_drift_is_unsupported_never_partial(self):
+        def status(records, **kw):
+            self.path.write_text(''.join(json.dumps(r) + '\n' for r in records), encoding='utf-8')
+            return tr.read_transcript(self.path, **kw)
+        self.assertEqual(status(copilot()).status, 'ok')
+        self.assertEqual(status(copilot(version=2)).status, 'unsupported')
+        self.assertEqual(status(copilot(producer='other')).status, 'unsupported')
+        renamed = copilot()
+        renamed[1]['data'] = {'text': PROMPT}  # content moved: a guess would drop the user turn
+        self.assertEqual(status(renamed).status, 'unsupported')
+        retyped = [{**r, 'type': r['type'].replace('assistant.message', 'assistant.reply')} for r in copilot()]
+        self.assertEqual(status(retyped).status, 'unsupported')  # no turns understood
+        self.assertEqual(status(copilot() + copilot()[:1]).status, 'parse_failure')  # two session.start
+        self.assertEqual(status(copilot(), session_id=OTHER).status, 'parse_failure')  # hook/store identity
+        self.assertEqual(status(copilot(), harness='claude').status, 'parse_failure')
+        self.project.extra['capture_harnesses'] = ['copilot']
+        self.assertEqual(self.capture(copilot(version=2)), [])
+        self.assertEqual(self.events()[-1]['result'], 'unsupported')
 
 
 if __name__ == '__main__':

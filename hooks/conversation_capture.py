@@ -1,4 +1,4 @@
-"""Opt-in Stop capture for native Claude/Codex stored transcripts.
+"""Opt-in Stop capture for native Claude/Codex/Copilot stored transcripts.
 
 Transcript readers normalize identity and chronological conversational turns
 before rendering. One harness-qualified native session updates one capture;
@@ -460,7 +460,7 @@ def render_markdown(
     for role, text in messages:
         if role == "user" and _is_preamble(text):
             continue
-        assistant = {"claude": "Claude", "codex": "Codex"}.get(agent, "Assistant")
+        assistant = {"claude": "Claude", "codex": "Codex", "copilot": "Copilot"}.get(agent, "Assistant")
         label = "**You**" if role == "user" else f"**{assistant}**"
         clean = _strip_command_tags(text) if role == "user" else text
         if not clean.strip():

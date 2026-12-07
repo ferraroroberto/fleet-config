@@ -39,6 +39,17 @@ Codex CLI 0.153.3 native `debug prompt-input` preserved EOF markers in a synthet
 
 Any harness that can run a command can use the script; it needs only `APP_LAUNCHER_SESSION_ID`, which the launcher sets in every session it spawns.
 
+### Conversation capture
+
+| Harness | Stored transcript | Live `Stop` capture | Backfill |
+|---|---|---|---|
+| Claude Code | `~/.claude/projects/**/*.jsonl` | the project's Claude hook file | `--harness claude` |
+| Codex | `~/.codex/sessions/**/*.jsonl` | user-scope `~/.codex/hooks.json` `Stop` | `--harness codex` |
+| Copilot | `~/.copilot/session-state/<id>/events.jsonl` | the same project hook file (Copilot reads the Claude-format one; payload verified live on CLI 1.0.121 for `-p` runs, hand-typed TUI delivery upstream-unknown) | `--harness copilot` |
+| Pi, Grok, Antigravity | no reader | none | none |
+
+Each of Codex and Copilot is opted in per project through `capture_harnesses` in `hooks/projects.toml`; no project has it by default. Reader contract: [conversation-capture.md](conversation-capture.md).
+
 ### Command and edit policy coverage
 
 The table records observed delivery semantics rather than treating a registration as proof. **Blocks** means the target harness prevents the call; **advises** means the nudge reaches model context while the call proceeds; **not verified** means the compatibility path is wired but its user-visible delivery has not been established; **unsupported** means no adapter/wiring implements that policy on the harness; **not applicable** means the harness has no corresponding tool surface. Codex checks run under `--approve-for-me` in a trusted disposable repository, so approval mode cannot be mistaken for the hook's effect. `--ignore-user-config` suppresses project hooks and is only a negative control, never a coverage result.

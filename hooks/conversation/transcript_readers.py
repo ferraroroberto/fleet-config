@@ -83,11 +83,14 @@ def read_transcript(path: Path, *, harness: Optional[str] = None, session_id: st
         entries.append(entry)
     if not entries:
         return Transcript("unavailable", detail="empty source")
-    if harness and harness not in {"claude", "codex"}:
+    if harness and harness not in {"claude", "codex", "copilot"}:
         return Transcript("unsupported", harness=harness, detail="reader not implemented")
     is_codex = any(e.get("type") == "session_meta" for e in entries)
     is_claude = any(e.get("type") in {"user", "assistant"} and "sessionId" in e for e in entries)
-    detected = "codex" if is_codex else "claude" if is_claude else ""
+    # Copilot's Stop payload is Claude-shaped and carries no harness hint, so its
+    # own ``session.start`` event is what identifies the source.
+    is_copilot = any(e.get("type") == "session.start" for e in entries)
+    detected = "codex" if is_codex else "claude" if is_claude else "copilot" if is_copilot else ""
     if harness and detected and harness != detected:
         return Transcript("parse_failure", detail="harness/source identity conflict")
     selected = harness or detected
@@ -96,6 +99,8 @@ def read_transcript(path: Path, *, harness: Optional[str] = None, session_id: st
             return _read_codex(entries, session_id)
         if selected == "claude":
             return _read_claude(entries, session_id)
+        if selected == "copilot":
+            return _read_copilot(entries, session_id)
     except (TypeError, ValueError, KeyError):
         return Transcript("parse_failure", detail="invalid native record shape")
     return Transcript("unsupported", detail="unrecognized stored transcript format")
@@ -173,3 +178,49 @@ def _read_codex(entries: list[dict], session_id: str) -> Transcript:
         return Transcript("unsupported", detail="no supported Codex conversational events")
     return Transcript("ok", "codex", sid, parent, "codex-rollout-events-v1",
                       str(metas[-1].get("cli_version") or ""), messages, entries)
+
+
+# The one ``session.start`` generation this reader was written against
+# (Copilot CLI 1.0.121). The store is not a documented contract, so any other
+# generation is reported ``unsupported`` for a reader upgrade, never half-read.
+_COPILOT_START = {"version": 1, "producer": "copilot-agent"}
+
+
+def _read_copilot(entries: list[dict], session_id: str) -> Transcript:
+    starts = [e.get("data") for e in entries if e.get("type") == "session.start"]
+    if not starts:
+        return Transcript("unsupported", detail="missing Copilot session.start")
+    if len(starts) > 1 or not isinstance(starts[0], dict):
+        return Transcript("parse_failure", detail="ambiguous Copilot session metadata")
+    start = starts[0]
+    if any(start.get(key) != value for key, value in _COPILOT_START.items()):
+        return Transcript("unsupported", detail="unrecognized Copilot session.start generation")
+    sid = native_id(start.get("sessionId"))
+    if not sid:
+        return Transcript("parse_failure", detail="invalid Copilot session id")
+    if session_id and native_id(session_id) != sid:
+        return Transcript("parse_failure", detail="hook/store session identity conflict")
+    messages = []
+    seen_roles = set()
+    for entry in entries:
+        role = {"user.message": "user", "assistant.message": "assistant"}.get(entry.get("type"), "")
+        # A subagent's turns carry a top-level ``agentId``: its prompt is the
+        # parent's instruction and its answers are tool-internal, not the dialogue.
+        if not role or entry.get("agentId"):
+            continue
+        data = entry.get("data")
+        content = data.get("content") if isinstance(data, dict) else None
+        if not isinstance(content, str):
+            return Transcript("unsupported", detail="Copilot message without text content")
+        seen_roles.add(role)
+        # ``transformedContent`` is skipped on purpose: it holds injected skill
+        # and context text. An empty ``content`` is a tool-only assistant turn.
+        text = _normalize_newlines(content).strip()
+        if text:
+            messages.append((role, text))
+    # One role's events renamed would leave the other's turns looking like a
+    # whole conversation; a real session that was answered has both.
+    if not messages or seen_roles != {"user", "assistant"}:
+        return Transcript("unsupported", detail="no supported Copilot conversational events")
+    return Transcript("ok", "copilot", sid, source_format="copilot-events-v1",
+                      source_version=str(start.get("copilotVersion") or ""), messages=messages, entries=entries)

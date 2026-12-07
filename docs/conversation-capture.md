@@ -4,7 +4,7 @@
 
 ## Opt in
 
-Existing `capture = true` projects keep Claude capture only. Codex additionally requires an explicit harness allowlist in that project's registry entry:
+Existing `capture = true` projects keep Claude capture only. Codex and Copilot each additionally require an explicit harness allowlist in that project's registry entry (`"copilot"` goes in the same list; a project that omits it captures no Copilot session, live or backfilled):
 
 ```toml
 [example]
@@ -15,9 +15,19 @@ capture_routing = "flat"
 conversations_dir = "conversations"
 ```
 
-The shipped Codex `Stop` hook invokes the shared capture entry point. It is inert for unregistered projects, `capture = false`, or harnesses outside the allowlist. No project registry entry is opted into Codex by this change. Life OS adoption and launcher UI are separate issues. Claude's existing project hook wiring remains valid. Installed hook changes become live only when this branch is shipped to the primary checkout; native hook trust still follows the harness's normal approval flow.
+The shipped Codex `Stop` hook invokes the shared capture entry point. It is inert for unregistered projects, `capture = false`, or harnesses outside the allowlist. No project registry entry is opted into Codex or Copilot by default. Life OS adoption and launcher UI are separate issues. Claude's existing project hook wiring remains valid. Installed hook changes become live only when this branch is shipped to the primary checkout; native hook trust still follows the harness's normal approval flow.
 
 Before opting in, keep the selected capture directories, generated `index.md`/`index.json` and `.search.db` in the adopting project's ignored private storage. For flat routing, ignore `conversations/`; for skill routing, ignore each skill's `conversations/` and the archive. This engine never stages, publishes, approves curated memory, installs hooks or alters another project's capture preference. A disposable proof can override only its process's `CLAUDE_HOOKS_PROJECTS_TOML` and `CLAUDE_HOOKS_STATE_DIR` to temporary locations.
+
+## Copilot
+
+Copilot CLI stores each session at `~/.copilot/session-state/<session-id>/events.jsonl` (plus a `workspace.yaml` holding `cwd`). A resumed session (`copilot --resume=<id>`) keeps its id and appends to the same file, so it updates its existing capture in place like Claude and Codex.
+
+**Live capture needs no user-scope wiring.** Copilot reads a repository's `.claude/settings.json` hooks and sends the Claude-named `Stop` event with Claude's snake_case fields (`session_id`, `cwd`, `transcript_path` = that `events.jsonl`). An opted-in project's existing `Stop` entry for `conversation_capture.py` therefore fires for Copilot too, with no harness hint; the reader recognises the source by its own `session.start` event. Repository hooks run only once Copilot trusts the folder. Whether a hand-typed interactive (TUI) session fires hooks is upstream-unknown, which is what backfill covers.
+
+**Backfill.** `hooks/conversation/backfill.py --harness copilot` walks `session-state`, takes each folder's `workspace.yaml` `cwd` (the `session.start` event's `cwd` when the file is missing) and keeps the sessions that ran in the project. `COPILOT_SESSION_STATE_DIR` overrides the store for a hermetic run.
+
+**Reader contract** (`copilot-events-v1`, observed on CLI 1.0.121; the store is not a documented schema). It reads one `session.start` whose `version` is `1` and `producer` is `copilot-agent`; the turns are `user.message` / `assistant.message` `data.content`, in file order. It never reads `transformedContent` (injected skill and context text) or an event carrying a top-level `agentId` (a subagent's turns), and an empty `content` is a tool-only assistant turn, skipped. Anything else is reported rather than guessed: a different `session.start` generation, a message without string `content`, or a source where either the user or the assistant events are absent is `unsupported`; two `session.start` events or a hook/store id mismatch is `parse_failure`. Either leaves a prior capture intact. A session the user never got an answer to is therefore `unsupported` until its first answer lands.
 
 ## Skill routing and marker provenance
 
@@ -48,6 +58,7 @@ Unlike a live capture, a backfilled file's name is stamped from the transcript's
 | --- | --- | --- |
 | Claude stored JSONL | `user`/`assistant` records, `message.content` text; native append order. Existing Claude command-tag/preamble handling and skill inference remain. | Exact `sessionId`, checked against hook `session_id`. Conflicting session IDs fail rather than inventing a resume. A native resume retaining its ID updates the same capture. Different IDs are separate, even with identical opening text; absent cross-session lineage is unknown. |
 | Codex stored rollout JSONL | `session_meta` plus `event_msg.item_completed` containing `UserMessage`/`AgentMessage`, as observed on CLI 0.153.3. Duplicate completed item IDs are scoped by thread and turn. Separately supported older fixtures use `user_message`/`agent_message`. | Exact `session_meta.id`, checked against hook `session_id`; `forked_from_id` becomes `parent_sid`. Native resume keeps its ID; a fork keeps its own capture and points to its parent. The observed fork rollout contains only its new turns: the reader does not invent or fetch inherited history. |
+| Copilot stored `events.jsonl` | `session.start` (`version` 1, `producer` `copilot-agent`) plus `user.message` / `assistant.message` `data.content`, as observed on CLI 1.0.121. Subagent events (`agentId`) and `transformedContent` are excluded. | Exact `session.start.data.sessionId`, checked against hook `session_id`. A resume keeps the id and the file. Resume command `copilot --resume=<id>`. No fork lineage is recorded. |
 | Codex `exec --json` stdout | Unsupported as a transcript. This stream lacks stored conversation context/identity metadata. | A `thread.started` event is not a stored rollout. `--ephemeral` prevents persistence and is unsuitable for this proof. |
 | Pi / Grok / unknown formats | Unsupported until their own readers and native conformance evidence exist. | Never inferred from Claude-shaped hook envelopes or the first prompt. |
 

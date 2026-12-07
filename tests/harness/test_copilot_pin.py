@@ -44,6 +44,9 @@ COMMAND_RE = re.compile(
     r"(?:-p|-i|-s|--prompt|--interactive|--autopilot|--allow-all[\w-]*|--no-ask-user|--resume|--continue|--acp)"
     r"(?![\w-])"
 )
+# Command templates a hook only prints for a person to run (conversation search's resume hint). Nothing
+# spawns them, so they run under the saved default the installer sets, the same as a hand-typed command.
+SHOWN_NOT_SPAWNED = {"copilot --resume={sid}"}
 # `--model` taking a variable or a placeholder, not an id typed at the call site.
 PINNED_RE = re.compile(r"--model[ =]+[\"']?[$%<]")
 
@@ -72,7 +75,8 @@ def _unpinned_argvs(tree: ast.AST) -> "list[int]":
     lines = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Constant) and isinstance(node.value, str):
-            if COMMAND_RE.match(node.value) and not PINNED_RE.search(node.value):
+            if (COMMAND_RE.match(node.value) and not PINNED_RE.search(node.value)
+                    and node.value not in SHOWN_NOT_SPAWNED):
                 lines.append(node.lineno)
         if not isinstance(node, ast.List) or len(node.elts) < 2:
             continue

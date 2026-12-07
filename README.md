@@ -92,8 +92,8 @@ Per-topic references that the intro used to carry, one file each:
   (`tests/harness/probe_scheduled_runner.py --ownership-only`). Pi/Grok and Codex
   delegated-child execution remain unverified.
 - **[`docs/conversation-capture.md`](docs/conversation-capture.md)** —
-  native Claude/Codex transcript capture, the explicit Codex opt-in and
-  current limits.
+  native Claude/Codex/Copilot transcript capture, the explicit Codex and
+  Copilot opt-in and current limits.
 - **[`docs/structure-census.md`](docs/structure-census.md)** — the read-only
   fleet code-structure census and its before-and-after comparison, with what
   each number means.
@@ -178,7 +178,7 @@ fleet-config/
 │   ├── notify_send.py               # shared Telegram transport (importable + CLI, stdlib-only)
 │   ├── notify_complete.py           # deterministic skill-completion ping (issue-* skills call this); finish/yolo carry a work-summary roll-up
 │   ├── work_summary.py              # deterministic PR work-summary (file/LOC roll-up + per-file table) from `gh`, no LLM; importable + CLI
-│   ├── conversation/transcript_readers.py  # native Claude/Codex stored transcript normalization
+│   ├── conversation/transcript_readers.py  # native Claude/Codex/Copilot stored transcript normalization
 │   ├── conversation_capture.py     # Stop hook: captures a session to markdown (projects.toml-driven, opt-in; wired from the project's own settings.json)
 │   ├── session_index.py            # SessionStart hook: lazily digests settled captures into conversations/index.md
 │   ├── conversation_index.py       # the indexer (lib + CLI) session_index runs; digests via the hub, writes index.md + index.json
