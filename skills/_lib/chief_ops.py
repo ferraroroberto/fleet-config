@@ -71,6 +71,19 @@ Subcommands
       An off, missing or unreadable switch prints `DRAIN=off reason=...` and does
       nothing; the first refusal or unconfirmed dispatch ends the drain.
 
+  autopilot [--dry-run] [--plan-file PATH] [--inbox DIR] [--base-url URL]
+      Close out finished chief lanes without the chief (`chief/autopilot.py`).
+      Reads the mailbox without claiming; a `turn-end` or
+      `session-end` from a chief-managed lane whose issue a merged PR closed,
+      whose report shows nothing missing (no `VISUAL_PROOF=`, `OWNER_CHECK=` or
+      `MAC_PREMERGE=` line short of a pass, no step or question for the owner)
+      and whose checkout verifies clean is claimed by id, then `stop`, `plan set
+      --status merged`, `sweep --apply` and `ack` run in order; anything else
+      stays for the chief. Then `drain` once; an unconfirmed dispatch is looked
+      for on the Board, never dispatched again. Every action is journalled with
+      `actor: autopilot`. One `AUTOPILOT_EVENT` line per worker event, then
+      `AUTOPILOT=done|dry-run closed=N left=N unknown=N`.
+
   doctor [--checkout PATH] [--base-url URL]
       Read-only check of this machine's chief setup (`chief/doctor.py`): the
       install (commit vs `origin/main`, `.venv`, the `~/.claude` hooks and

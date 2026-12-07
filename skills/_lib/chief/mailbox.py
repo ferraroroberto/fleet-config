@@ -230,6 +230,57 @@ def claim_mailbox(inbox: Path, now_ms: Optional[int] = None,
     return collapse_incidents(events), reoffered, dropped
 
 
+def peek_events(inbox: Path) -> List[Tuple[Path, Dict[str, Any]]]:
+    """Every unclaimed root event as `(path, event)`, oldest first, claiming nothing.
+
+    For a reader that takes only some events (`chief_ops.py autopilot`): the rest
+    must stay exactly where the chief's `inbox` finds them. A file that cannot be
+    read or parsed, or that a concurrent reader claimed meanwhile, is left out
+    here and left alone; the chief's `inbox` owns what to do with it.
+    """
+    events: List[Tuple[Path, Dict[str, Any]]] = []
+    for path in _event_files(inbox):
+        try:
+            event = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(event, dict):
+            events.append((path, {**event, "id": _split_event_name(path.name)[1]}))
+    return events
+
+
+def claim_one(inbox: Path, path: Path, now_ms: Optional[int] = None) -> Optional[Path]:
+    """Claim the one root event at `path` by the same rename `claim_mailbox` uses.
+
+    Returns the claimed path, or None when another reader took it first (or it is gone).
+    """
+    moment = _now_ms() if now_ms is None else now_ms
+    claimed = inbox / CLAIMED_DIRNAME
+    runtime_files.make_dirs(claimed, exist_ok=True)
+    held = claimed / f"{moment}-{_split_event_name(path.name)[1]}.json"
+    try:
+        # must-use-exempt: claims an event by renaming it; nothing is written
+        os.replace(path, held)
+    except OSError:
+        return None
+    return held
+
+
+def release_claim(inbox: Path, held: Path, original_name: str) -> bool:
+    """Put a claimed event back in the root under its original name, so its age is unchanged.
+
+    False when the claim could not be moved: it stays in `.claimed/` and the chief's
+    `inbox` re-offers it once stale, so the event is late but never lost.
+    """
+    try:
+        # must-use-exempt: returns a claimed event by renaming it; nothing is written
+        os.replace(held, inbox / original_name)
+    except OSError as exc:
+        LOGGER.warning("⚠️ release: %s stays claimed (%s); it is re-offered once stale", held.name, exc)
+        return False
+    return True
+
+
 def ack_events(inbox: Path, ids: List[str]) -> Tuple[List[str], List[str]]:
     """`(acked, missing)`: delete each id's file, claimed or already re-offered."""
     acked, missing = [], []

@@ -21,6 +21,7 @@ One JSON object per line, oldest first:
 | `kind` | `merged` \| `dispatched` \| `filed` \| `parked` \| `asked` \| `answered` \| `failed` \| `note`. |
 | `ref` | `<repo>#<N>` the line is about, or `""` when it is about nothing in particular. |
 | `text` | One short public-safe line, at most 200 characters: no secrets, no session links, no private paths. |
+| `actor` | Optional. `autopilot` when `chief_ops.py autopilot` wrote the entry rather than the chief model; absent on the chief's own entries. Any other value is refused by the writer. |
 
 ## What logs itself
 
@@ -32,6 +33,8 @@ One JSON object per line, oldest first:
 | `plan set <ref> --status parked` | `parked` | the row was not already parked |
 | `plan ask` and `plan wait` | `asked` | always |
 | `plan unwait <key>` | `answered` | one entry per item removed |
+
+`chief_ops.py autopilot` (`skills/_lib/chief/autopilot.py`) writes with `actor: "autopilot"`: the `merged` entry of each lane it closes out, a `note` starting `closed out <ref>`, a `failed` entry for each finished-looking lane it leaves for the chief with the reason, `dispatched` or `failed` for an unconfirmed dispatch it looked for, and in `--dry-run` only `note` entries starting `would:`. A lane that is simply not finished (issue open, a human-started session) is not journalled.
 
 A command the writer refuses writes nothing to either file. `plan prune`, `move`, `remove`, `drop-lane` and `clear` are not journalled.
 
