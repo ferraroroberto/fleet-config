@@ -49,13 +49,13 @@ _READ = {"available": True}
 _UNREAD = {"available": False, "error": "session-host unreachable"}
 
 
-def _stop(sid, *, columns, post_exc=None, managed=None, live_sessions=_READ):
+def _stop(sid, *, columns, post_exc=None, managed=None, live_sessions=_READ, freshness=None):
     """Drive cmd_stop against a fake launcher; `columns=None` is an unreadable board."""
     def fake(base_url, path, method="GET", body=None, timeout=10.0):
         if path == "/api/board":
             if columns is None:
                 raise urllib.error.URLError("refused")
-            return {"columns": columns, "live_sessions": live_sessions}
+            return {"columns": columns, "live_sessions": live_sessions, **({"stale": False, "age_seconds": 0.0} if freshness is None else freshness)}
         if post_exc is not None:
             raise post_exc
         return {}
@@ -144,6 +144,26 @@ _plan(_two_lanes)
 rc, out = _stop(_SID_A, columns=_cols(_card_b), post_exc=TimeoutError("slow"))
 check(rc == 0 and "STOPPED sid=" in out and "PLAN_LANE=dropped repo=app-a" in out and _lane_repos() == ["app-b"],
       f"stop: a stop confirmed by the follow-up board read drops the lane (got {out!r})")
+
+# A copy older than the stop (still showing the session alive) or older than the lane (not showing it)
+# proves nothing, whichever way its cards read.
+_STALE = {"stale": True, "age_seconds": 41.0}
+for _label, _cards in (("a copy that lacks the session", _cols(_card_b)), ("a copy that still shows it", _cols(_card_a, _card_b))):
+    _plan(_two_lanes)
+    rc, out = _stop(_SID_A, columns=_cards, post_exc=TimeoutError("slow"), freshness=_STALE)
+    check(rc == 1 and out.startswith("UNCONFIRMED=") and "sessions stale: " in out and "41s old" in out
+          and "STOPPED" not in out and "STILL_LIVE" not in out and "PLAN_LANE" not in out and len(_lane_repos()) == 2,
+          f"stop: a timed-out stop read from a stale Board copy ({_label}) is UNCONFIRMED (got {out!r})")
+
+_plan(_two_lanes)
+rc, out = _stop(_SID_A, columns=_cols(_card_b), post_exc=TimeoutError("slow"), freshness={})
+check(rc == 1 and "sessions stale not ruled out" in out and "STOPPED" not in out and len(_lane_repos()) == 2,
+      f"stop: an answer that does not say it is fresh is not taken as fresh (got {out!r})")
+
+_plan((("app-a", "idle", {}),))
+rc, out = _stop(_SID_A, columns=_cols(), managed={_SID_A: {"repo": "app-a", "number": 1}}, freshness=_STALE)
+check(rc == 0 and "PLAN_LANE=unknown reason=board-unreadable" in out and _lane_repos() == ["app-a"],
+      f"stop: a stale session list never calls a repo free, so its lane row stays (got {out!r})")
 
 _PLAN.write_text("{not json", encoding="utf-8")
 rc, out = _stop(_SID_A, columns=_cols())
