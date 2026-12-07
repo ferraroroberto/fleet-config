@@ -123,6 +123,7 @@
     "browser_verify": 2,
     "cert_drift": 7,
     "check_or_write": 1,
+    "chief_autopilot": 1,
     "chief_cap_raised": 1,
     "chief_ci_failed": 1,
     "chief_doctor": 2,

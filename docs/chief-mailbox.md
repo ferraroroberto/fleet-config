@@ -368,6 +368,10 @@ The steps:
 
 A chief that dies between claim and ack leaves stale claims behind. They count as pending again after the re-offer window (15 minutes by default), so a doorbell rings and the next `inbox` re-offers the same ids. The chief dedupes by `id`.
 
+## Reading (the autopilot)
+
+`chief_ops.py autopilot` (`skills/_lib/chief/autopilot.py`) is a second reader that takes only the events it can finish. It reads root files in place without renaming them, so every event it does not take stays exactly where `inbox` finds it. It never reads `.claimed/` (those belong to the chief) and never deletes an unreadable file. It only takes a `turn-end` or `session-end` from a chief-managed lane whose issue a merged PR closed, whose report shows nothing missing, and whose checkout verifies clean. It claims that one file by the same rename (`.claimed/<now_ms>-<id>.json`), so a chief reading at the same moment loses the race cleanly. It then runs `stop`, `plan set --status merged`, `sweep --apply` and `ack`. If a step fails, it renames the claim back to the root under its original name, so the event keeps its age and the chief sees it as if it had never been taken. A claim it cannot move back stays in `.claimed/` and is re-offered once stale.
+
 
 ### A failed read is not junk
 
