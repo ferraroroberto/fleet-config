@@ -172,14 +172,36 @@ check(_code == 1 and _out == "WAKE=waiter doorbell=unknown reason=launcher confi
 _code, _out, _calls = _run_wake({"chief_doorbell": True, "chief_fallback_minutes": 30})
 check(_code == 0 and _out == "WAKE=doorbell doorbell=on fallback=launcher minutes=30",
       "wake CLI: reports the launcher fallback from /api/config (#2237)")
-check(_wake_full.splitlines()[1:] == ["TIMINGS rering=60s(default: setting missing) reoffer=20m(settings) "
-                                      "hold=10m(default: setting missing) stall=45m(default: setting missing)"],
+check(_wake_full.splitlines()[1:2] == ["TIMINGS rering=60s(default: setting missing) reoffer=20m(settings) "
+                                       "hold=10m(default: setting missing) stall=45m(default: setting missing)"],
       "wake CLI: a TIMINGS line follows, naming the value in use and its source (#2238)")
 _run_wake(_wake_urlerr.URLError("refused"))
-check(_wake_full.splitlines()[1:] == ["TIMINGS rering=60s(default: launcher unreachable) "
-                                      "reoffer=15m(default: launcher unreachable) hold=10m(default: launcher unreachable) "
-                                      "stall=45m(default: launcher unreachable)"],
+check(_wake_full.splitlines()[1:2] == ["TIMINGS rering=60s(default: launcher unreachable) "
+                                       "reoffer=15m(default: launcher unreachable) hold=10m(default: launcher unreachable) "
+                                       "stall=45m(default: launcher unreachable)"],
       "wake CLI: an unreachable launcher reports every timing as the default, with the reason (#2238)")
+check(_wake_full.splitlines()[2:] == ["AUTOPILOT=unknown reason=launcher unreachable"],
+      "wake CLI: an unreachable launcher leaves the autopilot switch unknown, not off")
+
+# The autopilot line (fleet-config#2483): the launcher's switch, verbatim for the three modes it serves.
+for _mode in ("on", "dry-run", "off"):
+    _code, _out, _calls = _run_wake({"chief_doorbell": True, "chief_autopilot": _mode})
+    check(_code == 0 and _wake_full.splitlines()[2:] == [f"AUTOPILOT={_mode}"],
+          f"wake CLI: prints AUTOPILOT={_mode} as the third line and leaves the exit code to the doorbell")
+_code, _out, _calls = _run_wake({"chief_doorbell": False, "chief_autopilot": "on"})
+check(_code == 0 and _out == "WAKE=waiter doorbell=off" and _wake_full.splitlines()[2] == "AUTOPILOT=on",
+      "wake CLI: the autopilot line does not change the WAKE= line")
+_code, _out, _calls = _run_wake({"chief_doorbell": True})
+check(_code == 0 and _wake_full.splitlines()[2] == "AUTOPILOT=unknown reason=launcher config has no chief_autopilot",
+      "wake CLI: a launcher without the switch is unknown with its reason, not off")
+_code, _out, _calls = _run_wake({"chief_doorbell": True, "chief_autopilot": "maybe"})
+check(_wake_full.splitlines()[2] == "AUTOPILOT=unknown reason=launcher config chief_autopilot is not off, dry-run or on",
+      "wake CLI: a value outside the three modes is unknown")
+_code, _out, _calls = _run_wake(_wake_urlerr.HTTPError("u", 500, "err", None, None))
+check(_code == 1 and _wake_full.splitlines()[2] == "AUTOPILOT=unknown reason=launcher config unreadable (HTTP 500)",
+      "wake CLI: an unreadable config names its HTTP reason on the autopilot line too")
+check(co.resolve_autopilot({"chief_autopilot": True}).startswith("AUTOPILOT=unknown"),
+      "resolve_autopilot: a non-string value is unknown")
 
 
 # ---- context + self-compact (fleet-config#1052): launcher always stubbed ----
