@@ -65,6 +65,23 @@ def run_ps(args: list[str], env: dict | None = None, timeout: int = 120) -> subp
     )
 
 
+def pid_running(pid: int) -> bool:
+    """Whether ``pid`` is still running, asked of the OS directly: a spawned probe per poll would make a
+    suite's spawn count follow how long a process takes to exit, which moves with box load."""
+    import ctypes
+
+    kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+    kernel32.OpenProcess.restype = ctypes.c_void_p
+    handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not handle:
+        return False
+    try:
+        code = ctypes.c_ulong()
+        return bool(kernel32.GetExitCodeProcess(ctypes.c_void_p(handle), ctypes.byref(code))) and code.value == 259  # STILL_ACTIVE
+    finally:
+        kernel32.CloseHandle(ctypes.c_void_p(handle))
+
+
 def blind_script(folder: Path) -> Path:
     """A stand-in for ``SCRIPT`` under ``-File`` that runs it with ``BLIND_LOOKUP`` in force."""
     shim = folder / "blind_tray.ps1"
