@@ -20,6 +20,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "skills" / "_lib"))
 import vendored_drift as vd  # noqa: E402
+from vendored_wave import plan as vw  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
@@ -209,17 +210,17 @@ check(vd.parse_scaffold_catalog('[components]\nok = { src = "a" }\nbad = "a"\nem
 
 _cat_tmp = Path(tempfile.mkdtemp(prefix="vendored_catalog_"))
 try:
-    _cat, _err = vd.scaffold_catalog(_cat_tmp)
+    _cat, _dests, _err = vd.scaffold_catalog(_cat_tmp)
     check(_cat == {} and _err is not None and ".fleet.toml" in _err,
           "scaffold_catalog: no .fleet.toml -> ({}, reason) -- unknown, never a silent empty")
 
     (_cat_tmp / ".fleet.toml").write_text('layer = "governance"\n', encoding="utf-8", newline="")
-    _cat, _err = vd.scaffold_catalog(_cat_tmp)
+    _cat, _dests, _err = vd.scaffold_catalog(_cat_tmp)
     check(_cat == {} and _err is not None and "[components]" in _err,
           "scaffold_catalog: .fleet.toml without [components] -> ({}, reason naming the table)")
 
     (_cat_tmp / ".fleet.toml").write_text('[components]\nnav = { src = "nav" }\n', encoding="utf-8", newline="")
-    _cat, _err = vd.scaffold_catalog(_cat_tmp)
+    _cat, _dests, _err = vd.scaffold_catalog(_cat_tmp)
     check(_cat == {"nav": "nav"} and _err is None,
           "scaffold_catalog: a real catalog -> (catalog, None)")
 finally:
@@ -609,6 +610,103 @@ try:
     only = vd.scan_fleet(scaffold, component_filter="readers", repos=repos)
     check({f["component"] for f in only["forks"]} == {"readers"}, "forks: --component filters the fork list")
 finally:
+    shutil.rmtree(root, ignore_errors=True)
+
+
+# ---- [components] dest: where an adopter keeps a component, apart from where the scaffold does (fleet-config#2465) ----
+#
+# The scaffold may move a component (its `src`) without moving every adopter's copy (the `dest`). Every assertion below
+# on a component with a differing dest fails against the module that read `src` as both.
+
+check(vd.parse_scaffold_dests('[components]\na = { src = "x/a.py" }\nb = { src = "x/b.py", dest = "b.py" }\nbad = "z"\n')
+      == {"a": "x/a.py", "b": "b.py"},
+      "dest: an entry without dest defaults it to src, one with dest keeps it, a malformed one is dropped")
+check(vd.parse_scaffold_catalog('[components]\nb = { src = "x/b.py", dest = "b.py" }\n') == {"b": "x/b.py"},
+      "dest: the {key: src} view is unchanged by a dest")
+
+# The git layer is faked (scaffold blobs by (ref, path); an adopter's committed read answers nothing so its working
+# tree is hashed), because this unit's spawn budget has no headroom for another real scaffold history.
+_OLD, _NEW, _FIRST = "old-sha", "new-sha", "first-sha"
+_BLOBS = {
+    (_FIRST, "scripts/tool.py"): {"tool.py": vd.sha256_bytes(b"tool v0\n")},
+    (_OLD, "scripts/tool.py"): {"tool.py": vd.sha256_bytes(b"tool v1\n")},
+    (_NEW, "scripts/ratchets/tool.py"): {"tool.py": vd.sha256_bytes(b"tool v1\n")},
+    (_NEW, "scripts/ratchets/dep.py"): {"dep.py": vd.sha256_bytes(b"dep\n")},
+}
+_real_hash_dir_at_ref = vd.hash_dir_at_ref
+vd.hash_dir_at_ref = lambda _root, ref, path: _BLOBS.get((ref, path), {})
+_real_contract_texts = vd.contract_texts_at_ref
+vd.contract_texts_at_ref = lambda _root, _ref, _path: {}
+
+root = Path(tempfile.mkdtemp(prefix="vendored_dest_"))
+try:
+    scaffold = root / "project-scaffolding"
+    scaffold.mkdir()
+    (scaffold / ".fleet.toml").write_text(
+        'layer = "governance"\nicon = "x"\ndescription = "d"\n\n[components]\n'
+        'tool = { src = "scripts/ratchets/tool.py", dest = "scripts/tool.py", requires = ["dep"] }\n'
+        'dep = { src = "scripts/ratchets/dep.py", dest = "scripts/dep.py" }\n'
+        'plain = { src = "src/plain.py" }\n', encoding="utf-8", newline="")
+    catalog, dests, cat_err = vd.scaffold_catalog(scaffold)
+    check(cat_err is None and catalog["tool"] == "scripts/ratchets/tool.py" and dests["tool"] == "scripts/tool.py"
+          and dests["plain"] == "src/plain.py",
+          "dest: scaffold_catalog returns the src map and the dest map, an entry without dest defaulting to src")
+
+    def _dest_repo(name: str, files: dict[str, str]) -> Path:
+        d = root / name
+        for rel, text in files.items():
+            (d / rel).parent.mkdir(parents=True, exist_ok=True)
+            (d / rel).write_text(text, encoding="utf-8", newline="")
+        return d
+
+    def _entry(sha: str) -> dict[str, dict[str, str]]:
+        return {"tool": {"src": "scripts/tool.py", "sha": sha, "dest": "scripts/tool.py"}}
+
+    caches: tuple = ({}, {}, {})
+    # recorded the old src and keeps the flat dest; its pin holds the tip's bytes
+    at_tip = vd._adopter_rows(scaffold, _NEW, _NEW, "at-tip", _dest_repo("at-tip", {"scripts/tool.py": "tool v1\n"}),
+                              _entry(_OLD), None, caches, [], catalog)
+    # same entry, pinned before the tool last changed
+    behind = vd._adopter_rows(scaffold, _NEW, _NEW, "behind", _dest_repo("behind", {"scripts/tool.py": "tool v0\n"}),
+                              _entry(_FIRST), None, caches, [], catalog)
+    check(at_tip[0]["behind_head"] is False and at_tip[0]["local_drift"] is False,
+          "dest: an adopter whose pin matches the tip's new src is current, though it recorded the old src")
+    check(behind[0]["behind_head"] is True and behind[0]["behind_diff_files"] == ["tool.py"],
+          "dest: an adopter whose pin differs from the tip's new src is behind")
+    check(behind[0]["src"] == "scripts/tool.py" and behind[0]["dest"] == "scripts/tool.py"
+          and behind[0]["head_src"] == "scripts/ratchets/tool.py",
+          "dest: the row keeps the recorded src and dest and names the tip's src")
+    legacy = vd._adopter_rows(scaffold, _NEW, _NEW, "legacy", root / "at-tip", _entry(_OLD), None, caches, [], {})
+    check(legacy[0]["behind_head"] is True and "head_src" not in legacy[0],
+          "dest: a component the catalog lacks keeps reading the recorded src, as before")
+
+    missing = vd._missing_requires([("tool", "dep")], catalog, {"at-tip": _entry(_OLD)}, [], {}, scaffold,
+                                   {"at-tip": root / "at-tip"}, _NEW, {}, dests)
+    check(len(missing) == 1 and missing[0]["src"] == "scripts/ratchets/dep.py" and missing[0]["dest"] == "scripts/dep.py",
+          f"dest: a missing required sibling takes the catalog src and the catalog dest ({missing})")
+    nodest = vd._missing_requires([("tool", "dep")], catalog, {"at-tip": _entry(_OLD)}, [], {}, scaffold,
+                                  {"at-tip": root / "at-tip"}, _NEW, {})
+    check(nodest[0]["dest"] == "scripts/ratchets/dep.py", "dest: without a dest map the sibling's dest is its src, as before")
+
+    # declares nothing; holds tool at the catalog dest and dep at the scaffold's own path
+    carrier = _dest_repo("carrier", {"scripts/tool.py": "tool v1\n", "scripts/ratchets/dep.py": "dep\n"})
+    carriers = {c["component"]: c for c in vd.scan_undeclared_carriers(
+        scaffold, {"carrier": carrier}, {"carrier": {}}, catalog, _NEW, {}, dests=dests)}
+    check(carriers.get("tool", {}).get("path") == "scripts/tool.py" and carriers["tool"]["matches_head"] is True
+          and carriers["tool"]["src"] == "scripts/ratchets/tool.py",
+          "dest: an undeclared copy is found at the catalog dest, hashed against the tip's src, reported at the dest")
+    check("dep" not in carriers,
+          "dest: a copy at the scaffold's own src path is not a carrier when the catalog dest is elsewhere")
+
+    report = {"head_sha": _NEW, "adopters": behind, "undeclared_carriers": [], "requires": {"missing": []},
+              "coverage": {}, "errors": []}
+    plan = vw.plan_wave(report)
+    entries = {c["component"]: c for p in plan["repos"] for c in p["components"]}
+    check(entries.get("tool", {}).get("src") == "scripts/ratchets/tool.py"
+          and entries.get("tool", {}).get("dest") == "scripts/tool.py",
+          f"dest: the wave plan copies from the tip's src onto the adopter's existing dest ({entries})")
+finally:
+    vd.hash_dir_at_ref, vd.contract_texts_at_ref = _real_hash_dir_at_ref, _real_contract_texts
     shutil.rmtree(root, ignore_errors=True)
 
 

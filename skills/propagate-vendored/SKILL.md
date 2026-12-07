@@ -293,8 +293,9 @@ above; steps 5-7 run once for the whole repo.
     or `add` action; an `add` is a sibling another component requires): add one
     to .fleet.toml's [vendored] table —
     <component> = { src = "<scaffold-src>", sha = "<scaffold-sha>", dest = "<dest-path>" }
-    — dest defaults to the same relative path as src unless the component
-    already lives somewhere else in this repo (check before assuming).
+    — dest is the plan's <dest-path>: the scaffold catalog's `dest`, which is the
+    same relative path as src unless the catalog says otherwise, unless the
+    component already lives somewhere else in this repo (check before assuming).
 
 2b. RE-VENDOR: byte-copy every file under project-scaffolding's
     <scaffold-src> (at commit <scaffold-sha> — `git -C E:\automation\project-scaffolding
@@ -306,7 +307,10 @@ above; steps 5-7 run once for the whole repo.
    report — do not guess-fix, and do not land the other components without it.
 
 4. Bump .fleet.toml: [vendored].<component>.sha = "<scaffold-sha>" (write the
-   FULL sha, not the short form).
+   FULL sha, not the short form). When the plan's <scaffold-src> differs from the
+   entry's recorded `src` (the scaffold moved the component), also set `src` to
+   <scaffold-src> and leave `dest` exactly as it is: the copy in 2b came from the
+   new path and landed on the adopter's existing <dest-path>.
 
 4b. Regenerate the repo's `.ignore` block, which keeps agent search off the vendored
     copies (hand-written lines are kept; the file is part of this commit):
