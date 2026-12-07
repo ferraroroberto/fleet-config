@@ -112,7 +112,7 @@ No arguments returns `not-probed` and exit 2. Catalog mode requires Claude/Codex
 
 A `copilot` run with no `--model` uses the CLI's saved `model` setting. `install.ps1` sets that setting to the id in `hooks/agents/copilot/default-model.txt` with `copilot config model`, so unpinned and hand-typed runs spend on the fleet's chosen model; change the file and re-run the installer to switch. It writes only when the saved value differs, never prints that value, and exits non-zero when a read-back does not confirm the write. Picking a model with `/model` inside a session saves a new default, which the next install run replaces. A machine without `copilot` on `PATH` is left alone. `uninstall.ps1` unsets the model only while it is still the one the installer set.
 
-A fleet script that starts a Copilot run passes `--model` with a value read from that file or from its own configured setting, never an id typed at the call site; `tests/harness/test_copilot_pin.py` fails on a git-tracked one that does not.
+A fleet script that starts a Copilot run passes `--model` with a value read from that file or from its own configured setting, never an id typed at the call site; `tests/harness/test_copilot_pin.py` fails on a git-tracked one that does not. The one exception is a command a hook only prints for a person to run (conversation search's `copilot --resume={sid}` hint): nothing spawns it, so it runs under the saved default.
 
 ## Other installed surfaces
 
