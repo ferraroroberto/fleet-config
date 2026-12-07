@@ -91,7 +91,7 @@ Each repo describes itself in a `.fleet.toml` file at its root: its layer, an ic
 | ✅ | `task-os` | One task list: projects, Inbox capture, calendar, voice add, mail archiving, time tracking. | :8448 |
 | 📈 | `website-analytics` | Local-first GA4, Search Console, crawl, and weekly website-insight dashboard. | — |
 
-### Working apps: pipelines (`layer = "working-pipe"`, 8 repos)
+### Working apps: pipelines (`layer = "working-pipe"`, 9 repos)
 
 | | Repo | What it is | Port |
 |---|---|---|---|
@@ -101,6 +101,7 @@ Each repo describes itself in a `.fleet.toml` file at its root: its layer, an ic
 | 🤖 | `automation` | Python automation grab-bag. | — |
 | ⛏️ | `minecraft-bedrock-bot` | Headless Bedrock Realm bot driven by an LLM decision loop on the hub. | — |
 | ☁️ | `oracle-to-gcp` | Oracle SQL → BigQuery translator prototype with mock validation. | — |
+| 🔒 | `semantic-workbench` | Private fleet repo. | — |
 | 📈 | `algo-trading` | Rule-based FX trading on major pairs: backtest → paper → live. | — |
 | 🔒 | `life-os-private` | Personal skill pack for the life-os engine: the household skills | — |
 

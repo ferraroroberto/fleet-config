@@ -60,6 +60,7 @@ window.FLEET = {
     {"ic": "🤖", "nm": "automation", "ds": "Python automation grab-bag.", "deps": [{"repo": "fleet-config"}]},
     {"ic": "⛏️", "nm": "minecraft-bedrock-bot", "ds": "Headless Bedrock Realm bot driven by an LLM decision loop on the hub.", "tag": ["→", "Minecraft Realm"], "deps": [{"repo": "local-llm-hub"}]},
     {"ic": "☁️", "nm": "Oracle to GCP", "repo": "oracle-to-gcp", "ds": "Oracle SQL → BigQuery translator prototype with mock validation.", "deps": [{"repo": "local-llm-hub"}]},
+    {"ic": "🔒", "nm": "semantic-workbench", "ds": "Private fleet repo."},
     {"ic": "📈", "nm": "algo-trading", "ds": "Rule-based FX trading on major pairs: backtest → paper → live.", "tag": ["→", "IBKR"]},
     {"ic": "🔒", "nm": "life-os-private", "ds": "Personal skill pack for the life-os engine: the household skills", "deps": [{"repo": "life-os"}], "owns": ["personal skills", "skill identity"], "not_owns": ["skill engine", "document archive engine", "Outlook email tooling", "hooks"]}
   ],
