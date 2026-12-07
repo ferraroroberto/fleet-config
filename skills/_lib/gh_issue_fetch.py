@@ -57,7 +57,7 @@ from fleet_core import fleet_repo_scan  # noqa: E402
 
 GH_TIMEOUT_SECONDS = 60
 OWNER = "ferraroroberto"
-ISSUE_FIELDS = "number,title,body,labels,url,createdAt,updatedAt,assignees"
+ISSUE_FIELDS = "number,title,body,labels,url,createdAt,updatedAt,assignees,author"
 
 
 def list_owner_repos() -> List[str]:

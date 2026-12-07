@@ -82,6 +82,16 @@ Every decision waiting on Roberto is an answerable question, and the writer enfo
 
 Both kinds skip an issue labelled `needs-owner`, `needs-validation` or `audit-meta`, one already in the plan or held by a lane, one drain added before, and a repo with `auto_ship = false`. Each drain-added row runs on Sonnet unless its kind says otherwise.
 
+### Queue triggers
+
+Three triggers can also add a row (`skills/_lib/chief/triggers.py`). Each needs `auto_drain` and its own switch in Settings › Chief, both a literal `true`, and all are off by default. A trigger only adds a row and never dispatches: the worker cap, one lane per repo, owner-check labels and the issue's live state still apply at dispatch. The row carries `trigger` (`label` | `ci` | `schedule`), which the Board's plan card shows, and no model, so dispatch uses its default.
+
+- **Label** (`trigger_label`): an open issue carrying `trigger_label_name` (default `chief-queue`).
+- **Red CI** (`trigger_ci`): the latest finished run of a workflow on a repo's default branch is red, and the repo has no open `ci-red-main` issue and no red row in the plan. Drain opens one `ci-red-main` issue for the red streak, with public-safe text only (workflow name, branch, GitHub's run link), and queues it ahead of audit rows with the `drain_run_ci_run.md` brief. CI is read at most every 15 minutes, and the read time is kept in the ledger. An unreadable repo list or run list queues nothing and prints its reason; it is never treated as green.
+- **Schedule** (`trigger_schedule`): each `trigger_schedules` entry (`{every, at, ref, brief}`, local time) that fell due since the previous schedule pass queues its `ref`, with its `brief` when set. Each due time is one event. The first pass after the switch turns on only records the time, and a long gap queues an entry once, not once per missed day.
+
+A label or schedule issue must be authored by the owner, because these repos are public and a stranger's text must never become a lane's instructions. It must also carry no owner-check label. Label and schedule rows with no brief of their own get `drain_run_issue.md`, which keeps `/issue-start`'s plan gate. The ledger's `events` mapping records each event (`label:<ref>`, `ci:<repo>:<workflow>:<first red run>`, `schedule:<ref>:<local time>`), so a removed row is never re-added by the same event. An unreadable or missing setting prints `DRAIN_TRIGGER_<NAME>=off reason=…`.
+
 ## Parked rows
 
 The Board's "Waiting for start" is the open questions plus every issue carrying `needs-owner`, newest first with a date. A parked row that does not say why would hide an owner step among umbrellas and blocked work, so the writer refuses `--status parked` without a kind:

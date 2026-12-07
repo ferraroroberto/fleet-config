@@ -93,6 +93,11 @@ _CHIEF_UNIT_CHECKS: Tuple[Tuple[str, str, str], ...] = (
      "dispatch filling free slots from the top of its own rows, skipping "
      "busy repos and stopping on a refusal or unconfirmed dispatch, against "
      "a fake launcher (fleet-config#1881), and the SLOTS_IDLE line and the slots-idle read behind the chief's Stop-hook hold (fleet-config#1941)"),
+    ("chief_drain_triggers", "chief_ops/test_drain_triggers.py",
+     "chief_ops drain queue triggers -- a label, a red default-branch workflow and a schedule "
+     "each add one plan row carrying `trigger`, only behind their own switch, only for "
+     "owner-authored issues without an owner-check label, never twice for one event, with "
+     "an unreadable source queueing nothing (fleet-config#2463)"),
     ("chief_doctor", "chief_ops/test_doctor.py",
      "chief_ops doctor -- settings.json hook targets and slashes, the hooks "
      "and skills links (another checkout, broken, missing), each read verb's "
