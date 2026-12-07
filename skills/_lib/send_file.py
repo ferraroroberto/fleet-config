@@ -39,6 +39,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import chief_ops  # noqa: E402
+from chief import launcher_scheme  # noqa: E402
 
 EXIT_SENT, EXIT_REFUSED, EXIT_UNAVAILABLE = 0, 1, 2
 # A file is copied into the outbox before the launcher answers (<= 15 MB).
@@ -117,7 +118,8 @@ def send(
     if caption:
         body["caption"] = caption
     try:
-        reply = chief_ops._request(base_url, route, method="POST", body=body, timeout=SEND_TIMEOUT)
+        reply = chief_ops._request(base_url, route, method="POST", body=body, timeout=SEND_TIMEOUT,
+                                   origin=launcher_scheme.LANE)
     except urllib.error.HTTPError as exc:
         return classify_error(exc.code, _error_detail(exc), via_job=job is not None)
     except TimeoutError:

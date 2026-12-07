@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -56,6 +57,10 @@ FLEET_CONFIG_ROOT = Path(__file__).resolve().parent.parent
 CHIEF_OPS = FLEET_CONFIG_ROOT / "skills" / "_lib" / "chief_ops.py"
 CHIEF_OPS_PYTHON = FLEET_CONFIG_ROOT / ".venv" / "Scripts" / "python.exe"
 _CHIEF_OPS_TIMEOUT_S = 10.0
+# This hook runs inside the idle worker's own session, so its `chief_ops.py` read reaches the launcher
+# as a lane; skills/_lib/chief/launcher_scheme.py owns the variable and the values (a hook imports
+# nothing from that tree).
+_LANE_ORIGIN = {"FLEET_LAUNCHER_ORIGIN": "lane"}
 
 # Glanceable icon per notification kind. A real permission gate (action needed)
 # reads differently from an idle wait; anything else falls back to the bell.
@@ -249,6 +254,7 @@ def chief_live() -> bool:
             capture_output=True, text=True, encoding="utf-8", errors="replace",
             stdin=subprocess.DEVNULL, creationflags=_lib.NO_WINDOW,
             cwd=str(FLEET_CONFIG_ROOT), timeout=_CHIEF_OPS_TIMEOUT_S, check=False,
+            env={**os.environ, **_LANE_ORIGIN},
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         # Couldn't even invoke chief_ops.py -- distinct from "no chief found"
