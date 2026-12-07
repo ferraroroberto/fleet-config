@@ -15,7 +15,8 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from _suite import _CHIEF_SID, _WORKER_SID, _h, _session_card, check, co  # noqa: E402
+from _suite import _CHIEF_SID, _WORKER_SID, REPO, _h, _session_card, check, co  # noqa: E402
+from chief import brief_rules  # noqa: E402
 
 # ---- refuse_dispatch: the three acceptance-criteria refusals -----------------
 
@@ -69,7 +70,7 @@ _HOLD = _STATE_DIR / "chief-owner-asked.json"
 def _run_dispatch(cards, env_sid, repo="fleet-config", number=838, brief_file=None,
                   jobs=None, allow_during_fleet_job=False, start_exc=None, model=None,
                   catalog=(), effort=None, echo_effort=False, issue_state=None, worker_cap=3, scope=None, managed=None,
-                  owner_asked=False, live_sessions=_SESSIONS_READ, freshness=_FRESH, keep_hold=False):
+                  owner_asked=False, live_sessions=_SESSIONS_READ, freshness=_FRESH, keep_hold=False, plan_gate=False):
     posted = []
     requested = []
     _run_dispatch.start_timeout = None
@@ -134,6 +135,7 @@ def _run_dispatch(cards, env_sid, repo="fleet-config", number=838, brief_file=No
             repo=repo, number=number, mode="start", model=model,
             brief_file=brief_file, yolo_confirmed=False, base_url=co.DEFAULT_BASE_URL,
             allow_during_fleet_job=allow_during_fleet_job, effort=effort, owner_asked=owner_asked,
+            plan_gate=plan_gate,
         )
         with contextlib.redirect_stdout(io.StringIO()) as out:
             rc = co.cmd_dispatch(args)
@@ -364,14 +366,38 @@ try:
     rc, posted = _run_dispatch([_chief_card], _CHIEF_SID, repo="photo-ocr",
                                brief_file=str(_brief))
     check(rc == 0 and len(posted) == 1
-          and posted[0].get("brief") == "Queue: #944 then #953.\nShip each on green.\n",
-          "cmd_dispatch --brief-file: the file's text is POSTed verbatim as `brief`")
+          and posted[0].get("brief", "").startswith("Queue: #944 then #953.\nShip each on green.\n"),
+          "cmd_dispatch --brief-file: the file's text leads the POSTed `brief`")
     check("LAUNCHED=/issue-start 838 --brief " in _run_dispatch.last_output,
           "cmd_dispatch --brief-file: echoes the launcher's actual launch command")
 
     rc, posted = _run_dispatch([_chief_card], _CHIEF_SID, repo="photo-ocr")
     check(rc == 0 and "brief" not in posted[0],
           "cmd_dispatch: no --brief-file -> no `brief` key, POST body unchanged")
+
+    # A hand-written brief carries the no-plan-gate rule; --plan-gate swaps it for the opposite line.
+    _standard = brief_rules.DISPATCH_BRIEF.read_text(encoding="utf-8")
+    _waiver, _keep = brief_rules.no_plan_gate_rule(_standard), brief_rules.keep_plan_gate_rule(_standard)
+    rc, posted = _run_dispatch([_chief_card], _CHIEF_SID, brief_file=str(_brief))
+    check(rc == 0 and posted[0]["brief"].count(_waiver) == 1 and _keep not in posted[0]["brief"],
+          "cmd_dispatch --brief-file: a brief with no plan-gate stance gets the no-plan-gate rule once")
+    rc, posted = _run_dispatch([_chief_card], _CHIEF_SID, brief_file=str(_brief), plan_gate=True)
+    check(rc == 0 and _keep in posted[0]["brief"] and _waiver not in posted[0]["brief"],
+          "cmd_dispatch --plan-gate: the brief keeps the gate and carries no waiver")
+    _stated = _brief_tmp / "stated.md"
+    _stated.write_text("Build it.\nNo plan gate: the owner's call.\n", encoding="utf-8")
+    rc, posted = _run_dispatch([_chief_card], _CHIEF_SID, brief_file=str(_stated))
+    check(rc == 0 and _waiver not in posted[0]["brief"] and posted[0]["brief"].count("o plan gate") == 1,
+          "cmd_dispatch --brief-file: a brief that already states a plan-gate stance is not given a second one")
+    rc, posted = _run_dispatch([_chief_card], _CHIEF_SID, brief_file=str(_stated), plan_gate=True)
+    check(rc == 0 and _keep in posted[0]["brief"],
+          "cmd_dispatch --plan-gate: overrides a waiver the brief already states")
+    _drained = brief_rules.render((REPO / "skills" / "_lib" / "chief" / "drain_brief.md").read_text(encoding="utf-8"))
+    check(_waiver in _drained and brief_rules.with_plan_gate_stance(_drained, False) == _drained,
+          "a drained lane's brief carries the no-plan-gate rule already, and dispatch adds none")
+    _kept = brief_rules.with_plan_gate_stance(_drained, True)
+    check(_keep in _kept and _waiver not in _kept and ". **No plan gate" not in _kept,
+          "--plan-gate on a drained brief removes the numbered waiver line whole")
 
     (_brief_tmp / "empty.md").write_text("", encoding="utf-8")
     (_brief_tmp / "blank.md").write_text("  \n\t\n", encoding="utf-8")

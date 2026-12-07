@@ -48,3 +48,44 @@ def render(template: str, source: Path = DISPATCH_BRIEF) -> str:
     text = source.read_text(encoding="utf-8")
     numbered = "\n".join(f"{n}. {rule}" for n, rule in enumerate(worker_rules(text), start=1))
     return template.replace("__CHANNEL__", channel_declaration(text)).replace("__STANDARD_RULES__", numbered)
+
+
+_KEEP_GATE_MARKER = "in place of rule 8:**"
+# A brief that already says which way the plan gate goes keeps its own wording.
+_GATE_STANCE = re.compile(r"\bno plan gate\b|\bplan gate (?:applies|stays)\b|\bplan gate is waived\b", re.IGNORECASE)
+
+
+def no_plan_gate_rule(text: str) -> str:
+    """The worker wording of the no-plan-gate rule (the default), from the numbered list."""
+    for rule in worker_rules(text):
+        if rule.startswith("**No plan gate"):
+            return rule
+    raise ValueError("dispatch-brief.md has no no-plan-gate rule")
+
+
+def keep_plan_gate_rule(text: str) -> str:
+    """The paragraph a `dispatch --plan-gate` brief carries in place of the no-plan-gate rule."""
+    _, found, tail = text.partition(_KEEP_GATE_MARKER)
+    quote = _QUOTE.search(tail) if found else None
+    if quote is None:
+        raise ValueError("dispatch-brief.md has no keep-the-plan-gate paragraph")
+    return _one_line("\n".join(line[1:].strip() for line in quote.group(0).splitlines()))
+
+
+def with_plan_gate_stance(brief: str, keep_gate: bool, source: Path = DISPATCH_BRIEF) -> str:
+    """`brief` plus its plan-gate stance: no gate by default, the gate when `keep_gate`.
+
+    A brief that already states a stance is left alone unless `keep_gate` overrides it; the
+    standard no-gate rule is removed first so the override never contradicts itself.
+    """
+    text = source.read_text(encoding="utf-8")
+    waiver = no_plan_gate_rule(text)
+    if keep_gate:
+        keep = keep_plan_gate_rule(text)
+        if keep in brief:
+            return brief
+        numbered = re.compile(r"^(?:\d+\. )?" + re.escape(waiver) + r"\n?", re.MULTILINE)
+        return numbered.sub("", brief).rstrip() + "\n\n" + keep + "\n"
+    if waiver in brief or _GATE_STANCE.search(brief):
+        return brief
+    return brief.rstrip() + "\n\n" + waiver + "\n"
