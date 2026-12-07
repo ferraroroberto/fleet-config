@@ -448,7 +448,7 @@ fake, out, doc = _hand(plan, cards=[_busy_card])
 posted = [(b["repo"], b["number"], b.get("model")) for b in fake.posted]
 check(posted[:1] == [("app-a", 2, "opus")],
       f"plan order decides: the top eligible hand row goes first, with its model (got {posted})")
-check(fake.posted[0]["brief"] == _BRIEF.read_text(encoding="utf-8"),
+check(fake.posted[0]["brief"].startswith(_BRIEF.read_text(encoding="utf-8")) and "design-drift" not in fake.posted[0]["brief"],
       "the lane is briefed with the row's own brief file, not the generic audit brief")
 check("DRAIN_SKIPPED=app-a#1 reason=no-brief" in out and "DRAIN_SKIPPED=app-a#3 reason=repo-busy" in out,
       f"a row behind the dispatched one in the same repo is repo-busy this turn (got {out!r})")
@@ -711,7 +711,7 @@ def _owned(fields):
 
 
 fake, out = _owned({"brief": _brief})
-check(len(fake.posted) == 1 and fake.posted[0]["brief"] == _BRIEF.read_text(encoding="utf-8"),
+check(len(fake.posted) == 1 and fake.posted[0]["brief"].startswith(_BRIEF.read_text(encoding="utf-8")),
       f"an owned row with its own brief is dispatched with it, not the generic one (got {fake.posted})")
 check(f"DRAIN_BRIEF={_brief} source=row" in out, f"the dispatch line names the row brief (got {out!r})")
 
@@ -797,8 +797,8 @@ check("PLAN_LANE_STALE=unknown reason=sessions-unread" in out and "PLAN_LANE_STA
 _standard = brief_rules.DISPATCH_BRIEF.read_text(encoding="utf-8")
 _rules = brief_rules.worker_rules(_standard)
 _built = drain.write_brief("app-a#1", "design-drift").read_text(encoding="utf-8")
-check(len(_rules) == 6 and not any("occupancy" in r or "For the chief" in r for r in _rules),
-      f"the standard brief yields its six worker rules, the chief-only ones left out (got {_rules!r})")
+check(len(_rules) == 7 and not any("occupancy" in r or "For the chief" in r for r in _rules),
+      f"the standard brief yields its seven worker rules, the chief-only ones left out (got {_rules!r})")
 check(all(f"\n{n}. {rule}\n" in _built for n, rule in enumerate(_rules, start=1))
       and brief_rules.channel_declaration(_standard) in _built and "__" not in _built.split("## This run")[0],
       "the drain brief carries every standard rule and the channel declaration verbatim")

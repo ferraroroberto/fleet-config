@@ -15,7 +15,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 import chief_managed
 from fleet_core import state_rows
 
-from . import digest, launcher, owner_hold, rails
+from . import brief_rules, digest, launcher, owner_hold, rails
 from .models import CODEX_FAMILIES, DISPATCH_MODEL_ALIASES
 
 # `POST /api/board/issues/start` spawns the PTY before answering: 12.5/15.8/22.5/
@@ -172,7 +172,8 @@ def cmd_dispatch(args: argparse.Namespace) -> int:
     brief = None
     if args.brief_file is not None:
         try:
-            brief = load_dispatch_brief(args.brief_file)
+            brief = brief_rules.with_plan_gate_stance(
+                load_dispatch_brief(args.brief_file), bool(getattr(args, "plan_gate", False)))
         except ValueError as exc:
             print(f"REFUSED={exc}")
             return 1

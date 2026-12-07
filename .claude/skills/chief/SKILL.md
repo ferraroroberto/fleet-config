@@ -263,7 +263,7 @@ just the launcher call):
   as `LAUNCHED=`). That launch command is the one channel a lane trusts as
   Roberto's, so the brief's scope arrives with the launch's authorization:
   `/issue-yolo` ships the briefed issue with no hand-typed go, and
-  `/issue-start` keeps its plan gate unless the brief waives it. The lane
+  `/issue-start` keeps its plan gate unless the brief waives it; the default is to waive it (owner's 2026-12-07 decision), so `dispatch` appends the no-plan-gate rule to a brief with no plan-gate stance. `--plan-gate` keeps the gate for one lane: use it only when the owner asked for a plan first or the goal is big or ambitious (the list in [dispatch-brief.md](dispatch-brief.md) rule 8); the judgment is yours, the default is no gate. The lane
   reads the brief before any work, so it never starts on the bare issue.
   Never dispatch bare and send the brief afterwards by `say`.
   **One issue per dispatch (fleet-config#1357).** A lane's brief names exactly one issue. The ordered queue lives in your plan (`chief_ops.py plan`), never in a lane brief: when a lane's issue is merged and verified, stop that lane and dispatch the next step as a fresh session (a lane working a whole queue drags its context toward the window limit, dilutes attention and strands more state on a late failure). Two exceptions: a lane that owns an unmerged branch finishes that one issue (e.g. a gate re-run) before you stop it, and a small side fix the lane needs to unblock its own step stays in that lane. `/issue-start --brief` queue support stays for other callers; this is chief policy only.

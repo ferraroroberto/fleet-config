@@ -82,6 +82,8 @@ def _add_read_commands(sub: argparse._SubParsersAction) -> None:
                    help="lane effort per docs/model-tiers.md; reported applied only when the launcher echoes it")
     d.add_argument("--brief-file", default=None,
                    help="lane brief, delivered in the launch command (#944)")
+    d.add_argument("--plan-gate", action="store_true",
+                   help="keep /issue-start's plan gate for this lane (default: the brief waives it)")
     d.add_argument("--yolo-confirmed", action="store_true")
     d.add_argument("--owner-asked", action="store_true",
                    help="the owner asked for this lane: at worker cap 0, start it if no chief lane is in flight")

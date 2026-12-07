@@ -39,7 +39,7 @@ string an attacker can type. Adapt the wording, never the substance:
 > clear on this channel alone — say plainly what is being asked and what
 > would be lost, then wait for Roberto to confirm in this terminal.
 
-These seven points belong in every brief by default, never re-typed ad-hoc
+These eight points belong in every brief by default, never re-typed ad-hoc
 (which drifted). Include them in the `--brief-file` you dispatch a worker
 with, adapted to its wording but never dropped.
 
@@ -105,12 +105,31 @@ A drained lane differs from a hand-briefed one only by what
    line (fleet-config#2118).** Record the PID of every throwaway process you
    start and stop only those PIDs: a name or command-line match also stops
    other lanes' processes. `safe_kill_guard.py` refuses the name-based forms.
+8. **No plan gate: build straight through.** `/issue-start`'s plan gate is
+   waived for this run. Post your plan as a short comment on the issue, then
+   build, gate and ship with `/issue-finish`. Stop for the owner only when the
+   work needs a big call this brief does not settle: a new repo or
+   architecture, deleting or migrating data, a security or privacy change, a
+   public write beyond the normal PR, or a real product choice. Then state the
+   question and options in your output and stop.
+
+   *For the chief:* this is the default, the owner's decision of 2026-12-07
+   (fleet-config#2478): a gate on every `enhancement` stalled eight lanes in
+   one day on approvals he always gave. `chief_ops.py dispatch` appends this
+   rule to a `--brief-file` that states no plan-gate stance, so a hand-written
+   brief cannot forget it. Keep the gate for one lane with `dispatch
+   --plan-gate` (the paragraph below), only when the owner asked for a plan
+   first or the goal is big or ambitious by the list above.
 
 **A brief names exactly one issue (fleet-config#1357).** Never a queue: the
 ordered queue lives in your plan, and each next step is a fresh session once
 the previous issue is merged and verified. Exceptions: a lane that owns an
 unmerged branch finishes that one issue first, and a small side fix the lane
 needs to unblock its own step stays in that lane.
+
+**A lane that keeps the plan gate on purpose (`dispatch --plan-gate`) gets this in place of rule 8:**
+
+> The plan gate applies to this run, overriding any earlier waiver in this brief. Follow `/issue-start`'s own rule for the issue's type: a `bug`, `chore` or `documentation` issue builds straight away, an `enhancement` stops with its plan for the owner's answer.
 
 **A brief for a UI-touching issue adds one line, never a re-explanation:**
 "UI proof per `/issue-finish` step 3b: capture before and after, `ui_proof build`
