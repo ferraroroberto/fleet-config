@@ -571,3 +571,26 @@ def resolve_wake_mode(
     if value is False:
         return "WAKE=waiter doorbell=off", True
     return "WAKE=waiter doorbell=unknown reason=launcher config has no boolean chief_doorbell", False
+
+
+# ---- who closes out finished lanes ----------------------------------------------
+
+AUTOPILOT_MODES = ("off", "dry-run", "on")
+
+
+def resolve_autopilot(config: Optional[Dict[str, Any]], unread_reason: str = "launcher unreachable") -> str:
+    """The `AUTOPILOT=` line from the launcher's `chief_autopilot` switch.
+
+    Only the three modes the launcher serves count. A missing key (a launcher
+    older than the switch), a value outside them or an unread config is
+    `unknown reason=...`, never `off`: the chief treats `unknown` like `off` for
+    behaviour, but the line must not claim the launcher said so.
+    """
+    if config is None:
+        return f"AUTOPILOT=unknown reason={unread_reason}"
+    value = config.get("chief_autopilot")
+    if value in AUTOPILOT_MODES:
+        return f"AUTOPILOT={value}"
+    if value is None:
+        return "AUTOPILOT=unknown reason=launcher config has no chief_autopilot"
+    return "AUTOPILOT=unknown reason=launcher config chief_autopilot is not off, dry-run or on"

@@ -369,6 +369,7 @@ from chief.mailbox import (  # noqa: E402
     count_pending,
     format_mailbox_batch,
     reoffer_stale_claims,
+    resolve_autopilot,
     resolve_wake_mode,
 )
 from chief.rails import (  # noqa: E402
@@ -400,7 +401,7 @@ __all__ = [
     "CLAIMED_DIRNAME", "INBOX_EVENT_TTL_SECONDS", "LOGGER",
     "_now_ms", "ack_events", "chief_inbox_dir", "claim_mailbox",
     "count_pending", "format_mailbox_batch", "reoffer_stale_claims",
-    "resolve_wake_mode",
+    "resolve_autopilot", "resolve_wake_mode",
     "LAUNCHER_SESSION_ID_ENV_VAR", "alive_worker_count", "caller_session_id",
     "find_chief_session", "find_session_status", "is_fleet_wide_brief", "parse_issue_ref",
     "refuse_dispatch", "repo_occupancy", "resolve_repo_path", "resolve_session_id",

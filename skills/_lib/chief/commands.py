@@ -157,7 +157,7 @@ def cmd_ack(args: argparse.Namespace) -> int:
 
 
 def cmd_wake(args: argparse.Namespace) -> int:
-    """How the chief wakes next: the launcher's doorbell, or its own waiter. Exit 1 when unknown."""
+    """How the chief wakes next (doorbell or waiter), the timings in use and the autopilot switch. Exit 1 when the doorbell is unknown."""
     config: Optional[Dict[str, Any]] = None
     reason = "launcher unreachable"
     try:
@@ -173,6 +173,8 @@ def cmd_wake(args: argparse.Namespace) -> int:
     # A launcher that just failed to answer config is not asked again: the values in use are the defaults.
     in_use = timings.fetch(args.base_url) if config is not None else timings.resolve(None, reason)
     print(timings.format_line(in_use))
+    # Additive and outside the exit code: `known` is about the doorbell, and the Stop hook reads only `WAKE=`.
+    print(mailbox.resolve_autopilot(config, reason))
     return 0 if known else 1
 
 
