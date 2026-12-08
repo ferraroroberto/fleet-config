@@ -287,9 +287,9 @@ function Invoke-GrokCompatVerification {
 $Items = @(
     @{ kind = 'junction'; source = 'hooks';                  target = 'hooks' },
     @{ kind = 'junction'; source = 'skills';                 target = 'skills' },
-    # The ONE machine-local copy of tray_lifecycle.ps1 --
-    # every sister app's tray.bat calls it at this stable path instead of
-    # vendoring a byte-copy into each repo. Junction, not symlink: it is a
+    # The shared tray_lifecycle.ps1 --
+    # every sister app's tray.bat prefers it at this stable path and falls back
+    # to the byte copy vendored in its own repo. Junction, not symlink: it is a
     # directory entry, same mechanism as hooks/ and skills/ above.
     @{ kind = 'junction'; source = 'scripts/tray';           target = 'tray' },
     @{ kind = 'junction'; source = 'skills';                 target = 'skills';                 base = 'agents' },

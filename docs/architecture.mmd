@@ -84,7 +84,7 @@ conversation_title — user titles in a titles.json sidecar (#1348)"]
   BACKUPPY -->|"E: repo residue -> C: ; C: sessions/runtime data -> E:"| BACKUPDEST["C:/Users/rober/backup/fleet-private\nE:/backup/{claude-transcripts,codex-sessions,fleet-runtime-data}\ndated snapshots + latest/ + session archive + manifests"]
 
   subgraph tray["scripts/tray/ — junctioned into ~/.claude/tray"]
-    TRAYPS1["tray_lifecycle.ps1\nONE machine-local copy; every sister tray.bat calls it by path\ncanonical source: project-scaffolding"]
+    TRAYPS1["tray_lifecycle.ps1\nmaster copy; a sister tray.bat calls it by path, else its vendored copy\nbyte copy kept in project-scaffolding"]
   end
   tray --> CLAUDE
 
