@@ -13,10 +13,13 @@ leaves every other event exactly where the chief's `inbox` finds it.
    the issue is closed as completed, the lane's report shows nothing missing,
    the issue carries no owner-check label, a PR that closed it is merged, and
    `dirty_tree_check` reads the repo's checkout clean on its default branch.
-   "Nothing missing" means an excerpt exists, the turn did not end busy, no
+   "Nothing missing" means an excerpt exists and carries a finish line
+   (`OWNER_CHECK=`, `ACCEPTANCE=done`, `PRIMARY=live`, a merged PR...), no
    `VISUAL_PROOF=`, `OWNER_CHECK=` or `MAC_PREMERGE=` line reads missing,
    refused, skipped or unknown, and the lane hands no check or question to
-   the owner. A fact that cannot be read is `unknown`, never a pass.
+   the owner. The event's `busy` flag is not read: a finished lane's session
+   still has child processes, so every turn-end carries it. A fact that
+   cannot be read is `unknown`, never a pass.
 3. **Close it out.** Only then is that one event claimed, by id
    (`mailbox.claim_one`), and the existing verbs run in order: `stop` (when
    the session is still live), `plan set --status merged` (when the plan has
@@ -28,12 +31,18 @@ leaves every other event exactly where the chief's `inbox` finds it.
    chief-managed and recorded in the plan, and nothing is ever dispatched
    again.
 
+The chief's `inbox` runs steps 1-3 first (`cmd_inbox`) when the switch reads
+`dry-run` or `on`, so every worker event is judged before the chief claims it,
+whichever of the two readers wakes first.
+
 Every close-out, every event left for a reason and every unknown writes one
 journal entry with `"actor": "autopilot"` (docs/chief-journal.md). An event
 that is simply not finished (its issue still open, a human-started session)
-is printed only. Judged events are remembered by id in `chief-autopilot.json`
-(state dir, pruned after a day) so the next pass neither re-reads GitHub nor
-re-journals them; an `unknown` is not remembered, and is judged again.
+is printed only. Each event is reserved by id in `chief-autopilot.json`
+(state dir, pruned after a day) before it is judged, so the launcher's pass
+and the chief's `inbox` never both judge it, and no later pass re-reads GitHub
+or re-journals it; a dry-run verdict is kept under its own key. An `unknown`
+drops its row, and is judged again.
 
 `--dry-run` claims nothing, changes nothing (drain runs as a dry run too) and
 journals `note` entries that start with `would:`.
@@ -57,6 +66,7 @@ import time
 import urllib.error
 import uuid
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -76,6 +86,8 @@ GH_TIMEOUT_SECONDS = 30.0
 # A spawn the launcher did not confirm can take this long to reach the Board.
 UNCONFIRMED_POLL_SECONDS = 60.0
 UNCONFIRMED_POLL_INTERVAL = 5.0
+# Longer than the launcher's 300 s pass timeout: a `judging` row this old belongs to a dead reader.
+RESERVE_STALE_SECONDS = 600.0
 
 # A report line whose value is any of these means a check did not pass.
 _MARKER_OK = {
@@ -93,6 +105,17 @@ _HANDOFF = re.compile(
     re.IGNORECASE,
 )
 _QUESTION_LINE = re.compile(r"\?[\s*_`)\]]*$")
+# "The owner check printed OWNER_CHECK=none": a line that names the owner check and reads
+# none or clean reports that there is no owner step, so its "owner check" is no hand-off.
+_OWNER_CHECK_CLEAR = re.compile(r"\b(?:none|clean)\b", re.IGNORECASE)
+_OWNER_CHECK_WORDS = re.compile(r"owner check", re.IGNORECASE)
+# The closing lines /issue-finish prints; the excerpt is only the report's tail, so any one
+# counts. A report with none of them is a mid-run note ("waiting for the gate"). The event's
+# `busy` flag cannot tell the two apart: a finished lane's session still has child processes.
+_FINISHED = re.compile(
+    r"OWNER_CHECK=|PARITY=|ACCEPTANCE=done|PRIMARY=live|GATE-RESULT: PASS|branch[- ]residue"
+    r"|worktree (?:is |was )?removed|(?<!not )\b(?:squash-)?merged\b",
+    re.IGNORECASE)
 # Drain names the row it stopped on for every unconfirmed form, including one with no session id.
 _UNCONFIRMED = re.compile(r"^DRAIN_STOPPED=([^#\s]+)#(\d+) reason=unconfirmed\b", re.MULTILINE)
 
@@ -172,17 +195,23 @@ def verify_merged(repo: str) -> Tuple[str, str]:
 
 # ---- judging one event -----------------------------------------------------------
 
+def _without_clear_owner_check(excerpt: str) -> str:
+    """The excerpt with "owner check" blanked on each line that reports it as none or clean."""
+    return "\n".join(_OWNER_CHECK_WORDS.sub(" ", line) if _OWNER_CHECK_CLEAR.search(line) else line
+                     for line in excerpt.splitlines())
+
+
 def report_gap(event: Dict[str, Any]) -> Optional[str]:
     """Why the lane's report does not show everything done; None when it does."""
     excerpt = event.get("excerpt")
     if not isinstance(excerpt, str) or not excerpt.strip():
         return "no report excerpt"
-    if event.get("busy") is True:
-        return "turn ended busy"
+    if not _FINISHED.search(excerpt):
+        return "report names no finish line"
     for name, value in _MARKER.findall(excerpt):
         if value.lower() not in _MARKER_OK[name]:
             return f"{name}={value}"
-    match = _HANDOFF.search(excerpt)
+    match = _HANDOFF.search(_without_clear_owner_check(excerpt))
     if match:
         return f"hands a step to the owner ({match.group(0).lower()})"
     if any(_QUESTION_LINE.search(line.rstrip()) for line in excerpt.splitlines()):
@@ -316,12 +345,46 @@ def ledger_file() -> Path:
     return state_rows.state_file(LEDGER_FILENAME)
 
 
-def remember(path: Path, judged: Dict[str, Dict[str, str]]) -> None:
-    if not judged:
-        return
+def ledger_key(event_id: str, dry_run: bool) -> str:
+    """A dry-run verdict is kept apart, so switching to `on` still judges the event for real."""
+    return f"dry-run:{event_id}" if dry_run else event_id
+
+
+def reserve(path: Path, key: str, now: Optional[datetime] = None) -> bool:
+    """Take `key` for judging; False when another reader judged it or is judging it now.
+
+    The launcher's pass and the chief's `inbox` both judge, so the row is written before
+    the judgment, under the ledger lock: one event, one verdict, one journal line. A
+    `judging` row older than `RESERVE_STALE_SECONDS` is a reader that died, and is taken over."""
+    now = now or state_rows.utc_now()
+    with state_rows.state_lock(path):
+        rows = state_rows.prune_rows(state_rows.read_rows(path), stamp_field="at", now=now)
+        row = rows.get(key)
+        if isinstance(row, dict) and not _stale_reservation(row, now):
+            return False
+        rows[key] = {"action": "judging", "reason": "", "at": state_rows.iso_z(now)}
+        state_rows.write_rows(path, rows)
+    return True
+
+
+def _stale_reservation(row: Dict[str, Any], now: datetime) -> bool:
+    if row.get("action") != "judging":
+        return False
+    try:
+        taken = datetime.fromisoformat(str(row.get("at")).replace("Z", "+00:00"))
+    except ValueError:
+        return True
+    return (now - taken).total_seconds() >= RESERVE_STALE_SECONDS
+
+
+def settle(path: Path, key: str, action: str, reason: str) -> None:
+    """Record the verdict; an `unknown` or `taken` event drops its row, so it is judged again."""
     with state_rows.state_lock(path):
         rows = state_rows.prune_rows(state_rows.read_rows(path), stamp_field="at")
-        rows.update(judged)
+        if action in ("unknown", "taken"):
+            rows.pop(key, None)
+        else:
+            rows[key] = {"action": action, "reason": reason, "at": state_rows.iso_z(state_rows.utc_now())}
         state_rows.write_rows(path, rows)
 
 
@@ -386,42 +449,51 @@ def _record_verdict(args: argparse.Namespace, verdict: Verdict, ref: str, plan_p
         _journal("failed", f"left {ref} for the chief: {verdict.reason}", ref, plan_path)
 
 
-def cmd_autopilot(args: argparse.Namespace, facts: Optional[Facts] = None) -> int:
-    facts = facts or Facts()
-    inbox = Path(args.inbox) if getattr(args, "inbox", None) else mailbox.chief_inbox_dir()
-    plan_path = Path(args.plan_file) if args.plan_file else chief_plan.plan_file()
+def judge_events(args: argparse.Namespace, inbox: Path, plan_path: Path, facts: Facts) -> Dict[str, int]:
+    """Judge every worker event no reader has judged yet; one `AUTOPILOT_EVENT` line each."""
     ledger_path = ledger_file()
-    seen = state_rows.read_rows(ledger_path)
     managed, _ = chief_managed.read_marks()
     counts = {"closed": 0, "left": 0, "unknown": 0}
-    judged: Dict[str, Dict[str, str]] = {}
     for path, event in mailbox.peek_events(inbox):
-        if event.get("kind") not in WORKER_KINDS or event["id"] in seen:
+        if event.get("kind") not in WORKER_KINDS:
             continue
         try:
             ref = f"{event['repo']}#{int(event['number'])}"
         except (KeyError, TypeError, ValueError):
             continue  # no repo#N: nothing this pass could close
-        verdict = judge(event, managed, facts)
-        action, reason = verdict.action, verdict.reason
-        _record_verdict(args, verdict, ref, plan_path)
-        if action == "close" and args.dry_run:
-            action = "would-close"
-        elif action == "close":
-            action, reason = close_lane(args, inbox, path, event, plan_path)
-            if action == "closed":
-                _journal("note", f"closed out {ref}: {reason}", ref, plan_path)
-            elif action == "unknown":
-                _journal("failed", f"left {ref} for the chief: {reason}", ref, plan_path)
-        if action == "not-finished":
-            action = "left"
+        key = ledger_key(str(event["id"]), args.dry_run)
+        if not reserve(ledger_path, key):
+            continue
+        action, reason = _act_on(args, inbox, path, event, ref, plan_path, managed, facts)
+        settle(ledger_path, key, action, reason)
         print(f"AUTOPILOT_EVENT id={event['id']} ref={ref} action={action} reason={reason}")
         counts["closed" if action in ("closed", "would-close") else
                "unknown" if action == "unknown" else "left"] += 1
-        if action not in ("unknown", "taken", "closed"):
-            judged[event["id"]] = {"action": action, "reason": reason, "at": state_rows.iso_z(state_rows.utc_now())}
-    if not args.dry_run:
-        remember(ledger_path, judged)
+    return counts
+
+
+def _act_on(args: argparse.Namespace, inbox: Path, path: Path, event: Dict[str, Any], ref: str,
+            plan_path: Path, managed: Optional[Dict[str, Any]], facts: Facts) -> Tuple[str, str]:
+    """`(action, reason)` for one reserved event: judged, journalled and, when finished, closed."""
+    verdict = judge(event, managed, facts)
+    action, reason = verdict.action, verdict.reason
+    _record_verdict(args, verdict, ref, plan_path)
+    if action == "close" and args.dry_run:
+        return "would-close", reason
+    if action == "close":
+        action, reason = close_lane(args, inbox, path, event, plan_path)
+        if action == "closed":
+            _journal("note", f"closed out {ref}: {reason}", ref, plan_path)
+        elif action == "unknown":
+            _journal("failed", f"left {ref} for the chief: {reason}", ref, plan_path)
+    return ("left" if action == "not-finished" else action), reason
+
+
+def cmd_autopilot(args: argparse.Namespace, facts: Optional[Facts] = None) -> int:
+    facts = facts or Facts()
+    inbox = Path(args.inbox) if getattr(args, "inbox", None) else mailbox.chief_inbox_dir()
+    plan_path = Path(args.plan_file) if args.plan_file else chief_plan.plan_file()
+    counts = judge_events(args, inbox, plan_path, facts)
     rc, drain_out = _run_quiet(drain.cmd_drain, argparse.Namespace(
         dry_run=args.dry_run, plan_file=args.plan_file, base_url=args.base_url))
     print(drain_out, end="" if drain_out.endswith("\n") or not drain_out else "\n")
@@ -433,6 +505,43 @@ def cmd_autopilot(args: argparse.Namespace, facts: Optional[Facts] = None) -> in
     print(f"AUTOPILOT={'dry-run' if args.dry_run else 'done'} closed={counts['closed']} "
           f"left={counts['left']} unknown={counts['unknown']}" + (" drain=unknown" if drain_unknown else ""))
     return 1 if counts["unknown"] or drain_unknown else 0
+
+
+def read_mode(base_url: str) -> Tuple[Optional[str], str]:
+    """The launcher's `chief_autopilot` switch: `(off|dry-run|on, "")`, or `(None, why)` when unread."""
+    try:
+        config = launcher._request(base_url, "/api/config")
+    except urllib.error.HTTPError as exc:
+        return None, f"launcher config unreadable (HTTP {exc.code})"
+    except (urllib.error.URLError, TimeoutError, ValueError, OSError):
+        return None, "launcher unreachable"
+    value = config.get("chief_autopilot") if isinstance(config, dict) else None
+    if value in mailbox.AUTOPILOT_MODES:
+        return str(value), ""
+    return None, "launcher config has no valid chief_autopilot"
+
+
+def cmd_judged_inbox(args: argparse.Namespace, facts: Optional[Facts] = None) -> int:
+    """`chief_ops.py inbox`: with the switch at `dry-run` or `on`, judge new worker events first.
+
+    The launcher's pass runs on a 30 s tick, and the chief claims every root event whenever it
+    wakes, so without this the chief takes most finished lanes before any pass sees them. The
+    ledger reservation keeps one verdict per event between this and the launcher's pass. An
+    unread switch judges nothing and leaves the batch as before, with `AUTOPILOT=unknown` after it."""
+    unread: Optional[str] = None
+    if not args.count:
+        inbox = mailbox.chief_inbox_dir()
+        if any(event.get("kind") in WORKER_KINDS for _, event in mailbox.peek_events(inbox)):
+            mode, why = read_mode(args.base_url)
+            if mode is None:
+                unread = why
+            elif mode != "off":
+                judge_events(argparse.Namespace(dry_run=mode == "dry-run", plan_file=None, base_url=args.base_url),
+                             inbox, chief_plan.plan_file(), facts or Facts())
+    rc = commands.cmd_inbox(args)
+    if unread is not None:
+        print(f"AUTOPILOT=unknown reason={unread}")
+    return rc
 
 
 def add_parser(sub: argparse._SubParsersAction) -> None:

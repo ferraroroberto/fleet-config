@@ -105,7 +105,7 @@ def _add_read_commands(sub: argparse._SubParsersAction) -> None:
     ib.add_argument("--older-than", type=float, default=0.0,
                     help="with --count: count only events that have waited at least this many seconds")
     ib.add_argument("--base-url", default=launcher.DEFAULT_BASE_URL)
-    ib.set_defaults(func=commands.cmd_inbox)
+    ib.set_defaults(func=autopilot.cmd_judged_inbox)
 
     ak = sub.add_parser("ack", help="mailbox v2: retire handled events by id (fleet-config#1455)")
     ak.add_argument("ids", nargs="+")

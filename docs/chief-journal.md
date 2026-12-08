@@ -34,7 +34,7 @@ One JSON object per line, oldest first:
 | `plan ask` and `plan wait` | `asked` | always |
 | `plan unwait <key>` | `answered` | one entry per item removed |
 
-`chief_ops.py autopilot` (`skills/_lib/chief/autopilot.py`) writes with `actor: "autopilot"`: the `merged` entry of each lane it closes out, a `note` starting `closed out <ref>`, a `failed` entry for each finished-looking lane it leaves for the chief with the reason, `dispatched` or `failed` for an unconfirmed dispatch it looked for, and in `--dry-run` only `note` entries starting `would:`. A lane that is simply not finished (issue open, a human-started session) is not journalled.
+`chief_ops.py autopilot` (`skills/_lib/chief/autopilot.py`) writes with `actor: "autopilot"`: the `merged` entry of each lane it closes out, a `note` starting `closed out <ref>`, a `failed` entry for each finished-looking lane it leaves for the chief with the reason, `dispatched` or `failed` for an unconfirmed dispatch it looked for, and in `--dry-run` only `note` entries starting `would:`. `chief_ops.py inbox` writes the same entries when it judges worker events ahead of the chief's claim; each event gets one, whichever reader judges it. A lane that is simply not finished (issue open, a human-started session) is not journalled.
 
 A command the writer refuses writes nothing to either file. `plan prune`, `move`, `remove`, `drop-lane` and `clear` are not journalled.
 
