@@ -169,7 +169,7 @@
     "context_audit": 1,
     "context_purge_check": 21,
     "context_purge_digest": 1,
-    "conventions_ratchet_gate": 26,
+    "conventions_ratchet_gate": 24,
     "conversation_backfill": 1,
     "conversation_search": 1,
     "conversation_title": 1,
