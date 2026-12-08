@@ -19,7 +19,13 @@ os.environ["GROKBOT_STATUS_FILE"] = os.devnull
 REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "skills" / "_lib"))
 import chief_ops as co  # noqa: E402
+from chief import folder_trust  # noqa: E402
 from chief import steer_delivery as sd  # noqa: E402
+
+# Every dispatch and drain check here runs against fake repo names and no Claude config; the
+# folder-trust preflight is driven for real only by test_folder_trust.py, through this saved original.
+REAL_FOLDER_TRUST_CHECK = folder_trust.check
+folder_trust.check = lambda repo, model=None: (folder_trust.TRUSTED, "")
 
 sys.path.insert(0, str(REPO / "hooks"))
 import notify_on_idle  # noqa: E402
@@ -63,4 +69,4 @@ _exchange_columns = {
 }
 
 
-__all__ = ['REPO', '_CHIEF_SID', '_WORKER_SID', '_exchange_columns', '_h', '_session_card', 'check', 'co', 'make_upstream_and_clone', 'notify_on_idle', 'run_git', 'sd']
+__all__ = ['REAL_FOLDER_TRUST_CHECK', 'REPO', '_CHIEF_SID', '_WORKER_SID', '_exchange_columns', '_h', '_session_card', 'check', 'co', 'make_upstream_and_clone', 'notify_on_idle', 'run_git', 'sd']

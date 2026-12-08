@@ -33,7 +33,9 @@ judgment (verifying each merge, closing each lane) with the chief:
    dispatches at most the free slots it measured at its start (a fresh spawn is
    not on the board for a while, so dispatch's own live count would read one
    lane too few). The first refusal or unconfirmed dispatch ends the drain for
-   this turn.
+   this turn. A Claude row whose repo folder Claude Code has not trusted is left out
+   before that, as `reason=folder-not-trusted` (`folder-trust-unknown` when the config
+   cannot say), so the rows behind it still dispatch (`folder_trust.py`).
 
 Drain's ledger (`chief-drain.json` in the hooks state dir) lists every ref it
 ever queued. That is how it tells its own rows from hand-queued ones (which
@@ -94,6 +96,7 @@ from . import (
     brief_rules,
     digest,
     dispatch,
+    folder_trust,
     lane_rows,
     launcher,
     rails,
@@ -325,6 +328,9 @@ def row_skip(row: Dict[str, Any], doc: Dict[str, Any], known: Set[str], busy: Se
     drain-owned row must be readable too: dispatch uses it in place of the generic one, and falling back
     to the generic brief would reverse the chief's scope.
     """
+    untrusted = folder_trust.drain_skip_reason(row["repo"], row.get("model"))
+    if untrusted is not None:
+        return untrusted
     if f"{row['repo']}{row['ref']}".lower() in known:
         if row["repo"].lower() in busy:
             return "repo-busy"

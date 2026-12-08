@@ -246,7 +246,7 @@ just the launcher call):
   already has a live session, if the worker cap is at/over, if `--mode yolo`
   is given without `--yolo-confirmed`, or if the brief file is missing or
   empty. Pass `--yolo-confirmed` only when the user's message contained the
-  literal word "yolo".
+  literal word "yolo". **`REFUSED=folder not trusted repo=<repo>`**: the folder was never trusted, so a lane would sit at the trust prompt unseen, with no transcript. Never retry, never answer the prompt; raise it at once (`plan ask`): the owner opens one session in that folder and accepts the trust prompt. `REFUSED=folder trust unknown ...` is an unreadable config (a retry may clear it) or a missing trust key: also not trusted. `drain` leaves such a row out as `DRAIN_SKIPPED=<ref> reason=folder-not-trusted|folder-trust-unknown`. Only default-agent lanes are checked.
   **Check running fleet jobs first** (the `board` digest's `fleet jobs
   running:` line): `dispatch` prints `WARNING=fleet-job-running job=<id>`
   while one runs and refuses a fleet-wide brief (`/propagate-vendored`,
