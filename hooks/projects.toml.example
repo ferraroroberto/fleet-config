@@ -262,6 +262,8 @@ webapp_port         = 8467
 browser_scheme      = "http"
 api_version_path    = "/api/version"
 gate_cmd            = "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -File scripts/verify-before-ship.ps1"
+tray_cmd            = "tray.bat"
+restart_cmd         = '& .\tray.bat --restart'
 
 [oracle-to-gcp]
 cwd_prefix = "E:/automation/oracle-to-gcp"
@@ -290,6 +292,11 @@ auto_ship = false
 
 [semantic-workbench]
 cwd_prefix = "E:/automation/semantic-workbench"  # user-path-exempt: the checkout path the membership check matches on
+webapp_port         = 8468
+browser_scheme      = "https"
+tray_cmd            = "tray.bat"
+restart_cmd         = '& .\tray.bat --restart'
+api_version_path    = "/api/version"
 
 [social-media-analytics]
 cwd_prefix = "E:/automation/social-media-analytics"
