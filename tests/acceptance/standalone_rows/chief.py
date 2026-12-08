@@ -70,6 +70,11 @@ _CHIEF_UNIT_CHECKS: Tuple[Tuple[str, str, str], ...] = (
      "the three dispatch refusals (occupied repo, at/over worker cap, "
      "unconfirmed yolo), cmd_dispatch with briefs, the non-loopback-host "
      "guard and the board-digest formatting hold without a launcher"),
+    ("chief_folder_trust", "chief_ops/test_folder_trust.py",
+     "the folder-trust preflight -- a Claude lane refused with nothing spawned for an untrusted, "
+     "unlisted or unreadable-config folder, a trusted one (or one under a trusted parent) "
+     "dispatching as before, other agents' lanes left alone, and drain leaving the row out "
+     "with its own reason, against a fake Claude config in a temp dir (fleet-config#2490)"),
     ("chief_ops_verify", "chief_ops/test_verify_and_verdicts.py",
      "chief verify against throwaway git repos, chief-managed marking, the "
      "fail-closed worker cap and say --verify's four distinct verdicts"),

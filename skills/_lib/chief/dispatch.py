@@ -15,7 +15,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 import chief_managed
 from fleet_core import state_rows
 
-from . import brief_rules, digest, launcher, owner_hold, rails
+from . import brief_rules, digest, folder_trust, launcher, owner_hold, rails
 from .models import CODEX_FAMILIES, DISPATCH_MODEL_ALIASES
 
 # `POST /api/board/issues/start` spawns the PTY before answering: 12.5/15.8/22.5/
@@ -168,15 +168,16 @@ def _dispatch_rail_refusal(args: argparse.Namespace) -> Tuple[Optional[str], Opt
     return refusal, columns if worker_cap == 0 else None
 
 
-def cmd_dispatch(args: argparse.Namespace) -> int:
+def _dispatch_inputs(args: argparse.Namespace) -> Tuple[Optional[str], Optional[str], Optional[str]]:
+    """`(brief, model, refusal)`: the brief text and launcher-qualified model to send, or why this
+    dispatch must not start. All of it is checked before any board read, so a refusal never spawns."""
     brief = None
     if args.brief_file is not None:
         try:
             brief = brief_rules.with_plan_gate_stance(
                 load_dispatch_brief(args.brief_file), bool(getattr(args, "plan_gate", False)))
         except ValueError as exc:
-            print(f"REFUSED={exc}")
-            return 1
+            return None, None, str(exc)
 
     model = None
     if args.model:
@@ -185,8 +186,17 @@ def cmd_dispatch(args: argparse.Namespace) -> int:
         try:
             model = resolve_dispatch_model(args.model, catalog, catalog_error)
         except ValueError as exc:
-            print(f"REFUSED={exc}")
-            return 1
+            return None, None, str(exc)
+
+    # A lane in an untrusted folder idles at a prompt nobody can answer.
+    return brief, model, folder_trust.dispatch_refusal(args.repo, args.model)
+
+
+def cmd_dispatch(args: argparse.Namespace) -> int:
+    brief, model, reason = _dispatch_inputs(args)
+    if reason is not None:
+        print(f"REFUSED={reason}")
+        return 1
 
     reason, hold_columns = _dispatch_rail_refusal(args)
     if reason is not None:
