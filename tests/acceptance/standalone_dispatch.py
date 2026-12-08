@@ -132,6 +132,10 @@ _STANDALONE_UNIT_CHECKS: Tuple[Tuple[str, str, str], ...] = (
      "detect and reclaim own a process under either drive spelling and slash style but never a sibling "
      "checkout or another repo, a surviving holder fails the reclaim, and a restart that leaves the "
      "session-host's port out never touches it (fleet-config#2187)"),
+    ("tray_lifecycle_reexec", "repo/tray/test_tray_lifecycle_reexec.py",
+     "a restart owns the listener a pre-3.14 venv launcher re-execs with the base exe as argv[0] -- by its parent, "
+     "on a fresh start, over a running pair and through the port reclaim -- while a child of ours with other "
+     "arguments stays not confirmed and the failure prints the command line it judged (project-scaffolding#1194)"),
     ("tray_lifecycle_spare", "repo/tray/test_tray_lifecycle_spare.py",
      "a restart with -SpareMatch keeps a matching grandchild and its own child on the same PIDs, one without "
      "it still stops the whole tree, and an unparsable pattern refuses before anything is stopped "

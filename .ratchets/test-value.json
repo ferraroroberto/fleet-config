@@ -298,6 +298,7 @@
     "throwaway_dir": 8,
     "transcript_capture": 1,
     "tray_lifecycle_checkouts": 23,
+    "tray_lifecycle_reexec": 23,
     "tray_lifecycle_restart": 21,
     "tray_lifecycle_spare": 30,
     "tray_lifecycle_spelling": 25,
