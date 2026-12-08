@@ -129,6 +129,7 @@
     "chief_doctor": 2,
     "chief_drain": 1,
     "chief_drain_triggers": 1,
+    "chief_folder_trust": 1,
     "chief_heal": 17,
     "chief_inbox": 35,
     "chief_job_failed": 1,
