@@ -15,6 +15,7 @@ import json
 import os
 import shutil
 import tempfile
+from datetime import timedelta
 from pathlib import Path
 
 from _suite import _h, _session_card, check, co  # noqa: E402
@@ -36,7 +37,8 @@ class World:
     """One scenario: a fresh state dir, mailbox, plan, registry and fakes that log every call."""
 
     def __init__(self, *, issue=None, prs_merged=True, verify=("CLEAN", ""), live=True,
-                 stop_rc=0, sweep_rc=0, drain_out="DRAIN=done added=0 dispatched=0\n", boards=None):
+                 stop_rc=0, sweep_rc=0, drain_out="DRAIN=done added=0 dispatched=0\n", boards=None,
+                 mode="on"):
         self.root = Path(tempfile.mkdtemp(dir=_TMP))
         os.environ["CLAUDE_HOOKS_STATE_DIR"] = str(self.root / "state")
         self.inbox = self.root / "inbox"
@@ -46,6 +48,7 @@ class World:
         self.prs_merged, self.verify_result = prs_merged, verify
         self.live, self.stop_rc, self.sweep_rc, self.drain_out = live, stop_rc, sweep_rc, drain_out
         self.boards = list(boards or [])
+        self.mode = mode
         self.now = 0.0
         chief_managed.mark(_SID, "app-a", 7, dispatch_id="d1")
 
@@ -86,10 +89,29 @@ class World:
         return {"live_sessions": {"available": True}, "columns": {"claude_turn": cards}}
 
     def run(self, dry_run=False):
+        return self._patched(lambda: autopilot.cmd_autopilot(argparse.Namespace(
+            dry_run=dry_run, plan_file=str(self.plan), inbox=str(self.inbox), base_url="http://x"),
+            facts=self.facts()))
+
+    def inbox_run(self):
+        """The chief's `chief_ops.py inbox`, with the launcher's switch at `self.mode`."""
+        prior_dir = mailbox.chief_inbox_dir
+        mailbox.chief_inbox_dir = lambda: self.inbox
+        try:
+            return self._patched(lambda: autopilot.cmd_judged_inbox(argparse.Namespace(
+                count=False, stale_after=900.0, older_than=0.0, base_url="http://x"), facts=self.facts()))
+        finally:
+            mailbox.chief_inbox_dir = prior_dir
+
+    def _patched(self, call):
         prior = (launcher._request, commands.cmd_stop, commands.cmd_sweep, drain.cmd_drain)
 
         def request(base_url, path, **_kw):
             self.calls.append(("board", path))
+            if path == "/api/config":
+                if isinstance(self.mode, Exception):
+                    raise self.mode
+                return {"chief_autopilot": self.mode}
             return self.board()
 
         def stop(ns):
@@ -109,9 +131,7 @@ class World:
         out = io.StringIO()
         try:
             with contextlib.redirect_stdout(out):
-                rc = autopilot.cmd_autopilot(argparse.Namespace(
-                    dry_run=dry_run, plan_file=str(self.plan), inbox=str(self.inbox), base_url="http://x"),
-                    facts=self.facts())
+                rc = call()
         finally:
             launcher._request, commands.cmd_stop, commands.cmd_sweep, drain.cmd_drain = prior
         return rc, out.getvalue()
@@ -210,9 +230,120 @@ for reason, excerpt in _GAPS.items():
     check(any(e["kind"] == "failed" and reason in e["text"] and e.get("actor") == "autopilot" for e in w.journal()),
           f"{reason}: journalled with its reason")
 
+# ---- busy is not a gap: every lane turn-end carries it --------------------------------------
+
 w = World()
 w.event("e1", busy=True)
-check("reason=turn ended busy" in w.run()[1], "a turn that ended busy is left")
+check("action=closed" in w.run()[1], "a finished report from a turn that ended busy is closed out")
+w = World()
+w.event("e1", busy=True, excerpt="The gate is running; I'm waiting on the monitor for its exit= line.")
+rc, out = w.run()
+check("action=left reason=report names no finish line" in out and "stop" not in w.kinds(),
+      f"a mid-run note is left, busy or not (got {out!r})")
+
+# A replay of real lane reports from 2026-12-07/08, cut to their tails, with local paths removed.
+# Every one carried busy: true, and GitHub and the checkout read finished for each.
+_REPLAY = {
+    "close": [
+        # A Lite dictation fix: its finish lines and nothing for the owner.
+        "- **Gate:** `GATE-RESULT: PASS`, re-run through the evidence helper and `FRESH` at merge time.\n"
+        "- **Checks that did not run:** `LOAD_RUN=skipped` because another lane was gating, and "
+        "`MAC_PREMERGE=not-applicable` because e2e routed skip. `MAC_NIGHTLY=none`.\n"
+        "- **Cleanup:** the branch is deleted locally and on `origin`, and the worktree is removed.\n"
+        "- **Other helper lines:** `PARITY=none`, `OWNER_CHECK=none`, `ACCEPTANCE=done` (3 of 3 criteria).\n\n"
+        "The change is 3 files, +147 -16.",
+        # An app-launcher feature: the Lite counterpart is still open, which is no step for the owner.
+        "- `GATE-RESULT: PASS` through the evidence helper, FRESH at merge.\n- `MAC_PREMERGE=pass`.\n"
+        "- The branch and worktree are deleted. Branch residue is `VERDICT=complete`.\n\n"
+        "**Still open:** The same change for app-launcher-lite is `app-launcher-lite#1114` (`PARITY=open`). "
+        "`OWNER_CHECK=none`.",
+        # A fleet-config fix whose last acceptance box waits on the next dispatch.
+        "## Open items\n- **Acceptance:** `ACCEPTANCE=unverifiable`. The Usage-tab criterion is an unticked box.\n"
+        "## Landed\n- **Primary checkout:** `PRIMARY=live behind=0`.\n"
+        "- **Other checks:** `PARITY=none`, `OWNER_CHECK=none` (`SCHEDULED_READ=chief`).\n"
+        "- **Pings:** I sent no Telegram messages, per the brief.",
+        # The owner check named on a line that reads none is no hand-off.
+        "- **Skipped:** no Telegram pings, per the brief. The owner check printed `OWNER_CHECK=none` and "
+        "the parity check `PARITY=none`.\n\nI did not restart :8446, :8466 or the hub.",
+        # Only a residue line and the work-summary table survive the tail cut.
+        "- Owner check, parity and branch residue are all clean.\n- The worktree is removed.\n\n"
+        "| | File | + | - |\n|---|---|--:|--:|\n| new | `scripts/tray_lifecycle.ps1` | +649 | -0 |",
+    ],
+    "report names no finish line": [
+        "The gate is running in the worktree and I'm waiting on the monitor for its `exit=` line. "
+        "Once it ends I'll read `GATE-RESULT`, and only on PASS go on to `/issue-finish`.",
+        "The final gate comes after the older run ends. I'm holding here for the monitor, with the "
+        "commit done and the PR still a draft.",
+    ],
+    # term-name-exempt: the owner named in a lane's report is the hand-off under test
+    "hands a step to the owner (roberto)": ["`OWNER_CHECK=none`.\n**Left for Roberto**\n- **Restart the hub** now."],
+    "hands a step to the owner (owner check)": [
+        "`OWNER_CHECK=none`.\n- **Not tested:** the real launch. The owner check carries the step for you.",
+    ],
+}
+for want, excerpts in _REPLAY.items():
+    for n, excerpt in enumerate(excerpts):
+        w = World()
+        w.event("e1", excerpt=excerpt, busy=True)
+        rc, out = w.run(dry_run=True)
+        line = "action=would-close" if want == "close" else f"action=left reason={want}"
+        check(line in out, f"replay {want} #{n}: {line} (got {out.splitlines()[0]!r})")
+
+# ---- exactly one journal line per event -------------------------------------------------
+
+
+def autopilot_lines(world):
+    return [e for e in world.journal() if e.get("actor") == "autopilot"]
+
+
+w = World()
+w.event("e1")
+w.run(dry_run=True)
+w.run(dry_run=True)
+check(len(autopilot_lines(w)) == 1, f"an event two dry-run passes both see is journalled once (got {autopilot_lines(w)})")
+w.run()
+check(w.status() == "merged", "a dry-run verdict does not keep a later `on` pass from closing the lane")
+
+# The chief's inbox judges first: the launcher's pass came too late for most finished lanes.
+w = World(mode="dry-run")
+w.event("e1")
+rc, out = w.inbox_run()
+check("AUTOPILOT_EVENT id=e1 ref=app-a#7 action=would-close" in out and "- app-a#7: turn ended" in out,
+      f"dry-run: inbox judges the event, then hands it to the chief (got {out!r})")
+check(w.files()[0] == [] and w.status() == "building", "dry-run: the chief claims it and nothing is closed")
+w.run(dry_run=True)
+check(len(autopilot_lines(w)) == 1, "the launcher's pass after inbox journals nothing more")
+
+w = World(mode="dry-run")
+w.event("e1")
+w.run(dry_run=True)
+rc, out = w.inbox_run()
+check("AUTOPILOT_EVENT" not in out and len(autopilot_lines(w)) == 1, "inbox after the launcher's pass judges nothing again")
+
+w = World(mode="on")
+w.event("e1")
+w.event("e9", kind="needs-input", ms=1005)
+rc, out = w.inbox_run()
+check("action=closed" in out and w.status() == "merged" and "stop" in w.kinds(),
+      f"on: inbox closes the finished lane out (got {out!r})")
+check("needs input" in out.lower() and "- app-a#7: turn ended" not in out,
+      f"on: the chief's batch holds the rest, not the closed lane (got {out!r})")
+
+w = World(mode="off")
+w.event("e1")
+rc, out = w.inbox_run()
+check("AUTOPILOT" not in out and not [c for c in w.calls if c[0] == "issue"], "off: inbox judges nothing")
+w = World(mode=OSError("refused"))
+w.event("e1")
+rc, out = w.inbox_run()
+check("AUTOPILOT=unknown reason=launcher unreachable" in out and not [c for c in w.calls if c[0] == "issue"],
+      f"an unread switch is unknown and judges nothing (got {out!r})")
+
+# A reader's reservation holds; a dead reader's is taken over.
+ledger = autopilot.ledger_file()
+check(autopilot.reserve(ledger, "x1") and not autopilot.reserve(ledger, "x1"), "a fresh reservation blocks a second reader")
+later = autopilot.state_rows.utc_now() + timedelta(seconds=autopilot.RESERVE_STALE_SECONDS + 1)
+check(autopilot.reserve(ledger, "x1", now=later), "a reservation older than the stale age is taken over")
 
 for label in ("needs-owner", "needs-validation"):
     w = World(issue={"state": "CLOSED", "stateReason": "COMPLETED", "labels": [label], "prs": [("app-a", 12)]})
