@@ -452,6 +452,40 @@ def _reminder_lines(event: Dict[str, Any]) -> List[str]:
     return lines
 
 
+def _fix_filed_title(event: Dict[str, Any]) -> str:
+    """The filed issue's title: the event's `title`, else the tail of the producer's excerpt.
+
+    The Board's producer carries the title only inside its excerpt line
+    (`... (PR #<n>): <title>`), so that marker is the fallback; neither present reads `-`.
+    """
+    title = event.get("title")
+    if isinstance(title, str) and title:
+        return title
+    excerpt = event.get("excerpt")
+    if isinstance(excerpt, str):
+        _, marker, tail = excerpt.partition("): ")
+        if marker and tail.strip():
+            return tail.strip()
+    return "-"
+
+
+def _fix_filed_lines(event: Dict[str, Any]) -> List[str]:
+    """A `fix-filed` event's head line, its title and its url, ahead of its excerpt.
+
+    The Board writes it when the owner files a fix from a Done card, so there is no worker:
+    `repo` and `number` are the new issue's, and the `source_*` fields name the Done card.
+    A field the producer left out reads `-` rather than rejecting the event: it still
+    reaches the chief, which can read the issue itself.
+    """
+    def field(name: str) -> str:
+        value = event.get(name)
+        return "-" if value in (None, "") else str(value)
+
+    head = (f"- fix filed {field('repo')}#{field('number')} from "
+            f"{field('source_repo')}#{field('source_issue')} (PR {field('source_pr')})")
+    return [head, f"  title: {_fix_filed_title(event)}", f"  url={field('url')}"]
+
+
 def _kind_lines(event: Dict[str, Any]) -> Optional[List[str]]:
     """The head (and detail) lines of an event kind that is not a worker's, or None for a worker's."""
     kind = event.get("kind")
@@ -467,6 +501,8 @@ def _kind_lines(event: Dict[str, Any]) -> Optional[List[str]]:
         return _proposals_lines(event)
     if kind == "reminder":
         return _reminder_lines(event)
+    if kind == "fix-filed":
+        return _fix_filed_lines(event)
     return None
 
 

@@ -46,6 +46,12 @@ _CHIEF_UNIT_CHECKS: Tuple[Tuple[str, str, str], ...] = (
      "renders a cap-raised event (old/new, a non-integer bound as -), "
      "count and ack it like every kind, and leave worker lines unchanged "
      "(fleet-config#1839)"),
+    ("chief_fix_filed", "chief_ops/test_chief_fix_filed.py",
+     "a fix the owner filed from a Done card through the mailbox -- the real "
+     "inbox renders a fix-filed event (filed issue, source card, title from "
+     "the excerpt or an own field, url, missing fields as -), counts and acks "
+     "it like every kind, and leaves worker lines unchanged "
+     "(fleet-config#2425)"),
     ("chief_reminders", "chief_ops/test_chief_reminders.py",
      "the chief's follow-up reminders -- `plan remind` refusing malformed "
      "input with nothing written, `plan fire-reminders` publishing one event "
