@@ -290,6 +290,8 @@ auto_ship = false
 
 [semantic-workbench]
 cwd_prefix = "E:/automation/semantic-workbench"  # user-path-exempt: the checkout path the membership check matches on
+webapp_port = 8468
+browser_scheme = "https"
 
 [social-media-analytics]
 cwd_prefix = "E:/automation/social-media-analytics"
