@@ -94,8 +94,28 @@ On grok 1.0.70 the Claude-compat reach (`install.ps1 -VerifyGrokCompat`'s checks
 
 ### Antigravity
 
-No skills surface at all today (see `cross-agent-parity.md`'s capability matrix
-and `/config-map`). Not applicable until that changes.
+`agy` (1.5.26) has a skills surface: it discovers user-global skills in
+`~/.agents/skills` (`agy changelog` 1.5.16), the junction Codex and Pi share, so
+the fleet skills are visible to it with no extra wiring (see
+`cross-agent-parity.md`'s capability matrix). That a fleet skill runs to
+completion under `agy` has not been driven, so skill execution stays unknown.
+
+No tier-to-model mapping is decided yet. What the CLI exposes, per `agy --help`
+and `agy models`:
+
+- **Model and effort per launch:** `--model <id>` and
+  `--effort low|medium|high|xhigh|max`. `agy models` lists the ids it offers on
+  the signed-in account (a Gemini family with a per-model effort suffix, an
+  orchestrator row, and Claude rows); read that list live rather than copying ids
+  here, since it changes as models ship.
+- **Permission mode:** `--mode accept-edits|auto|plan`, and
+  `--dangerously-skip-permissions` for unattended runs.
+- **Sub-agents:** the changelog describes subagent and `run_workflow` child
+  agents (1.5.22, 1.5.26), but no fleet skill has been driven through them, so
+  the serial/handoff fallback applies.
+
+Not wired: `chief_ops.py dispatch` has no `agy` model option. The ≤3-Opus cap
+does not apply to its Gemini rows.
 
 ## Concurrency cap, restated in tier terms
 
