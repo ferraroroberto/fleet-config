@@ -754,6 +754,11 @@ _STANDALONE_UNIT_CHECKS: Tuple[Tuple[str, str, str], ...] = (
      "block round-trip, the back-fill list parser and every CLI leg -- "
      "finish/gate/clear/mark/list with unknown as its own exit code -- are "
      "testable on their own, with gh replaced by a fake"),
+    ("agy_rules", "agy_rules/test_agy_rules.py",
+     "global-CLAUDE.md splits at a `##` heading into the two agy global-rules files without losing a byte, each part "
+     "under the size guard that sits below agy's per-file cut, the end of the file landing in the second part; sync, "
+     "check and remove replace an empty file, never write through a link or over foreign content, and treat CRLF as "
+     "no drift -- against a temp home, never the real one (fleet-config#2471)"),
     ("proposal_report", "proposal_report/test_proposal_report.py",
      "the proposal report's quadrant placement, the page's chart dots and filter attributes matching the "
      "list, escaping, and the Board-ask helper's dry run, posting, link and no-repeat rule -- against a "

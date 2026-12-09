@@ -8,13 +8,15 @@
     in the manifest -- real files and unrelated directories under ~/.claude/
     are left untouched.
 
-    Also removes the four pieces of state install.ps1 writes OUTSIDE the
+    Also removes the five pieces of state install.ps1 writes OUTSIDE the
     junction/symlink manifest, none of which a manifest-only uninstall would
     ever reach:
       - the OTel project-attribution $PROFILE block, from
         both the pwsh and Windows PowerShell 5.1 profile files;
       - the agy context-filter plugin under
         ~/.gemini/config/plugins/fleet-context-filter;
+      - the two agy global-rules files ~/.gemini/GEMINI.md and ~/.gemini/AGENTS.md,
+        only while they still carry install.ps1's generated-file marker;
       - the Copilot CLI context-filter hook at
         ~/.copilot/hooks/fleet-context-filter.json;
       - the Copilot CLI default model, while it is still the one install.ps1 set.
@@ -113,6 +115,14 @@ function Remove-AgyPlugins {
     }
 }
 
+function Remove-AgyRules {
+    # Counterpart to install.ps1's Install-AgyRules: removes only the two files
+    # that installer generated (they start with its marker); a GEMINI.md or
+    # AGENTS.md the user wrote is left alone.
+    $py = Join-Path $RepoRoot '.venv\Scripts\python.exe'
+    & $py (Join-Path $RepoRoot 'skills\_lib\agy_rules\cli.py') remove --home (Join-Path $env:USERPROFILE '.gemini') | ForEach-Object { Write-Host "$_" -ForegroundColor Cyan }
+}
+
 function Remove-CopilotContextFilterHook {
     # Counterpart to install.ps1's Install-CopilotContextFilterHook. ~/.copilot/hooks
     # is a shared dir holding tool-managed and sister-repo files, so this removes
@@ -146,6 +156,7 @@ function Remove-CopilotDefaultModel {
 
 Remove-OtelProjectProfileHook
 Remove-AgyPlugins
+Remove-AgyRules
 Remove-CopilotContextFilterHook
 Remove-CopilotDefaultModel
 Write-Host ""

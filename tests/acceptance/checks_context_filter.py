@@ -59,6 +59,7 @@ _SECTIONS = (
     foreign_wiring.copilot_payload_dialect,
     foreign_wiring.copilot_installed_copy_matches_source,
     foreign_wiring.agy_installed_copy_matches_source,
+    foreign_wiring.agy_rules_installed_match_source,
     compress_cmd.compress_modes_and_skips,
     compress_cmd.compress_malformed_stdin_fails_open,
     compress_cmd.compress_keeps_non_ascii_output,
