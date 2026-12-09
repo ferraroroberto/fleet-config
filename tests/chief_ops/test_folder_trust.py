@@ -67,6 +67,7 @@ check(folder_trust.check("fresh-repo")[0] == "untrusted", "a folder with no entr
 check(folder_trust.check("keyless-repo") == ("unknown", "trust key missing"), "an entry without the trust key is unknown")
 check(folder_trust.check("no-such-repo")[0] == "unknown", "a repo that resolves to no folder is unknown")
 check(folder_trust.check("denied-repo", "luna") == ("trusted", ""), "a Codex lane is out of scope, never checked")
+check(folder_trust.check("denied-repo", "neon") == ("trusted", ""), "an Antigravity lane is out of scope, never checked")
 check(folder_trust.check("denied-repo", "grok") == ("trusted", ""), "another agent's alias is out of scope")
 check(folder_trust.check("denied-repo", "codex:x") == ("trusted", ""), "a qualified non-Claude id is out of scope")
 check(folder_trust.check("denied-repo", "opus")[0] == "untrusted", "a Claude tier is checked")

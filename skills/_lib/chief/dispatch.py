@@ -7,6 +7,7 @@ same `cmd_dispatch`. Sibling modules are reached by module attribute, as in `com
 from __future__ import annotations
 
 import argparse
+import re
 import urllib.error
 import uuid
 from pathlib import Path
@@ -16,7 +17,12 @@ import chief_managed
 from fleet_core import state_rows
 
 from . import brief_rules, digest, folder_trust, launcher, owner_hold, rails
-from .models import CODEX_FAMILIES, DISPATCH_MODEL_ALIASES
+from .models import (
+    AGY_DEFAULT_EFFORT,
+    AGY_FAMILIES,
+    CODEX_FAMILIES,
+    DISPATCH_MODEL_ALIASES,
+)
 
 # `POST /api/board/issues/start` spawns the PTY before answering: 12.5/15.8/22.5/
 # 41.2 s under load. A client that gives up at the 10 s
@@ -29,10 +35,30 @@ DISPATCH_TIMEOUT = 120.0
 RETIRED_DISPATCH_MODELS = {"gpt5.6": "luna"}
 
 
+def catalog_agent(model: Optional[str]) -> Optional[str]:
+    """The launcher catalog (`/api/config` `model_catalog` key) a `--model` family resolves
+    against, `None` for every value that is posted as typed."""
+    key = (model or "").lower()
+    if key in CODEX_FAMILIES:
+        return "codex"
+    return "antigravity" if key in AGY_FAMILIES else None
+
+
+def _agy_entry(family: str, offered: List[dict]) -> Optional[dict]:
+    """The offered Antigravity entry `gemini-<N>-<family>` with the highest N, else None."""
+    pattern = re.compile(rf"gemini-(\d+(?:\.\d+)*)-{re.escape(family)}")
+    found = []
+    for entry in offered:
+        match = pattern.fullmatch(str(entry.get("value", "")))
+        if match:
+            found.append((tuple(int(part) for part in match.group(1).split(".")), entry))
+    return max(found, key=lambda pair: pair[0])[1] if found else None
+
+
 def resolve_dispatch_model(model: str, catalog: Optional[List[dict]], catalog_error: str = "") -> str:
     """The launcher-qualified model for a chief `--model` value, or ValueError
-    naming why it can't be sent. `catalog` is only consulted for a Codex
-    family; every other value is posted as typed."""
+    naming why it can't be sent. `catalog` is only consulted for a Codex or
+    Antigravity family; every other value is posted as typed."""
     key = model.lower()
     if key in RETIRED_DISPATCH_MODELS:
         raise ValueError(
@@ -41,16 +67,35 @@ def resolve_dispatch_model(model: str, catalog: Optional[List[dict]], catalog_er
         )
     if key in DISPATCH_MODEL_ALIASES:
         return DISPATCH_MODEL_ALIASES[key]
-    if key not in CODEX_FAMILIES:
+    agent = catalog_agent(key)
+    if agent is None:
         return model
+    name = "Codex" if agent == "codex" else "Antigravity"
     if catalog is None:
-        raise ValueError(f"--model {model} not resolved: launcher Codex catalog unreadable ({catalog_error})")
+        raise ValueError(f"--model {model} not resolved: launcher {name} catalog unreadable ({catalog_error})")
     offered = [entry for entry in catalog if entry.get("available")]
-    for entry in offered:
-        if str(entry.get("label", "")).lower() == key and entry.get("value"):
-            return f"codex:{entry['value']}"
+    if agent == "antigravity":
+        entry = _agy_entry(key, offered)
+        if entry is not None:
+            return f"agy:{entry['value']}"
+    else:
+        for entry in offered:
+            if str(entry.get("label", "")).lower() == key and entry.get("value"):
+                return f"codex:{entry['value']}"
     names = ", ".join(str(e.get("label")) for e in offered) or "none"
-    raise ValueError(f"--model {model} matches no available Codex model in the launcher catalog (offered: {names})")
+    raise ValueError(f"--model {model} matches no available {name} model in the launcher catalog (offered: {names})")
+
+
+def default_effort(model: Optional[str], resolved: Optional[str], catalog: Optional[List[dict]]) -> Optional[str]:
+    """The effort a Neon lane asks for when the dispatch names none: `xhigh`, only when the
+    resolved family offers it (an unsupported effort is a 400, so it is left to the launcher)."""
+    if (model or "").lower() not in AGY_FAMILIES or not resolved or not catalog:
+        return None
+    family = resolved.partition(":")[2]
+    for entry in catalog:
+        if entry.get("value") == family and AGY_DEFAULT_EFFORT in (entry.get("efforts") or ()):
+            return AGY_DEFAULT_EFFORT
+    return None
 
 
 def effort_outcome(requested: Optional[str], result: dict) -> Optional[str]:
@@ -168,32 +213,33 @@ def _dispatch_rail_refusal(args: argparse.Namespace) -> Tuple[Optional[str], Opt
     return refusal, columns if worker_cap == 0 else None
 
 
-def _dispatch_inputs(args: argparse.Namespace) -> Tuple[Optional[str], Optional[str], Optional[str]]:
-    """`(brief, model, refusal)`: the brief text and launcher-qualified model to send, or why this
-    dispatch must not start. All of it is checked before any board read, so a refusal never spawns."""
+def _dispatch_inputs(args: argparse.Namespace) -> Tuple[Optional[str], Optional[str], Optional[str], Optional[str]]:
+    """`(brief, model, effort, refusal)`: the brief text, launcher-qualified model and effort to send, or
+    why this dispatch must not start. All of it is checked before any board read, so a refusal never spawns."""
     brief = None
     if args.brief_file is not None:
         try:
             brief = brief_rules.with_plan_gate_stance(
                 load_dispatch_brief(args.brief_file), bool(getattr(args, "plan_gate", False)))
         except ValueError as exc:
-            return None, None, str(exc)
+            return None, None, None, str(exc)
 
-    model = None
+    model, effort = None, args.effort
     if args.model:
-        catalog, catalog_error = (launcher.fetch_codex_catalog(args.base_url)
-                                  if args.model.lower() in CODEX_FAMILIES else (None, ""))
+        agent = catalog_agent(args.model)
+        catalog, catalog_error = launcher.fetch_model_catalog(args.base_url, agent) if agent else (None, "")
         try:
             model = resolve_dispatch_model(args.model, catalog, catalog_error)
         except ValueError as exc:
-            return None, None, str(exc)
+            return None, None, None, str(exc)
+        effort = effort or default_effort(args.model, model, catalog)
 
     # A lane in an untrusted folder idles at a prompt nobody can answer.
-    return brief, model, folder_trust.dispatch_refusal(args.repo, args.model)
+    return brief, model, effort, folder_trust.dispatch_refusal(args.repo, args.model)
 
 
 def cmd_dispatch(args: argparse.Namespace) -> int:
-    brief, model, reason = _dispatch_inputs(args)
+    brief, model, effort, reason = _dispatch_inputs(args)
     if reason is not None:
         print(f"REFUSED={reason}")
         return 1
@@ -219,8 +265,8 @@ def cmd_dispatch(args: argparse.Namespace) -> int:
         body["model"] = model
     if brief is not None:
         body["brief"] = brief
-    if args.effort:
-        body["effort"] = args.effort
+    if effort:
+        body["effort"] = effort
     # The one lane cap 0 allows holds its slot from before the POST until the Board lists it.
     ref = f"{args.repo}#{args.number}"
     held = hold_columns is not None
@@ -258,7 +304,7 @@ def cmd_dispatch(args: argparse.Namespace) -> int:
     print(f"DISPATCH_ID={dispatch_id}")
     if result.get("launched"):
         print(f"LAUNCHED={result['launched']}")
-    effort_line = effort_outcome(args.effort, result)
+    effort_line = effort_outcome(effort, result)
     if effort_line:
         print(effort_line)
     return 0

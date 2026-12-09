@@ -114,8 +114,23 @@ and `agy models`:
   agents (1.5.22, 1.5.26), but no fleet skill has been driven through them, so
   the serial/handoff fallback applies.
 
-Not wired: `chief_ops.py dispatch` has no `agy` model option. The ≤3-Opus cap
-does not apply to its Gemini rows.
+**Chief dispatch to Neon.** `chief_ops.py dispatch <repo> <N> --model neon` starts an `agy` lane on the
+highest available `gemini-<N>-neon` family in the launcher's Antigravity catalog (never the orchestrator row),
+at `xhigh` unless `--effort` says otherwise; a missing or unreadable catalog is refused with `REFUSED=` and
+nothing spawns. The ≤3-Opus cap does not apply to its Gemini rows, and there is no Neon worker cap or automatic
+mix: the chief picks the model per lane, ad hoc, and the plan records it like any other.
+
+Choosing per task, for projects that allow it:
+
+- **Neon** for `normal`-tier build work with a clear spec and a repro or test to prove it: bugs, chores, docs,
+  and mechanical or well-bounded features. Keep its brief self-contained.
+- **Sonnet** for searches, mechanical edits, test runs and sub-agent-sized work; it stays the default `easy` tier.
+- **Opus** for `hard` and `extreme` work (architecture, ambiguous scope, security or privacy changes, anything
+  the owner will review as a design) and for any lane that must be steered mid-run: steering, compaction holds
+  and the `Stop`-hook waiter are proven on Claude only.
+- Never Neon where the lane's safety rests on a `PreToolUse` guard (destructive git, secrets, process kills):
+  those guards are not wired for `agy` lanes. Neon is not offered to
+  app-launcher-lite, which is Copilot-only.
 
 ## Concurrency cap, restated in tier terms
 

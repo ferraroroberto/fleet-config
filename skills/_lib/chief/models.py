@@ -15,4 +15,12 @@ DISPATCH_MODEL_ALIASES = {"grok": "grok:grok-4.5"}
 # here. Only Luna: Codex on a ChatGPT account rejects the other families.
 CODEX_FAMILIES = ("luna",)
 
-DISPATCH_MODELS = (*CLAUDE_MODELS, *CODEX_FAMILIES, *DISPATCH_MODEL_ALIASES)
+# Antigravity (`agy`) families the chief may name, version-free like the Codex ones: the launcher's
+# Antigravity catalog holds `gemini-<N>-<family>`, and the highest available N wins, so a new Neon
+# release needs no edit here.
+AGY_FAMILIES = ("neon",)
+
+# Neon's lane effort when the dispatch names none: the owner runs Neon lanes at extra-high.
+AGY_DEFAULT_EFFORT = "xhigh"
+
+DISPATCH_MODELS = (*CLAUDE_MODELS, *CODEX_FAMILIES, *AGY_FAMILIES, *DISPATCH_MODEL_ALIASES)
