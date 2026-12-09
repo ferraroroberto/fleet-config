@@ -121,7 +121,7 @@ The rest of `docs/` is one file per durable topic — see the directory.
 fleet-config/
 ├── README.md
 ├── CLAUDE.md                       # short — tells future-Claude how this repo works
-├── global-CLAUDE.md                # exposed as ~/.claude/CLAUDE.md, ~/.codex/AGENTS.md, ~/.pi/agent/AGENTS.md, ~/.copilot/copilot-instructions.md (symlinks) — agent-neutral global instructions
+├── global-CLAUDE.md                # exposed as ~/.claude/CLAUDE.md, ~/.codex/AGENTS.md, ~/.pi/agent/AGENTS.md, ~/.copilot/copilot-instructions.md (symlinks) and, as two generated size-capped parts, ~/.gemini/GEMINI.md + AGENTS.md for Antigravity — agent-neutral global instructions
 ├── design.md                       # exposed as ~/.claude/design.md (symlink) — fleet web-app design system (light); navigation + interaction contract (rationale + references: docs/design-system.md)
 ├── design.dark.md                  # exposed as ~/.claude/design.dark.md (symlink) — same token names, dark values (Vercel light/dark convention)
 ├── design.web.md                   # exposed as ~/.claude/design.web.md (symlink) — fleet web-page design contract (public static sites): token names and roles, layout, components, accessibility, search facts and budgets; each site sets its own brand values

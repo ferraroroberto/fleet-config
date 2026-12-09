@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 from acceptance.shared import (
@@ -234,3 +235,40 @@ def agy_installed_copy_matches_source(check: _Checker) -> None:
                 False,
                 f"no such path: {agy_installed} — run install.ps1 (or: agy plugin install {agy_source})",
             )
+
+
+def agy_rules_installed_match_source(check: _Checker) -> None:
+    # ---- agy global rules: two generated files, each under agy's per-file cut (fleet-config#2471) ----
+    # agy reads ~/.gemini/GEMINI.md and AGENTS.md but truncates each at 24,000 bytes, and
+    # global-CLAUDE.md alone is larger, so install.ps1 renders it as two parts. The size leg runs on
+    # this tree's source on every machine; the drift leg compares the installed files with the
+    # source of the checkout install.ps1 ran from, and is skipped where agy rules are not installed.
+    sys.path.insert(0, str(REPO / "skills" / "_lib"))
+    from agy_rules import rules as agy_rules
+
+    parts = agy_rules.render_parts((REPO / agy_rules.SOURCE_NAME).read_text(encoding="utf-8"))
+    problems = agy_rules.size_problems(parts)
+    check(
+        "agy rules: each rendered part of global-CLAUDE.md stays under the size guard (fleet-config#2471)",
+        not problems,
+        "; ".join(problems) + " -- trim global-CLAUDE.md or the installed files would be cut by agy",
+    )
+    # host-identity-exempt: guards the live agy install on this machine, which only the real home holds
+    gemini_home = Path.home() / ".gemini"
+    generated = [
+        name for name in agy_rules.TARGETS
+        if (gemini_home / name).is_file() and (gemini_home / name).read_text(encoding="utf-8", errors="replace").startswith(agy_rules.MARKER)
+    ]
+    if not generated:
+        check.advisory(
+            "agy rules: NOT verified -- no generated GEMINI.md/AGENTS.md on this machine (fleet-config#2471)",
+            False,
+            f"nothing generated under {gemini_home} -- run install.ps1",
+        )
+        return
+    lines, code = agy_rules.sync(gemini_home, _live_install()[1] / agy_rules.SOURCE_NAME, write=False)
+    check(
+        "agy rules: installed GEMINI.md and AGENTS.md match global-CLAUDE.md (fleet-config#2471)",
+        code == 0,
+        " | ".join(lines) + " -- re-run install.ps1",
+    )

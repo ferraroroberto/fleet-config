@@ -410,6 +410,23 @@ function Install-CopilotContextFilterHook {
     Write-Host "INSTALL copilot hook fleet-context-filter (drift-guarded copy, paths rendered)" -ForegroundColor Cyan
 }
 
+# agy (Antigravity CLI) global rules: agy reads ~/.gemini/GEMINI.md and ~/.gemini/AGENTS.md but
+# cuts each file at 24,000 bytes, and global-CLAUDE.md is larger, so a link would drop its tail.
+# skills/_lib/agy_rules/ splits it at a `##` heading into those two files (drift-guarded
+# copies, like the plugins above) and replaces an empty file; a file holding anything else is
+# reported BLOCKED. Silent no-op when the agy CLI is not on this machine.
+function Install-AgyRules {
+    if (-not (Get-Command agy -ErrorAction SilentlyContinue)) { return }
+    $py = Join-Path $RepoRoot '.venv\Scripts\python.exe'
+    $out = & $py (Join-Path $RepoRoot 'skills\_lib\agy_rules\cli.py') sync --home (Join-Path $env:USERPROFILE '.gemini')
+    $failed = ($LASTEXITCODE -ne 0)
+    foreach ($line in $out) {
+        $color = if ($line -match '^(BLOCKED|TOO-BIG)') { 'Yellow' } elseif ($line -match '^OK') { 'Green' } else { 'Cyan' }
+        Write-Host "$line" -ForegroundColor $color
+    }
+    if ($failed) { $script:blocked++ }
+}
+
 # A `copilot` run with no --model spends on the CLI's saved `model` setting, so that default
 # decides what hand-typed and unpinned runs cost. Written through `copilot config`, which owns
 # settings.json: this script neither reads that file nor prints what was saved in it.
@@ -577,6 +594,7 @@ $manifest | ConvertTo-Json -Depth 5 | Set-Content -Path $ManifestPath -Encoding 
 Write-Host ""
 Install-OtelProjectProfileHook
 Install-AgyPlugins
+Install-AgyRules
 Install-CopilotContextFilterHook
 Install-CopilotDefaultModel
 
