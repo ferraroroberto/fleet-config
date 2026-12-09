@@ -6,7 +6,14 @@ import os
 import subprocess
 from pathlib import Path
 
-from acceptance.shared import HOOK_SPAWN_TIMEOUT_S, PYTHON, REPO, _Checker, run
+from acceptance.shared import (
+    HOOK_SPAWN_TIMEOUT_S,
+    PYTHON,
+    REPO,
+    _Checker,
+    rendered_hook_bytes,
+    run,
+)
 
 
 def codex_wired_hook_fails_open(check: _Checker) -> None:
@@ -155,6 +162,22 @@ def copilot_payload_dialect(check: _Checker) -> None:
     )
 
 
+def _live_install() -> tuple[Path, Path]:
+    """The home folder and the checkout install.ps1 rendered the hook copies from.
+
+    The installing checkout is where ~/.claude/hooks is junctioned, which is
+    not this tree when the gate runs in a worktree. The junction's own target
+    string is read, not resolve()d, because install.ps1 renders the spelling it
+    was started under and a second drive spelling of one folder differs.
+    """
+    # host-identity-exempt: guards the live installs on this machine, which only the real home holds
+    home = Path.home()
+    hooks = home / ".claude" / "hooks"
+    if not os.path.isjunction(hooks):
+        return home, REPO
+    return home, Path(os.readlink(hooks).removeprefix("\\\\?\\")).parent
+
+
 def copilot_installed_copy_matches_source(check: _Checker) -> None:
     # ---- copilot hook wiring: installed copy must match the repo source (#547) ----
     # host-identity-exempt: guards the live copilot install on this machine, which only the real home holds
@@ -169,7 +192,7 @@ def copilot_installed_copy_matches_source(check: _Checker) -> None:
     if copilot_installed.exists():
         check(
             "copilot hook: installed copy matches repo source (fleet-config#547)",
-            _normalized(copilot_installed) == _normalized(copilot_source),
+            _normalized(copilot_installed) == rendered_hook_bytes(copilot_source, *_live_install()),
             "re-run install.ps1 to refresh the drift-guarded copy",
         )
     else:
@@ -198,7 +221,7 @@ def agy_installed_copy_matches_source(check: _Checker) -> None:
                 name for name in ("plugin.json", "hooks.json")
                 if not (agy_installed / name).exists()
                 or (agy_installed / name).read_bytes().replace(b"\r\n", b"\n")
-                != (agy_source / name).read_bytes().replace(b"\r\n", b"\n")
+                != rendered_hook_bytes(agy_source / name, *_live_install())
             ]
             check(
                 f"agy plugin {agy_source.name}: installed copy matches repo source (drift: {drifted or 'none'}) (fleet-config#546)",

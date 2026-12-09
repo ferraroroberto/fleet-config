@@ -23,6 +23,19 @@ from unittest import mock
 REPO = Path(__file__).resolve().parent.parent.parent
 HOOKS = REPO / "hooks"
 
+def rendered_hook_bytes(path: Path, home: Path, install_root: Path) -> bytes:
+    """The bytes install.ps1 writes for a tracked hook file.
+
+    The tracked agy/Copilot hook files hold `{{HOME}}` and `{{REPO}}` where the
+    user-profile folder and the installing checkout go. Newline-insensitive:
+    git renormalizes the repo copy to CRLF while the installed copy keeps the
+    bytes it was installed with.
+    """
+    text = path.read_bytes().decode("utf-8")
+    text = text.replace("{{HOME}}", home.as_posix()).replace("{{REPO}}", install_root.as_posix())
+    return text.replace("\r\n", "\n").encode("utf-8")
+
+
 # Hang guard for every acceptance check that spawns a hook, not a speed assertion: a
 # cold interpreter start plus imports takes several seconds when other gates share
 # the box, and only a hook that never returns should fail the check.
