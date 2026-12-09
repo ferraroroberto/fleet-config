@@ -109,6 +109,15 @@ that machinery was missing. The fleet's version of the standard kit:
 - **Batched waves, never per-commit reflex** — collect scaffold changes,
   propagate once. Four waves in a day is the anti-pattern regardless of
   tooling.
+- **Explain it once** — vendoring copies a check's code into every repo, and
+  each repo's `CLAUDE.md` then re-tells what the check does. Measured across
+  46 fleet repos, about 29% of all `CLAUDE.md` text (about 130 KB) re-explains
+  shared, vendored checks, so an agent reads the same rule again in every repo.
+  That is a cost of the polyrepo choice, paid in context instead of PRs. The
+  remedy keeps the topology: each shared piece's explanation ships with its
+  code, byte-identical, and every other place points at it instead of
+  restating it
+  ([the scaffold's explain-it-once issue](https://github.com/ferraroroberto/project-scaffolding/issues/1214)).
 
 This is Amazon's polyrepo posture in miniature: keep the repos, spend the
 engineering on the seams.
@@ -135,3 +144,9 @@ web apps that share the most surface), not a return to one repo.
   topology error. Filed the seam kit: a source gate + freeze rule, a manifest +
   `/propagate-vendored`, and de-vendoring of the machine-local tray helper. Keep
   `automation` as the incubator; graduation criteria recorded above.
+- **2026-12-09** — Re-confirmed polyrepo and vendoring (no monorepo). A
+  measurement found the main remaining cost of vendoring: re-explanation of
+  shared checks in each repo's `CLAUDE.md` (about 29%, about 130 KB, across 46
+  repos). Decision: explain it once — the explanation ships with the vendored
+  code and everything else points at it
+  ([the scaffold's explain-it-once issue](https://github.com/ferraroroberto/project-scaffolding/issues/1214)).
