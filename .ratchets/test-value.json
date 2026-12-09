@@ -112,6 +112,7 @@
     "_work_summary_unit_checks": 0,
     "acceptance_audit": 1,
     "active_issue": 5,
+    "agy_rules": 1,
     "atomic_state_temps": 1,
     "audit_issue": 210,
     "audit_quote": 1,
