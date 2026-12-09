@@ -1,18 +1,18 @@
 # Fleet Board session-state capability matrix
 
 `sessions-state.json` (`hooks/session_state.py`) is the one
-writer behind the app-launcher Board's "what needs me now" column. Four
+writer behind the app-launcher Board's "what needs me now" column. Five
 agents write rows into it today, each through its own event surface — this
 is the per-agent map of which semantic states each can actually *prove*
 without inferring from process age, transcript text, or directory alone
 (inference of that kind is explicitly out of scope).
 
-| Semantic state | Claude Code | Codex | Pi | Grok |
-|---|---|---|---|---|
-| `working` | `UserPromptSubmit` hook | `UserPromptSubmit` hook | `input` extension event | `UserPromptSubmit` hook, reached through Grok's own Claude-settings compat scan (see below) — **verified live** |
-| `needs-you` | `Stop` hook, or the `Notification` hook's permission-prompt piggyback (`notify_on_idle.py`) | `Stop` hook, or `PermissionRequest` hook (the Codex analog of Claude's permission-prompt piggyback) | `agent_settled` extension event ("fires when Pi will not continue running automatically" — the closest available analog to Claude's `Stop`) | `Stop` hook — **verified live** |
-| `idle` | `Notification` hook's idle-nag piggyback (`notify_on_idle.py`) | not available — Codex exposes no idle-nag-shaped event today | not available — Pi's docs state no event distinguishes idle from active work | **not proven.** Grok *does* expose `Notification` and `PermissionDenied`, so the signal exists in principle — but `notify_on_idle.py`'s classifier is written against Claude's notification sub-type vocabulary and has not been verified against Grok's payload, so nothing is written. Degrades to the Board's `unknown` rather than being guessed. |
-| row removal on session end | `SessionEnd` hook | `SessionEnd` hook — **verified live** in `codex exec --ephemeral` on normal process exit | `session_shutdown` extension event | `SessionEnd` hook — **verified live** |
+| Semantic state | Claude Code | Codex | Pi | Grok | Antigravity (`agy`) |
+|---|---|---|---|---|---|
+| `working` | `UserPromptSubmit` hook | `UserPromptSubmit` hook | `input` extension event | `UserPromptSubmit` hook, reached through Grok's own Claude-settings compat scan (see below) — **verified live** | the first `PreInvocation` of a turn (`invocationNum` 0), via the `fleet-session-state` plugin |
+| `needs-you` | `Stop` hook, or the `Notification` hook's permission-prompt piggyback (`notify_on_idle.py`) | `Stop` hook, or `PermissionRequest` hook (the Codex analog of Claude's permission-prompt piggyback) | `agent_settled` extension event ("fires when Pi will not continue running automatically" — the closest available analog to Claude's `Stop`) | `Stop` hook — **verified live** | `Stop` hook, via the same plugin |
+| `idle` | `Notification` hook's idle-nag piggyback (`notify_on_idle.py`) | not available — Codex exposes no idle-nag-shaped event today | not available — Pi's docs state no event distinguishes idle from active work | **not proven.** Grok *does* expose `Notification` and `PermissionDenied`, so the signal exists in principle — but `notify_on_idle.py`'s classifier is written against Claude's notification sub-type vocabulary and has not been verified against Grok's payload, so nothing is written. Degrades to the Board's `unknown` rather than being guessed. | not available — agy has no idle or notification event; later `PreInvocation`s, `PostInvocation` and `SessionStart` write nothing |
+| row removal on session end | `SessionEnd` hook | `SessionEnd` hook — **verified live** in `codex exec --ephemeral` on normal process exit | `session_shutdown` extension event | `SessionEnd` hook — **verified live** | not available — agy has no session-end event; the row ages out, and the chief's `session-end` comes from the launcher's reaper |
 
 "Verified live" above means exactly that: a real `grok -p` session against
 grok 0.2.114, polled at 60 ms, produced the transition
@@ -74,6 +74,17 @@ an explicit new prompt clears that marker because it proves a real resume.
   translates once, at the single `read_stdin_json()` entry point every hook
   shares. A fourth adapter would have duplicated wiring that
   already existed.
+- **Antigravity (`agy`)** — no adapter module either. The
+  `hooks/agents/agy/fleet-session-state` plugin (installed by `install.ps1`
+  through `agy plugin install`, like the context-filter plugin) runs
+  `session_state.py` on agy's `PreInvocation` and `Stop`, and
+  `_lib.normalize_payload()` turns the first `PreInvocation` of a turn into
+  `UserPromptSubmit` and keeps every later one, and `PostInvocation`, under
+  names no state maps. agy's `Stop` carries no reply text, so the chief
+  inbox reads the excerpt from `transcriptPath` (`transcript_full.jsonl`,
+  its last non-empty `PLANNER_RESPONSE`). agy has no idle, notification or
+  session-end event, so those cells stay unavailable: a dispatched lane's
+  end reaches the chief only through the launcher's reaper.
 
 The Codex and Pi adapters pass a `default_agent` (`"codex"` / `"pi"`) into
 `session_state.upsert_from_payload()`; Grok instead carries its identity in the

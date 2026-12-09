@@ -181,30 +181,33 @@ def copilot_installed_copy_matches_source(check: _Checker) -> None:
 
 
 def agy_installed_copy_matches_source(check: _Checker) -> None:
-    # ---- agy plugin: installed copy must match the repo source (#546) ----
+    # ---- agy plugins: each installed copy must match its repo source (#546, #2473) ----
     # agy's wiring is registry + copy (its Go plugin scanner does not descend
     # junctions), so drift between the repo source and the installed copy is
     # possible between installs — this is the same anti-staleness contract as
-    # .fleet.toml. Skips when agy (or the plugin) is not on this machine.
-    # host-identity-exempt: guards the live agy install on this machine, which only the real home holds
-    agy_installed = Path.home() / ".gemini" / "config" / "plugins" / "fleet-context-filter"
-    agy_source = REPO / "hooks" / "agents" / "agy" / "fleet-context-filter"
-    if agy_installed.exists():
-        drifted = [
-            name for name in ("plugin.json", "hooks.json")
-            if not (agy_installed / name).exists()
-            or (agy_installed / name).read_bytes().replace(b"\r\n", b"\n")
-            != (agy_source / name).read_bytes().replace(b"\r\n", b"\n")
-        ]
-        check(
-            f"agy plugin: installed copy matches repo source (drift: {drifted or 'none'}) (fleet-config#546)",
-            not drifted,
-            "re-run install.ps1 (or: agy plugin install " + str(agy_source) + ")",
-        )
-    else:
-        check.advisory(
-            "agy plugin: NOT verified — no installed copy on this machine (fleet-config#546)",
-            False,
-            f"no such path: {agy_installed} — run install.ps1 (or: agy plugin install {agy_source})",
-        )
-
+    # .fleet.toml. Skips a plugin agy (or install.ps1) has not installed here.
+    plugins = sorted(p for p in (REPO / "hooks" / "agents" / "agy").iterdir() if p.is_dir())
+    check("agy plugins: the repo holds the context-filter and session-state sources (fleet-config#2473)",
+          [p.name for p in plugins] == ["fleet-context-filter", "fleet-session-state"],
+          f"found {[p.name for p in plugins]}")
+    for agy_source in plugins:
+        # host-identity-exempt: guards the live agy install on this machine, which only the real home holds
+        agy_installed = Path.home() / ".gemini" / "config" / "plugins" / agy_source.name
+        if agy_installed.exists():
+            drifted = [
+                name for name in ("plugin.json", "hooks.json")
+                if not (agy_installed / name).exists()
+                or (agy_installed / name).read_bytes().replace(b"\r\n", b"\n")
+                != (agy_source / name).read_bytes().replace(b"\r\n", b"\n")
+            ]
+            check(
+                f"agy plugin {agy_source.name}: installed copy matches repo source (drift: {drifted or 'none'}) (fleet-config#546)",
+                not drifted,
+                "re-run install.ps1 (or: agy plugin install " + str(agy_source) + ")",
+            )
+        else:
+            check.advisory(
+                f"agy plugin {agy_source.name}: NOT verified — no installed copy on this machine (fleet-config#546)",
+                False,
+                f"no such path: {agy_installed} — run install.ps1 (or: agy plugin install {agy_source})",
+            )

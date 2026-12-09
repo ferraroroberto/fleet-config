@@ -62,7 +62,7 @@ $CopilotHome    = Join-Path $env:USERPROFILE '.copilot'
 # the wiring is agy's own `plugin install` (registry entry + file copy), not a
 # link: its Go plugin scanner does not descend directory junctions (observed
 # live -- a junctioned plugin dir loads 0 hooks), and file symlinks would drag
-# elevation into a step agy handles fine itself. Install-AgyContextFilterPlugin
+# elevation into a step agy handles fine itself. Install-AgyPlugins
 # below re-copies whenever the installed files drift from the repo source, and
 # tests/run_acceptance.py fails loud on that drift between installs.
 $GeminiConfHome = Join-Path (Join-Path $env:USERPROFILE '.gemini') 'config'
@@ -335,31 +335,33 @@ foreach ($baseDir in @($ClaudeHome, $AgentsHome, $CodexHome, $PiAgentHome, $Copi
     }
 }
 
-# agy (Antigravity CLI) context-filter plugin: registry + copy via agy's own
-# installer, re-run only when the installed files drift from the repo source
-# (see the $GeminiConfHome note above). Silent no-op when the
-# agy CLI is not on this machine.
-function Install-AgyContextFilterPlugin {
+# agy (Antigravity CLI) plugins: registry + copy via agy's own installer,
+# re-run per plugin only when its installed files drift from the repo source
+# (see the $GeminiConfHome note above). Silent no-op when the agy CLI is not
+# on this machine. Every folder under hooks\agents\agy is one plugin.
+function Install-AgyPlugins {
     $agy = Get-Command agy -ErrorAction SilentlyContinue
     if (-not $agy) { return }
-    $source = Join-Path $RepoRoot 'hooks\agents\agy\fleet-context-filter'
-    $installed = Join-Path $GeminiConfHome 'plugins\fleet-context-filter'
-    $fresh = $true
-    foreach ($name in @('plugin.json', 'hooks.json')) {
-        $src = Join-Path $source $name
-        $dst = Join-Path $installed $name
-        # Newline-insensitive compare: git renormalizes the repo copy to CRLF
-        # while the installed copy keeps its installed bytes — not drift.
-        if (-not (Test-Path $dst) -or (((Get-Content $src -Raw) -replace "`r`n", "`n") -ne ((Get-Content $dst -Raw) -replace "`r`n", "`n"))) {
-            $fresh = $false
+    foreach ($plugin in Get-ChildItem -Directory (Join-Path $RepoRoot 'hooks\agents\agy')) {
+        $source = $plugin.FullName
+        $installed = Join-Path $GeminiConfHome (Join-Path 'plugins' $plugin.Name)
+        $fresh = $true
+        foreach ($name in @('plugin.json', 'hooks.json')) {
+            $src = Join-Path $source $name
+            $dst = Join-Path $installed $name
+            # Newline-insensitive compare: git renormalizes the repo copy to CRLF
+            # while the installed copy keeps its installed bytes — not drift.
+            if (-not (Test-Path $dst) -or (((Get-Content $src -Raw) -replace "`r`n", "`n") -ne ((Get-Content $dst -Raw) -replace "`r`n", "`n"))) {
+                $fresh = $false
+            }
         }
+        if ($fresh) {
+            Write-Host "OK      agy plugin $($plugin.Name) (installed copy matches repo)" -ForegroundColor Green
+            continue
+        }
+        & $agy.Source plugin install $source | Out-Null
+        Write-Host "INSTALL agy plugin $($plugin.Name) (agy plugin install: registry + copy)" -ForegroundColor Cyan
     }
-    if ($fresh) {
-        Write-Host "OK      agy plugin fleet-context-filter (installed copy matches repo)" -ForegroundColor Green
-        return
-    }
-    & $agy.Source plugin install $source | Out-Null
-    Write-Host "INSTALL agy plugin fleet-context-filter (agy plugin install: registry + copy)" -ForegroundColor Cyan
 }
 
 # Copilot CLI context-filter hook: a per-feature file under
@@ -548,7 +550,7 @@ $manifest | ConvertTo-Json -Depth 5 | Set-Content -Path $ManifestPath -Encoding 
 
 Write-Host ""
 Install-OtelProjectProfileHook
-Install-AgyContextFilterPlugin
+Install-AgyPlugins
 Install-CopilotContextFilterHook
 Install-CopilotDefaultModel
 
