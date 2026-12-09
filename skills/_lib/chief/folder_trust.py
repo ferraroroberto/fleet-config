@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
 from . import rails
-from .models import CODEX_FAMILIES, DISPATCH_MODEL_ALIASES
+from .models import AGY_FAMILIES, CODEX_FAMILIES, DISPATCH_MODEL_ALIASES
 
 TRUSTED = "trusted"
 UNTRUSTED = "untrusted"
@@ -27,13 +27,14 @@ _TRUST_KEY = "hasTrustDialogAccepted"
 
 
 def is_claude_model(model: Optional[str]) -> bool:
-    """True when a `--model` value (or none) starts a Claude lane. A Codex family, an alias for another
+    """True when a `--model` value (or none) starts a Claude lane. A Codex or Antigravity family, an alias for another
     agent and a launcher-qualified id (`codex:...`, `grok:...`) are other agents, whose trust state
     is not recorded in the Claude config."""
     if not model:
         return True
     key = model.lower()
-    return key not in CODEX_FAMILIES and key not in DISPATCH_MODEL_ALIASES and ":" not in key
+    return (key not in CODEX_FAMILIES and key not in AGY_FAMILIES
+            and key not in DISPATCH_MODEL_ALIASES and ":" not in key)
 
 
 def config_file(environ: Optional[Dict[str, str]] = None, home: Optional[Path] = None) -> Path:

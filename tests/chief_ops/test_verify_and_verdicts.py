@@ -142,7 +142,7 @@ try:
 
     co.launcher._request = _zero_cap_request
     args = argparse.Namespace(
-        repo="app-launcher", number=528, mode="start", model=None,
+        repo="app-launcher", number=528, mode="start", model=None, effort=None,
         brief_file=None, yolo_confirmed=False, owner_asked=False, base_url=co.DEFAULT_BASE_URL,
     )
     co.launcher.fetch_issue_state = lambda repo, number, owner=None: {"labels": []}

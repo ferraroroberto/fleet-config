@@ -69,7 +69,7 @@ _HOLD = _STATE_DIR / "chief-owner-asked.json"
 
 def _run_dispatch(cards, env_sid, repo="fleet-config", number=838, brief_file=None,
                   jobs=None, allow_during_fleet_job=False, start_exc=None, model=None,
-                  catalog=(), effort=None, echo_effort=False, issue_state=None, worker_cap=3, scope=None, managed=None,
+                  catalog=(), agy_catalog=(), effort=None, echo_effort=False, issue_state=None, worker_cap=3, scope=None, managed=None,
                   owner_asked=False, live_sessions=_SESSIONS_READ, freshness=_FRESH, keep_hold=False, plan_gate=False):
     posted = []
     requested = []
@@ -84,7 +84,9 @@ def _run_dispatch(cards, env_sid, repo="fleet-config", number=838, brief_file=No
         if path == "/api/config":
             if isinstance(catalog, Exception):
                 raise catalog
-            return {"model_catalog": {"codex": catalog}}
+            if isinstance(agy_catalog, Exception):
+                raise agy_catalog
+            return {"model_catalog": {"codex": catalog, "antigravity": agy_catalog}}
         if path == "/api/board":
             board_payload = {"columns": {"claude_turn": cards, "your_turn": []}, **freshness}
             if live_sessions is not None:
@@ -312,6 +314,38 @@ rc, posted = _run_dispatch([_chief_card], _CHIEF_SID, model="gpt5.6", catalog=_C
 check(rc == 1 and posted == [] and "use --model luna" in _run_dispatch.last_output
       and "/api/board" not in _run_dispatch.last_requested,
       "cmd_dispatch: the retired gpt5.6 name is refused with the replacement, before any board read")
+
+_AGY_CATALOG = [
+    {"value": "gemini-4-neon", "label": "Gemini 4 Neon", "available": True, "efforts": ["low", "high", "xhigh"]},
+    {"value": "gemini-pro-orchestrator-neon", "label": "Orchestrator (Neon)", "available": True, "efforts": []},
+]
+
+rc, posted = _run_dispatch([_chief_card], _CHIEF_SID, model="neon", agy_catalog=_AGY_CATALOG, echo_effort=True)
+check(rc == 0 and posted[0].get("model") == "agy:gemini-4-neon" and posted[0].get("effort") == "xhigh"
+      and "EFFORT=xhigh applied=yes" in _run_dispatch.last_output,
+      "cmd_dispatch: --model neon posts the catalog's Neon family at xhigh, never the orchestrator")
+
+rc, posted = _run_dispatch([_chief_card], _CHIEF_SID, model="neon", effort="high", agy_catalog=_AGY_CATALOG)
+check(rc == 0 and posted[0].get("effort") == "high", "cmd_dispatch: an explicit --effort wins over Neon's default")
+
+newer = [{"value": "gemini-5-neon", "label": "Gemini 5 Neon", "available": True, "efforts": ["xhigh"]},
+         {"value": "gemini-10-neon", "label": "Gemini 10 Neon", "available": True, "efforts": ["xhigh"]},
+         _AGY_CATALOG[0]]
+rc, posted = _run_dispatch([_chief_card], _CHIEF_SID, model="Neon", agy_catalog=newer)
+check(rc == 0 and posted[0].get("model") == "agy:gemini-10-neon",
+      "cmd_dispatch: the highest available Neon version resolves with no code change")
+
+lowonly = [dict(_AGY_CATALOG[0], efforts=["low", "high"])]
+rc, posted = _run_dispatch([_chief_card], _CHIEF_SID, model="neon", agy_catalog=lowonly)
+check(rc == 0 and "effort" not in posted[0], "cmd_dispatch: a Neon family without xhigh is sent no default effort")
+
+rc, posted = _run_dispatch([_chief_card], _CHIEF_SID, model="neon", agy_catalog=[dict(_AGY_CATALOG[0], available=False)])
+check(rc == 1 and posted == [] and "offered: none" in _run_dispatch.last_output,
+      "cmd_dispatch: an unavailable Neon is refused with the available list")
+
+rc, posted = _run_dispatch([_chief_card], _CHIEF_SID, model="neon", agy_catalog=OSError("down"))
+check(rc == 1 and posted == [] and "Antigravity catalog unreadable" in _run_dispatch.last_output,
+      "cmd_dispatch: an unreadable Antigravity catalog is refused, never guessed")
 
 rc, posted = _run_dispatch([_chief_card], _CHIEF_SID, model="opus")
 check("/api/config" not in _run_dispatch.last_requested,

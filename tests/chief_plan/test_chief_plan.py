@@ -236,7 +236,7 @@ cp.set_item(mdoc, "life-os#171", model="opus")
 check(mdoc["queue"][-1]["model"] == "opus", "set_item changes the model")
 cp.set_item(mdoc, "life-os#171", model="")
 check("model" not in mdoc["queue"][-1], 'set_item --model "" clears it')
-for _name in ("fable", "luna", "grok"):  # every name `dispatch --model` accepts can be recorded
+for _name in ("fable", "luna", "neon", "grok"):  # every name `dispatch --model` accepts can be recorded
     cp.set_item(mdoc, "life-os#171", model=_name)
     check(mdoc["queue"][-1]["model"] == _name and cp.validate(mdoc) == [], f"set_item records the dispatch model {_name}")
 cp.set_item(mdoc, "life-os#171", model="")
