@@ -1,0 +1,15 @@
+{
+ "artifactDirectoryPath": "C:\\agy-home\\brain\\agy-conv-1",
+ "conversationId": "agy-conv-1",
+ "cwd": "D:\\scratch\\agy-probe",
+ "hookEventName": "PreInvocation",
+ "initialNumSteps": 1,
+ "invocationNum": 0,
+ "lastUserInput": "Run the probe steps.",
+ "modelName": "gemini-4-neon-high",
+ "rootConversationId": "agy-conv-1",
+ "transcriptPath": "C:\\agy-home\\brain\\agy-conv-1\\.system_generated\\logs\\transcript_full.jsonl",
+ "workspacePaths": [
+  "D:\\scratch\\agy-probe"
+ ]
+}

@@ -1,0 +1,23 @@
+{
+ "artifactDirectoryPath": "C:\\agy-home\\brain\\agy-conv-1",
+ "conversationId": "agy-conv-1",
+ "cwd": "D:\\scratch\\agy-probe",
+ "hookEventName": "PreToolUse",
+ "lastUserInput": "Run the probe steps.",
+ "modelName": "gemini-4-hydrogen-high",
+ "rootConversationId": "agy-conv-1",
+ "stepIdx": 9,
+ "toolCall": {
+  "args": {
+   "CommandLine": "exit 3",
+   "WaitMsBeforeAsync": 5000,
+   "toolSummary": "Run exit 3"
+  },
+  "id": "call_1",
+  "name": "run_command"
+ },
+ "transcriptPath": "C:\\agy-home\\brain\\agy-conv-1\\.system_generated\\logs\\transcript_full.jsonl",
+ "workspacePaths": [
+  "D:\\scratch\\agy-probe"
+ ]
+}
