@@ -7,9 +7,11 @@ in chief-managed sessions, so a worker asks in plain output and then
 ends its turn; `Stop` covers finished, question and gave-up alike, and the
 chief tells them apart by reading the exchange.
 
-`record()` is called from the three Board adapters' turn-end/exit paths
-(`session_state`, `session_state_codex`, `session_state_pi`), each already
-wired on its harness, so no hook registration changes. A worker blocked on a
+`record()` is called from the Board adapters' turn-end/exit paths
+(`session_state`, `session_state_codex`, `session_state_pi`). agy reaches
+`session_state` through the `hooks/agents/agy/fleet-session-state` plugin and
+has no session-end event, so an agy lane publishes turn-ends only; its end
+comes from the launcher's reaper. A worker blocked on a
 permission gate writes a ``needs-input`` event the same way, through
 ``notify_on_idle.chief_needs_input``. It writes one small
 event file per event into ``state_dir()/chief-inbox/``; the chief's
@@ -99,7 +101,9 @@ BUSY_CHILD_NAMES = frozenset({
     "node", "npm", "npx", "pytest", "git", "curl", "uv", "pip",
 })
 # Names that identify the agent process itself when walking up from the hook.
-AGENT_NAMES = frozenset({"claude", "codex", "grok", "pi"})
+AGENT_NAMES = frozenset({"claude", "codex", "grok", "pi", "agy"})
+# agy's model-reply step in transcript_full.jsonl (agy 1.5).
+AGY_REPLY_TYPE = "PLANNER_RESPONSE"
 PROCESS_SNAPSHOT_MAX = 20000
 
 
@@ -122,12 +126,17 @@ def _content_text(content: Any) -> str:
 def _assistant_text(entry: Any) -> str:
     """Assistant reply text of one transcript line, or ``""``.
 
-    One reader for the three on-disk shapes: Claude (``type: assistant``,
-    ``message``), Pi (``type: message``, ``message.role``) and a Codex rollout
-    (``type: response_item``, ``payload.role``).
+    One reader for the four on-disk shapes: Claude (``type: assistant``,
+    ``message``), Pi (``type: message``, ``message.role``), a Codex rollout
+    (``type: response_item``, ``payload.role``) and agy's
+    ``transcript_full.jsonl`` (``type: PLANNER_RESPONSE``, ``content`` a
+    string; a tool-call-only step carries ``content: null``).
     """
     if not isinstance(entry, dict):
         return ""
+    if entry.get("type") == AGY_REPLY_TYPE:
+        content = entry.get("content")
+        return content.strip() if isinstance(content, str) else ""
     for key in ("message", "payload"):
         message = entry.get(key)
         if isinstance(message, dict) and message.get("role") == "assistant":

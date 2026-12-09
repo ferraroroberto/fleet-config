@@ -84,32 +84,32 @@ function Remove-OtelProjectProfileHook {
     }
 }
 
-function Remove-AgyContextFilterPlugin {
-    # Counterpart to install.ps1's Install-AgyContextFilterPlugin. agy owns the
-    # plugin registry as well as the copied files, so the removal goes through
-    # agy's own `plugin uninstall <name>` (verified against the live CLI's
-    # `agy plugin` help) rather than deleting the directory behind its back and
-    # leaving a dangling registry entry. Directory left over anyway (a failed
-    # or partial uninstall) -> say so; never delete a tree agy still lists.
-    $installed = Join-Path $GeminiConfHome 'plugins\fleet-context-filter'
+function Remove-AgyPlugins {
+    # Counterpart to install.ps1's Install-AgyPlugins: one agy plugin per
+    # folder under hooks\agents\agy. agy owns the plugin registry as well as
+    # the copied files, so the removal goes through agy's own `plugin uninstall
+    # <name>` (verified against the live CLI's `agy plugin` help) rather than
+    # deleting the directory behind its back and leaving a dangling registry
+    # entry. Directory left over anyway (a failed or partial uninstall) -> say
+    # so; never delete a tree agy still lists.
     $agy = Get-Command agy -ErrorAction SilentlyContinue
-    if (-not $agy) {
-        if (Test-Path $installed) {
-            Write-Host "SKIP    $installed (agy CLI not on this machine -- remove by hand)" -ForegroundColor Yellow
-        } else {
-            Write-Host "MISSING agy plugin fleet-context-filter (nothing to remove)" -ForegroundColor DarkGray
+    foreach ($plugin in Get-ChildItem -Directory (Join-Path $RepoRoot 'hooks\agents\agy')) {
+        $name = $plugin.Name
+        $installed = Join-Path $GeminiConfHome (Join-Path 'plugins' $name)
+        if (-not (Test-Path $installed)) {
+            Write-Host "MISSING agy plugin $name (nothing to remove)" -ForegroundColor DarkGray
+            continue
         }
-        return
-    }
-    if (-not (Test-Path $installed)) {
-        Write-Host "MISSING agy plugin fleet-context-filter (nothing to remove)" -ForegroundColor DarkGray
-        return
-    }
-    & $agy.Source plugin uninstall 'fleet-context-filter' | Out-Null
-    if (Test-Path $installed) {
-        Write-Host "SKIP    $installed (agy plugin uninstall left the files -- remove by hand)" -ForegroundColor Yellow
-    } else {
-        Write-Host "REMOVED agy plugin fleet-context-filter" -ForegroundColor Cyan
+        if (-not $agy) {
+            Write-Host "SKIP    $installed (agy CLI not on this machine -- remove by hand)" -ForegroundColor Yellow
+            continue
+        }
+        & $agy.Source plugin uninstall $name | Out-Null
+        if (Test-Path $installed) {
+            Write-Host "SKIP    $installed (agy plugin uninstall left the files -- remove by hand)" -ForegroundColor Yellow
+        } else {
+            Write-Host "REMOVED agy plugin $name" -ForegroundColor Cyan
+        }
     }
 }
 
@@ -145,7 +145,7 @@ function Remove-CopilotDefaultModel {
 }
 
 Remove-OtelProjectProfileHook
-Remove-AgyContextFilterPlugin
+Remove-AgyPlugins
 Remove-CopilotContextFilterHook
 Remove-CopilotDefaultModel
 Write-Host ""

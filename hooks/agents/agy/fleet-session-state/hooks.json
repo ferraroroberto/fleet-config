@@ -1,0 +1,18 @@
+{
+  "fleet-session-state": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/hooks/session_state.py",
+        "timeout": 10
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/hooks/session_state.py",
+        "timeout": 10
+      }
+    ]
+  }
+}

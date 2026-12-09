@@ -281,6 +281,92 @@ try:
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
+# ---- agy lanes (fleet-config#2473): the real plugin wiring, live-captured payloads ----
+# The plugin pipes agy's own payloads into `session_state`, so the turn start
+# and end come from tests/fixtures/agy_1_5_26/ unchanged except for the paths.
+AGY_PLUGIN = json.loads((REPO / "hooks" / "agents" / "agy" / "fleet-session-state" / "hooks.json")
+                        .read_text(encoding="utf-8"))
+wired = {event: [h.get("command", "") for h in handlers]
+         for spec in AGY_PLUGIN.values() for event, handlers in spec.items()}
+check(sorted(wired) == ["PreInvocation", "Stop"]
+      and all(len(cmds) == 1 and cmds[0].endswith("/hooks/session_state.py") for cmds in wired.values()),
+      f"agy plugin: PreInvocation and Stop, and only those, run session_state.py ({wired})")
+
+import contextlib  # noqa: E402
+import io  # noqa: E402
+import os  # noqa: E402
+
+import session_state  # noqa: E402
+
+AGY_FIXTURES = REPO / "tests" / "fixtures" / "agy_1_5_26"
+tmp = Path(tempfile.mkdtemp(prefix="chief_inbox_agy_"))
+try:
+    transcript = tmp / "transcript_full.jsonl"
+    transcript.write_text("\n".join(json.dumps(line) for line in (
+        {"step_index": 0, "source": "USER_EXPLICIT", "type": "USER_INPUT", "status": "DONE", "content": "go"},
+        {"step_index": 1, "source": "MODEL", "type": "PLANNER_RESPONSE", "status": "DONE", "content": "Agy final"},
+        {"step_index": 2, "source": "MODEL", "type": "PLANNER_RESPONSE", "status": "DONE", "content": None,
+         "tool_calls": [{"name": "run_command"}]},
+        {"step_index": 3, "source": "MODEL", "type": "RUN_COMMAND", "status": "DONE", "content": "output"},
+    )) + "\n", encoding="utf-8")
+
+    def agy(name: str) -> dict:
+        payload = json.loads((AGY_FIXTURES / f"{name}.json").read_text(encoding="utf-8"))
+        return {**payload, "cwd": str(REPO), "transcriptPath": str(transcript)}
+
+    def drive_here(payload: dict, state: Path) -> tuple:
+        """`session_state.main()` in this process: (exit code, stdout). Same code as the plugin's
+        command, without a process per event; the wiring check above covers the command itself."""
+        saved = dict(os.environ)
+        os.environ.update({"CLAUDE_HOOKS_STATE_DIR": str(state), "CLAUDE_SESSIONS_DIR": str(state / "no-sessions"),
+                           "APP_LAUNCHER_SESSION_ID": WORKER_SID})
+        for name in ("APP_LAUNCHER_AGENT", "CLAUDE_CODE_ENTRYPOINT"):
+            os.environ.pop(name, None)
+        out, stdin = io.StringIO(), sys.stdin
+        sys.stdin = io.StringIO(json.dumps(payload))
+        code = None
+        try:
+            with contextlib.redirect_stdout(out):
+                session_state.main()
+        except SystemExit as exc:
+            code = exc.code
+        finally:
+            sys.stdin = stdin
+            os.environ.clear()
+            os.environ.update(saved)
+        return code, out.getvalue()
+
+    def agy_row(state: Path) -> dict:
+        board = state / "sessions-state.json"
+        rows = json.loads(board.read_text(encoding="utf-8")) if board.is_file() else {}
+        return rows.get("agy-conv-1") or {}
+
+    state = fresh_state(DISPATCHED)
+    try:
+        drive_here(agy("PreInvocation_0"), state)
+        row = agy_row(state)
+        check(row.get("status") == "working" and row.get("agent") == "antigravity" and events(state) == [],
+              f"agy turn start: the Board row reads working, agent antigravity, no inbox event ({row})")
+        code, stdout = drive_here(agy("Stop"), state)
+        row, rows = agy_row(state), events(state)
+        check(code == 0 and stdout == "" and row.get("status") == "needs-you",
+              f"agy turn end: the row reads needs-you, exit 0 and no stdout for agy's strict parser ({row})")
+        event = rows[0] if len(rows) == 1 else {}
+        check(event.get("kind") == "turn-end" and event.get("agent") == "antigravity"
+              and event.get("dispatch_id") == "d" * 32
+              and event.get("excerpt") == "Agy final" and event.get("excerpt_source") == "transcript",
+              f"agy turn end: one turn-end carrying the reply from agy's transcript ({rows})")
+        # agy has no idle or session-end event: nothing it does send may stand in for one.
+        for name in ("PreInvocation_1", "PostInvocation_0", "PostInvocation_1", "SessionStart"):
+            drive_here(agy(name), state)
+        row = agy_row(state)
+        check(row.get("status") == "needs-you" and len(events(state)) == 1,
+              f"agy later invocations and SessionStart: no guessed idle/working/ended state, no event ({row})")
+    finally:
+        shutil.rmtree(state, ignore_errors=True)
+finally:
+    shutil.rmtree(tmp, ignore_errors=True)
+
 # --- busy tag + 45 s debounce (fleet-config#1745), via the in-process API ---
 import os  # noqa: E402
 import time  # noqa: E402
@@ -298,6 +384,8 @@ check(chief_inbox.worker_is_busy(busy_shell, ME) is True, "busy: a child shell u
 check(chief_inbox.worker_is_busy(busy_deep, ME) is True, "busy: a grandchild test runner is busy")
 check(chief_inbox.worker_is_busy({1: (0, "explorer"), ME: (1, "python"), 20: (1, "bash")}, ME) is False,
       "busy: no agent ancestor falls back to not busy")
+check(chief_inbox.worker_is_busy({**busy_shell, 2: (1, "agy")}, ME) is True,
+      "busy: agy is recognised as the agent above the hook")
 check(chief_inbox.worker_is_busy({}, ME) is False, "busy: an empty/unreadable table falls back to not busy")
 check(chief_inbox.worker_is_busy(None, ME) in (True, False), "busy: the real process table read never raises")
 _orig_table = chief_inbox._process_table

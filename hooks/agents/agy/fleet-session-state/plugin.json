@@ -1,0 +1,5 @@
+{
+  "name": "fleet-session-state",
+  "version": "1.0.0",
+  "description": "Board session state for agy lanes (fleet-config#2473): a turn start marks the session working, a turn end marks it needs-you and wakes the chief."
+}
