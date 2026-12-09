@@ -259,6 +259,15 @@ class _Rows:
         self.blocked |= state in {"collision", "unknown", "missing-source"}
 
 
+def _still_owned(target: Path, source: str) -> bool:
+    """The entry is still a link to the recorded source, however either side is spelled.
+
+    A drive letter that later became an alias of another (E: -> C:) makes one directory
+    two path strings; ownership is the directory, so both sides are resolved.
+    """
+    return is_link(target) and target.resolve() == Path(source).resolve()
+
+
 def _safe_parent(repo: Path, target: Path) -> bool:
     """Never traverse a replaced parent while touching a recorded child link."""
     return all(not is_link(p) for p in target.parents if p != repo and repo in p.parents)
@@ -276,7 +285,7 @@ def _uninstall(repo: Path, manifest: dict, report: _Rows) -> dict:
         elif pack_of(repo, target):
             del manifest["links"][key]
             report("linked", target, "pack route owned by pack.py; link kept, ownership record dropped")
-        elif not is_link(target) or str(target.resolve()) != source:
+        elif not _still_owned(target, source):
             report("collision", target, "entry changed; retained entry and ownership record")
         else:
             _unlink(target)
@@ -297,7 +306,7 @@ def _reconcile_removed_sources(repo: Path, action: str, manifest: dict, report: 
             # pack.py took over a route this tool once made: forget it, keep the link.
             if action == "install":
                 del manifest["links"][key]
-        elif not _safe_parent(repo, target) or (present(target) and (not is_link(target) or str(target.resolve()) != source)):
+        elif not _safe_parent(repo, target) or (present(target) and not _still_owned(target, source)):
             report("collision", target, "owned entry changed; preserve it and resolve manually")
         elif not (Path(source) / "SKILL.md").is_file():
             if action == "install":

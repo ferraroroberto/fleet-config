@@ -408,5 +408,50 @@ class ScopedDiscoveryTests(unittest.TestCase):
         self.assertFalse(sd.present(self.repo / ".agents/skills/check"))
 
 
+class RecordedSourceSpellingTests(unittest.TestCase):
+    """Ownership is the linked directory, not how a recorded path string spells it (no git, no spawns)."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix="fleet-discovery-alias-")
+        self.base = Path(self.temp.name)
+        self.repo = self.base / "repo"
+        (self.repo / ".git").mkdir(parents=True)
+        self.source = self.repo / ".claude/skills/check"
+        self.source.mkdir(parents=True)
+        (self.source / "SKILL.md").write_text("---\nname: check\ndescription: Synthetic.\n---\n", encoding="utf-8")
+        self.link = self.repo / ".agents/skills/check"
+        junction(self.source, self.link)
+        # The same directory reached through a second path, as an E: drive alias of C: does.
+        self.alias = self.base / "alias"
+        junction(self.base, self.alias)
+        self.recorded = str(self.alias / self.source.relative_to(self.base))
+
+    def tearDown(self):
+        for path in (self.link, self.alias):
+            if sd.is_link(path):
+                sd._unlink(path)
+        self.temp.cleanup()
+
+    def manifest(self, source: str) -> dict:
+        return {"owner": sd.OWNER, "links": {".agents/skills/check": source}}
+
+    def test_alias_spelling_of_the_same_source_is_not_a_collision(self):
+        rows = sd._Rows()
+        sd._reconcile_removed_sources(self.repo, "diagnose", self.manifest(self.recorded), rows)
+        self.assertEqual(rows.rows, [])
+        result = sd._uninstall(self.repo, self.manifest(self.recorded), sd._Rows())
+        self.assertEqual(result["state"], "ok")
+        self.assertFalse(sd.present(self.link))
+        self.assertTrue((self.source / "SKILL.md").is_file())
+
+    def test_a_different_source_is_still_a_collision(self):
+        other = self.repo / ".claude/skills/other"
+        other.mkdir()
+        rows = sd._Rows()
+        sd._reconcile_removed_sources(self.repo, "diagnose", self.manifest(str(other)), rows)
+        self.assertTrue(rows.blocked)
+        self.assertFalse(sd._still_owned(self.link, str(other)))
+
+
 if __name__ == "__main__":
     unittest.main()
