@@ -188,9 +188,9 @@ fleet-config/
 │   ├── backup_private.py           # thin CLI shim (not a hook — a scheduled program) → hooks/backup/'s `main`
 │   ├── backup/                     # the daily fleet-private backup engine: config/select/snapshot/retention/report + a thin cli.py
 │   ├── run-backup-daily.bat        # its scheduled launcher (app-launcher Job → Task Scheduler)
-│   ├── agents/agy/fleet-context-filter/   # Antigravity `agy` context-filter plugin (plugin.json + hooks.json) — installed by copy, not junction; drift-guarded by tests/run_acceptance.py
-│   ├── agents/agy/fleet-session-state/    # Antigravity `agy` Board-state plugin (PreInvocation + Stop → session_state.py) — installed and drift-guarded the same way
-│   ├── agents/copilot/fleet-context-filter.json   # Copilot CLI hook wiring (fleet-context-filter.json: preToolUse + modifiedArgs) — copied into ~/.copilot/hooks/, drift-guarded
+│   ├── agents/agy/fleet-context-filter/   # Antigravity `agy` context-filter plugin (plugin.json + hooks.json) — installed by copy, not junction, with the `{{HOME}}` and `{{REPO}}` placeholders rendered to real paths; drift-guarded by tests/run_acceptance.py
+│   ├── agents/agy/fleet-session-state/    # Antigravity `agy` Board-state plugin (PreInvocation + Stop → session_state.py) — installed, rendered and drift-guarded the same way
+│   ├── agents/copilot/fleet-context-filter.json   # Copilot CLI hook wiring (fleet-context-filter.json: preToolUse + modifiedArgs) — copied into ~/.copilot/hooks/ with `{{HOME}}` and `{{REPO}}` rendered, drift-guarded
 │   ├── agents/copilot/default-model.txt           # the one Copilot model id: install.ps1 saves it as the CLI's default
 │   ├── agents/codex/               # versioned Codex model policy data — agents/{easy,normal,hard}.toml role bindings + model_catalog.json, read by codex_model_policy.py
 │   ├── agents/pi/extensions/statusline.ts     # junction via hooks/agents/pi/extensions/ → ~/.pi/agent/extensions — custom Pi footer/statusline

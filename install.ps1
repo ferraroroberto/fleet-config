@@ -335,6 +335,23 @@ foreach ($baseDir in @($ClaudeHome, $AgentsHome, $CodexHome, $PiAgentHome, $Copi
     }
 }
 
+# The tracked hook files of the copy-installed agents (agy plugins, the Copilot
+# hook) hold `{{HOME}}` (the user-profile folder) and `{{REPO}}` (this checkout,
+# where the venv python lives), so the public repo carries no local path; the
+# installed copy gets both as forward-slash paths. Drift is judged on the
+# rendered source, newline-insensitive.
+function Get-RenderedHookText {
+    param([string]$Path)
+    $homeFwd = $env:USERPROFILE -replace '\\', '/'
+    $repoFwd = $RepoRoot -replace '\\', '/'
+    return ([IO.File]::ReadAllText($Path)).Replace('{{HOME}}', $homeFwd).Replace('{{REPO}}', $repoFwd) -replace "`r`n", "`n"
+}
+
+function Write-RenderedHookFile {
+    param([string]$Source, [string]$Destination)
+    [IO.File]::WriteAllText($Destination, (Get-RenderedHookText $Source), (New-Object System.Text.UTF8Encoding($false)))
+}
+
 # agy (Antigravity CLI) plugins: registry + copy via agy's own installer,
 # re-run per plugin only when its installed files drift from the repo source
 # (see the $GeminiConfHome note above). Silent no-op when the agy CLI is not
@@ -351,7 +368,7 @@ function Install-AgyPlugins {
             $dst = Join-Path $installed $name
             # Newline-insensitive compare: git renormalizes the repo copy to CRLF
             # while the installed copy keeps its installed bytes — not drift.
-            if (-not (Test-Path $dst) -or (((Get-Content $src -Raw) -replace "`r`n", "`n") -ne ((Get-Content $dst -Raw) -replace "`r`n", "`n"))) {
+            if (-not (Test-Path $dst) -or ((Get-RenderedHookText $src) -ne (([IO.File]::ReadAllText($dst)) -replace "`r`n", "`n"))) {
                 $fresh = $false
             }
         }
@@ -360,7 +377,16 @@ function Install-AgyPlugins {
             continue
         }
         & $agy.Source plugin install $source | Out-Null
-        Write-Host "INSTALL agy plugin $($plugin.Name) (agy plugin install: registry + copy)" -ForegroundColor Cyan
+        # agy copied the tracked bytes, placeholder included: overwrite them rendered.
+        if (-not (Test-Path $installed)) {
+            Write-Host "UNKNOWN agy plugin $($plugin.Name) not found at $installed after agy plugin install" -ForegroundColor Yellow
+            $script:blocked++
+            continue
+        }
+        foreach ($name in @('plugin.json', 'hooks.json')) {
+            Write-RenderedHookFile (Join-Path $source $name) (Join-Path $installed $name)
+        }
+        Write-Host "INSTALL agy plugin $($plugin.Name) (agy plugin install: registry + copy, paths rendered)" -ForegroundColor Cyan
     }
 }
 
@@ -375,13 +401,13 @@ function Install-CopilotContextFilterHook {
     $src = Join-Path $RepoRoot 'hooks\agents\copilot\fleet-context-filter.json'
     $dstDir = Join-Path $CopilotHome 'hooks'
     $dst = Join-Path $dstDir 'fleet-context-filter.json'
-    if ((Test-Path $dst) -and (((Get-Content $src -Raw) -replace "`r`n", "`n") -eq ((Get-Content $dst -Raw) -replace "`r`n", "`n"))) {
+    if ((Test-Path $dst) -and ((Get-RenderedHookText $src) -eq (([IO.File]::ReadAllText($dst)) -replace "`r`n", "`n"))) {
         Write-Host "OK      copilot hook fleet-context-filter (installed copy matches repo)" -ForegroundColor Green
         return
     }
     if (-not (Test-Path $dstDir)) { New-Item -ItemType Directory -Path $dstDir | Out-Null }
-    Copy-Item $src $dst -Force
-    Write-Host "INSTALL copilot hook fleet-context-filter (drift-guarded copy)" -ForegroundColor Cyan
+    Write-RenderedHookFile $src $dst
+    Write-Host "INSTALL copilot hook fleet-context-filter (drift-guarded copy, paths rendered)" -ForegroundColor Cyan
 }
 
 # A `copilot` run with no --model spends on the CLI's saved `model` setting, so that default
