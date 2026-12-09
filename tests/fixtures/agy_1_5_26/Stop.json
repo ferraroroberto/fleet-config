@@ -1,0 +1,18 @@
+{
+ "artifactDirectoryPath": "C:\\agy-home\\brain\\agy-conv-1",
+ "continuationActive": false,
+ "conversationId": "agy-conv-1",
+ "cwd": "D:\\scratch\\agy-probe",
+ "error": "",
+ "executionNum": 0,
+ "fullyIdle": true,
+ "hookEventName": "Stop",
+ "lastUserInput": "Run the probe steps.",
+ "modelName": "gemini-4-hydrogen-high",
+ "rootConversationId": "agy-conv-1",
+ "terminationReason": "NO_TOOL_CALL",
+ "transcriptPath": "C:\\agy-home\\brain\\agy-conv-1\\.system_generated\\logs\\transcript_full.jsonl",
+ "workspacePaths": [
+  "D:\\scratch\\agy-probe"
+ ]
+}

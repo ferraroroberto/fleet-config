@@ -168,14 +168,43 @@ _COPILOT_TOOLS = {
     "sh": "Bash",
 }
 
-# Antigravity's `agy` CLI tool ids → Claude tool names.
+# Antigravity's `agy` CLI tool ids → Claude tool names, with each tool's
+# PascalCase arg keys → the Claude `tool_input` keys the guards read. agy
+# keeps write and edit apart, so unlike Grok each maps to its own Claude tool.
 # `run_command` is shell-agnostic like Grok's `run_terminal_command`; the live
 # probe proved agy executes CommandLine under PowerShell on Windows, but that
 # is the *hook body's* platform decision (see context_filter_hook), not a
-# payload fact, so the map stays shell-neutral here.
+# payload fact, so the map stays shell-neutral here. Arg names are the ones a
+# live agy 1.5.26 run sent (tests/fixtures/agy_1_5_26/).
 _AGY_TOOLS = {
     "run_command": "Bash",
+    "write_file": "Write",
+    "edit_file": "Edit",
+    "read_file": "Read",
 }
+_AGY_ARGS = {
+    "CommandLine": "command",
+    "Path": "file_path",
+    "Content": "content",
+    "Target": "old_string",
+    "Replacement": "new_string",
+}
+
+# agy events with a Claude counterpart. `PreInvocation` fires before every
+# model call of a turn; only call 0 starts the turn, so only it is Claude's
+# `UserPromptSubmit`. A later call and `PostInvocation` keep their own names,
+# which no hook matches, so they stay inert rather than fire a turn-start
+# hook once per tool round.
+_AGY_EVENTS = {
+    "SessionStart": "SessionStart",
+    "PreToolUse": "PreToolUse",
+    "PostToolUse": "PostToolUse",
+    "Stop": "Stop",
+}
+
+# Events whose stdout agy parses as an `injectSteps` result; a system-message
+# step there reaches the model (verified live on SessionStart, agy 1.5.26).
+_AGY_INJECT_EVENTS = frozenset({"SessionStart", "UserPromptSubmit"})
 
 _CAMEL_BOUNDARY = re.compile(r"(?<!^)(?=[A-Z])")
 
@@ -242,10 +271,12 @@ def normalize_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
         _ACTIVE_AGENT = "copilot"
         return _from_copilot(payload, raw_args)
 
+    # agy 1.5 also sends `hookEventName`, which would otherwise read as Grok;
+    # `conversationId` is agy's session key (Grok's is `sessionId`).
     tool_call = payload.get("toolCall")
-    if isinstance(tool_call, dict):
+    if isinstance(tool_call, dict) or ("conversationId" in payload and "hookEventName" in payload):
         _ACTIVE_AGENT = "antigravity"
-        return _from_antigravity(payload, tool_call)
+        return _from_antigravity(payload)
 
     if "hookEventName" not in payload:
         # Codex uses Claude-shaped input. The invoked entry point is provenance;
@@ -331,21 +362,46 @@ def _from_copilot(payload: Dict[str, Any], raw_args: Any) -> Dict[str, Any]:
     return out
 
 
-def _from_antigravity(payload: Dict[str, Any], tool_call: Dict[str, Any]) -> Dict[str, Any]:
-    """Antigravity's `toolCall` envelope."""
-    args = tool_call.get("args") if isinstance(tool_call.get("args"), dict) else {}
-    raw_tool = str(tool_call.get("name") or "")
-    out = {
-        "hook_event_name": "PreToolUse",
+def _from_antigravity(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """Antigravity's camelCase envelope, every event.
+
+    agy 1.1.8 sent no event name, only a `toolCall` on PreToolUse, so a
+    nameless payload still reads as PreToolUse.
+    """
+    raw_event = str(payload.get("hookEventName") or "PreToolUse")
+    event = _AGY_EVENTS.get(raw_event, raw_event)
+    if raw_event == "PreInvocation" and payload.get("invocationNum") == 0:
+        event = "UserPromptSubmit"
+    out: Dict[str, Any] = {
+        "hook_event_name": event,
         "session_id": payload.get("conversationId"),
         "transcript_path": payload.get("transcriptPath"),
-        "tool_name": _AGY_TOOLS.get(raw_tool, raw_tool),
-        "tool_input": {"command": args.get("CommandLine") or ""},
-        "cwd": args.get("Cwd") or "",
+        "cwd": payload.get("cwd") or "",
         AGENT_HINT_KEY: "antigravity",
     }
-    if raw_tool in _AGY_TOOLS:
-        out[SHELL_AMBIGUOUS_KEY] = True
+    if event == "UserPromptSubmit":
+        out["prompt"] = payload.get("lastUserInput") or ""
+    if event == "Stop":
+        out["stop_hook_active"] = payload.get("continuationActive") is True
+
+    tool_call = payload.get("toolCall")
+    if isinstance(tool_call, dict):
+        args = tool_call.get("args") if isinstance(tool_call.get("args"), dict) else {}
+        raw_tool = str(tool_call.get("name") or "")
+        out["tool_name"] = _AGY_TOOLS.get(raw_tool, raw_tool)
+        out["tool_use_id"] = tool_call.get("id")
+        out["tool_input"] = {_AGY_ARGS.get(key, key): value for key, value in args.items()}
+        if raw_tool == "run_command":
+            out["tool_input"].setdefault("command", "")
+            out[SHELL_AMBIGUOUS_KEY] = True
+            # agy 1.1.8 carried the working directory only in the args.
+            out["cwd"] = out["cwd"] or args.get("Cwd") or ""
+        if event == "PostToolUse":
+            out["tool_response"] = payload.get("result")
+            # A failed tool still fires agy's PostToolUse, with `error` set.
+            if payload.get("error"):
+                out["hook_event_name"] = "PostToolUseFailure"
+                out["error"] = payload.get("error")
     return out
 
 
@@ -473,7 +529,8 @@ def block(reason: str) -> "NoReturn":
     payload also gets the JSON decision. Claude Code never reaches that branch —
     it is gated on the agent :func:`normalize_payload` identified — so Claude's
     stdout stays clean and its behaviour is byte-for-byte unchanged. Codex
-    PreToolUse uses its verified structured deny with exit 0.
+    PreToolUse uses its verified structured deny with exit 0, and agy answers
+    exit 0 with its own decision (:func:`_block_antigravity`).
     """
     _collect(Verdict("block", reason))
     if _ACTIVE_AGENT == "pi":
@@ -496,6 +553,8 @@ def block(reason: str) -> "NoReturn":
         # already ran: deliver compiler feedback through the existing context
         # channel, without pretending this can deny or undo the completed edit.
         warn(reason)
+    if _ACTIVE_AGENT == "antigravity":
+        _block_antigravity(reason)
     if _ACTIVE_AGENT == "grok":
         # `deny` is PreToolUse vocabulary. A Stop gate keeps the turn going only
         # on `block`, and a readable stdout reply outranks exit 2, so `deny`
@@ -504,6 +563,33 @@ def block(reason: str) -> "NoReturn":
         print(json.dumps({"decision": decision, "reason": reason}), flush=True)
     _print_text(reason, sys.stderr)
     sys.exit(2)
+
+
+def _block_antigravity(reason: str) -> None:
+    """agy's refusal per event; returns only where agy has no refusal at all.
+
+    agy fails **open** on a non-zero exit, so exit 2 protects nothing: every
+    refusal is a decision on stdout with exit 0 (verified live, agy 1.5.26:
+    a `deny` stopped `run_command` and its reason reached the model). A Stop
+    gate keeps the turn going with `continue`; a turn-start gate ends the turn
+    before the model runs. PostToolUse cannot refuse — the tool already ran —
+    so the reason goes out as a nudge the way Codex's does.
+    """
+    if _ACTIVE_EVENT == "PreToolUse":
+        print(json.dumps({"decision": "deny", "reason": reason}), flush=True)
+        sys.exit(0)
+    if _ACTIVE_EVENT == "Stop":
+        print(json.dumps({"decision": "continue", "reason": reason}), flush=True)
+        sys.exit(0)
+    if _ACTIVE_EVENT == "UserPromptSubmit":
+        print(json.dumps({
+            "injectSteps": [{"errorMessage": {"userMessage": reason}}],
+            "terminationBehavior": "terminate",
+        }), flush=True)
+        sys.exit(0)
+    if _ACTIVE_EVENT in ("PostToolUse", "PostToolUseFailure"):
+        warn(reason)
+    logger.info("agy %s has no refusal channel; the block is logged only", _ACTIVE_EVENT)
 
 
 # Events whose exit-0 **plain-text** stdout Claude Code adds to the model's
@@ -558,9 +644,12 @@ def warn(message: str) -> "NoReturn":
       - ``UserPromptExpansion`` → plain text, already the model-visible
         channel there.
 
-    A foreign harness keeps the bare-stdout form: Claude's JSON protocol is
-    Claude's, and none of the shapes above are part of the Grok/Copilot/agy
-    contract.
+      - agy → an ``injectSteps`` system message on ``SessionStart`` /
+        ``UserPromptSubmit``; nothing on any other event, which has no
+        advisory field agy's strict parser accepts.
+
+    Grok and Copilot keep the bare-stdout form: Claude's JSON protocol is
+    Claude's, and none of the shapes above are part of their contract.
     """
     _collect(Verdict("warn", message))
     if _ACTIVE_AGENT == "pi":
@@ -587,6 +676,15 @@ def warn(message: str) -> "NoReturn":
         else:
             payload = {"systemMessage": message}
         print(json.dumps(payload), flush=True)
+        sys.exit(0)
+    if _ACTIVE_AGENT == "antigravity":
+        # agy parses stdout strictly: plain text or an unknown key is a hook
+        # error it logs and drops. Only `injectSteps` events carry a nudge
+        # (PostToolUse `additionalContext` was refused live on 1.5.26).
+        if _ACTIVE_EVENT in _AGY_INJECT_EVENTS:
+            print(json.dumps({"injectSteps": [{"systemMessage": {"systemMessage": message}}]}), flush=True)
+        else:
+            logger.info("agy %s has no advisory channel; nudge dropped", _ACTIVE_EVENT)
         sys.exit(0)
     _print_text(message, sys.stdout)
     sys.exit(0)

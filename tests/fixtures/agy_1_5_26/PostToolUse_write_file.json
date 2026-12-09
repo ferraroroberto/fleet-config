@@ -1,0 +1,24 @@
+{
+ "artifactDirectoryPath": "C:\\agy-home\\brain\\agy-conv-1",
+ "conversationId": "agy-conv-1",
+ "cwd": "D:\\scratch\\agy-probe",
+ "error": "",
+ "hookEventName": "PostToolUse",
+ "lastUserInput": "Run the probe steps.",
+ "modelName": "gemini-4-hydrogen-high",
+ "result": "Created file.",
+ "rootConversationId": "agy-conv-1",
+ "stepIdx": 11,
+ "toolCall": {
+  "args": {
+   "Content": "alpha\n",
+   "Path": "D:\\scratch\\agy-probe\\notes.txt"
+  },
+  "id": "call_1",
+  "name": "write_file"
+ },
+ "transcriptPath": "C:\\agy-home\\brain\\agy-conv-1\\.system_generated\\logs\\transcript_full.jsonl",
+ "workspacePaths": [
+  "D:\\scratch\\agy-probe"
+ ]
+}

@@ -359,8 +359,8 @@ check(_lib.payload_agent(_agy) == "antigravity", "agy: agent hint is antigravity
 check(_lib.shell_is_ambiguous(_agy) is True, "agy: run_command is shell-ambiguous")
 
 # An unknown agy tool passes its name through rather than vanishing
-_agy_other = _lib.normalize_payload({"toolCall": {"name": "read_file", "args": {}}})
-check(_agy_other.get("tool_name") == "read_file", "agy: unknown tool name passes through")
+_agy_other = _lib.normalize_payload({"toolCall": {"name": "browser_click", "args": {}}})
+check(_agy_other.get("tool_name") == "browser_click", "agy: unknown tool name passes through")
 check(_lib.shell_is_ambiguous(_agy_other) is False, "agy: non-shell tool is not marked ambiguous")
 
 # ---- Copilot CLI shape: toolArgs envelope -> Claude vocabulary ----
@@ -577,5 +577,123 @@ check(_lib.payload_agent(_out) == "grok", "both-keys payload is still attributed
 _claude = {"hook_event_name": "Stop", "session_id": "c", "cwd": "E:/x"}
 check(_lib.normalize_payload(_claude) is _claude,
       "claude payload is still returned as the identical object")
+
+
+# ---- agy 1.5.26: every event, from a live capture ----
+# tests/fixtures/agy_1_5_26/ holds the stdin agy sent a workspace hook for each
+# event and tool, paths and ids replaced. agy 1.5 adds `hookEventName`, so
+# these must read as antigravity, never as Grok.
+
+_AGY_FIX = Path(__file__).resolve().parent.parent / "fixtures" / "agy_1_5_26"
+
+
+def _agy_fixture(name: str) -> dict:
+    return json.loads((_AGY_FIX / f"{name}.json").read_text(encoding="utf-8"))
+
+
+_AGY_EXPECTED = {
+    "SessionStart": ("SessionStart", None),
+    "PreInvocation_0": ("UserPromptSubmit", None),
+    "PreInvocation_1": ("PreInvocation", None),
+    "PostInvocation_0": ("PostInvocation", None),
+    "Stop": ("Stop", None),
+    "PreToolUse_run_command": ("PreToolUse", "Bash"),
+    "PostToolUse_run_command": ("PostToolUse", "Bash"),
+    "PostToolUse_run_command_nonzero": ("PostToolUse", "Bash"),
+    "PreToolUse_write_file": ("PreToolUse", "Write"),
+    "PostToolUse_write_file": ("PostToolUse", "Write"),
+    "PreToolUse_edit_file": ("PreToolUse", "Edit"),
+    "PostToolUse_edit_file": ("PostToolUse", "Edit"),
+    "PreToolUse_read_file": ("PreToolUse", "Read"),
+    "PostToolUse_read_file": ("PostToolUse", "Read"),
+}
+check(
+    sorted(p.stem for p in _AGY_FIX.glob("*.json")) == sorted(set(_AGY_EXPECTED) | {"PostInvocation_1", "PreToolUse_run_command_nonzero"}),
+    "agy 1.5.26: every captured fixture has an expectation",
+)
+for _name, (_event, _tool) in _AGY_EXPECTED.items():
+    _raw = _agy_fixture(_name)
+    _n = _lib.normalize_payload(_raw)
+    check(_lib.payload_agent(_n) == "antigravity", f"agy {_name}: attributed to antigravity")
+    check(_n.get("hook_event_name") == _event, f"agy {_name}: event -> {_event} (got {_n.get('hook_event_name')!r})")
+    check(_n.get("session_id") == "agy-conv-1", f"agy {_name}: conversationId -> session_id")
+    check(_n.get("cwd") == "D:\\scratch\\agy-probe", f"agy {_name}: cwd kept")
+    check(_n.get("tool_name") == _tool, f"agy {_name}: tool -> {_tool} (got {_n.get('tool_name')!r})")
+
+_n = _lib.normalize_payload(_agy_fixture("PreToolUse_run_command"))
+check(_n["tool_input"].get("command") == "echo hello_probe", "agy 1.5: CommandLine -> tool_input.command")
+check(_lib.shell_is_ambiguous(_n) is True, "agy 1.5: run_command stays shell-ambiguous")
+check(_n.get("tool_use_id") == "call_1", "agy 1.5: toolCall.id -> tool_use_id")
+_n = _lib.normalize_payload(_agy_fixture("PreToolUse_write_file"))
+check(_n["tool_input"].get("file_path") == "D:\\scratch\\agy-probe\\notes.txt" and _n["tool_input"].get("content") == "alpha\n",
+      "agy 1.5: write_file Path/Content -> file_path/content")
+_n = _lib.normalize_payload(_agy_fixture("PreToolUse_edit_file"))
+check(_n["tool_input"].get("old_string") == "alpha" and _n["tool_input"].get("new_string") == "beta",
+      "agy 1.5: edit_file Target/Replacement -> old_string/new_string")
+check(_lib.shell_is_ambiguous(_n) is False, "agy 1.5: an edit is not shell-ambiguous")
+_n = _lib.normalize_payload(_agy_fixture("PostToolUse_run_command"))
+check("hello_probe" in str(_n.get("tool_response")), "agy 1.5: PostToolUse result -> tool_response")
+_n = _lib.normalize_payload(dict(_agy_fixture("PostToolUse_run_command"), error="tool failed"))
+check(_n.get("hook_event_name") == "PostToolUseFailure", "agy 1.5: a PostToolUse with an error -> PostToolUseFailure")
+_n = _lib.normalize_payload(_agy_fixture("PreInvocation_0"))
+check(_n.get("prompt") == "Run the probe steps.", "agy 1.5: turn-start lastUserInput -> prompt")
+_n = _lib.normalize_payload(dict(_agy_fixture("Stop"), continuationActive=True))
+check(_n.get("stop_hook_active") is True, "agy 1.5: continuationActive -> stop_hook_active")
+check(_lib.normalize_payload(_agy_fixture("Stop")).get("stop_hook_active") is False,
+      "agy 1.5: a first Stop is not a continuation")
+
+_claude = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "x"}, "cwd": "E:/x"}
+check(_lib.normalize_payload(_claude) is _claude,
+      "claude payload is still the identical object after the agy 1.5 branch")
+
+
+# ---- agy outbound dialect: exit 0 + a decision, never exit 2 (fails open) ----
+
+def _agy_answer(fixture: dict, verb: str) -> tuple:
+    out, err = io.StringIO(), io.StringIO()
+    with patch.object(sys, "argv", ["guard.py"]), patch.object(sys, "stdin", io.StringIO(json.dumps(fixture))):
+        with redirect_stdout(out), redirect_stderr(err):
+            _lib.read_stdin_json()
+            try:
+                getattr(_lib, verb)("Fleet sentinel refused")
+            except SystemExit as exc:
+                return exc.code, out.getvalue(), err.getvalue()
+
+
+_code, _stdout, _ = _agy_answer(_agy_fixture("PreToolUse_run_command"), "block")
+check(_code == 0 and json.loads(_stdout) == {"decision": "deny", "reason": "Fleet sentinel refused"},
+      "agy: PreToolUse block is exit 0 + decision deny")
+_code, _stdout, _ = _agy_answer(_agy_fixture("Stop"), "block")
+check(_code == 0 and json.loads(_stdout) == {"decision": "continue", "reason": "Fleet sentinel refused"},
+      "agy: Stop block keeps the turn going with decision continue")
+_code, _stdout, _ = _agy_answer(_agy_fixture("PreInvocation_0"), "block")
+check(_code == 0 and json.loads(_stdout) == {"injectSteps": [{"errorMessage": {"userMessage": "Fleet sentinel refused"}}],
+                                             "terminationBehavior": "terminate"},
+      "agy: turn-start block terminates before the model runs")
+_code, _stdout, _ = _agy_answer(_agy_fixture("PostToolUse_edit_file"), "block")
+check(_code == 0 and _stdout == "", "agy: PostToolUse block cannot refuse and prints nothing agy would reject")
+_code, _stdout, _ = _agy_answer(_agy_fixture("SessionStart"), "warn")
+check(_code == 0 and json.loads(_stdout) == {"injectSteps": [{"systemMessage": {"systemMessage": "Fleet sentinel refused"}}]},
+      "agy: SessionStart warn injects a system message")
+_code, _stdout, _ = _agy_answer(_agy_fixture("PreToolUse_run_command"), "warn")
+check(_code == 0 and _stdout == "", "agy: PreToolUse warn prints nothing (no advisory field)")
+
+# A real guard's main(), in process, under the agy envelope.
+import bash_cmdexe_syntax_guard  # noqa: E402
+
+_out = io.StringIO()
+_agy_guard_payload = dict(_agy_fixture("PreToolUse_run_command"),
+                          toolCall={"id": "call_1", "name": "run_command", "args": {"CommandLine": _BLOCKED_CMD}})
+with patch.object(sys, "argv", ["guard.py"]), patch.object(sys, "stdin", io.StringIO(json.dumps(_agy_guard_payload))):
+    with redirect_stdout(_out), redirect_stderr(io.StringIO()):
+        try:
+            bash_cmdexe_syntax_guard.main()
+            _code = None
+        except SystemExit as exc:
+            _code = exc.code
+check(_code == 0, f"agy: a real guard's block exits 0, since exit 2 fails open (got {_code!r})")
+_decision = json.loads(_out.getvalue().strip() or "{}")
+check(_decision.get("decision") == "deny" and "Blocked:" in str(_decision.get("reason", "")),
+      "agy: a real guard's block is a deny decision with its reason")
 
 _h.report_and_exit("test_payload_normalization")
