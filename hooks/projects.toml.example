@@ -323,6 +323,9 @@ tray_cmd            = "tray.bat"
 restart_cmd         = '& .\.venv\Scripts\python.exe -c "from app.webapp.manager import WebappManager; WebappManager().start(wait=True)"'
 api_version_path    = "/api/version"
 
+[two-lanes-workshop]
+cwd_prefix = "E:/automation/two-lanes-workshop"
+
 [vibe-coding-workshop]
 cwd_prefix = "E:/automation/vibe-coding-workshop"
 
