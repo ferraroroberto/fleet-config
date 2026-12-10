@@ -143,7 +143,7 @@ fleet-config/
 │   ├── hook_wire/edit_events.py    # shared EditEvent normalization + apply_patch envelope parsing
 │   ├── projects.toml.example       # tracked template of the machine-local, gitignored projects.toml: per-project nuance (ports, gate triggers, never-kill ports) + the fleet-scope switch (docs/fleet-scope.md)
 │   ├── run-hook.ps1                # Claude Code shim — settings.template.json routes hooks through this
-│   ├── hook_dispatch.py            # runs several hooks in one venv-Python process and folds their verdicts into one answer; the template's `Bash` and `PowerShell` PreToolUse entries run through it
+│   ├── hook_dispatch.py            # runs several hooks in one venv-Python process and folds their verdicts into one answer; the template's `Bash` and `PowerShell` PreToolUse entries and the agy plugin run through it
 │   ├── pre_commit_no_ai_trailer.py
 │   ├── secret_scan_guard.py
 │   ├── secret_scan/                # secret_scan_guard's read sink (refuse printing an untracked secret file, from a shell or Read/Grep) + shared shell-path resolution
