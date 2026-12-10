@@ -23,7 +23,7 @@ from _suite import _h, _session_card, check, co  # noqa: E402
 
 # isort: split
 import chief_plan  # noqa: E402
-from chief import brief_rules, drain, repo_hold, switches  # noqa: E402
+from chief import brief_rules, drain, journal, repo_hold, switches  # noqa: E402
 
 _TMP = Path(tempfile.mkdtemp(prefix="chief_drain_"))
 _TOML = _TMP / "projects.toml"
@@ -211,7 +211,7 @@ class FakeLauncher:
         raise AssertionError(f"unexpected path: {path}")
 
 
-def _run(fake, issues, dry_run=False, plan=None, states=None):
+def _run(fake, issues, dry_run=False, plan=None, states=None, actor=None):
     """`states` maps `(repo, number)` to the issue state `gh` would report; unlisted refs are open."""
     plan_path = _TMP / "plan.json"
     if plan is not None:
@@ -229,6 +229,8 @@ def _run(fake, issues, dry_run=False, plan=None, states=None):
     co.chief_managed.mark = lambda *a, **k: {}
     try:
         args = argparse.Namespace(dry_run=dry_run, plan_file=str(plan_path), base_url=co.DEFAULT_BASE_URL)
+        if actor is not None:
+            args.actor = actor
         with contextlib.redirect_stdout(io.StringIO()) as out:
             rc = drain.cmd_drain(args, fetch=_fetch)
     finally:
@@ -239,6 +241,18 @@ def _run(fake, issues, dry_run=False, plan=None, states=None):
 def _reset():
     shutil.rmtree(_TMP / "state", ignore_errors=True)
     (_TMP / "plan.json").unlink(missing_ok=True)
+    _journal_path.unlink(missing_ok=True)
+
+
+_journal_path = journal.journal_for_plan(_TMP / "plan.json")
+
+
+def _dispatched():
+    """`(ref, actor)` for each `dispatched` journal entry drain wrote, in order."""
+    if not _journal_path.exists():
+        return []
+    entries = [json.loads(line) for line in _journal_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    return [(e["ref"], e.get("actor")) for e in entries if e["kind"] == "dispatched"]
 
 
 _ledger = _TMP / "state" / drain.LEDGER_FILENAME
@@ -270,6 +284,7 @@ check("DRAIN_WOULD_DISPATCH=app-a#1" in out and "DRAIN_WOULD_DISPATCH=app-b#3" i
 check("free_slots=2" in out, "dry-run reports the free slots (cap 3, one live session)")
 check(not plan_path.exists() and not _ledger.exists() and not _briefs.exists() and not fake.posted,
       "dry-run writes no plan, ledger or brief and dispatches nothing")
+check(_dispatched() == [], "dry-run journals no dispatch (fleet-config#2547)")
 
 # Live run: fills the two free slots top-down, skips the busy repo, stops on the cap refusal.
 _reset()
@@ -281,6 +296,8 @@ doc = chief_plan.load(plan_path)
 posted = [(b["repo"], b["number"], b.get("model")) for b in fake.posted]
 check(posted == [("app-a", 1, "sonnet"), ("app-b", 3, "opus")],
       f"dispatch fills free slots from the top of drain's rows with the kind's model (got {posted})")
+check(_dispatched() == [("app-a#1", None), ("app-b#3", None)],
+      f"each lane drain starts is journalled once, with no actor when the chief ran it (got {_dispatched()})")
 check("DRAIN_SKIPPED=busy#2 reason=repo-busy" in out, "an occupied repo is skipped")
 check("DRAIN=done added=4 dispatched=2" in out and "DRAIN_STOPPED" not in out and "app-c#4 " not in out.replace("DRAIN_ADDED=app-c#4 ", ""),
       f"the pass stops once the free slots are filled, then the summary line (got {out!r})")
@@ -314,6 +331,14 @@ check(len(fake.posted) == 1 and "DRAIN_STOPPED=app-a#1 reason=unconfirmed" in ou
       and "dispatched=0" in out, f"an unconfirmed dispatch stops the drain, no retry (got {out!r})")
 check(all(r["status"] == "queued" for r in chief_plan.load(plan_path)["queue"]),
       "an unconfirmed dispatch records no lane")
+check(_dispatched() == [], f"an unconfirmed dispatch journals nothing (got {_dispatched()})")
+
+# Run by the autopilot, the lane drain starts is journalled as the autopilot's.
+_reset()
+fake = FakeLauncher({"auto_drain": True}, cards=[_busy_card])
+_run(fake, _four, actor="autopilot")
+check(_dispatched() == [("app-a#1", "autopilot"), ("app-b#3", "autopilot")],
+      f"the autopilot's drain journals its lanes with actor autopilot (got {_dispatched()})")
 
 # A repo another dispatch path is starting a lane in is skipped with its own reason; the rows behind it still go.
 _reset()

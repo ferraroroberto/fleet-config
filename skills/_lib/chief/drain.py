@@ -99,6 +99,7 @@ from . import (
     digest,
     dispatch,
     folder_trust,
+    journal,
     lane_rows,
     launcher,
     rails,
@@ -377,6 +378,16 @@ def record_lane(doc: Dict[str, Any], repo: str, local_ref: str, sid: str, model:
     """The lane exactly as `plan lane <repo> building --item #N --session <sid>` writes it."""
     chief_plan.set_lane(doc, repo, "building", item=local_ref, session=sid, model=model)
     chief_plan.set_item(doc, f"{repo}{local_ref}", status=chief_plan.QueueStatus.BUILDING)
+
+
+def _start_lane(args: argparse.Namespace, plan_path: Path, row: Dict[str, Any], sid: str) -> Dict[str, Any]:
+    """Record a dispatched lane in the plan and journal it; the updated plan."""
+    doc = chief_plan.update(plan_path, lambda d: record_lane(d, row["repo"], row["ref"], sid, row.get("model")))
+    ref = f"{row['repo']}{row['ref']}"
+    # The Board's journal card is where a person sees a lane that started without them.
+    journal.log_transition(journal.journal_for_plan(plan_path), "dispatched", f"lane started on {ref}",
+                           ref, actor=getattr(args, "actor", None))
+    return doc
 
 
 # ---- state ----------------------------------------------------------------------
@@ -665,7 +676,7 @@ def cmd_drain(args: argparse.Namespace, fetch: Optional[Callable] = None) -> int
             print(f"DRAIN_STOPPED={ref} reason={reason}")
             stopped = True
             break
-        doc = chief_plan.update(plan_path, lambda d: record_lane(d, row["repo"], row["ref"], sid, row.get("model")))
+        doc = _start_lane(args, plan_path, row, sid)
         busy.add(row["repo"].lower())
         dispatched += 1
         print(f"DRAIN_DISPATCHED={ref} session={sid} model={model}")
