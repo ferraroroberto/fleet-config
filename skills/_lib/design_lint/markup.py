@@ -120,6 +120,46 @@ _EMOJI_RE = re.compile(
 # from the emoji ranges above, so a site is never counted by both scans.
 _GLYPH_ICON_RE = re.compile(f"[{GLYPH_ICON_CLASS}]")   # arrows, geometric shapes
 _TAG_RE = re.compile(r"<[^>]*>")
+_SCRIPT_RE = re.compile(r"(<script\b[^>]*>)(.*?)(</script>)", re.S | re.I)
+_CONSOLE_CALL_RE = re.compile(r"\bconsole\s*\.\s*[A-Za-z]+\s*\(")
+
+
+def _closing_paren(js: str, start: int) -> Optional[int]:
+    """Index of the `)` closing a call whose arguments begin at `start`, string
+    literals skipped; None when it cannot be told."""
+    depth, quote, i = 1, "", start
+    while i < len(js):
+        c = js[i]
+        if quote:
+            if c == "\\":
+                i += 2
+                continue
+            if c == quote:
+                quote = ""
+            elif c == "\n" and quote != "`":
+                return None
+        elif c in "'\"`":
+            quote = c
+        elif c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+            if not depth:
+                return i
+        i += 1
+    return None
+
+
+def _blank_console_args(js: str) -> str:
+    """`js` with every `console.*(...)` argument blanked, newlines kept so
+    `file:line` stays exact. A call with no findable end is left as it is."""
+    out = list(js)
+    for m in _CONSOLE_CALL_RE.finditer(js):
+        end = _closing_paren(js, m.end())
+        for i in range(m.end(), end or m.end()):
+            if out[i] != "\n":
+                out[i] = " "
+    return "".join(out)
 
 
 def find_emoji_sites(root: Path, html_files: List[Path], js_files: List[Path]
@@ -144,9 +184,10 @@ def _rendered_text_sites(root: Path, html_files: List[Path], js_files: List[Path
     indistinguishable from other JS text at grep level, so the whole file is
     scanned).
 
-    Two things are *not* rendered text and are excluded: JS regex
+    Three things are *not* rendered text and are excluded: JS regex
     literals, whose character classes match glyphs coming *in* off a terminal
     rather than drawing any (app-launcher's `/^[●⏺•◉○]$/` reply-block parser),
+    the arguments of `console.*` calls, which only a developer sees,
     and third-party `vendor/` bundles, whose internal glyph tables aren't the
     adopting app's icon choice and can't be fixed there anyway (xterm.js's
     VT100 DEC Special Graphics map)."""
@@ -155,6 +196,8 @@ def _rendered_text_sites(root: Path, html_files: List[Path], js_files: List[Path
         if is_third_party(p):
             continue
         text = strip_comments(read_text(p), "html")
+        text = _SCRIPT_RE.sub(
+            lambda m: m.group(1) + _blank_console_args(m.group(2)) + m.group(3), text)
         text_nodes = _TAG_RE.sub(" ", text)
         for m in pattern.finditer(text_nodes):
             line = text_nodes.count("\n", 0, m.start()) + 1
@@ -162,7 +205,8 @@ def _rendered_text_sites(root: Path, html_files: List[Path], js_files: List[Path
     for p in js_files:
         if is_third_party(p):
             continue
-        text = strip_comments(read_text(p), "js", blank_regex_literals=True)
+        text = _blank_console_args(
+            strip_comments(read_text(p), "js", blank_regex_literals=True))
         for m in pattern.finditer(text):
             line = text.count("\n", 0, m.start()) + 1
             sites.append(f"{rel(root, p)}:{line}")
@@ -212,6 +256,34 @@ def _editor_modals(root: Path, html_files: List[Path]) -> List[dict]:
             modals.append({"file": rel(root, p), "line": line, "classes": classes,
                            "inner": inner, "text": text, "inner_start": m.start(2)})
     return modals
+
+
+_CONTROL_RE = re.compile(r"<(button|input|select|textarea|label)\b", re.I)
+
+
+def _in_footer(inner: str, pos: int) -> bool:
+    """True when `pos` sits inside a `<footer>` or actions/footer container with
+    no control after it. A row of actions with more of the form below it is an
+    inline body row, not the dialog's footer."""
+    stack: List[Tuple[str, bool, int]] = []
+    for m in _TAG_STREAM_RE.finditer(inner):
+        closing, tag, attrs = m.group(1), m.group(2).lower(), m.group(3)
+        if not closing:
+            if tag not in _VOID_TAGS and not attrs.rstrip().endswith("/"):
+                cls_m = _TAG_CLASS_RE.search(attrs)
+                footer = tag == "footer" or bool(
+                    cls_m and re.search(r"actions|footer", cls_m.group(1), re.I))
+                stack.append((tag, footer, m.start()))
+            continue
+        for i in range(len(stack) - 1, -1, -1):
+            if stack[i][0] == tag:
+                _, footer, opened = stack[i]
+                if (footer and opened < pos < m.start()
+                        and not _CONTROL_RE.search(inner, m.end())):
+                    return True
+                del stack[i:]
+                break
+    return False
 
 
 def _loc_in_modal(modal: dict, local_pos: int) -> str:

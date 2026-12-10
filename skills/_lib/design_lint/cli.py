@@ -22,7 +22,7 @@ from .accepted import apply_accepted
 from .adoption import adoption
 from .contracts import contracts
 from .css import parse_custom_props
-from .files import read_text, rel, repo_files
+from .files import app_files, read_text, rel
 from .siblings import siblings
 from .spec import parse_spec
 from .tokens import map_tokens
@@ -76,9 +76,12 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(json.dumps({"error": f"not a directory: {root}"}))
         return 2
 
-    css_files = repo_files(root, (".css",))
-    html_files = repo_files(root, (".html",))
-    js_files = repo_files(root, (".js",))
+    web_page = args.surface == WEB_PAGE
+    # A static site may be published from `docs/`; its index.html says so.
+    docs_served = web_page and (root / "docs" / "index.html").is_file()
+    css_files = app_files(root, (".css",), docs_served)
+    html_files = app_files(root, (".html",), docs_served)
+    js_files = app_files(root, (".js",), docs_served)
 
     out: Dict[str, object] = {}
     if args.command in ("tokens", "contracts", "all"):
@@ -91,7 +94,6 @@ def main(argv: Optional[List[str]] = None) -> int:
         specs = [parse_spec(t) for t in texts]
         out["surface"] = args.surface
         out["spec"] = [str(p) for p in paths]
-    web_page = args.surface == WEB_PAGE
     if args.command in ("tokens", "all"):
         app, main_file = _app_props(root, css_files)
         out["tokens"] = (web_tokens(texts[0], specs[0], app, main_file) if web_page
