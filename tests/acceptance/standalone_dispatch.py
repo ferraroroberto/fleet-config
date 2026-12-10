@@ -344,7 +344,7 @@ _STANDALONE_UNIT_CHECKS: Tuple[Tuple[str, str, str], ...] = (
     ("design_lint_modal", "design_lint/test_modal_hit_target_contracts.py",
      "design_lint's editor-modal, hit-target, chart and async-lifecycle "
      "contracts are testable on their own (fleet-config#307, #342)"),
-    ("design_lint_rendered_only", "design_lint/test_rendered_only.py",
+    ("design_lint_rendered", "design_lint/test_rendered_only.py",
      "design_lint reports only what the app renders -- unserved docs/ and "
      "test pages, console arguments, an inline body Cancel and an accepted "
      "entry across two files -- is testable on its own (fleet-config#2537)"),
