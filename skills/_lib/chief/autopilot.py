@@ -109,6 +109,17 @@ _QUESTION_LINE = re.compile(r"\?[\s*_`)\]]*$")
 # none or clean reports that there is no owner step, so its "owner check" is no hand-off.
 _OWNER_CHECK_CLEAR = re.compile(r"\b(?:none|clean)\b", re.IGNORECASE)
 _OWNER_CHECK_WORDS = re.compile(r"owner check", re.IGNORECASE)
+# A hand-off phrase the sentence itself denies ("nothing for you to verify"). Only this closed set
+# of words may sit between the denial and the phrase, so "No restart ran, so you'll need to" and
+# "a yes/no for you to settle" stay hand-offs.
+_NEGATED_HANDOFF = re.compile(
+    r"(?<![\w/-])(?:nothing|no)\b(?:[\s*_`]+(?:else|more|left|further|new|here|is|remains|step|action|need))*"
+    r"[\s*_`]+(?:for you to|waiting (?:on|for) you|you(?:'ll| will)? need to"
+    r"|needs-(?:owner|validation)(?:[\s*_`]*(?:/|\b(?:or|and|nor)\b)[\s*_`]*needs-(?:owner|validation))?)\b",
+    re.IGNORECASE)
+# A line with one of these may deny one step and still name another.
+_EXCEPTION = re.compile(r"\b(?:except|but|besides|beyond|unless|until|other than|apart from|aside from)\b",
+                        re.IGNORECASE)
 # The closing lines /issue-finish prints; the excerpt is only the report's tail, so any one
 # counts. A report with none of them is a mid-run note ("waiting for the gate"). The event's
 # `busy` flag cannot tell the two apart: a finished lane's session still has child processes.
@@ -201,6 +212,12 @@ def _without_clear_owner_check(excerpt: str) -> str:
                      for line in excerpt.splitlines())
 
 
+def _without_negated_handoff(excerpt: str) -> str:
+    """The excerpt with each denied hand-off phrase blanked, on lines that make no exception."""
+    return "\n".join(line if _EXCEPTION.search(line) else _NEGATED_HANDOFF.sub(" ", line)
+                     for line in excerpt.splitlines())
+
+
 def report_gap(event: Dict[str, Any]) -> Optional[str]:
     """Why the lane's report does not show everything done; None when it does."""
     excerpt = event.get("excerpt")
@@ -208,10 +225,15 @@ def report_gap(event: Dict[str, Any]) -> Optional[str]:
         return "no report excerpt"
     if not _FINISHED.search(excerpt):
         return "report names no finish line"
-    for name, value in _MARKER.findall(excerpt):
+    markers = _MARKER.findall(excerpt)
+    for name, value in markers:
         if value.lower() not in _MARKER_OK[name]:
             return f"{name}={value}"
-    match = _HANDOFF.search(_without_clear_owner_check(excerpt))
+    prose = _without_clear_owner_check(excerpt)
+    # The machine line beats prose: past the loop above, any OWNER_CHECK line reads none.
+    if any(name == "OWNER_CHECK" for name, _ in markers):
+        prose = _without_negated_handoff(prose)
+    match = _HANDOFF.search(prose)
     if match:
         return f"hands a step to the owner ({match.group(0).lower()})"
     if any(_QUESTION_LINE.search(line.rstrip()) for line in excerpt.splitlines()):

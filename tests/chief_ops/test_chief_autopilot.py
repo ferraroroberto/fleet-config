@@ -268,6 +268,20 @@ _REPLAY = {
         # Only a residue line and the work-summary table survive the tail cut.
         "- Owner check, parity and branch residue are all clean.\n- The worktree is removed.\n\n"
         "| | File | + | - |\n|---|---|--:|--:|\n| new | `scripts/tray_lifecycle.ps1` | +649 | -0 |",
+        # A hand-off phrase the sentence denies, beside `OWNER_CHECK=none`.
+        "Merged, and there is nothing for you to verify.\n\n`OWNER_CHECK=none`.",
+        "Merged and live; nothing is waiting on you.\n\n`OWNER_CHECK=none`.",
+        "`OWNER_CHECK=none`. The issue has no `needs-owner` or `needs-validation` label; merged.",
+    ],
+    # The same denial with no machine line to back it, or beside an exception, is still a hand-off.
+    "hands a step to the owner (for you to)": [
+        "Merged. There is nothing for you to verify.",
+        "`OWNER_CHECK=none`. Merged. There is nothing for you to verify except the new card.",
+        "`OWNER_CHECK=none`. Merged. Apart from the hub restart, there is nothing for you to do.",
+        "`OWNER_CHECK=none`. Merged. It is a yes/no for you to settle.",
+    ],
+    "hands a step to the owner (you'll need to)": [
+        "`OWNER_CHECK=none`. Merged. No restart ran, so you'll need to do it.",
     ],
     "report names no finish line": [
         "The gate is running in the worktree and I'm waiting on the monitor for its `exit=` line. "
