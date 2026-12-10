@@ -517,7 +517,7 @@ def cmd_autopilot(args: argparse.Namespace, facts: Optional[Facts] = None) -> in
     plan_path = Path(args.plan_file) if args.plan_file else chief_plan.plan_file()
     counts = judge_events(args, inbox, plan_path, facts)
     rc, drain_out = _run_quiet(drain.cmd_drain, argparse.Namespace(
-        dry_run=args.dry_run, plan_file=args.plan_file, base_url=args.base_url))
+        dry_run=args.dry_run, plan_file=args.plan_file, base_url=args.base_url, actor=ACTOR))
     print(drain_out, end="" if drain_out.endswith("\n") or not drain_out else "\n")
     if not args.dry_run:
         line = recover_unconfirmed(args, drain_out, plan_path, facts)

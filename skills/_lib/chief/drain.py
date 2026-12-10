@@ -99,6 +99,7 @@ from . import (
     digest,
     dispatch,
     folder_trust,
+    journal,
     lane_rows,
     launcher,
     rails,
@@ -666,6 +667,9 @@ def cmd_drain(args: argparse.Namespace, fetch: Optional[Callable] = None) -> int
             stopped = True
             break
         doc = chief_plan.update(plan_path, lambda d: record_lane(d, row["repo"], row["ref"], sid, row.get("model")))
+        # The Board's journal card is where a person sees a lane that started without them.
+        journal.log_transition(journal.journal_for_plan(plan_path), "dispatched", f"lane started on {ref}",
+                               ref, actor=getattr(args, "actor", None))
         busy.add(row["repo"].lower())
         dispatched += 1
         print(f"DRAIN_DISPATCHED={ref} session={sid} model={model}")
