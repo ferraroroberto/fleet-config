@@ -1,7 +1,7 @@
 """design_lint reports only what the app renders (fleet-config#2537): unserved `docs/` and
 test pages, console arguments, an inline body Cancel, and accepted entries across files.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/design_lint/test_rendered_only.py`  (also invoked by tests/run_acceptance.py)
+Run: `.venv/Scripts/python.exe tests/design_lint/test_rendered_only.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations
@@ -16,11 +16,20 @@ from _suite import _h, check  # noqa: E402
 
 # isort: split
 import design_lint as dl  # noqa: E402
+from design_lint import files as lint_files  # noqa: E402
 from design_lint.accepted import apply_accepted  # noqa: E402
 from design_lint_support import GOOD_CSS, run_contracts  # noqa: E402
 from throwaway_dir import throwaway_dir  # noqa: E402
 
 PAGE = '<span>\U0001F389</span><button>→</button>'
+
+
+def _no_git(*_args, **_kwargs):
+    raise OSError("a throwaway tree is not a repo")
+
+
+# the fixture trees are walked directly, so no case spawns git
+lint_files.git_run.run_git = _no_git
 
 
 def lint_tree(files: dict[str, str], surface: str = "web-app") -> dict:
