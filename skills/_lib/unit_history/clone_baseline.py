@@ -9,8 +9,10 @@ same way the burst's hermetic leg builds its tree:
 
   refresh  A detached fresh clone of HEAD runs the full gate through `gate_evidence run --units` (label
            `baseline-clone`). Each unit's entry becomes the larger of its fresh-clone count and its high
-           over this checkout's last `PRIMARY_WINDOW` gate runs, and still only shrinks. A tree-dependent unit fails the refresh by name, both counts shown, and the baseline is
-           left as it was. The clone counts are recorded in the hooks state dir
+           over this checkout's last `PRIMARY_WINDOW` gate runs, and still only shrinks. A unit the clone
+           skipped is not measured there: it keeps its entry unless a run here measured it, and only
+           `--allow-additions` raises it to that count. A tree-dependent unit fails the refresh by name,
+           both counts shown, and the baseline is left as it was. The clone counts are recorded in the hooks state dir
            against the tree hash the working tree has afterwards and against the entries it wrote.
 
   gate     `gate_verdict` (the acceptance unit `_clone_spawn_parity_check`) reads the run's live spawns. A
@@ -44,7 +46,7 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from types import ModuleType
-from typing import Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import Collection, Dict, List, Mapping, Optional, Sequence, Tuple
 
 LIB = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(LIB))
@@ -113,11 +115,13 @@ def save_record(tree: str, clone_tree: Optional[str], spawns: Mapping[str, int],
 
 
 def primary_high(rows: Sequence[dict], label: str = "gate", window: int = PRIMARY_WINDOW) -> Counts:
-    """Per unit the highest spawn count over the last `window` runs of `label` in this checkout's ledger."""
+    """Per unit the highest spawn count over the last `window` runs of `label` in this checkout's ledger.
+
+    A skipped unit did not run, so its row is no count."""
     runs = set([r["run_id"] for r in rows if r.get("kind") == "run" and r.get("label") == label][-window:])
     high: Counts = {}
     for r in rows:
-        if r.get("kind") == "unit" and r.get("run_id") in runs:
+        if r.get("kind") == "unit" and r.get("run_id") in runs and r.get("status") != "skip":
             unit = str(r["unit"])
             high[unit] = max(high.get(unit, 0), int(r.get("spawns") or 0))
     return high
@@ -138,19 +142,32 @@ def tree_dependent(clone: Mapping[str, int], primary: Mapping[str, int], entries
 
 
 def new_entries(old: Mapping[str, int], clone: Mapping[str, int], high: Mapping[str, int],
-                allow_additions: bool) -> Tuple[Counts, List[str]]:
+                allow_additions: bool, skipped: Collection[str] = ()) -> Tuple[Counts, List[str]]:
     """Each unit the clone ran gets `min(old, max(clone, primary high))`: shrink-only, never below either tree.
 
     The primary high spans `PRIMARY_WINDOW` runs, not the vendored three, so a suite the last few runs routed
     out, or a count at the low end of its noise, keeps the ceiling it really reaches. A unit the clone's full
     gate no longer runs is dropped; a new one is added only with `allow_additions`. `old` is the baseline at
     the merge base, so the entries only shrink against the default branch, and a unit this diff adds is
-    measured again on every refresh rather than held to what an earlier refresh in the same diff saw."""
+    measured again on every refresh rather than held to what an earlier refresh in the same diff saw.
+
+    A unit in `skipped` did not run in the clone, so only a run here measures it: with none it keeps its
+    entry, and `allow_additions` also raises an entry below that count, since nothing else could."""
     units: Counts = {}
     notes: List[str] = []
     for unit in sorted(clone):
         reach = max(clone[unit], high.get(unit, 0))
-        if unit in old:
+        if unit in old and unit in skipped:
+            ran = high.get(unit)
+            if ran is None:
+                units[unit] = old[unit]
+                notes.append(f"{unit}: skipped, not measured, entry {old[unit]} kept")
+            elif allow_additions and ran > old[unit]:
+                units[unit] = ran
+                notes.append(f"raised {unit}: {old[unit]} -> {ran} (skipped in the clone, measured here)")
+            else:
+                units[unit] = min(old[unit], ran)
+        elif unit in old:
             units[unit] = min(old[unit], reach)
         elif allow_additions:
             units[unit] = reach
@@ -279,6 +296,9 @@ def refresh(repo: Path, allow_additions: bool, gate: Sequence[str] = GATE,
         return 3
     unit_rows = [r for r in rows if r.get("run_id") == run_id and r.get("kind") == "unit"]
     clone_counts = {str(r["unit"]): int(r.get("spawns") or 0) for r in unit_rows}
+    skipped = {str(r["unit"]) for r in unit_rows if r.get("status") == "skip"}
+    # A skipped unit's count is its routing overhead: never compared with an entry, here or by the gate.
+    measured = {unit: n for unit, n in clone_counts.items() if unit not in skipped}
     clone_tree = unit_rows[0].get("wtree") if unit_rows else None
     # The clone run alone, relabelled, is the capture window for the clone half of the entries.
     full = ledger.load()
@@ -291,12 +311,12 @@ def refresh(repo: Path, allow_additions: bool, gate: Sequence[str] = GATE,
     high = primary_high(full, cfg.label)
     base, _ = base_units(repo)
     old = base if base is not None else (baseline or {}).get("units", {})
-    units, notes = new_entries(old, clone_counts, high, allow_additions)
-    over = tree_dependent(clone_counts, high, units, cfg.host_unit)
+    units, notes = new_entries(old, clone_counts, high, allow_additions, skipped)
+    over = tree_dependent(measured, high, units, cfg.host_unit)
     if over:
         tree, _ = gate_evidence.tree_hash(repo)
         if tree:
-            save_record(tree, clone_tree, clone_counts, records)
+            save_record(tree, clone_tree, measured, records)
         print("refresh: FAIL -- the baseline is unchanged:\n  " + "\n  ".join(over))
         return 1
     # runtime-write-exempt: the tracked baseline file is the refresh's output, the change a lane commits
@@ -305,7 +325,7 @@ def refresh(repo: Path, allow_additions: bool, gate: Sequence[str] = GATE,
     if not tree:
         print(f"refresh: NOT CONFIRMED -- the baseline was written but the tree could not be hashed ({reason})")
         return 3
-    save_record(tree, clone_tree, clone_counts, records, units)
+    save_record(tree, clone_tree, measured, records, units)
     print("\n".join(notes + [f"refresh: {len(units)} units from {len(clone_counts)} fresh-clone counts; "
                              f"commit {path.relative_to(repo).as_posix()}"]))
     return 0
