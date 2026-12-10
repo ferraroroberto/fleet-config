@@ -324,7 +324,7 @@ restart_cmd         = '& .\.venv\Scripts\python.exe -c "from app.webapp.manager 
 api_version_path    = "/api/version"
 
 [two-lanes-workshop]
-cwd_prefix = "E:/automation/two-lanes-workshop"
+cwd_prefix = "E:/automation/two-lanes-workshop"  # user-path-exempt: the checkout path the membership check matches on
 
 [vibe-coding-workshop]
 cwd_prefix = "E:/automation/vibe-coding-workshop"
