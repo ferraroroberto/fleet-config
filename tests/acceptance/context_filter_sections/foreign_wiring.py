@@ -183,7 +183,9 @@ def copilot_installed_copy_matches_source(check: _Checker) -> None:
     # ---- copilot hook wiring: installed copy must match the repo source (#547) ----
     # host-identity-exempt: guards the live copilot install on this machine, which only the real home holds
     copilot_installed = Path.home() / ".copilot" / "hooks" / "fleet-context-filter.json"
-    copilot_source = REPO / "hooks" / "agents" / "copilot" / "fleet-context-filter.json"
+    # The installing checkout's source: a worktree's unmerged edit is not installed anywhere.
+    live_home, live_root = _live_install()
+    copilot_source = live_root / "hooks" / "agents" / "copilot" / "fleet-context-filter.json"
     def _normalized(path: Path) -> bytes:
         # Newline-insensitive: git renormalizes the repo copy to CRLF while the
         # installed copy keeps the bytes it was installed with — that is not
@@ -193,7 +195,7 @@ def copilot_installed_copy_matches_source(check: _Checker) -> None:
     if copilot_installed.exists():
         check(
             "copilot hook: installed copy matches repo source (fleet-config#547)",
-            _normalized(copilot_installed) == rendered_hook_bytes(copilot_source, *_live_install()),
+            _normalized(copilot_installed) == rendered_hook_bytes(copilot_source, live_home, live_root),
             "re-run install.ps1 to refresh the drift-guarded copy",
         )
     else:
@@ -214,7 +216,12 @@ def agy_installed_copy_matches_source(check: _Checker) -> None:
     check("agy plugins: the repo holds the context-filter and session-state sources (fleet-config#2473)",
           [p.name for p in plugins] == ["fleet-context-filter", "fleet-session-state"],
           f"found {[p.name for p in plugins]}")
-    for agy_source in plugins:
+    live_home, live_root = _live_install()
+    for plugin in plugins:
+        # The installing checkout's source, as for the copilot hook above.
+        agy_source = live_root / "hooks" / "agents" / "agy" / plugin.name
+        if not agy_source.is_dir():
+            agy_source = plugin
         # host-identity-exempt: guards the live agy install on this machine, which only the real home holds
         agy_installed = Path.home() / ".gemini" / "config" / "plugins" / agy_source.name
         if agy_installed.exists():
@@ -222,7 +229,7 @@ def agy_installed_copy_matches_source(check: _Checker) -> None:
                 name for name in ("plugin.json", "hooks.json")
                 if not (agy_installed / name).exists()
                 or (agy_installed / name).read_bytes().replace(b"\r\n", b"\n")
-                != rendered_hook_bytes(agy_source / name, *_live_install())
+                != rendered_hook_bytes(agy_source / name, live_home, live_root)
             ]
             check(
                 f"agy plugin {agy_source.name}: installed copy matches repo source (drift: {drifted or 'none'}) (fleet-config#546)",
