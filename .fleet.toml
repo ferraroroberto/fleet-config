@@ -293,6 +293,12 @@ interval_s = 2.0
 why        = "a one-shot steer command confirming delivery, polling at the caller's --poll-interval (default 2 s) until the deadline"
 
 [[request_budget.loops]]
+path       = "skills/_lib/chief/repo_hold.py"
+function   = "await_listed"
+interval_s = 2.0
+why        = "a one-shot dispatch waiting for the Board to list the lane it just started, polling every LIST_POLL_SECONDS until LIST_WAIT_SECONDS (20 s) pass"
+
+[[request_budget.loops]]
 path       = "skills/_lib/design_review/web/page_walk.py"
 function   = "scroll_through"
 interval_s = 0.15

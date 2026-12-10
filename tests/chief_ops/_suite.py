@@ -5,8 +5,11 @@ network, no `gh`, no live launcher: every part drives synthetic board payloads.
 """
 from __future__ import annotations
 
+import atexit
 import os
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 # `inbox` asks the launcher about the chief only when it runs inside a launcher session; a suite
@@ -15,12 +18,37 @@ os.environ.pop("APP_LAUNCHER_SESSION_ID", None)
 # `board` appends a `grokbot=` reading; point it at nothing so no suite reads the real app's files.
 os.environ["GROKBOT_EXE"] = os.devnull
 os.environ["GROKBOT_STATUS_FILE"] = os.devnull
+# Every dispatch writes its repo hold to the hooks-state dir: a suite that sets no dir of its own
+# writes to a throwaway one, never the live chief's.
+_DEFAULT_STATE_DIR = tempfile.mkdtemp(prefix="chief_ops_suite_state_")
+atexit.register(shutil.rmtree, _DEFAULT_STATE_DIR, True)
+os.environ.setdefault("CLAUDE_HOOKS_STATE_DIR", _DEFAULT_STATE_DIR)
 
 REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "skills" / "_lib"))
 import chief_ops as co  # noqa: E402
 from chief import folder_trust  # noqa: E402
 from chief import steer_delivery as sd  # noqa: E402
+
+
+class InstantClock:
+    """A monotonic clock that a sleep moves forward, so a dispatch's wait for the Board listing ends
+    at once in a suite whose fake Board never lists the new lane."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+        self.sleeps = 0
+
+    def monotonic(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.sleeps += 1
+        self.now += seconds
+
+
+_LISTING_CLOCK = InstantClock()
+co.dispatch._wait_clock, co.dispatch._wait_sleep = _LISTING_CLOCK.monotonic, _LISTING_CLOCK.sleep
 
 # Every dispatch and drain check here runs against fake repo names and no Claude config; the
 # folder-trust preflight is driven for real only by test_folder_trust.py, through this saved original.

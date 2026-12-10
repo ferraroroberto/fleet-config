@@ -69,7 +69,9 @@ Subcommands
       own with the per-kind brief, a hand-queued one only with its `brief` file,
       its `after` met and a free repo (else `DRAIN_SKIPPED=<ref> reason=...`).
       An off, missing or unreadable switch prints `DRAIN=off reason=...` and does
-      nothing; the first refusal or unconfirmed dispatch ends the drain.
+      nothing; the first refusal or unconfirmed dispatch ends the drain, except
+      a repo another dispatch is starting a lane in, which is skipped
+      (`reason=repo-dispatch-in-flight`).
 
   autopilot [--dry-run] [--plan-file PATH] [--inbox DIR] [--base-url URL]
       Close out finished chief lanes without the chief (`chief/autopilot.py`).
@@ -166,7 +168,13 @@ Subcommands
       (`REFUSED=sessions not read`), a Board answer that is a stale copy of
       any age (`REFUSED=sessions stale`), a second `--owner-asked` start at
       worker cap 0 while the first is not on the Board yet (a 120 s hold,
-      `chief/owner_hold.py`), `yolo` without
+      `chief/owner_hold.py`), a repo another dispatch path (`dispatch`,
+      `drain`, `autopilot`) is starting a lane in and the Board does not list
+      yet (`REFUSED=repo busy: ...` plus
+      `DISPATCH=skipped reason=repo-dispatch-in-flight`; a per-repo hold
+      taken before the occupancy read and dropped once the Board lists the
+      lane, `chief/repo_hold.py`; an unreadable hold refuses as
+      `repo dispatch hold not confirmed`), `yolo` without
       `--yolo-confirmed`, a `--brief-file`
       that is missing, unreadable or empty, or an issue labelled
       `needs-owner` (`docs/owner-check.md`; an unreadable issue only prints

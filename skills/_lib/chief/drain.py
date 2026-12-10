@@ -32,7 +32,9 @@ judgment (verifying each merge, closing each lane) with the chief:
    validation or ledger label; each hand row left out prints why. A pass
    dispatches at most the free slots it measured at its start (a fresh spawn is
    not on the board for a while, so dispatch's own live count would read one
-   lane too few). The first refusal or unconfirmed dispatch ends the drain for
+   lane too few). A repo another dispatch path is starting a lane in is skipped
+   (`reason=repo-dispatch-in-flight`, `repo_hold.py`) and the rows behind it still
+   dispatch; any other refusal or an unconfirmed dispatch ends the drain for
    this turn. A Claude row whose repo folder Claude Code has not trusted is left out
    before that, as `reason=folder-not-trusted` (`folder-trust-unknown` when the config
    cannot say), so the rows behind it still dispatch (`folder_trust.py`).
@@ -100,6 +102,7 @@ from . import (
     lane_rows,
     launcher,
     rails,
+    repo_hold,
     switches,
     triggers,
 )
@@ -651,6 +654,12 @@ def cmd_drain(args: argparse.Namespace, fetch: Optional[Callable] = None) -> int
         print(f"DRAIN_BRIEF={brief_file} source={source}")
         sid, output = _dispatch_one(args, row, brief_file)
         print(output, end="" if output.endswith("\n") or not output else "\n")
+        if sid is None and repo_hold.SKIP_LINE in output:
+            # Another dispatch path is starting a lane in this repo: skip it, other repos still fill.
+            print(f"DRAIN_SKIPPED={ref} reason=repo-dispatch-in-flight")
+            note_skip("repo-dispatch-in-flight", row, doc, busy, reasons, blockers)
+            busy.add(row["repo"].lower())
+            continue
         if sid is None:
             reason = "unconfirmed" if "DISPATCH=unconfirmed" in output else "refused"
             print(f"DRAIN_STOPPED={ref} reason={reason}")
