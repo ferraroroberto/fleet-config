@@ -742,6 +742,9 @@ _STANDALONE_UNIT_CHECKS: Tuple[Tuple[str, str, str], ...] = (
      "refresh and the gate naming both counts, matching or lower clone counts pass, a baseline change no clone "
      "measured fails, and no merge base is not confirmed -- against a throwaway repo whose fake gate's count "
      "depends on a gitignored file (fleet-config#2323)"),
+    ("clone_baseline_skipped", "test_value/test_clone_baseline_skipped.py",
+     "a suite the fresh clone skips keeps its spawn entry, and only --allow-additions raises "
+     "it to the count it ran at here -- against a throwaway repo whose fake gate skips (fleet-config#2443)"),
     ("issue_state_gate", "repo/test_issue_state_gate.py",
      "/cleanup-fleet's and /cleanup-fleet-all's pre-dispatch state re-check "
      "-- gh-outcome classification into open/closed/unknown, and the "
