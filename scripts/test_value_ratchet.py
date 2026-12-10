@@ -762,6 +762,8 @@ def _check(args: argparse.Namespace, root: Path, cfg: Config, baseline: Row, now
         for line in v.lines:
             print(f"    {line}")
     states = {v.state for v in verdicts}
+    if FAIL in states:
+        print("Each rule and how to clear it: docs/test-value-ratchet.md")
     return 1 if FAIL in states else 3 if UNKNOWN in states else 0
 
 

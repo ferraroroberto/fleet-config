@@ -155,10 +155,15 @@ def ratchet_index_problems(doc: str, facts: Dict[str, Any]) -> List[str]:
 
 
 def collect_docs(repo: Path = REPO) -> Dict[str, str]:
-    """Every doc that could restate the index: README, the instruction files and `docs/`, but not the owner."""
+    """Every doc that could restate the index: README, the instruction files and `docs/`, but not the owner.
+
+    A `[vendored]` file is left out: it is the scaffold's page, byte for byte, and cannot be edited here.
+    """
     paths = [repo / "README.md", repo / "CLAUDE.md", repo / "global-CLAUDE.md", *(repo / "docs").rglob("*.md")]
+    fleet = tomllib.loads((repo / ".fleet.toml").read_text(encoding="utf-8"))
+    vendored = {entry["dest"] for entry in fleet.get("vendored", {}).values()}
     return {p.relative_to(repo).as_posix(): p.read_text(encoding="utf-8")
-            for p in paths if p != repo / "docs" / "ratchets.md"}
+            for p in paths if p != repo / "docs" / "ratchets.md" and p.relative_to(repo).as_posix() not in vendored}
 
 
 def conventions_copy_problems(docs: Dict[str, str], facts: Dict[str, Any]) -> List[str]:
