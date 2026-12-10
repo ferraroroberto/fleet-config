@@ -117,6 +117,7 @@ def _run_dispatch(cards, env_sid, repo="fleet-config", number=838, brief_file=No
     os.environ["CLAUDE_HOOKS_STATE_DIR"] = str(_STATE_DIR)  # the chief-managed marks, never the live ones
     marks = _STATE_DIR / "chief-managed.json"
     marks.unlink(missing_ok=True)
+    (_STATE_DIR / "chief-dispatch-holds.json").unlink(missing_ok=True)  # each call is its own scenario
     if not keep_hold:
         _HOLD.unlink(missing_ok=True)
     if managed is not None:

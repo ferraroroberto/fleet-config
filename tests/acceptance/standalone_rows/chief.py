@@ -76,6 +76,10 @@ _CHIEF_UNIT_CHECKS: Tuple[Tuple[str, str, str], ...] = (
      "the three dispatch refusals (occupied repo, at/over worker cap, "
      "unconfirmed yolo), cmd_dispatch with briefs, the non-loopback-host "
      "guard and the board-digest formatting hold without a launcher"),
+    ("chief_dispatch_repo_hold", "chief_ops/test_dispatch_repo_hold.py",
+     "a second dispatch arriving between another dispatch's occupancy read and its start is skipped "
+     "with one repo-dispatch-in-flight line, so two dispatch paths never start two lanes in one repo "
+     "(fleet-config#2530)"),
     ("chief_folder_trust", "chief_ops/test_folder_trust.py",
      "the folder-trust preflight -- a Claude lane refused with nothing spawned for an untrusted, "
      "unlisted or unreadable-config folder, a trusted one (or one under a trusted parent) "

@@ -23,7 +23,7 @@ from _suite import _h, _session_card, check, co  # noqa: E402
 
 # isort: split
 import chief_plan  # noqa: E402
-from chief import brief_rules, drain, switches  # noqa: E402
+from chief import brief_rules, drain, repo_hold, switches  # noqa: E402
 
 _TMP = Path(tempfile.mkdtemp(prefix="chief_drain_"))
 _TOML = _TMP / "projects.toml"
@@ -314,6 +314,22 @@ check(len(fake.posted) == 1 and "DRAIN_STOPPED=app-a#1 reason=unconfirmed" in ou
       and "dispatched=0" in out, f"an unconfirmed dispatch stops the drain, no retry (got {out!r})")
 check(all(r["status"] == "queued" for r in chief_plan.load(plan_path)["queue"]),
       "an unconfirmed dispatch records no lane")
+
+# A repo another dispatch path is starting a lane in is skipped with its own reason; the rows behind it still go.
+_reset()
+_held = _TMP / "state" / repo_hold.HOLD_FILENAME
+_held.parent.mkdir(parents=True, exist_ok=True)
+_held.write_text(json.dumps({"app-a": {"at": time.time(), "ref": "app-a#1", "sid": None, "token": "other"}}),
+                 encoding="utf-8")
+fake = FakeLauncher({"auto_drain": True})
+rc, out, plan_path, _ = _run(fake, _four)
+posted = [(b["repo"], b["number"]) for b in fake.posted]
+check(posted == [("busy", 2), ("app-b", 3), ("app-c", 4)] and out.count("DRAIN_SKIPPED=app-a#1 reason=repo-dispatch-in-flight") == 1
+      and "DRAIN_STOPPED" not in out,
+      f"a repo held by another dispatch is skipped once and the drain goes on (got {posted}, {out!r})")
+_rows = json.loads(_held.read_text(encoding="utf-8"))
+check(set(_rows) == {"app-a"} and _rows["app-a"]["token"] == "other",
+      "drain leaves another dispatch's hold alone and drops its own once the Board lists the lane")
 
 # A drain-owned row's issue is re-read live before dispatch: closed or unreadable is skipped, open goes out.
 _reset()

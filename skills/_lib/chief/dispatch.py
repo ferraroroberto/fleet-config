@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import re
+import time
 import urllib.error
 import uuid
 from pathlib import Path
@@ -16,7 +17,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 import chief_managed
 from fleet_core import state_rows
 
-from . import brief_rules, digest, folder_trust, launcher, owner_hold, rails
+from . import brief_rules, digest, folder_trust, launcher, owner_hold, rails, repo_hold
 from .models import (
     AGY_DEFAULT_EFFORT,
     AGY_FAMILIES,
@@ -244,17 +245,69 @@ def cmd_dispatch(args: argparse.Namespace) -> int:
         print(f"REFUSED={reason}")
         return 1
 
+    # Taken before the occupancy read, so a second dispatch path cannot read this repo as free in the
+    # time between that read and the lane appearing on the Board.
+    ref = f"{args.repo}#{args.number}"
+    token = uuid.uuid4().hex
+    reason = repo_hold.take(args.repo, ref, token)
+    if reason is not None:
+        print(f"REFUSED={reason}")
+        if repo_hold.is_busy_refusal(reason):
+            print(f"{repo_hold.SKIP_LINE} repo={args.repo} issue={args.number}")
+        return 1
+    spawn_possible = False
+    try:
+        rc, sid, spawn_possible = _start_held(args, brief, model, effort, ref)
+    finally:
+        if not spawn_possible:
+            repo_hold.release(args.repo, token)
+    if spawn_possible:
+        _settle_repo_hold(args, token, ref, sid)
+    return rc
+
+
+def _settle_repo_hold(args: argparse.Namespace, token: str, ref: str, sid: Optional[str]) -> None:
+    """Keep the hold until the Board lists the new lane, then drop it; past the wait it runs out by age."""
+    repo_hold.keep(args.repo, token, ref, sid)
+    if sid is None:
+        print(f"REPO_HOLD=kept reason=start-unconfirmed seconds={int(repo_hold.HOLD_SECONDS)}")
+        return
+    if repo_hold.await_listed(lambda: _board_lists(args.base_url, sid), clock=_wait_clock, sleep=_wait_sleep):
+        repo_hold.release(args.repo, token)
+        return
+    print(f"REPO_HOLD=kept reason=lane-not-on-board-after-{int(repo_hold.LIST_WAIT_SECONDS)}s "
+          f"seconds={int(repo_hold.HOLD_SECONDS)}")
+
+
+def _board_lists(base_url: str, sid: str) -> Optional[bool]:
+    """Whether the Board lists `sid` as a live lane; None when the Board could not be read."""
+    try:
+        board = launcher._request(base_url, "/api/board")
+    except (urllib.error.URLError, TimeoutError, ValueError, OSError):
+        return None
+    return sid in rails.live_session_ids(board.get("columns") or {})
+
+
+# The listing wait's clock and sleep, module attributes so a test drives them with a fake.
+_wait_clock = time.monotonic
+_wait_sleep = time.sleep
+
+
+def _start_held(args: argparse.Namespace, brief: Optional[str], model: Optional[str], effort: Optional[str],
+                ref: str) -> Tuple[int, Optional[str], bool]:
+    """`(rc, sid, spawn_possible)` for a dispatch that holds its repo: the rails, the start POST and
+    its report. `spawn_possible` is False only when no lane can have been started."""
     reason, hold_columns = _dispatch_rail_refusal(args)
     if reason is not None:
         print(f"REFUSED={reason}")
-        return 1
+        return 1, None, False
 
     running, jobs_error = launcher.fetch_running_fleet_jobs(args.base_url)
     reason = rails.fleet_job_refusal(running, jobs_error, rails.is_fleet_wide_brief(brief),
                                      args.allow_during_fleet_job)
     if reason is not None:
         print(f"REFUSED={reason}")
-        return 1
+        return 1, None, False
     if running is None:
         print(f"WARNING=fleet-jobs-unknown reason={jobs_error}")
     for job_id in running or []:
@@ -268,13 +321,12 @@ def cmd_dispatch(args: argparse.Namespace) -> int:
     if effort:
         body["effort"] = effort
     # The one lane cap 0 allows holds its slot from before the POST until the Board lists it.
-    ref = f"{args.repo}#{args.number}"
     held = hold_columns is not None
     if held:
         reason = owner_hold.take(hold_columns, ref)
         if reason is not None:
             print(f"REFUSED={reason}")
-            return 1
+            return 1, None, False
     try:
         result = launcher._request(args.base_url, "/api/board/issues/start", method="POST", body=body,
                                    timeout=DISPATCH_TIMEOUT)
@@ -288,7 +340,7 @@ def cmd_dispatch(args: argparse.Namespace) -> int:
             owner_hold.keep(ref, None)
         # The server may still be spawning -- never a refusal, never a blind retry.
         print(_unconfirmed_dispatch_text(args.repo, args.number, unconfirmed))
-        return 1
+        return 1, None, True
     sid = (result.get("session") or {}).get("session_id")
     if held:
         owner_hold.keep(ref, str(sid) if sid else None)
@@ -307,4 +359,4 @@ def cmd_dispatch(args: argparse.Namespace) -> int:
     effort_line = effort_outcome(effort, result)
     if effort_line:
         print(effort_line)
-    return 0
+    return 0, str(sid) if sid else None, True

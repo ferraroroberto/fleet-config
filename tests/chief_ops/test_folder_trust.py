@@ -103,6 +103,8 @@ def _dispatch(repo, model=None):
     calls = []
 
     def fake_request(base_url, path, method="GET", body=None, timeout=10.0):
+        if path == "/api/board":  # the post-start read that waits for the lane to be listed
+            return {"columns": {"claude_turn": [{"session_id": "spawned-1", "alive": True, "kind": "pty"}]}}
         calls.append((method, path))
         if path == "/api/board/issues/start":
             return {"session": {"session_id": "spawned-1"}}
