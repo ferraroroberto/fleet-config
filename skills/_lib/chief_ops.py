@@ -69,7 +69,9 @@ Subcommands
       own with the per-kind brief, a hand-queued one only with its `brief` file,
       its `after` met and a free repo (else `DRAIN_SKIPPED=<ref> reason=...`).
       An off, missing or unreadable switch prints `DRAIN=off reason=...` and does
-      nothing; the first refusal or unconfirmed dispatch ends the drain.
+      nothing; the first refusal or unconfirmed dispatch ends the drain, except
+      a repo another dispatch is starting a lane in, which is skipped
+      (`reason=repo-dispatch-in-flight`).
 
   autopilot [--dry-run] [--plan-file PATH] [--inbox DIR] [--base-url URL]
       Close out finished chief lanes without the chief (`chief/autopilot.py`).
