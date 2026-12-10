@@ -18,11 +18,11 @@ os.environ.pop("APP_LAUNCHER_SESSION_ID", None)
 # `board` appends a `grokbot=` reading; point it at nothing so no suite reads the real app's files.
 os.environ["GROKBOT_EXE"] = os.devnull
 os.environ["GROKBOT_STATUS_FILE"] = os.devnull
-# Every dispatch writes its repo hold to the hooks-state dir: a suite that sets no dir of its own
-# writes to a throwaway one, never the live chief's.
+# Every dispatch writes its repo hold to the hooks-state dir: each suite starts on a throwaway one,
+# never an inherited one (the live chief's, or the gate's own leak-checked folder).
 _DEFAULT_STATE_DIR = tempfile.mkdtemp(prefix="chief_ops_suite_state_")
 atexit.register(shutil.rmtree, _DEFAULT_STATE_DIR, True)
-os.environ.setdefault("CLAUDE_HOOKS_STATE_DIR", _DEFAULT_STATE_DIR)
+os.environ["CLAUDE_HOOKS_STATE_DIR"] = _DEFAULT_STATE_DIR
 
 REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "skills" / "_lib"))
