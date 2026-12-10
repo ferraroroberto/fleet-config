@@ -1,4 +1,6 @@
 {
   "version": 1,
-  "entries": []
+  "entries": [
+    {"key": "global-CLAUDE.md", "hits": {"S-04": 6}}
+  ]
 }
