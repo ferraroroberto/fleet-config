@@ -143,7 +143,7 @@ fleet-config/
 │   ├── hook_wire/edit_events.py    # shared EditEvent normalization + apply_patch envelope parsing
 │   ├── projects.toml.example       # tracked template of the machine-local, gitignored projects.toml: per-project nuance (ports, gate triggers, never-kill ports) + the fleet-scope switch (docs/fleet-scope.md)
 │   ├── run-hook.ps1                # Claude Code shim — settings.template.json routes hooks through this
-│   ├── hook_dispatch.py            # runs several hooks in one venv-Python process and folds their verdicts into one answer; the template's `Bash` and `PowerShell` PreToolUse entries run through it
+│   ├── hook_dispatch.py            # runs several hooks in one venv-Python process and folds their verdicts into one answer; the template's `Bash` and `PowerShell` PreToolUse entries and the agy plugin run through it
 │   ├── pre_commit_no_ai_trailer.py
 │   ├── secret_scan_guard.py
 │   ├── secret_scan/                # secret_scan_guard's read sink (refuse printing an untracked secret file, from a shell or Read/Grep) + shared shell-path resolution
@@ -188,7 +188,7 @@ fleet-config/
 │   ├── backup_private.py           # thin CLI shim (not a hook — a scheduled program) → hooks/backup/'s `main`
 │   ├── backup/                     # the daily fleet-private backup engine: config/select/snapshot/retention/report + a thin cli.py
 │   ├── run-backup-daily.bat        # its scheduled launcher (app-launcher Job → Task Scheduler)
-│   ├── agents/agy/fleet-context-filter/   # Antigravity `agy` context-filter plugin (plugin.json + hooks.json) — installed by copy, not junction, with the `{{HOME}}` and `{{REPO}}` placeholders rendered to real paths; drift-guarded by tests/run_acceptance.py
+│   ├── agents/agy/fleet-context-filter/   # Antigravity `agy` PreToolUse plugin: safety guards + context filter (plugin.json + hooks.json) — installed by copy, not junction, with the `{{HOME}}` and `{{REPO}}` placeholders rendered to real paths; drift-guarded by tests/run_acceptance.py
 │   ├── agents/agy/fleet-session-state/    # Antigravity `agy` Board-state plugin (PreInvocation + Stop → session_state.py) — installed, rendered and drift-guarded the same way
 │   ├── agents/copilot/fleet-context-filter.json   # Copilot CLI hook wiring (fleet-context-filter.json: preToolUse + modifiedArgs) — copied into ~/.copilot/hooks/ with `{{HOME}}` and `{{REPO}}` rendered, drift-guarded
 │   ├── agents/copilot/default-model.txt           # the one Copilot model id: install.ps1 saves it as the CLI's default

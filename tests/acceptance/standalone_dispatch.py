@@ -589,6 +589,10 @@ _STANDALONE_UNIT_CHECKS: Tuple[Tuple[str, str, str], ...] = (
      "native source identity, unstable scope, and failed/unknown instruction evidence stay nonpassing (fleet-config#748)"),
     ("edit_targets", "hooks/test_edit_targets.py",
      "shared native/patch edit targets and multi-file Python syntax feedback (fleet-config#744)"),
+    ("agy_guards", "hooks/test_agy_guards.py",
+     "the agy plugin's own matchers and hook names refuse the branch-edit, main-commit, AI-trailer, secret and "
+     "dated-doc cases through hook_dispatch.py on agy-shaped payloads, and let the clean ones through "
+     "(fleet-config#2474)"),
     ("codex_policy_coverage", "harness/test_codex_policy_coverage.py",
      "Codex command/edit policy delivery, multi-target patch behavior, and Claude/Grok compatibility "
      "are exercised through real hook subprocesses (fleet-config#745)"),

@@ -1,5 +1,5 @@
 {
   "name": "fleet-context-filter",
-  "version": "1.0.0",
-  "description": "Fleet context filter (fleet-config#392/#541/#546): wraps run_command through the local token-reduction wrapper, controlled machine-wide by ~/.fleet-context-filter/mode.json."
+  "version": "1.1.0",
+  "description": "Fleet PreToolUse hooks for agy: the safety guards (secret scan, main-branch commit and edit, dated docs, AI attribution trailer; fleet-config#2474) and the context filter on run_command (~/.fleet-context-filter/mode.json)."
 }

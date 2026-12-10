@@ -44,7 +44,7 @@ flowchart TB
   PIPOLICY --> LIBPY
   INSTALL --> COPILOT
   CLAUDE -.->|"compat scan: rules, skills, hooks"| GROK
-  AGYSRC["hooks/agents/agy/ — one plugin per folder:\nfleet-context-filter (PreToolUse, #546) and\nfleet-session-state (PreInvocation + Stop -> Board, #2473);\ndrift vs installed copy fails the acceptance gate"]
+  AGYSRC["hooks/agents/agy/ — one plugin per folder:\nfleet-context-filter (PreToolUse: safety guards via\nhook_dispatch.py + context filter, #546) and\nfleet-session-state (PreInvocation + Stop -> Board, #2473);\ndrift vs installed copy fails the acceptance gate"]
   INSTALL -->|"Install-AgyPlugins"| AGYHOME
   AGYSRC --> AGYHOME
   COPILOTHOOKS["hooks/agents/copilot/fleet-context-filter.json\npreToolUse + modifiedArgs context-filter wiring (#547)\ndrift-guarded copy into ~/.copilot/hooks/"]

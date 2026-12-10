@@ -6,8 +6,28 @@
         "hooks": [
           {
             "type": "command",
-            "command": "{{REPO}}/.venv/Scripts/python.exe {{HOME}}/.claude/hooks/context_filter_hook.py",
-            "timeout": 15
+            "command": "{{REPO}}/.venv/Scripts/python.exe {{HOME}}/.claude/hooks/hook_dispatch.py pre_commit_no_ai_trailer main_commit_guard secret_scan_guard context_filter_hook",
+            "timeout": 30
+          }
+        ]
+      },
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "{{REPO}}/.venv/Scripts/python.exe {{HOME}}/.claude/hooks/hook_dispatch.py branch_before_edit_guard docs_dated_filename_guard",
+            "timeout": 30
+          }
+        ]
+      },
+      {
+        "matcher": "read_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "{{REPO}}/.venv/Scripts/python.exe {{HOME}}/.claude/hooks/hook_dispatch.py secret_scan_guard",
+            "timeout": 30
           }
         ]
       }
