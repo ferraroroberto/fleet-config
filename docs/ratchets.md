@@ -71,6 +71,7 @@ Every rule the vendored script knows, and whether this repo turns it on.
 | `must-use` | on | one `os.replace` entry: atomic writes go through `atomic_write_text` (`hooks/_lib.py`, its mirror `skills/_lib/fleet_core/hooks_state.py`) or `config_edit.atomic_write`; a rename that writes nothing carries `# must-use-exempt: <why>`. No `sqlite3.connect` entry: its 4 calls take 3 shapes and share no helper |
 | `env-ignored` | off | not enabled yet; turning it on is its own change |
 | `launcher-tmp-ignored` | on | App Launcher saves pasted images and uploads under `.launcher-tmp/` in the session's project folder, so the repo's own `.gitignore` must ignore it: a machine-global exclude hides the gap on one computer only |
+| `hub-client-id` | off | not enabled yet; turning it on is its own change |
 
 ## Instruction rules
 

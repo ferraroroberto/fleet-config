@@ -89,6 +89,7 @@ CONVENTIONS: dict[str, tuple[str, str]] = {
     "state-write": ("maintainability", "lifecycle flags written from more than one module"),
     "env-ignored": ("claude-md-drift", "a .env the repo's own .gitignore leaves unignored, or a committed one"),
     "launcher-tmp-ignored": ("claude-md-drift", "a .gitignore that leaves App Launcher's .launcher-tmp/ unignored"),
+    "hub-client-id": ("claude-md-drift", "local LLM hub calls and clients that send no X-Client-Id"),
 }
 # The prompt-audit lint rules the vendored instruction ratchet enforces (its `RULES`). R-13 and
 # R-37 stay with the weekly audit: the ratchet cannot decide them from one tree.
