@@ -128,6 +128,7 @@
     "chief_autopilot": 1,
     "chief_cap_raised": 1,
     "chief_ci_failed": 1,
+    "chief_dispatch_repo_hold": 1,
     "chief_doctor": 2,
     "chief_drain": 1,
     "chief_drain_triggers": 1,
