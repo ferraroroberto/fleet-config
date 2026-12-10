@@ -408,6 +408,7 @@ window.CONFIG = {
     {
       "repo": "task-os",
       "items": [
+        "disk-cleanup",
         "verify-task-os"
       ]
     }
@@ -678,9 +679,9 @@ window.CONFIG = {
     }
   ],
   "coverage": {
-    "total": 33,
-    "claude_md": "31/33",
-    "fleet_toml": "32/33"
+    "total": 34,
+    "claude_md": "32/34",
+    "fleet_toml": "33/34"
   },
   "principles": [
     [
