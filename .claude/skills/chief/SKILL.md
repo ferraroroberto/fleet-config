@@ -219,8 +219,8 @@ every poll:
   `backlog=?`) is **unknown**, not zero — its source (GitHub cache or
   session-host) couldn't be read, and the `unknown:` line below says why.
   Never report a `?` to Roberto as a number (fleet-config#840).
-- `chief_ops.py sessions` — repo occupancy: which repos already have a live
-  session, and its status/age, excluding your own card (named on the last
+- `chief_ops.py sessions` — repo occupancy: every live session by repo, one
+  line each (`MULTIPLE_SESSIONS=<n>`: that repo holds several), excluding your own card (named on the last
   line). This is the question to ask before any dispatch — `dispatch` below
   also checks it, but read it yourself when deciding what to say to the user. `OCCUPANCY=unknown`: the list was not read, never free.
 - `chief_ops.py exchange <sid> [--tail N]` — last assistant text for a live

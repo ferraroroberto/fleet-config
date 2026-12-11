@@ -40,7 +40,9 @@ Subcommands
 
   sessions [--base-url URL] [--json]
       Repo occupancy — the "is this repo already busy" question asked
-      before every dispatch. The caller's own session card is excluded (and
+      before every dispatch. One line per live session; a repo with more than
+      one ends each of its lines `MULTIPLE_SESSIONS=<n>`, and `--json` maps
+      each repo to a list. The caller's own session card is excluded (and
       named, on the human-readable path) so this answers the same question
       `dispatch` asks — see `dispatch` below. A session list the Board could
       not read prints `OCCUPANCY=unknown reason=...` and exits 1, never an
