@@ -87,6 +87,7 @@ def cmd_board(args: argparse.Namespace) -> int:
         print(digest.format_board_digest(
             board, launcher.fetch_running_fleet_jobs(args.base_url),
             grokbot_line=grokbot_status.digest_line(),
+            quota=launcher.fetch_quota_lines(args.base_url),
         ))
     return 0
 

@@ -681,12 +681,14 @@ check("fleet jobs running: ? (timed out)"
       "#1078 board digest renders an unreadable jobs API as `?` with its reason")
 
 
-def _run_board(jobs):
+def _run_board(jobs, quota=None):
     def _fake_request(base_url, path, method="GET", body=None, timeout=10.0):
         if path == "/api/board":
             return _digest_board
         if path == "/api/jobs":
             return jobs
+        if path == "/api/rate-limits":
+            return {"quota_lines": quota or []}
         raise AssertionError(f"unexpected path: {path}")
     prior = co.launcher._request
     co.launcher._request = _fake_request
@@ -700,6 +702,9 @@ def _run_board(jobs):
 
 check("fleet jobs running: cleanup-fleet-all-weekly" in _run_board(_JOBS_CLEANUP_RUNNING),
       "#1078 `board` reads /api/jobs so every poll sees running fleet jobs")
+_route_row = {"harness": "antigravity", "state": "available", "five_hour": {"used_percentage": 0.6}}
+check("gemini_5h=0.6% " in _run_board(_JOBS_CLEANUP_RUNNING, [_route_row]),
+      "`board` reads /api/rate-limits for the quota lines")
 
 
 # ---- assert_loopback ---------------------------------------------------------
@@ -736,14 +741,15 @@ board = {
     },
     "github": {"available": True, "fetched_at": "2026-07-27T17:00:00Z", "error": None},
     "live_sessions": {"available": True, "error": None},
-    "quota_lines": [
-        {"harness": "claude", "state": "available", "stale": False,
-         "weekly": {"used_percentage": 42.0, "resets_at": "2026-07-27T18:00:00Z"}},
-        {"harness": "codex", "state": "available", "stale": False,
-         "weekly": {"used_percentage": 7.0, "resets_at": "2026-07-27T19:00:00Z"}},
-    ],
 }
-digest = co.format_board_digest(board)
+claude_row = {"harness": "claude", "state": "available", "stale": False,
+              "weekly": {"used_percentage": 42.0, "resets_at": "2026-07-27T18:00:00Z"}}
+codex_row = {"harness": "codex", "state": "available", "stale": False,
+             "weekly": {"used_percentage": 7.0, "resets_at": "2026-07-27T19:00:00Z"}}
+gemini_row = {"harness": "antigravity", "state": "available", "stale": False,
+              "five_hour": {"used_percentage": 0.6, "resets_at": "2026-07-27T20:00:00Z"},
+              "weekly": {"used_percentage": 18.7, "resets_at": "2026-07-30T07:00:00Z"}}
+digest = co.format_board_digest(board, quota=([claude_row, codex_row], None))
 lines = digest.splitlines()
 check(len(lines) <= 12, f"format_board_digest stays within ~12 lines (got {len(lines)})")
 check(lines[0] == "backlog=2 claude_turn=1 your_turn=1 other=2 done=1",
@@ -752,6 +758,7 @@ check(any("app-launcher" in l for l in lines), "format_board_digest lists the li
 check(any("audit-fleet" in l for l in lines), "format_board_digest lists the job card")
 check(any(l == "rate_limit_7d=42.0% resets=2026-07-27T18:00:00Z" for l in lines),
       "format_board_digest carries the claude weekly rate-limit line from quota_lines")
+check(not any("gemini" in l for l in lines), "no antigravity row, no Gemini line")
 check("None" not in digest, "a fully-readable board prints no `None` anywhere")
 check(not any(l.startswith("unknown:") for l in lines), "a fully-readable board carries no unknown line")
 
@@ -762,7 +769,6 @@ unfetched = {
                 "other": [{"kind": "job", "job_name": "audit-fleet", "state": "failed"}], "done": []},
     "github": {"available": False, "fetched_at": None, "error": None},
     "live_sessions": {"available": True, "error": None},
-    "quota_lines": board["quota_lines"],
 }
 digest = co.format_board_digest(unfetched)
 lines = digest.splitlines()
@@ -814,23 +820,43 @@ check(lines[0] == "backlog=? claude_turn=? your_turn=? other=? done=?",
       f"a payload with no source sections renders every count `?` (got {lines[0]!r})")
 check(any("not reported" in l for l in lines), "an absent source section is reported as not reported")
 check("None" not in digest, "an empty payload prints no `None` anywhere")
-check(any(l.startswith("rate_limit_7d=? ") for l in lines), "no quota_lines renders the rate limit `?`")
+
+
+def _quota_digest(*rows):
+    return co.format_board_digest(board, quota=(list(rows), None))
+
+
+check(any(l == "rate_limit_7d=? resets=? (no claude quota row reported)" for l in _quota_digest().splitlines()),
+      "no claude row renders the rate limit `?`")
 
 # The quota row exists but carries no reading.
-unread_quota = dict(board, quota_lines=[{"harness": "claude", "state": "error",
-                                         "reason": "consumer_contract_unavailable",
-                                         "weekly": {"used_percentage": None, "resets_at": None}}])
-digest = co.format_board_digest(unread_quota)
+digest = _quota_digest({"harness": "claude", "state": "error", "reason": "consumer_contract_unavailable",
+                        "weekly": {"used_percentage": None, "resets_at": None}})
 check("None" not in digest, "an unreadable quota row prints no `None%`")
-no_reason = dict(board, quota_lines=[{"harness": "claude", "weekly": {}}])
-check("None" not in co.format_board_digest(no_reason), "a quota row with no state/reason prints no `None`")
+check("None" not in _quota_digest({"harness": "claude", "weekly": {}}),
+      "a quota row with no state/reason prints no `None`")
 check(any(l.startswith("rate_limit_7d=? resets=?") and "consumer_contract_unavailable" in l
           for l in digest.splitlines()),
       "an unreadable quota row renders `?` and names its reason")
-stale_quota = dict(board, quota_lines=[dict(board["quota_lines"][0], stale=True)])
 check(any(l.startswith("rate_limit_7d=42.0% ") and "stale" in l
-          for l in co.format_board_digest(stale_quota).splitlines()),
+          for l in _quota_digest(dict(claude_row, stale=True)).splitlines()),
       "a stale quota reading keeps its value but is marked stale")
+
+# The Gemini line: both windows when the row is readable, its state when not.
+check("gemini_5h=0.6% resets=2026-07-27T20:00:00Z gemini_7d=18.7% resets=2026-07-30T07:00:00Z"
+      in _quota_digest(claude_row, gemini_row).splitlines(),
+      "an antigravity row prints both Gemini windows with their reset times")
+check("gemini_5h=? resets=? gemini_7d=18.7% resets=2026-07-30T07:00:00Z"
+      in _quota_digest(dict(gemini_row, five_hour=None)).splitlines(),
+      "a window the CLI did not report is `?`, not a number")
+for state in ("unknown", "stale"):
+    row = dict(gemini_row, state=state, stale=state == "stale", reason="agy_usage_unreadable")
+    check(f"gemini_5h=? gemini_7d=? ({state}: agy_usage_unreadable)" in _quota_digest(row).splitlines(),
+          f"an {state} antigravity row prints its state, not the numbers it carries")
+lines = co.format_board_digest(board, quota=(None, "timed out")).splitlines()
+check("rate_limit_7d=? resets=? (rate limits unreadable: timed out)" in lines
+      and "gemini_5h=? gemini_7d=? (rate limits unreadable: timed out)" in lines,
+      "unreadable rate limits leave both lines unknown, never omitted as if absent")
 
 
 # ---- parse_issue_ref / _fmt_age -----------------------------------------------

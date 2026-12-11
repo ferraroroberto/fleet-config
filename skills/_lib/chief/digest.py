@@ -59,22 +59,45 @@ def source_unavailable(board: Dict[str, Any], source: str) -> Optional[str]:
     return None
 
 
-def _format_rate_limit_line(board: Dict[str, Any]) -> str:
-    """Claude's weekly window from `quota_lines` — `?` with the row's reason when
-    there is no reading, never `None%`."""
-    row = next(
-        (line for line in board.get("quota_lines") or []
-         if isinstance(line, dict) and line.get("harness") == "claude"),
-        None,
-    )
-    if row is None:
-        return "rate_limit_7d=? resets=? (no claude quota row reported)"
-    weekly = row.get("weekly") or {}
-    pct = weekly.get("used_percentage")
-    if not isinstance(pct, (int, float)) or row.get("state") != "available":
-        return f"rate_limit_7d=? resets=? ({row.get('state') or '?'}: {row.get('reason') or '?'})"
-    line = f"rate_limit_7d={round(float(pct), 1)}% resets={weekly.get('resets_at') or '?'}"
-    return line + " stale" if row.get("stale") else line
+def _used(window: Dict[str, Any]) -> str:
+    pct = window.get("used_percentage")
+    return f"{round(float(pct), 1)}%" if isinstance(pct, (int, float)) else "?"
+
+
+def _format_rate_limit_lines(rows: Optional[List[Dict[str, Any]]], error: Optional[str]) -> List[str]:
+    """Claude's weekly window, then Gemini's two windows when the launcher sends
+    an `antigravity` row — `?` with the reason when there is no reading, never
+    `None%`. Rows that could not be read leave both unknown: that is not the same
+    as a launcher with no Gemini row, which prints no Gemini line."""
+    if rows is None:
+        why = f"(rate limits unreadable: {error})"
+        return [f"rate_limit_7d=? resets=? {why}", f"gemini_5h=? gemini_7d=? {why}"]
+    by_harness = {row.get("harness"): row for row in rows if isinstance(row, dict)}
+
+    claude = by_harness.get("claude")
+    if claude is None:
+        lines = ["rate_limit_7d=? resets=? (no claude quota row reported)"]
+    else:
+        weekly = claude.get("weekly") or {}
+        if _used(weekly) == "?" or claude.get("state") != "available":
+            lines = [f"rate_limit_7d=? resets=? ({claude.get('state') or '?'}: {claude.get('reason') or '?'})"]
+        else:
+            line = f"rate_limit_7d={_used(weekly)} resets={weekly.get('resets_at') or '?'}"
+            lines = [line + " stale" if claude.get("stale") else line]
+
+    gemini = by_harness.get("antigravity")
+    if gemini is None:
+        return lines
+    state = "stale" if gemini.get("stale") else gemini.get("state")
+    if state != "available":
+        lines.append(f"gemini_5h=? gemini_7d=? ({state or '?'}: {gemini.get('reason') or '?'})")
+        return lines
+    parts = []
+    for token, key in (("gemini_5h", "five_hour"), ("gemini_7d", "weekly")):
+        window = gemini.get(key) or {}
+        parts.append(f"{token}={_used(window)} resets={window.get('resets_at') or '?'}")
+    lines.append(" ".join(parts))
+    return lines
 
 
 def format_board_digest(
@@ -82,15 +105,16 @@ def format_board_digest(
     fleet_jobs: Optional[Tuple[Optional[List[str]], Optional[str]]] = None,
     caller_sid: Optional[str] = None,
     grokbot_line: Optional[str] = None,
+    quota: Optional[Tuple[Optional[List[Dict[str, Any]]], Optional[str]]] = None,
 ) -> str:
     """The ~12-line phone-readable digest: counts, live sessions, PR/job
-    cards, running fleet-wide jobs, one rate-limit line, and the `grokbot=`
+    cards, running fleet-wide jobs, the rate-limit lines, and the `grokbot=`
     token when the caller passes one (`board` does).
 
     A count whose source can't be established renders `?` and the next line
     says why — the token shape stays `key=value` so the chief's poll still
-    parses it. `fleet_jobs` is `fetch_running_fleet_jobs`'s result; None
-    (not fetched) omits that line.
+    parses it. `fleet_jobs` is `fetch_running_fleet_jobs`'s result and `quota`
+    is `fetch_quota_lines`'s; None (not fetched) omits their lines.
 
     A session line is a worker the dispatch rails count. A standing
     `telegram:*` channel session is collapsed into one `channels` line, and
@@ -154,7 +178,8 @@ def format_board_digest(
             lines.append(f"fleet jobs running: ? ({error})")
         else:
             lines.append(f"fleet jobs running: {', '.join(running) or 'none'}")
-    lines.append(_format_rate_limit_line(board))
+    if quota is not None:
+        lines.extend(_format_rate_limit_lines(*quota))
     if grokbot_line:
         lines.append(grokbot_line)
     return "\n".join(lines)
