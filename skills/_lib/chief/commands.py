@@ -302,7 +302,7 @@ def cmd_sessions(args: argparse.Namespace) -> int:
     columns = board.get("columns") or {}
     chief_sid = rails.find_chief_session(columns)
     managed, managed_error = chief_managed.read_marks()
-    occupancy = rails.repo_occupancy(columns, exclude_sid=self_sid, hide_chief=True, managed=managed)
+    occupancy = rails.repo_sessions(columns, exclude_sid=self_sid, hide_chief=True, managed=managed)
     if args.json:
         print(json.dumps(occupancy, indent=2))
     else:

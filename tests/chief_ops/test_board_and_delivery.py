@@ -144,10 +144,10 @@ _board_1796 = {
 }
 
 
-def _sessions_output(caller_sid, live_sessions, as_json):
+def _sessions_output(caller_sid, live_sessions, as_json, columns=_board_1796):
     """`(rc, stdout)` of `sessions` against a board whose session list reads as `live_sessions`."""
     def _fake_request(base_url, path, method="GET", body=None, timeout=10.0):
-        return {"columns": _board_1796 if live_sessions["available"] else {}, "live_sessions": live_sessions}
+        return {"columns": columns if live_sessions["available"] else {}, "live_sessions": live_sessions}
 
     prior_req, prior_env = co.launcher._request, os.environ.get("APP_LAUNCHER_SESSION_ID")
     co.launcher._request = _fake_request
@@ -191,6 +191,27 @@ check(set(_run_sessions("some-other-lane")) == {"app-launcher"},
       "sessions called by a third lane: the worker still occupies its repo (#1796)")
 check("fleet-config" in co.repo_occupancy(_board_1796, exclude_sid=_WORKER_SID),
       "repo_occupancy without hide_chief: dispatch still sees the chief's card -- occupancy unchanged (#1796)")
+
+
+# ---- `sessions` lists every live session, not one per repo -------------------
+
+_two_in_one_repo = {
+    "claude_turn": [
+        _session_card(project="app-two", label="", session_id="first-lane"),
+        _session_card(project="app-one", label="", session_id="solo-lane"),
+    ],
+    "your_turn": [_session_card(project="App-Two", label="", session_id="secnd-lane", status="needs-you")],
+}
+_out = _sessions_output(None, {"available": True}, False, _two_in_one_repo)[1]
+_rows = [line for line in _out.splitlines() if not line.startswith("(")]
+check([(line.split(":")[0], line.split("sid=")[1].split()[0]) for line in _rows]
+      == [("app-one", "solo-lan"), ("app-two", "first-la"), ("app-two", "secnd-la")],
+      f"sessions: two live sessions in one repo print one line each (got {_out!r})")
+check([line.endswith(" MULTIPLE_SESSIONS=2") for line in _rows] == [False, True, True],
+      f"sessions: only the repo with more than one session is flagged (got {_out!r})")
+_listed = json.loads(_sessions_output(None, {"available": True}, True, _two_in_one_repo)[1])
+check([row["session_id"] for row in _listed["app-two"]] == ["first-lane", "secnd-lane"],
+      f"sessions --json: a repo lists every one of its live sessions (got {_listed!r})")
 
 
 # ---- Telegram channel sessions are standing, not workers (fleet-config#1212) --

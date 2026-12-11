@@ -142,14 +142,14 @@ def _is_channel_session(card: Dict[str, Any]) -> bool:
     return str(card.get("label") or "").startswith(CHANNEL_SESSION_LABEL_PREFIX)
 
 
-def repo_occupancy(
+def repo_sessions(
     columns: Dict[str, Any],
     exclude_sid: Optional[str] = None,
     hide_chief: bool = False,
     managed: Optional[Mapping[str, Any]] = None,
-) -> Dict[str, Dict[str, Any]]:
-    """Lowercased repo -> occupancy info, for every alive, non-external
-    session card in `claude_turn` + `your_turn`.
+) -> Dict[str, List[Dict[str, Any]]]:
+    """Lowercased repo -> occupancy info of every alive, non-external session
+    card in `claude_turn` + `your_turn` that holds it, in Board order.
 
     A card's `project` is its session's *current* folder, which a lane can
     leave (a benchmark working dir, an `out` folder). `managed` is the
@@ -181,7 +181,7 @@ def repo_occupancy(
     otherwise saw the chief's cwd as a worker holding fleet-config. `dispatch`
     leaves it off, so its occupancy gate is unchanged.
     """
-    occ: Dict[str, Dict[str, Any]] = {}
+    held: Dict[str, List[Dict[str, Any]]] = {}
     cards = _cards(columns, WORKER_COLUMNS)
     for card in cards:
         if not _holds_a_live_pty(card) or _is_channel_session(card):
@@ -198,8 +198,18 @@ def repo_occupancy(
             "label": card.get("label"),
         }
         for repo in _card_repos(card, managed):
-            occ[repo] = info
-    return occ
+            held.setdefault(repo, []).append(info)
+    return held
+
+
+def repo_occupancy(
+    columns: Dict[str, Any],
+    exclude_sid: Optional[str] = None,
+    managed: Optional[Mapping[str, Any]] = None,
+) -> Dict[str, Dict[str, Any]]:
+    """`repo_sessions` cut to one session per repo, for the gates that only ask
+    whether a repo is held. A view that names sessions reads `repo_sessions`."""
+    return {repo: infos[-1] for repo, infos in repo_sessions(columns, exclude_sid, managed=managed).items()}
 
 
 def _card_repos(card: Dict[str, Any], managed: Optional[Mapping[str, Any]]) -> List[str]:

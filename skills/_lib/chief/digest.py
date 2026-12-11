@@ -185,14 +185,17 @@ def format_board_digest(
     return "\n".join(lines)
 
 
-def format_occupancy(occupancy: Dict[str, Dict[str, Any]]) -> str:
+def format_occupancy(occupancy: Dict[str, List[Dict[str, Any]]]) -> str:
+    """One line per live session; every line of a repo held more than once says so."""
     if not occupancy:
         return "(no repo currently occupied)"
     lines = []
-    for repo, info in sorted(occupancy.items()):
-        sid = str(info.get("session_id") or "")[:8]
-        lines.append(
-            f"{repo}: {info.get('status')} age={_fmt_age(info.get('age_seconds'))} "
-            f"agent={info.get('agent')} sid={sid}"
-        )
+    for repo, infos in sorted(occupancy.items()):
+        flag = f" MULTIPLE_SESSIONS={len(infos)}" if len(infos) > 1 else ""
+        for info in infos:
+            sid = str(info.get("session_id") or "")[:8]
+            lines.append(
+                f"{repo}: {info.get('status')} age={_fmt_age(info.get('age_seconds'))} "
+                f"agent={info.get('agent')} sid={sid}{flag}"
+            )
     return "\n".join(lines)
