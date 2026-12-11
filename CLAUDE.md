@@ -27,7 +27,7 @@ Versioned home for user-scope coding-agent configuration. After `install.ps1`, `
 - `doc_refs`: `docs/doc-refs-ratchet.md`
 - `dead_code`: `docs/dead-code-ratchet.md`
 - `conventions`: `docs/conventions-ratchet.md`. `tests/**` is exempt from `no-window` only, never excluded whole.
-- `test_value`: `docs/test-value-ratchet.md`
+- `test_value`: `docs/test-value-ratchet.md`. A new unit's baseline comes from `clone_baseline.py refresh --allow-additions`, never a hand edit.
 - `runtime_write`: `docs/runtime-write-ratchet.md`
 - `request_budget`: `docs/request-budget-ratchet.md`. A counted loop is declared in `[[request_budget.loops]]`, never baselined.
 - `glossary`: `docs/glossary-ratchet.md`

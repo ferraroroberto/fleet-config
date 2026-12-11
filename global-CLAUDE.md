@@ -33,7 +33,7 @@ Always ask before assuming: file/module location for new code; data shape or sch
 
 ### While fixing
 
-- Empirical proof for retry/timeout/backoff logic — verify the API-semantics assumption with a 10-line probe before shipping.
+- Empirical proof for retry/timeout/backoff logic — verify the API-semantics assumption with a 10-line probe before shipping. When a verifier contradicts what the user or the UI shows, find an independent source of truth (another API, page or raw response) before adding retries or waits; two agreeing sources are evidence, one is a hypothesis.
 - A claimed limitation or blocker ("the API can't", "needs a credential", "impossible here") is a material claim — state it only with the verbatim error, the doc statement, or a live probe in hand; run the cheap probe before asking or declaring a step blocked.
 - Distinct error messages for distinct conditions ("down" vs "in flight past timeout").
 - Don't bundle independently-revertable bugs in one PR — if bug-A reverts without breaking bug-B's fix, ship two PRs.
@@ -156,7 +156,7 @@ Keep at most **3 background Opus sub-agents in flight** (sliding window: dispatc
 
 Each fleet repo declares its architecture-map card in a root `.fleet.toml` (`layer` ∈ governance | enabling | working-web | working-pipe, `icon`, `description`; optional `display_name` / `port` / `chips` / `tag`). `/system-map` aggregates these into the map (repo relationships as text: `fleet-config/architecture/system-map.mmd` — open it when you need the fleet picture); `architecture/fleet.residual.json` is only the fallback for non-adopters plus non-repo structure, so a new repo appears with no central edit. (Schema: `fleet-config/architecture/README.md`; decision `ferraroroberto/fleet-config#148`.)
 
-**Anti-staleness contract:** update `.fleet.toml` in the **same PR** as any material change (port, layer, role, description, exposed services). `fleet-config`'s drift test fails loud if an adopted repo loses its file; `project-scaffolding` ships one so every clone inherits the convention.
+**Before proposing a port** for a new listener or a tunnel entry, check the live listeners, every repo's `.fleet.toml` `port`, and `tailscale serve status`. **Anti-staleness contract:** update `.fleet.toml` in the **same PR** as any material change (port, layer, role, description, exposed services). `fleet-config`'s drift test fails loud if an adopted repo loses its file; `project-scaffolding` ships one so every clone inherits the convention.
 
 ## Local infrastructure
 
