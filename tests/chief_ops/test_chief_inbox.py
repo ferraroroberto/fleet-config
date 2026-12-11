@@ -459,4 +459,56 @@ finally:
     chief_inbox.worker_is_busy = _real_busy
     shutil.rmtree(state, ignore_errors=True)
 
+# --- nested headless probes (fleet-config#2545): a CLI a lane runs inherits its sid ---
+# pid -> (ppid, name) chains above this test process, which stands in for the hook.
+HOOK = os.getpid()
+LANE = {1: (0, "pythonw"), 2: (1, "cmd"), 3: (2, "claude"), 4: (3, "bash")}
+NESTED = {
+    "Pi probe (node) under a Claude lane": {**LANE, 5: (4, "node"), HOOK: (5, "python")},
+    "Codex probe under a Claude lane": {**LANE, 5: (4, "codex"), 6: (5, "powershell"), HOOK: (6, "python")},
+    "claude -p probe run from a lane's script": {**LANE, 5: (4, "python"), 6: (5, "claude"), HOOK: (6, "bash")},
+}
+NOT_NESTED = {
+    "the Claude lane itself": {**LANE, HOOK: (4, "python")},
+    "a Pi lane (node under the session host)": {1: (0, "pythonw"), 2: (1, "cmd"), 3: (2, "node"), HOOK: (3, "python")},
+    "a lane agent behind its own wrapper": {1: (0, "pythonw"), 2: (1, "node"), 3: (2, "codex"), HOOK: (3, "python")},
+}
+
+
+def record_under(table, event: str) -> tuple:
+    """`record` with this process table: (events written, captured log text)."""
+    state = fresh_state(MANAGED)
+    os.environ.update({"CLAUDE_HOOKS_STATE_DIR": str(state), "CLAUDE_SESSIONS_DIR": str(state / "none"),
+                       "APP_LAUNCHER_SESSION_ID": WORKER_SID})
+    os.environ.pop("CLAUDE_CODE_ENTRYPOINT", None)
+    chief_inbox._process_table = table if callable(table) else (lambda: table)
+    log = io.StringIO()
+    handler = logging.StreamHandler(log)
+    chief_inbox.logger.addHandler(handler)
+    try:
+        chief_inbox.record(claude(event), event)
+        return events(state), log.getvalue()
+    finally:
+        chief_inbox.logger.removeHandler(handler)
+        chief_inbox._process_table = _orig_table
+        shutil.rmtree(state, ignore_errors=True)
+
+
+import logging  # noqa: E402
+
+chief_inbox.logger.setLevel(logging.INFO)
+for case, table in NESTED.items():
+    for event_name in ("Stop", "SessionEnd"):
+        rows, log = record_under(table, event_name)
+        check(rows == [] and "nested" in log,
+              f"{case}, {event_name}: no event under the lane's sid, and the skip is logged ({rows}, {log.strip()!r})")
+for case, table in NOT_NESTED.items():
+    for event_name in ("Stop", "SessionEnd"):
+        rows, _log = record_under(table, event_name)
+        check(len(rows) == 1 and rows[0].get("launcher_sid") == WORKER_SID,
+              f"{case}, {event_name}: its own event is published ({rows})")
+rows, log = record_under(_boom, "Stop")
+check(rows == [] and "undetermined" in log,
+      f"an unreadable process table: nothing written, logged as undetermined ({rows}, {log.strip()!r})")
+
 _h.report_and_exit("test_chief_inbox")
