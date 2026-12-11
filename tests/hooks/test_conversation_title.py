@@ -136,7 +136,7 @@ try:
     cs.sync(cfg)  # the capture's mtime did not move — only the title changed
     check([h["title"] for h in cs.search(cfg, "orchard")] == ["Orchard notebook"],
           "search: a title-only change is re-synced")
-    check(cs.search(cfg, "espalier") == [],
+    check([h for h in cs.search(cfg, "espalier") if h["match_tier"] == "exact"] == [],
           "search: the old title no longer matches")
 
     # ---- clearing falls back to the topic -------------------------------

@@ -228,8 +228,9 @@ try:
     body_hits = cs.search(cfg, "cyanoacrylate")
     check(len(body_hits) == 1 and body_hits[0]["skill"] == "geek-out",
           "search: full-transcript term found (absent from the digest)")
-    check(len(cs.search(cfg, "notion", skill="geek-out")) == 0,
-          "search: skill filter excludes other skills")
+    filtered = cs.search(cfg, "notion", skill="geek-out")
+    check(all(h["skill"] == "geek-out" and h["match_tier"] != "exact" for h in filtered),
+          "search: skill filter excludes other skills, so no exact hit is left")
     check(len(cs.search(cfg, "notion", skill="journal-daily")) == 1,
           "search: skill filter keeps the right skill")
     check(len(cs.search(cfg, "headphones", since="2026-09-01")) == 0,
@@ -239,8 +240,9 @@ try:
     # FTS5 syntax the user will type by accident must not surface as an error.
     check(isinstance(cs.search(cfg, "what's the --resume flag:"), list),
           "search: unparseable query falls back to quoted terms, no crash")
-    check(cs.search(cfg, "zzzznotpresent") == [],
-          "search: no match -> empty list")
+    nothing = cs.search(cfg, "zzzznotpresent")
+    check(len(nothing) == 2 and {h["match_tier"] for h in nothing} == {"closest"},
+          "search: no word matches -> the closest rows, never an empty list")
 
     # --- an in-progress word must not be a dead end (#935) ---------------
     # Whole-word-only matching made every keystroke before a word completed
@@ -249,16 +251,18 @@ try:
           "search: a prefix of an indexed word matches (still-typing case)")
     check(len(cs.search(cfg, "cyanoacry")) == 1,
           "search: prefix reaches the body layer, not just the digest")
-    check(len(cs.search(cfg, "headphones bone")) == 1,
-          "search: a completed multi-word query still matches")
+    check([h["skill"] for h in cs.search(cfg, "headphones bone") if h["match_tier"] == "exact"]
+          == ["geek-out"],
+          "search: a completed multi-word query still matches exactly")
     check(len(cs.search(cfg, "headphones con")) == 1,
           "search: the last term of a multi-word query is the prefix")
-    # Only the final term is a prefix -- an already-typed word keeps its
-    # exact meaning, so a completed query is never silently widened.
-    check(len(cs.search(cfg, "headph bone")) == 0,
-          "search: a non-final term stays exact, never a prefix")
-    check(len(cs.search(cfg, "salt or pepper")) == 0,
-          "search: lowercase 'or' is a term, not an operator -> prefix path")
+    # People abbreviate anywhere in a query, so every term is a prefix (#2542).
+    check([(h["skill"], h["match_tier"]) for h in cs.search(cfg, "headph bone")][:1]
+          == [("geek-out", "exact")],
+          "search: a non-final unfinished term is a prefix too")
+    # Only the plain-words path reaches the closest tier; an operator query would be empty.
+    check({h["match_tier"] for h in cs.search(cfg, "salt or pepper")} == {"closest"},
+          "search: lowercase 'or' is a term, not an operator -> plain-words path")
 
     # Deliberate FTS5 operator expressions are passed through untouched.
     check(len(cs.search(cfg, "headphones OR notion")) == 2,
@@ -313,9 +317,10 @@ try:
     check(len(cs.search(cfg, "headphones")) == 1, "search: queries work after rebuild")
 
     # A capture that disappears must not linger as a ghost row.
-    next(iter((skills / "geek-out" / "conversations").glob("2026-*.md"))).unlink()
+    gone = next(iter((skills / "geek-out" / "conversations").glob("2026-*.md")))
+    gone.unlink()
     cs.sync(cfg)
-    check(cs.search(cfg, "headphones") == [],
+    check(all(h["file"] != gone.name for h in cs.search(cfg, "headphones")),
           "search sync: prunes rows whose capture is gone")
 
     # Archived captures (an index decay parks them in conversations/archive/) stay
@@ -339,7 +344,8 @@ try:
           "search sync: archived capture is searchable, right skill and date")
     check(hits[0]["resume"] == f"claude --resume {OTHER_SID}" and hits[0]["resumable"],
           "search sync: archived capture still resumes from its header sid")
-    check(cs.search(cfg, "quokka") == [],
+    check(all(h["match_tier"] == "closest" and "nested" not in h["file"]
+              for h in cs.search(cfg, "quokka")),
           "search sync: nested dirs and non-.md files in archive/ are not scanned")
     only_archive = tmp / "only-archive"
     (only_archive / "archive").mkdir(parents=True)
@@ -348,7 +354,7 @@ try:
           "index_dir: archived captures are never digested or given an index entry")
     (arch / old).unlink()
     cs.sync(cfg)
-    check(cs.search(cfg, "marmalade") == [],
+    check(all(h["file"] != old for h in cs.search(cfg, "marmalade")),
           "search sync: archived capture deleted from disk is pruned like any other")
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
@@ -391,8 +397,8 @@ try:
           "title rank: the still-typing prefix of the title also ranks it first")
     check(set(hits[0]) == {"skill", "file", "path", "date", "slug", "sid", "agent", "title",
                            "topic", "summary", "decisions", "open_loops", "turns", "rank", "tier",
-                           "resume", "resumable"},
-          "title rank: the result shape is the app-launcher --json contract plus the additive tier")
+                           "match_tier", "resume", "resumable"},
+          "title rank: the result shape is the app-launcher --json contract plus the additive tiers")
     # Untitled conversations rank exactly as before: no title column content to add.
     check(len(cs.search(cfg, "migration")) == 9
           and all(h["file"] != titled for h in cs.search(cfg, "migration")),
@@ -482,6 +488,21 @@ try:
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
+def _write_spec(root: Path, cdir: Path, spec: "dict[str, tuple[str, str, str]]") -> cc.CaptureConfig:
+    """Write one journal-daily conversation per ``file -> (owner title, digest, capture text)``."""
+    idx_entries, titles_map = {}, {}
+    for name, (owner, digest, text) in spec.items():
+        (cdir / name).write_text(cc.render_markdown("d", [("user", text)]), encoding="utf-8")
+        if owner:
+            titles_map[name] = owner
+        idx_entries[name] = ci.Entry(file=name, mtime=(cdir / name).stat().st_mtime,
+                                     turns=2, body=digest, sid="", agent="claude")
+    (cdir / "index.md").write_text(ci.render_index("journal-daily", idx_entries), encoding="utf-8")
+    (cdir / ci.TITLES_NAME).write_text(json.dumps(titles_map), encoding="utf-8")
+    return cc.CaptureConfig(root=root, routing="skills", conversations_dir="conversations",
+                            skills_dir=".claude/skills", active_marker=".active-skill")
+
+
 # ---- strict levels: owner title > untitled topic > summary > body, never a blend ----
 # A short owner title must beat untitled rows however often they repeat the words, and
 # inside one level only that level's own column decides, so a long capture never lifts a row.
@@ -511,17 +532,7 @@ try:
         spec[f] = ("", f"- **Topic:** errands\n- **Summary:** {heavy}", f"{heavy} {pad}")
     spec[f_body_old] = ("", plain, f"{QUERY} {QUERY}")
     spec[f_body_new] = ("", plain, f"{QUERY} {QUERY}")
-    idx_entries, titles_map = {}, {}
-    for name, (owner, digest, text) in spec.items():
-        (cdir / name).write_text(cc.render_markdown("d", [("user", text)]), encoding="utf-8")
-        if owner:
-            titles_map[name] = owner
-        idx_entries[name] = ci.Entry(file=name, mtime=(cdir / name).stat().st_mtime,
-                                     turns=2, body=digest, sid="", agent="claude")
-    (cdir / "index.md").write_text(ci.render_index("journal-daily", idx_entries), encoding="utf-8")
-    (cdir / ci.TITLES_NAME).write_text(json.dumps(titles_map), encoding="utf-8")
-    cfg = cc.CaptureConfig(root=root, routing="skills", conversations_dir="conversations",
-                           skills_dir=".claude/skills", active_marker=".active-skill")
+    cfg = _write_spec(root, cdir, spec)
     check(cs.sync(cfg) == len(spec), "strict levels: synced the fixture conversations")
     hits = cs.search(cfg, QUERY)
     order = [h["file"] for h in hits]
@@ -604,6 +615,64 @@ try:
 finally:
     ci.read_titles = _read_titles
     cs.BUSY_TIMEOUT_MS = _busy_ms
+    shutil.rmtree(tmp, ignore_errors=True)
+
+# ---- match tiers: a search box never goes empty as you type more (#2542) ----
+# One unfinished middle word, one word that matches nothing, a typo, or a query that
+# matches no word at all each used to empty the result list. Tiers rank them instead.
+tmp = Path(tempfile.mkdtemp(prefix="conv_match_"))
+try:
+    root = tmp / "proj"
+    cdir = root / ".claude" / "skills" / "journal-daily" / "conversations"
+    cdir.mkdir(parents=True)
+    f_virtual = "2026-09-01-0900-journal-daily-virt0001.md"
+    f_bread = "2026-09-02-0900-journal-daily-brea0001.md"
+    f_garden = "2026-09-03-0900-journal-daily-gard0001.md"
+    spec = {
+        f_virtual: ("virtual communication workshop", "- **Topic:** workshop prep\n- **Summary:** agenda drafted",
+                    "planning the agenda with Marisol for the team"),
+        f_bread: ("", "- **Topic:** sourdough starter feeding\n- **Summary:** ratio settled",
+                  "flour and water ratio for the starter"),
+        f_garden: ("", "- **Topic:** garden irrigation timer\n- **Summary:** drip lines laid",
+                   "the timer runs the drip lines at dawn"),
+    }
+    cfg = _write_spec(root, cdir, spec)
+    check(cs.sync(cfg) == 3, "match tiers: synced the fixture conversations")
+
+    def _tiers(hits: list) -> list:
+        return [(h["file"], h.get("match_tier")) for h in hits]
+
+    check(_tiers(cs.search(cfg, "virtual marisol")) == [(f_virtual, "exact")],
+          "match tiers: a whole-word query is an exact match")
+    check(_tiers(cs.search(cfg, "virtual comm marisol"))[:1] == [(f_virtual, "exact")],
+          "match tiers: an unfinished middle word matches by prefix, still exact")
+    partial = cs.search(cfg, "virtual zebra marisol")
+    check(_tiers(partial) == [(f_virtual, "partial")],
+          f"match tiers: one dead term leaves the rest matching, as partial (got {_tiers(partial)})")
+    check(partial and partial[0]["tier"] == cs.FALLBACK_TIER,
+          "match tiers: a row missing a term never reports a title-level numeric tier")
+    similar = cs.search(cfg, "sourdugh")
+    check(_tiers(similar)[:1] == [(f_bread, "similar")],
+          f"match tiers: a one-letter typo finds the conversation, as similar (got {_tiers(similar)})")
+    check(_tiers(cs.search(cfg, "irigation"))[:1] == [(f_garden, "similar")],
+          "match tiers: a dropped letter in a long word is a near word too")
+    mixed = cs.search(cfg, "virtual sourdugh")
+    check(_tiers(mixed) == [(f_virtual, "partial"), (f_bread, "similar")],
+          f"match tiers: tiers never interleave, the stricter one first (got {_tiers(mixed)})")
+    check(_tiers(cs.search(cfg, "virtual sourdugh", limit=1)) == [(f_virtual, "partial")],
+          "match tiers: a weaker tier only fills what the stricter ones left")
+    closest = cs.search(cfg, "xylophone quartet")
+    check(len(closest) == 3 and {h["match_tier"] for h in closest} == {"closest"},
+          f"match tiers: nothing matching still lists the closest rows (got {_tiers(closest)})")
+    check([h["file"] for h in cs.search(cfg, "irrigatoin")][:1] == [f_garden],
+          "match tiers: the closest or similar row is the one whose words look most like the query")
+    check(_tiers(cs.search(cfg, "xylophone", skill="nope")) == [],
+          "match tiers: the closest tier still honours the filters")
+    check(_tiers(cs.search(cfg, '"zebra" OR "quagga"')) == [],
+          "match tiers: an explicit operator query stays exact-only")
+    check(all(h.get("match_tier") == "exact" and h["tier"] <= 3 for h in cs.search(cfg, "drip")),
+          "match tiers: exact rows keep their 0-3 layer tier")
+finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
 _h.report_and_exit("test_conversation_search")
