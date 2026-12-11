@@ -114,6 +114,4 @@ The burst exits 0 when every leg is green, 1 when a unit is red, 3 when a leg co
 
 ## Baselines burn down
 
-**Adding a unit.** Never hand-edit `.ratchets/test-value.json`, and never run the gate between adding a unit and refreshing its baseline. Commit the new unit without a baseline entry, run `skills/_lib/unit_history/clone_baseline.py refresh --allow-additions` on the committed tree, commit its output, then run the full gate. A hand-written entry that goes red and is then rewritten to the same content leaves one tree hash with a red and a green, which the machine-wide unit ledger counts as an open flake that reds every fleet-config lane's gate until enough passes clear it.
-
 `--update-baseline` lowers a unit's spawn entry to the highest count over the last `capture_runs` gate runs and never raises one; `--allow-additions` records new units and shows in review. `flake_count` only falls. The `units` and `hermetic` lists keep only units the runs still see: a deleted unit is dropped (and named in the output), so a module re-created at its path is a new unit again. Existing units are never failed for low value: merge candidates go to a person through a report, never through the gate.
