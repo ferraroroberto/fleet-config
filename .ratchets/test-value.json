@@ -194,6 +194,7 @@
     "design_lint_layout": 1,
     "design_lint_modal": 1,
     "design_lint_page_foot": 1,
+    "design_lint_rendered": 1,
     "design_lint_tokens": 1,
     "design_lint_vendored": 228,
     "design_lint_web_page": 43,

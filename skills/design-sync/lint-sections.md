@@ -29,6 +29,12 @@ segment, never a substring, so `vendor` cannot read as a prefix of
 `_vendored`. The rule lives in one place, `design_lint/files.py`'s
 `is_third_party`, which also states which blob a newly added contract should
 read.
+
+**Only what the app renders (#2537).** No lens reads the top-level `docs/`
+tree (design studies, dated reports) or a `test/` / `tests/` folder: a finding
+there has no fix in the app. A nested `static/docs/` is a served view and
+stays in scope, and a `web-page` repo whose `docs/index.html` exists publishes
+from `docs/`, so it is read. The rule is `design_lint/files.py`'s `app_files`.
 - **`contracts`** — PASS/WARN/FAIL/NA (or ACCEPTED, below) per design.md-v2 component contract,
   one per line below:
   - **focus ring** — tokenized `:focus-visible` ring.
@@ -106,7 +112,8 @@ read.
     third-party `vendor/` bundles are not rendered text and are excluded —
     a char class matching glyphs coming *in* off a terminal draws none, and
     a vendored bundle's glyph table isn't the adopting app's icon choice
-    (#416).
+    (#416). The arguments of `console.*` calls are excluded too: only a
+    developer sees them.
   - **app-icon-family** — an installable PWA must adopt
     `project-scaffolding`'s `brand_gen.render_set`, commit the spec-named
     Apple 180 / regular 192+512 / separate maskable 512 / favicon assets,
@@ -136,7 +143,9 @@ read.
     - `modal-raw-fieldset` — a `<fieldset>`/`<legend>` with zero authored
       CSS (a raw browser legend box instead of a titled plain section).
     - `modal-header` — a titled dialog with no square × close button, or
-      a footer "Cancel" button standing in its place.
+      a footer "Cancel" button standing in its place. A footer Cancel is one
+      inside a `<footer>` or actions/footer container with no control after
+      it; an inline Cancel in a body row is not one.
     - `modal-footer` — more than one always-visible footer action, or a
       sole primary that isn't the full-width solid-accent recipe.
     - `modal-top-anchor` — no `max-height` + internal scroll, so a tall
@@ -183,7 +192,7 @@ read.
       path, hash, URL or code string. Names want `overflow-wrap: anywhere`.
     - **glyph-icons** — arrow (U+2190–21FF) and geometric-shape
       (U+25A0–25FF) characters and the kebab (U+22EE) drawn as icons in rendered markup or JS UI
-      strings. Same comment, regex-literal and `vendor/` exclusions as
+      strings. Same comment, regex-literal, `console.*` and `vendor/` exclusions as
       `icon-set`; the ranges don't overlap its emoji scan.
     - **spec-contrast** — every `components.<name>` text/background pair in
       the spec, composited over `card`, per theme, computed from the spec
@@ -263,7 +272,7 @@ read.
     `architecture/README.md`, fleet-config#836). The row keeps the original
     detail plus `accepted.raised_status`, `reason`, `record`, and `verified`
     (what the declared assertion proved this run). It matches only the exact
-    check + target + detail it accepted (an entry with no `target` matches
+    check + target + detail it accepted, `path:line` numbers aside (an entry with no `target` matches
     only a repo-level finding, and its detail only when it names one), and its assertion is re-run each
     time: if that fails or can't be established, the row comes back as
     WARN/FAIL with the reason appended. **`accepted-exception` WARN** rows

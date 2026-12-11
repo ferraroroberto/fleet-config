@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import git_run  # noqa: E402
 
 SKIP_DIR_PARTS = {".git", ".venv", "node_modules", "__pycache__", "spike", "spikes"}
+TEST_DIR_PARTS = {"test", "tests"}
 
 # A genuinely third-party library vendored for offline use (Leaflet, xterm.js)
 # sits under a `vendor/` segment. Deliberately *not* the fleet's own
@@ -73,6 +74,23 @@ def repo_files(root: Path, suffixes: Tuple[str, ...]) -> List[Path]:
             continue
         keep.append(p)
     return sorted(keep)
+
+
+def app_files(root: Path, suffixes: Tuple[str, ...], docs_served: bool = False) -> List[Path]:
+    """`repo_files` minus what the app never renders: the top-level `docs/` tree
+    (design studies, dated reports) and test folders, whose findings have no fix
+    in the app.
+
+    `docs_served` keeps `docs/`, for a web page published from it. Only the
+    top-level one is dropped: a nested `static/docs/` is a view the app serves.
+    """
+    def served(path: Path) -> bool:
+        parts = [p.lower() for p in path.relative_to(root).parts[:-1]]
+        if not docs_served and parts[:1] == ["docs"]:
+            return False
+        return not any(p in TEST_DIR_PARTS for p in parts)
+
+    return [p for p in repo_files(root, suffixes) if served(p)]
 
 
 def read_text(path: Path) -> str:

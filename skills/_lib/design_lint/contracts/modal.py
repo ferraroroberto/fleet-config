@@ -18,6 +18,7 @@ from ..markup import (
     _LABEL_CLASS_RE,
     _SAVE_AFFORDANCE_RE,
     _TAG_CLASS_RE,
+    _in_footer,
     _loc_in_modal,
 )
 from ..selectors import _class_scope_status, _selector_hits
@@ -144,7 +145,7 @@ def _modal_header(modals: List[dict]) -> dict:
                     or re.search(r'class=["\'][^"\']*\bclose\b[^"\']*["\']', battrs, re.I)):
                 has_close = True
             text_clean = re.sub(r"<[^>]+>", "", btext).strip()
-            if re.fullmatch(r"cancel", text_clean, re.I):
+            if re.fullmatch(r"cancel", text_clean, re.I) and _in_footer(modal["inner"], bm2.start()):
                 has_cancel = True
         if not has_close or has_cancel:
             reasons = []

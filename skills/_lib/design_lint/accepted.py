@@ -29,9 +29,9 @@ needs `target` and `detail`:
 Three rules keep an exception from becoming permanent blindness:
 
 - It matches only the exact `detail` it accepted, when it names one, apart
-  from the line number after the target path: a contract detail embeds
-  `<target>:<line>`, and an edit above the flagged element would otherwise
-  strand the entry. A new problem in the same check
+  from the line numbers after its paths: a contract detail embeds
+  `<path>:<line>`, for more than one file at times, and an edit above a
+  flagged element would otherwise strand the entry. A new problem in the same check
   changes the message, so the finding is raised again. An entry without
   `target` never matches a finding that has an evidence file.
 - A declared assertion is re-verified every run: each path's committed blob
@@ -69,6 +69,8 @@ _REQUIRED = ("check", "reason")
 # is required too, as it always was.
 _REQUIRED_WITH_TARGET = ("check", "target", "detail", "reason")
 _LINE_SUFFIX_RE = re.compile(r":\d+$")
+# The line number of any `path.ext:line` a detail names.
+_PATH_LINE_RE = re.compile(r"(\.[A-Za-z]+):\d+")
 
 
 def _row(detail: str) -> dict:
@@ -171,25 +173,24 @@ def verify(root: Path, entry: dict) -> Tuple[str, str]:
                     f"{len(entry['paths'])} path(s)")
 
 
-def _without_line(detail: str, target: str) -> str:
-    """`detail` with the line number after each `target:` path blanked, so an
-    entry pins the message and the file but not where in it the element sits."""
-    return re.sub(rf"{re.escape(target)}:\d+", f"{target}:", detail)
+def _without_lines(detail: str) -> str:
+    """`detail` with every `path:line` number blanked, so an entry pins the
+    message and the files but not where in them the elements sit."""
+    return _PATH_LINE_RE.sub(r"\1:", detail)
 
 
 def _matches(entry: dict, finding: dict) -> bool:
-    """A targeted entry matches its file and its detail, line number aside, exact otherwise. One without `target`
+    """A targeted entry matches its file and its detail, line numbers aside, exact otherwise. One without `target`
     matches only a repo-level finding (no evidence file), and its detail only
     when it gives one."""
     if finding.get("status") not in ("WARN", "FAIL") or finding.get("id") != entry["check"]:
         return False
     evidence = _LINE_SUFFIX_RE.sub("", finding.get("evidence") or "")
+    detail = _without_lines(finding.get("detail") or "")
+    accepted = _without_lines(entry["detail"]) if "detail" in entry else detail
     if "target" not in entry:
-        return not evidence and finding.get("detail") == entry.get("detail", finding.get("detail"))
-    target = entry["target"]
-    return (evidence == target
-            and _without_line(finding.get("detail") or "", target)
-            == _without_line(entry["detail"], target))
+        return not evidence and detail == accepted
+    return evidence == entry["target"] and detail == accepted
 
 
 def apply_accepted(root: Path, checks: List[dict]) -> List[dict]:
