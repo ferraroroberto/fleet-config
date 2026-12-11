@@ -168,6 +168,21 @@ def fetch_running_fleet_jobs(base_url: str) -> Tuple[Optional[List[str]], Option
 
 
 
+def fetch_quota_lines(base_url: str) -> Tuple[Optional[List[Dict[str, Any]]], Optional[str]]:
+    """(the usage meters' quota rows, None) or (None, why unreadable).
+
+    `/api/rate-limits` is the one route that carries quota. Never raises, so an
+    unreadable quota costs the digest its rate-limit lines and nothing else.
+    """
+    try:
+        rows = _request(base_url, "/api/rate-limits").get("quota_lines")
+    except (OSError, ValueError) as exc:
+        return None, f"{type(exc).__name__}: {exc}"
+    if not isinstance(rows, list):
+        return None, "reply carries no quota_lines"
+    return rows, None
+
+
 def fetch_context(base_url: str, sid: str) -> Dict[str, Any]:
     return _request(base_url, f"/api/claude-code/sessions/{sid}/context")
 

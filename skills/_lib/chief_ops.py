@@ -33,7 +33,7 @@ Subcommands
   board [--base-url URL] [--json]
       The ~12-line phone-readable digest: column counts, one line per live
       session, PR/job cards, running fleet-wide jobs (`/api/jobs`),
-      the weekly rate-limit line, and a `grokbot=` token
+      the Claude weekly and Gemini rate-limit lines, and a `grokbot=` token
       (`up` | `down` | `signed-out` | `unknown (reason)`; read-only, from
       `grokbot/status.py`). A count or reading that
       can't be established prints `?` with its reason, never `0`/`None`.
