@@ -272,6 +272,15 @@ _REPLAY = {
         "Merged, and there is nothing for you to verify.\n\n`OWNER_CHECK=none`.",
         "Merged and live; nothing is waiting on you.\n\n`OWNER_CHECK=none`.",
         "`OWNER_CHECK=none`. The issue has no `needs-owner` or `needs-validation` label; merged.",
+        # A passed Mac check reported in words, with the machine line agreeing.
+        "Merged. The Mac pre-merge check passed on the Mac (`MAC_PREMERGE=pass`).\n`OWNER_CHECK=none`.",
+        "- Mac pre-merge check ran on the mac and passed.\n- `MAC_PREMERGE=pass`, `OWNER_CHECK=none`. Merged.",
+        # The standing optional session-host restart note, in its two usual shapes.
+        # term-name-exempt: the owner named in a lane's report is the hand-off under test
+        "Merged; `OWNER_CHECK=none`.\n\nThe session host reports `stale-relevant` from earlier merges, so Roberto "
+        "may restart it when convenient. That is your decision, not part of this lane.",
+        "Merged; `OWNER_CHECK=none`.\n- The :8466 host is `stale-relevant`; restart is optional, your call:\n"
+        "  `powershell -File scripts/restart-session-host.ps1 -Port 8466`",
     ],
     # The same denial with no machine line to back it, or beside an exception, is still a hand-off.
     "hands a step to the owner (for you to)": [
@@ -282,6 +291,17 @@ _REPLAY = {
     ],
     "hands a step to the owner (you'll need to)": [
         "`OWNER_CHECK=none`. Merged. No restart ran, so you'll need to do it.",
+        # A genuine step beside the restart note stays a hand-off.
+        "`OWNER_CHECK=none`. Merged.\nThe session host is `stale-relevant`; a restart is optional.\n"
+        "You'll need to confirm the new card.",
+        "`OWNER_CHECK=none`. Merged. The session host is `stale-relevant`, a restart is optional, "
+        "and you'll need to confirm the new card.",
+    ],
+    "hands a step to the owner (on the mac)": [
+        # No machine line agrees, so the words alone do not clear it.
+        "Merged. `OWNER_CHECK=none`. The Mac pre-merge check passed on the Mac.",
+        # The check passed, but a different step is still the owner's on the Mac.
+        "Merged. `MAC_PREMERGE=pass`, `OWNER_CHECK=none`. The pre-merge check passed. Open the card on the mac.",
     ],
     "report names no finish line": [
         "The gate is running in the worktree and I'm waiting on the monitor for its `exit=` line. "
@@ -290,7 +310,12 @@ _REPLAY = {
         "commit done and the PR still a draft.",
     ],
     # term-name-exempt: the owner named in a lane's report is the hand-off under test
-    "hands a step to the owner (roberto)": ["`OWNER_CHECK=none`.\n**Left for Roberto**\n- **Restart the hub** now."],
+    "hands a step to the owner (roberto)": [
+        # term-name-exempt: the owner named in a lane's report is the hand-off under test
+        "`OWNER_CHECK=none`.\n**Left for Roberto**\n- **Restart the hub** now.",
+        # term-name-exempt: a required session-host restart, with nothing marking it optional
+        "`OWNER_CHECK=none`. Merged. Roberto must restart the session host before the fix is live.",
+    ],
     "hands a step to the owner (owner check)": [
         "`OWNER_CHECK=none`.\n- **Not tested:** the real launch. The owner check carries the step for you.",
     ],

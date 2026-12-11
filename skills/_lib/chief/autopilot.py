@@ -120,6 +120,25 @@ _NEGATED_HANDOFF = re.compile(
 # A line with one of these may deny one step and still name another.
 _EXCEPTION = re.compile(r"\b(?:except|but|besides|beyond|unless|until|other than|apart from|aside from)\b",
                         re.IGNORECASE)
+# A sentence that reports the Mac pre-merge check as passed: "on the Mac" there is the check's
+# own host, not a step for the owner. Cleared only when the machine line reads MAC_PREMERGE=pass.
+_MAC_CHECK_WORDS = re.compile(r"\b(?:pre-?merge|check)\b", re.IGNORECASE)
+_MAC_PASSED = re.compile(r"\b(?:passed|passes|green)\b", re.IGNORECASE)
+_ON_THE_MAC = re.compile(r"\bon (?:the|your) mac\b", re.IGNORECASE)
+# The standing session-host restart note: the host is `stale-relevant` after merges and the owner may
+# restart it when convenient. Never part of a lane's own work, so it is information, not a hand-off.
+# A sentence that names the host and a restart is exempt only with one of these markers; "must restart"
+# alone stays a hand-off.
+_HOST_NOTE = re.compile(r"\b(?:session[- ]host|restart-session-host|:846[66])", re.IGNORECASE)
+_HOST_NOTE_MARKER = re.compile(
+    r"stale-relevant|stale relevant|restart-session-host|\boptional(?:ly)?\b|when convenient"
+    r"|\bmay restart\b|\bcan restart\b", re.IGNORECASE)
+# A sentence that only comments on the note before it ("That is your decision."), not a new step.
+_HOST_NOTE_ASIDE = re.compile(r"\s*(?:that|this|it)(?: is|'s| was)\b", re.IGNORECASE)
+# Clause boundaries: a blank line, a list item, a `;`, a joining ", and"/", but", or the end of a
+# sentence. A wrapped line and a bare comma are not one: "stale, so the owner may restart" is one clause.
+_SENTENCE_BREAK = re.compile(
+    r"(\n\s*\n|\n(?=\s*(?:[-*+]|\d+[.)])\s)|;\s*|,\s+(?:and|but)\s+|(?<=[.!?])\s+)", re.IGNORECASE)
 # The closing lines /issue-finish prints; the excerpt is only the report's tail, so any one
 # counts. A report with none of them is a mid-run note ("waiting for the gate"). The event's
 # `busy` flag cannot tell the two apart: a finished lane's session still has child processes.
@@ -218,6 +237,32 @@ def _without_negated_handoff(excerpt: str) -> str:
                      for line in excerpt.splitlines())
 
 
+def _by_sentence(excerpt: str, rewrite: Callable[[str], str]) -> str:
+    """The excerpt with `rewrite` applied to each sentence, the separators kept as they were."""
+    parts = _SENTENCE_BREAK.split(excerpt)
+    return "".join(part if _SENTENCE_BREAK.fullmatch(part) else rewrite(part) for part in parts)
+
+
+def _without_passed_mac_check(excerpt: str) -> str:
+    """The excerpt with "on the Mac" blanked in each sentence that reports the Mac check as passed."""
+    return _by_sentence(excerpt, lambda sentence: _ON_THE_MAC.sub(" ", sentence)
+                        if _MAC_CHECK_WORDS.search(sentence) and _MAC_PASSED.search(sentence) else sentence)
+
+
+def _without_host_restart_note(excerpt: str) -> str:
+    """The excerpt with each optional session-host restart clause, and an aside on it, blanked."""
+    out: List[str] = []
+    after_note = False
+    for part in _SENTENCE_BREAK.split(excerpt):
+        if _SENTENCE_BREAK.fullmatch(part) or not part.strip():
+            out.append(part)
+            continue
+        is_note = bool(_HOST_NOTE.search(part) and _HOST_NOTE_MARKER.search(part))
+        out.append(" " if is_note or (after_note and _HOST_NOTE_ASIDE.match(part)) else part)
+        after_note = is_note
+    return "".join(out)
+
+
 def report_gap(event: Dict[str, Any]) -> Optional[str]:
     """Why the lane's report does not show everything done; None when it does."""
     excerpt = event.get("excerpt")
@@ -229,7 +274,10 @@ def report_gap(event: Dict[str, Any]) -> Optional[str]:
     for name, value in markers:
         if value.lower() not in _MARKER_OK[name]:
             return f"{name}={value}"
-    prose = _without_clear_owner_check(excerpt)
+    prose = _without_host_restart_note(_without_clear_owner_check(excerpt))
+    # The machine line beats prose here too: the words alone do not show the check passed.
+    if any(name == "MAC_PREMERGE" and value.lower() == "pass" for name, value in markers):
+        prose = _without_passed_mac_check(prose)
     # The machine line beats prose: past the loop above, any OWNER_CHECK line reads none.
     if any(name == "OWNER_CHECK" for name, _ in markers):
         prose = _without_negated_handoff(prose)
