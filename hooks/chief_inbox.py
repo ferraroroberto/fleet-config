@@ -32,7 +32,10 @@ the pending rule a second reader counts by -- is ``docs/chief-mailbox.md``.
 
 Cheap and fail-open by construction: a session without
 ``APP_LAUNCHER_SESSION_ID`` (every human-started one), or a print-mode child
-that only inherited it, returns before any I/O;
+that only inherited it, returns before any I/O. A headless probe of any
+other agent CLI also inherits it, so a managed session's event is published
+only when no second agent runs above the hook's own (``outer_agent``; one
+process snapshot, shared with the busy check);
 the worker path is one small file write -- no subprocess, no network -- plus,
 only when the payload carries no reply text, one bounded transcript tail read
 (``TRANSCRIPT_TAIL_BYTES``). An
@@ -102,6 +105,10 @@ BUSY_CHILD_NAMES = frozenset({
 })
 # Names that identify the agent process itself when walking up from the hook.
 AGENT_NAMES = frozenset({"claude", "codex", "grok", "pi", "agy"})
+# Agents a lane may start a headless probe of. The npm-installed CLIs (Pi,
+# Gemini) run as `node`, which in a hook's ancestry is always an agent host.
+NESTING_AGENT_NAMES = AGENT_NAMES | {"gemini", "node"}
+PROCESS_CHAIN_MAX = 64
 # agy's model-reply step in transcript_full.jsonl (agy 1.5).
 AGY_REPLY_TYPE = "PLANNER_RESPONSE"
 PROCESS_SNAPSHOT_MAX = 20000
@@ -376,6 +383,33 @@ def worker_is_busy(table: Optional[Dict[int, Tuple[int, str]]] = None, start_pid
         return False
 
 
+def outer_agent(table: Dict[int, Tuple[int, str]], start_pid: int) -> Optional[Tuple[int, str]]:
+    """``(pid, name)`` of an agent running above this hook's own agent, else ``None``.
+
+    A headless probe a lane runs (``pi -p``, ``codex exec``, ``claude -p``)
+    inherits the lane's ``APP_LAUNCHER_SESSION_ID``, and only Claude marks its
+    print mode in the environment, so the ancestry is what tells the probe from
+    the lane: a lane's agent sits straight under the session host, a probe's
+    agent sits under the lane's. Adjacent agent processes are one agent (a node
+    or shim wrapper starting the native binary). This assumes the session host
+    itself is not running under an agent session.
+    """
+    pid, chain, groups, previous_was_agent = start_pid, {start_pid}, 0, False
+    for _ in range(PROCESS_CHAIN_MAX):
+        parent = table.get(pid, (0, ""))[0]
+        if not parent or parent in chain or parent not in table:
+            return None
+        chain.add(parent)
+        is_agent = table[parent][1] in NESTING_AGENT_NAMES
+        if is_agent and not previous_was_agent:
+            groups += 1
+            if groups == 2:
+                return parent, table[parent][1]
+        previous_was_agent = is_agent
+        pid = parent
+    return None
+
+
 def _debounced(directory: Path, sid: str, now: float) -> bool:
     """True when this session wrote a turn-end inside the debounce window; else stamps now."""
     stamp = directory / f".turn-end-{sid}"
@@ -460,6 +494,17 @@ def record(payload: Dict[str, Any], event: str, default_agent: str = "claude", *
         return None
     if row is None:
         return None
+    try:
+        table = _process_table()
+    except Exception as exc:  # noqa: BLE001 -- "could not tell" is never "the lane itself"
+        logger.info("ℹ️ chief_inbox: nesting undetermined for %s (process table unreadable: %s) -- "
+                    "no %s event written", sid, exc, event)
+        return None
+    outer = outer_agent(table, os.getpid())
+    if outer is not None:
+        logger.info("ℹ️ chief_inbox: %s for %s skipped -- nested child: this hook's agent runs under "
+                    "another agent (%s, pid %d), not the lane itself", event, sid, outer[1], outer[0])
+        return None
     directory = inbox_dir()
     worker_end = kind is None and event in KINDS
     final = worker_end and event == SESSION_END and payload.get("reason") not in CONTINUING_REASONS
@@ -489,7 +534,7 @@ def record(payload: Dict[str, Any], event: str, default_agent: str = "claude", *
             logger.info("ℹ️ chief_inbox: turn-end for %s within %ss of the last -- skipped",
                         sid, TURN_END_DEBOUNCE_SECONDS)
             return None
-        if worker_is_busy():
+        if worker_is_busy(table):
             entry["busy"] = True
     # `<published_ms>-<id>.json`: the millisecond prefix keeps the unchanged v1
     # reader's name-sorted claim oldest first; the id is the suffix.
