@@ -680,8 +680,8 @@ window.CONFIG = {
   ],
   "coverage": {
     "total": 34,
-    "claude_md": "32/34",
-    "fleet_toml": "33/34"
+    "claude_md": "33/34",
+    "fleet_toml": "34/34"
   },
   "principles": [
     [
