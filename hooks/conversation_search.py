@@ -27,10 +27,15 @@ Tiers, not bm25 column weights or a blend: FTS5 ``bm25()`` saturates term freque
 within a column and normalises by the whole row's length, so a summed score let a
 long body that repeats the word outrank a short owner title that is exactly the query.
 
-Each ``--json`` row reports its tier (0-3, as numbered above) and ``rank``, the bm25
-score of the column that decided its level (lower is better). Tiers 0-1 mean "a
-title-level fit"; relay callers read that. The sort inside tier 1 puts owner-title rows
-before untitled-topic rows, so the order is finer than the reported tier.
+Those levels order rows that hold every query word. A plain query also lists rows that
+hold only some of them, a near spelling, or nothing at all, in the match tiers described
+at ``EXACT`` below, so a search never goes empty while the index has rows.
+
+Each ``--json`` row reports its ``match_tier`` (exact, partial, similar, closest), its
+``tier`` (0-3, as numbered above, for an exact row; ``FALLBACK_TIER`` for any other) and
+``rank``, the score that ordered it inside its level (lower is better). Tiers 0-1 mean
+"a title-level fit"; relay callers read that. The sort inside tier 1 puts owner-title
+rows before untitled-topic rows, so the order is finer than the reported tier.
 
 Storage is a single SQLite **FTS5** database (stdlib, no dependency) for the
 whole project, so one query spans every skill. It is a pure derivative of the
@@ -54,6 +59,8 @@ not reliably on ``PATH`` here; see ``_lib.find_python_executable``)::
 from __future__ import annotations
 
 import argparse
+import difflib
+import heapq
 import json
 import logging
 import re
@@ -395,50 +402,54 @@ def _looks_like_fts5(query: str) -> bool:
     return bool(_FTS5_SYNTAX.search(query))
 
 
+def _terms(query: str) -> "list[str]":
+    """The query's words, with any double quote dropped so each can be quoted safely."""
+    return [t for t in (t.replace('"', "") for t in query.split()) if t]
+
+
+def _prefix(term: str) -> str:
+    return f'"{term}"*'
+
+
 def _quote_terms(query: str) -> str:
-    """Re-express a query as quoted terms ANDed, the last one a prefix.
+    """Re-express a query as quoted terms ANDed, every one a prefix.
 
     Quoting neutralises bare punctuation a user naturally types — ``notion:``,
     ``--resume``, ``what's`` — which is FTS5 *syntax* and would otherwise
     surface as a SQL error.
 
-    The trailing ``*`` is what makes an in-progress word findable: FTS5 matches
-    a bare term as a *complete token*, so ``head`` matched nothing until
-    ``headphones`` was finished and the search read as broken for every
-    keystroke of every word. Only the **last** term is a prefix — it
-    models the word under the cursor, while every earlier term keeps its exact
-    meaning, so finishing a query never silently widens what came before.
+    The trailing ``*`` is what makes an unfinished word findable: FTS5 matches
+    a bare term as a *complete token*, so ``head`` matches nothing until
+    ``headphones`` is finished. People abbreviate anywhere in a query, not only
+    the word under the cursor, so every term is a prefix: ``virtual comm`` finds
+    "virtual communication".
 
     Quoting first is also what makes the prefix safe: a bare ``*`` is a hard
     FTS5 error ("unknown special query"), where ``"*"*`` and ``"--"*`` both
     parse and simply match nothing.
     """
-    terms = [t for t in (t.replace('"', "") for t in query.split()) if t]
-    if not terms:
-        return ""
-    quoted = [f'"{t}"' for t in terms]
-    quoted[-1] += "*"
-    return " ".join(quoted)
+    return " ".join(_prefix(t) for t in _terms(query))
 
 
-def _ranked(conn: sqlite3.Connection, match: str, where: "list[str]", params: list,
+def _ranked(conn: sqlite3.Connection, match: str, filters: "list[str]", fparams: list,
             limit: int) -> list:
-    """Run the ranked query for one FTS5 expression; ``params[0]`` is ignored, ``match`` binds instead.
+    """Run the ranked query for one FTS5 expression, filtered and capped.
 
     Inner select: the per-column scores plus whether the owner title alone satisfies the
     whole expression (a column filter over the same expression). Middle: the level.
     Outer: tier, rank and the order. SQLite cannot reuse a select alias in a sibling
-    column, hence the nesting.
+    column, hence the nesting. Each row starts with the conversation's id.
     """
+    where = " AND ".join(["conv_fts MATCH ?", *filters])
     sql = (
-        f"SELECT {_ROW_COLS}, {_RANK} AS rank, {_TIER} AS tier FROM ("
+        f"SELECT id, {_ROW_COLS}, {_RANK} AS rank, {_TIER} AS tier FROM ("
         f"SELECT *, {_LEVEL} AS lvl FROM ("
-        f"SELECT c.skill, c.file, c.path, c.date, c.slug, c.sid, c.agent, c.title, c.topic, "
-        f"       c.summary, c.decisions, c.open_loops, c.turns, c.mtime, {_SCORES}, "
+        f"SELECT c.id, c.skill, c.file, c.path, c.date, c.slug, c.sid, c.agent, c.title, "
+        f"       c.topic, c.summary, c.decisions, c.open_loops, c.turns, c.mtime, {_SCORES}, "
         "       t.rid IS NOT NULL AS all_title "
         "FROM conv_fts JOIN conversations c ON c.id = conv_fts.rowid "
         "LEFT JOIN (SELECT rowid AS rid FROM conv_fts WHERE conv_fts MATCH ?) t ON t.rid = c.id "
-        f"WHERE {' AND '.join(where)})) "
+        f"WHERE {where})) "
         "ORDER BY lvl, rank, date DESC, mtime DESC LIMIT ?"
     )
     # An expression that cannot take a title column filter (it parsed for the main
@@ -449,7 +460,183 @@ def _ranked(conn: sqlite3.Connection, match: str, where: "list[str]", params: li
         conn.execute("SELECT 1 FROM conv_fts WHERE conv_fts MATCH ? LIMIT 1", (title_match,))
     except sqlite3.OperationalError:
         title_match = '""'
-    return conn.execute(sql, [title_match, match, *params[1:], limit]).fetchall()
+    return conn.execute(sql, [title_match, match, *fparams, limit]).fetchall()
+
+
+# ------------------------------------------------------------ match tiers
+#
+# The contract folder-explorer (``src/search_tiers.py``) and task-os
+# (``src/tasks/search.py``) rank by, so the fleet's search boxes behave alike. A plain
+# query's words are matched one by one, every word a prefix, and each row lands in one
+# tier; tiers never interleave, best first:
+#
+#   exact    every word matches somewhere (the levels above order these rows).
+#   partial  at least half the words match; more matched words first.
+#   similar  at least half the words match counting near words: a letters-only word
+#            of NEAR_MIN+ letters matches a vocabulary word one edit off (a swap of two
+#            letters is one edit), two for a word of TWO_EDIT_MIN+ letters. Asked only
+#            when the tiers above leave room under the limit.
+#   closest  asked only when nothing above matched: the rows whose words look most
+#            like the query's, else the newest rows, so the list is never empty while
+#            the index holds a row the filters keep.
+#
+# A query with explicit FTS5 operators is exact-only: its author asked for that logic.
+
+EXACT, PARTIAL, SIMILAR, CLOSEST = "exact", "partial", "similar", "closest"
+# The numeric `tier` of a row that did not match every word. Above every layer tier, so
+# a caller that acts on a title-level fit (tier 0-1) never acts on a guess.
+FALLBACK_TIER = 4
+# Shorter words have too many one-edit neighbours to be worth reading as a typo.
+NEAR_MIN = 4
+TWO_EDIT_MIN = 8
+# Near words kept per query word, the nearest first; each one widens what matches.
+MAX_NEAR = 40
+CLOSEST_LIMIT = 20
+# Vocabulary words a closest lookup keeps per query word.
+CLOSEST_WORDS = 20
+# How much longer or shorter than the query word a vocabulary word may be and still count as closest.
+CLOSEST_LENGTH_SLACK = 3
+
+
+def _needed(words: int) -> int:
+    """Words a row must hold for ``partial`` or ``similar``: at least half of them."""
+    return (words + 1) // 2
+
+
+def _edits(a: str, b: str, cap: int) -> int:
+    """Optimal-string-alignment distance from ``a`` to ``b``, or ``cap + 1`` once it exceeds ``cap``."""
+    if abs(len(a) - len(b)) > cap:
+        return cap + 1
+    before: list = []
+    prev = list(range(len(b) + 1))
+    for i in range(1, len(a) + 1):
+        cur = [i] + [0] * len(b)
+        for j in range(1, len(b) + 1):
+            cost = a[i - 1] != b[j - 1]
+            cur[j] = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost)
+            if i > 1 and j > 1 and a[i - 1] == b[j - 2] and a[i - 2] == b[j - 1]:
+                cur[j] = min(cur[j], before[j - 2] + 1)
+        if min(cur) > cap:
+            return cap + 1
+        before, prev = prev, cur
+    return prev[-1]
+
+
+class _Vocabulary:
+    """The index's own words, read once per search through an ``fts5vocab`` view.
+
+    The view lives in the temp schema, so it is gone with the connection and the
+    index needs no second table to stay in step.
+    """
+
+    def __init__(self, conn: sqlite3.Connection) -> None:
+        self._conn = conn
+        self._by_length: "Optional[dict[int, list[str]]]" = None
+
+    def _words(self, low: int, high: int) -> "list[str]":
+        if self._by_length is None:
+            self._conn.execute(
+                "CREATE VIRTUAL TABLE IF NOT EXISTS temp.conv_vocab USING fts5vocab(main, conv_fts, row)")
+            self._by_length = {}
+            for (word,) in self._conn.execute("SELECT term FROM temp.conv_vocab"):
+                self._by_length.setdefault(len(word), []).append(word)
+        return [w for n in range(max(1, low), high + 1) for w in self._by_length.get(n, ())]
+
+    def near(self, term: str) -> "list[str]":
+        """Words one edit from ``term`` (two from a long one), nearest first; none for a short or non-letter term."""
+        word = term.casefold()
+        if len(word) < NEAR_MIN or not word.isalpha():
+            return []
+        cap = 2 if len(word) >= TWO_EDIT_MIN else 1
+        found = [(d, abs(len(w) - len(word)), w)
+                 for w in self._words(len(word) - cap, len(word) + cap)
+                 if w != word and (d := _edits(word, w, cap)) <= cap]
+        return [w for _, _, w in sorted(found)[:MAX_NEAR]]
+
+    def closest(self, term: str) -> "list[tuple[str, float]]":
+        """The words most like ``term`` with their similarity, 0 to 1, best first."""
+        word = term.casefold()
+        matcher = difflib.SequenceMatcher(b=word, autojunk=False)
+        scored = []
+        for w in self._words(len(word) - CLOSEST_LENGTH_SLACK, len(word) + CLOSEST_LENGTH_SLACK):
+            matcher.set_seq1(w)
+            if matcher.quick_ratio() > 0 and (score := matcher.ratio()) > 0:
+                scored.append((score, w))
+        return [(w, round(s, 3)) for s, w in heapq.nlargest(CLOSEST_WORDS, scored)]
+
+
+def _row_ids(conn: sqlite3.Connection, match: str) -> "set[int]":
+    return {r[0] for r in conn.execute("SELECT rowid FROM conv_fts WHERE conv_fts MATCH ?", (match,))}
+
+
+def _either(words: "list[str]") -> str:
+    return " OR ".join(f'"{w}"' for w in words)
+
+
+def _ranked_ids(conn: sqlite3.Connection, ids: "list[int]", match: str, filters: "list[str]",
+                fparams: list) -> list:
+    """Rows among ``ids`` the filters keep, in level order for ``match``, which every one of them hits."""
+    if not ids:
+        return []
+    marks = ", ".join("?" for _ in ids)
+    return _ranked(conn, match, [*filters, f"c.id IN ({marks})"], [*fparams, *ids], len(ids))
+
+
+def _fallback_tiers(conn: sqlite3.Connection, terms: "list[str]", filters: "list[str]",
+                    fparams: list, room: int) -> "list[tuple[tuple, str]]":
+    """The partial and similar rows for ``terms``, best first, at most ``room`` of them."""
+    words, needed = len(terms), _needed(len(terms))
+    hits = [_row_ids(conn, _prefix(t)) for t in terms]
+    matched: "dict[int, int]" = {}
+    for rows in hits:
+        for rid in rows:
+            matched[rid] = matched.get(rid, 0) + 1
+    out: "list[tuple[tuple, str]]" = []
+    partial = [rid for rid, m in matched.items() if needed <= m < words]
+    if partial:
+        ranked = _ranked_ids(conn, partial, " OR ".join(_prefix(t) for t in terms), filters, fparams)
+        ranked.sort(key=lambda row: -matched[row[0]])
+        out += [(row, PARTIAL) for row in ranked[:room]]
+    if len(out) >= room:
+        return out
+
+    vocab = _Vocabulary(conn)
+    near_words = [vocab.near(t) for t in terms]
+    near: "dict[int, int]" = {}
+    for exact_rows, nearby in zip(hits, near_words):
+        for rid in (_row_ids(conn, _either(nearby)) - exact_rows) if nearby else ():
+            near[rid] = near.get(rid, 0) + 1
+    similar = [rid for rid, n in near.items() if matched.get(rid, 0) < needed <= matched.get(rid, 0) + n]
+    if similar:
+        expr = " OR ".join([*(_prefix(t) for t in terms), *(f'"{w}"' for ws in near_words for w in ws)])
+        ranked = _ranked_ids(conn, similar, expr, filters, fparams)
+        ranked.sort(key=lambda row: -(matched.get(row[0], 0) + near[row[0]]))
+        out += [(row, SIMILAR) for row in ranked[:room - len(out)]]
+    return out
+
+
+def _closest(conn: sqlite3.Connection, terms: "list[str]", filters: "list[str]", fparams: list,
+             limit: int) -> "list[tuple[tuple, str]]":
+    """The rows whose words look most like the query's, else the newest rows."""
+    vocab = _Vocabulary(conn)
+    score: "dict[int, float]" = {}
+    for term in terms:
+        best: "dict[int, float]" = {}
+        for word, similarity in vocab.closest(term):
+            for rid in _row_ids(conn, f'"{word}"'):
+                best[rid] = max(best.get(rid, 0.0), similarity)
+        for rid, s in best.items():
+            score[rid] = score.get(rid, 0.0) + s / len(terms)
+    where = f"WHERE {' AND '.join(filters)}" if filters else ""
+    rows = conn.execute(
+        f"SELECT c.id, {', '.join('c.' + c.strip() for c in _ROW_COLS.split(','))}, c.mtime "
+        f"FROM conversations c {where}", fparams).fetchall()
+    # Newest first, then a stable sort by score keeps that order among equal scores.
+    rows.sort(key=lambda r: (r[4], r[-1]), reverse=True)
+    rows.sort(key=lambda r: -score.get(r[0], 0.0))
+    # Rank stays "lower is better", like bm25: the negated similarity.
+    return [((*r[:-1], -round(score.get(r[0], 0.0), 3), FALLBACK_TIER), CLOSEST)
+            for r in rows[:min(limit, CLOSEST_LIMIT)]]
 
 
 def search(
@@ -460,16 +647,17 @@ def search(
     since: Optional[str] = None,
     limit: int = 20,
 ) -> "list[dict]":
-    """Ranked matches, best first. Returns ``[]`` when the db is absent."""
+    """Ranked matches, best first, each with its match tier. ``[]`` when the db is absent."""
     path = db_path(cfg)
     if not path.exists():
         return []
 
     # A plain bag of words is rewritten up front rather than after a parse
-    # failure: it parses fine, it just cannot match an unfinished word, so the
-    # old raw-first order had no rescue path to reach. Decided before
+    # failure: it parses fine, it just cannot match an unfinished word, so a
+    # raw-first order would have no rescue path to reach. Decided before
     # the db is opened so an empty query costs nothing and leaks nothing.
-    expr = query if _looks_like_fts5(query) else _quote_terms(query)
+    plain = not _looks_like_fts5(query)
+    expr = _quote_terms(query) if plain else query
     if not expr.strip():
         return []
 
@@ -479,17 +667,17 @@ def search(
         logger.error("search db unavailable: %s", exc)
         return []
 
-    where = ["conv_fts MATCH ?"]
-    params: list = [expr]
+    filters: "list[str]" = []
+    fparams: list = []
     if skill:
-        where.append("c.skill = ?")
-        params.append(skill)
+        filters.append("c.skill = ?")
+        fparams.append(skill)
     if since:
-        where.append("c.date >= ?")
-        params.append(since)
+        filters.append("c.date >= ?")
+        fparams.append(since)
     try:
         try:
-            rows = _ranked(conn, expr, where, params, limit)
+            rows = _ranked(conn, expr, filters, fparams, limit)
         except sqlite3.OperationalError as exc:
             # Operator syntax FTS5 refused — a bare `*`, `notion:`, an
             # unbalanced paren. Re-read it literally instead of surfacing a
@@ -499,19 +687,34 @@ def search(
             if retry == expr or not retry.strip():
                 logger.error("unparseable query %r: %s", query, exc)
                 return []
+            plain = True
             try:
-                rows = _ranked(conn, retry, where, params, limit)
+                rows = _ranked(conn, retry, filters, fparams, limit)
             except sqlite3.OperationalError as exc:
                 logger.error("unparseable query %r: %s", query, exc)
                 return []
+        tiered = [(row, EXACT) for row in rows]
+        if plain and len(tiered) < limit:
+            terms = _terms(query)
+            tiered += _fallback_tiers(conn, terms, filters, fparams, limit - len(tiered))
+            if not tiered:
+                tiered = _closest(conn, terms, filters, fparams, limit)
+                logger.info("ℹ️ no word matched %r; listing the %d closest conversations",
+                            query, len(tiered))
+    except sqlite3.OperationalError as exc:
+        logger.error("search failed for %r: %s", query, exc)
+        return []
     finally:
         conn.close()
 
     cols = ["skill", "file", "path", "date", "slug", "sid", "agent",
             "title", "topic", "summary", "decisions", "open_loops", "turns", "rank", "tier"]
     out = []
-    for row in rows:
-        item = dict(zip(cols, row))
+    for row, match_tier in tiered:
+        item = dict(zip(cols, row[1:]))
+        if match_tier != EXACT:
+            item["tier"] = FALLBACK_TIER
+        item["match_tier"] = match_tier
         item["resume"] = resume_command(item["agent"], item["sid"])
         item["resumable"] = bool(item["resume"])
         out.append(item)
