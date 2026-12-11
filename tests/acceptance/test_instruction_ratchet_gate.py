@@ -1,6 +1,6 @@
 """Tests for tests/acceptance/instruction_ratchet_gate.py.
 
-Three layers:
+Four layers:
   1. exit-code mapping, pure -- 0 passes; 1, 2 and 3 all fail; 3 is NOT CONFIRMED
      and never a SKIP, which is what `shared.SKIP_EXIT` would make of it under
      `_subprocess_unit_check`.
@@ -10,6 +10,9 @@ Three layers:
      script -- a baselined hit passes, a new rule hit in `CLAUDE.md` fails naming
      the file and the rule and reverting passes again, a hit inside a code fence
      does not count, and an unclosed fence is exit 3.
+  4. this repo's own S-04 config -- `repeated_text_exclude` is exactly the
+     `[vendored]` docs, and under it a repeat between two authored files still
+     fails while text shared with a vendored page does not.
 
 The script's own rule set is the scaffold's tests/test_instruction_ratchet.py and
 is not repeated here. The script needs only git and the stdlib, so there is no
@@ -23,9 +26,11 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/acceptance/test_
 
 from __future__ import annotations
 
+import importlib.util
 import shutil
 import sys
 import tempfile
+import tomllib
 from functools import partial
 from pathlib import Path
 
@@ -94,6 +99,44 @@ try:
     code, out = _ratchet(tmp)
     check(code == 3 and "CLAUDE.md" in out,
           f"an unclosed fence exits 3 (NOT CONFIRMED) naming the file, got {code}: {out}")
+finally:
+    shutil.rmtree(tmp, ignore_errors=True)
+
+
+# ---- 4. this repo's S-04 config, in-process with the git listing stubbed ----
+
+fleet_toml = (REPO / ".fleet.toml").read_text(encoding="utf-8")
+fleet = tomllib.loads(fleet_toml)
+vendored_docs = {e["dest"] for e in fleet["vendored"].values()
+                 if e["dest"].startswith("docs/") and e["dest"].endswith(".md")}
+excluded = set(fleet["instruction_ratchet"].get("repeated_text_exclude", []))
+check(excluded == vendored_docs,
+      "[instruction_ratchet] repeated_text_exclude is exactly the [vendored] docs/ pages: "
+      f"add {sorted(vendored_docs - excluded)}, remove {sorted(excluded - vendored_docs)}")
+
+spec = importlib.util.spec_from_file_location("instruction_ratchet", gate.SCRIPT)
+ratchet = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = ratchet
+spec.loader.exec_module(ratchet)
+
+shared = "every session pays for restated words so a page points at the one place that owns them\n"
+vendored_doc = "docs/conventions-ratchet.md"
+tmp = Path(tempfile.mkdtemp(prefix="instruction-ratchet-repeat-"))
+try:
+    (tmp / "docs").mkdir()
+    ratchet.tracked_files = lambda _root: ["docs/authored.md", vendored_doc]
+    cfg = ratchet.parse_config(fleet_toml)
+    compared = [ratchet.Doc("global-CLAUDE.md", "claude-md", shared, len(shared))]
+
+    (tmp / vendored_doc).write_text(shared, encoding="utf-8")
+    (tmp / "docs" / "authored.md").write_text("Unrelated text.\n", encoding="utf-8")
+    hits = ratchet.repeat_hits(tmp, cfg, compared)
+    check(not hits, f"text shared with a vendored page is no repeat, got {hits}")
+
+    (tmp / "docs" / "authored.md").write_text(shared, encoding="utf-8")
+    found = ratchet.repeat_hits(tmp, cfg, compared).get("global-CLAUDE.md", [])
+    check(len(found) == 1 and found[0].rule == "S-04" and "docs/authored.md" in found[0].text,
+          f"a repeat between two authored files still fails S-04, got {found}")
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
