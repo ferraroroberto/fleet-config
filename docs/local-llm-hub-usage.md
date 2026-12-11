@@ -7,11 +7,13 @@ Audio endpoints, examples and limitations behind `global-CLAUDE.md`'s "`local-ll
 ```python
 from anthropic import Anthropic
 client = Anthropic(api_key="local-dummy", base_url="http://127.0.0.1:8000")
-client.messages.create(model="claude-haiku-4-5", ...)
+client.messages.create(model="claude_haiku", ...)
 ```
 
 ```bash
 curl -F file=@clip.wav http://127.0.0.1:8000/v1/audio/transcriptions
 ```
+
+**Model names:** downstream code and config name the hub's version-free alias (`claude_haiku`, `claude_sonnet`, `gemini_flash`, or a role alias such as `agentic_light`), never a versioned id: the hub keeps the aliases stable across model bumps and swaps, and a pinned versioned id breaks when its row is retired. `GET /v1/models` lists what is live; keep versioned ids for diagnostic output only.
 
 **Limitations:** image/document content blocks work on the subscription paths, but only via the Anthropic `/v1/messages` shape (base64-decoded to a per-request temp dir, fed via `--add-dir`); llama-server backends are text-only and 400 on image input. Also: OpenAI-shape → claude silently drops `image_url` parts; URL image sources are passed as a text reference, not fetched; extended-thinking blocks are dropped at the shape boundary; no streaming on `/v1/messages`; Anthropic-shape tool-use to the open-weight backends is unimplemented (OpenAI-shape works via `--jinja`).

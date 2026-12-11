@@ -433,6 +433,8 @@ exception classes, or timeout internals in user-facing text (logs keep the
 detail) — and repeated background failures dedupe to one notice per
 healthy→failing transition.
 
+**Long-running calls** (an LLM through the hub, a transcription) get a budget of minutes, not the library default: assume up to 10 minutes. While one runs, show a live elapsed timer next to the real backend phase (`<phase> · <elapsed>`, the phase streamed from the worker rather than a generic spinner), and always offer a Cancel that aborts the request, so a slow or hung call never traps the UI.
+
 ## Touch targets
 
 **Every non-navigation pointer target presents an effective hit area of at

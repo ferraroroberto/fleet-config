@@ -39,3 +39,7 @@ puts real credentials in a throwaway tree, which is exactly what
 anyway, and neither may a gate answer the trust prompt or write the user's
 global `~/.claude.json`. Accepting reduced coverage and saying so is the
 correct behaviour.
+
+## Shipping a build-and-stop draft after a Board "Merge"
+
+A Board "Merge" answer on a build-and-stop draft is shipped by a fresh finish-only lane, never by a steer into the idle build lane: stop the build lane, then dispatch one lane whose `--brief-file` names exactly that PR and says to re-gate against current main, squash-merge it, fast-forward the primary through `untrack_guard.py`, run the repo's restart recipe, verify `/api/version`, and remove its own worktree and branch. A steer is unsigned paste that lanes rightly refuse to ship on; the launch brief is the channel they trust. Only an explicit Board answer naming that PR counts; never infer it.
