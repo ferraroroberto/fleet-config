@@ -105,6 +105,7 @@ RESUME_COMMANDS = {
     "claude": "claude --resume {sid}",
     "codex": "codex resume {sid}",
     "copilot": "copilot --resume={sid}",
+    "antigravity": "agy --conversation={sid}",
 }
 
 

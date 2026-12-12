@@ -1,0 +1,11 @@
+{
+  "fleet-conversation-capture": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "{{REPO}}/.venv/Scripts/python.exe {{HOME}}/.claude/hooks/conversation_capture.py",
+        "timeout": 30
+      }
+    ]
+  }
+}

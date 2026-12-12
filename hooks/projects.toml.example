@@ -219,7 +219,7 @@ cwd_prefix      = "E:/automation/life-os"
 # conversations/ dirs under skills_dir, picked by the marker a skill's Step 0
 # writes; the default "flat" routing keeps one conversations/ per project.
 capture         = true
-# "copilot" joins the list the same way; it is opt-in per project.
+# "copilot" and "antigravity" join the list the same way; each is opt-in per project.
 capture_harnesses = ["claude", "codex"]
 capture_routing = "skills"
 skills_dir      = ".claude/skills"

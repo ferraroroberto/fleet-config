@@ -1,0 +1,5 @@
+{
+  "name": "fleet-conversation-capture",
+  "version": "1.0.0",
+  "description": "Conversation capture for agy (fleet-config#2477): a turn end writes the conversation to markdown, only in a project that opted in."
+}
