@@ -43,6 +43,7 @@ Lists every fleet repo (`gh repo list`), reads each repo's merged PRs + closed i
 - `SINCE=` / `TOTALS=` — window start and grand totals. `FAILED_REPOS=<names>` (with `failed_repos=N` in `TOTALS=`) lists repos whose `gh` reads failed: they are not counted as zero, and `stats.md` carries an "Incomplete" note — say so in the digest. A failed repo *enumeration* exits non-zero with nothing published.
 - `STATS_FILE=` — the productivity tables (paste verbatim into the digest).
 - `FEATURES_FILE=` — the window's feature PRs, step 4b's input.
+- `PUBLIC_REPOS_FILE=` — the public repo names, for the lane speed table (step 3).
 - `PRIOR_HORIZON_FILE=` — last week's horizon (grade against it).
 - `OUT_DIR=` and one `BUCKET=<slug>|<name>|prs=N|issues=M|file=<path>` per non-empty bucket — dispatch one sub-agent per line.
 
@@ -74,6 +75,7 @@ Compose the weekly digest as markdown (single long lines, no hard wraps). Order:
 - `## Horizon grading` — grade ONLY the items in `prior-horizon.md` (shipped / slipped) + what emerged UNPLANNED. If it says first run, write `First run — baseline, no prior horizon to grade.`
 - `## Horizon → next week` — 4-8 forward checkboxes inferred from open threads + direction of travel.
 - The contents of `STATS_FILE` pasted verbatim (the productivity tables).
+- The lane speed table, pasted verbatim: the output of `.venv/Scripts/python.exe skills/_lib/lane_log/cli.py summary --since <SINCE> --public-repos-file <PUBLIC_REPOS_FILE>` (counts and medians per agent and model; `docs/lane-log.md`). Its `LANE_SUMMARY=unknown reason=...` goes in as `Lane speed by model: not confirmed (<reason>)`, never as an empty table.
 - A one-line cross-link to the current `architecture/system-map.png` (milestones crossed).
 
 ### 3b. Propose workflow improvements (gated by `chief_weekly_proposals`)

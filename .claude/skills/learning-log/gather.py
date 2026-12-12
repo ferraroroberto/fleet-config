@@ -444,6 +444,8 @@ def cmd_gather(args) -> int:
 
     manifest = write_bucket_files(out_dir, all_prs, all_issues)
     features_file = write_features_file(out_dir, all_prs)
+    public_repos_file = out_dir / "public-repos.txt"
+    runtime_files.save_text(public_repos_file, "".join(f"{name}\n" for name in repos), encoding="utf-8")
 
     t = stats["total"]
     print(f"SINCE={since}")
@@ -451,6 +453,7 @@ def cmd_gather(args) -> int:
     print(f"OUT_DIR={out_dir}")
     print(f"STATS_FILE={stats_file}")
     print(f"FEATURES_FILE={features_file}")
+    print(f"PUBLIC_REPOS_FILE={public_repos_file}")
     print(f"PRIOR_HORIZON_FILE={out_dir / 'prior-horizon.md'}")
     print(f"TOTALS=PRs={t['prs']} issues={t['issues']} add={t['add']} del={t['del']} repos={len(repos)} failed_repos={len(failed_repos)}")
     if failed_repos:

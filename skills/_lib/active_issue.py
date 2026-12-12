@@ -26,6 +26,8 @@ from typing import AbstractSet, Any, Callable, Dict, Mapping, Optional
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import git_run  # noqa: E402
 from fleet_core import state_rows  # noqa: E402
+from lane_log import record as lane_record  # noqa: E402
+from lane_log.store import checkout_key  # noqa: E402
 from worktree_residue import WT_SEP  # noqa: E402
 
 STATE_FILENAME = "active-issues.json"
@@ -172,6 +174,7 @@ def add_marker(
         "number": issue,
         "branch": branch,
         STAMP_FIELD: state_rows.iso_z(moment),
+        "checkout_key": checkout_key(Path(repo)),
         **owner_fields(environ),
     }
     with state_rows.state_lock(target):
@@ -187,8 +190,8 @@ def remove_marker(
     *,
     now: Optional[datetime] = None,
     path: Optional[Path] = None,
-) -> bool:
-    """Remove one marker while preserving and pruning all unrelated rows."""
+) -> Optional[Dict[str, Any]]:
+    """Remove one marker while preserving and pruning all unrelated rows; the row removed, None if absent."""
     if issue <= 0:
         raise ValueError("issue number must be positive")
     target = path or state_file()
@@ -197,9 +200,9 @@ def remove_marker(
     key = marker_key(repo_name, issue)
     with state_rows.state_lock(target):
         rows = state_rows.prune_rows(state_rows.read_rows(target), stamp_field=STAMP_FIELD, now=moment)
-        removed = rows.pop(key, None) is not None
+        removed = rows.pop(key, None)
         state_rows.write_rows(target, rows)
-    return removed
+    return removed if isinstance(removed, dict) else None
 
 
 def main(argv: Optional[list[str]] = None) -> int:
@@ -221,8 +224,11 @@ def main(argv: Optional[list[str]] = None) -> int:
         print(f"ACTIVE_ISSUE=added key={marker_key(row['repo'], row['number'])}")
     else:
         repo_name = resolve_repo_name(args.repo)
-        removed = remove_marker(args.repo, args.issue)
-        status = "removed" if removed else "absent"
+        marker = remove_marker(args.repo, args.issue)
+        status = "removed" if marker else "absent"
+        if marker:
+            # Removal follows a merge, so this is the one moment a lane's whole run is known.
+            lane_record.record_merged(marker)
         print(f"ACTIVE_ISSUE={status} key={marker_key(repo_name, args.issue)}")
     return 0
 

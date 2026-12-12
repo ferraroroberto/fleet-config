@@ -60,9 +60,9 @@ try:
               "add: unrelated rows preserved")
 
         removed = ai.remove_marker(tmp / "app-launcher", 528, now=NOW, path=target)
-        check(removed is True and set(state_rows.read_rows(target)) == {"photo-ocr#73"},
+        check(removed is not None and set(state_rows.read_rows(target)) == {"photo-ocr#73"},
               "remove: target cleared, unrelated row preserved")
-        check(ai.remove_marker(tmp / "app-launcher", 999, now=NOW, path=target) is False,
+        check(ai.remove_marker(tmp / "app-launcher", 999, now=NOW, path=target) is None,
               "remove: absent marker is idempotent")
 
         target.write_text(json.dumps({
@@ -297,8 +297,8 @@ try:
     try:
         legacy = ai.add_marker(tmp / "legacy", 1, "feat/1-x", now=NOW, path=owner_target,
                                environ={})
-        check(set(legacy) == {"repo", "number", "branch", "started_at"},
-              "add without an owner writes exactly the pre-#852 row shape")
+        check(set(legacy) == {"repo", "number", "branch", "started_at", "checkout_key"},
+              "add without an owner writes no owner field")
         owned = ai.add_marker(tmp / "owned", 2, "feat/2-x", now=NOW, path=owner_target,
                               environ={"APP_LAUNCHER_SESSION_ID": "sid-2", "CLAUDE_PID": "99"})
         stored = state_rows.read_rows(owner_target)
@@ -307,7 +307,7 @@ try:
               "add persists the owner fields on the new row")
         check(set(state_rows.prune_rows(stored, stamp_field=ai.STAMP_FIELD, now=NOW)) == {"legacy#1", "owned#2"},
               "old owner-less rows still parse and survive prune beside new rows")
-        check(ai.remove_marker(tmp / "owned", 2, now=NOW, path=owner_target) is True
+        check(ai.remove_marker(tmp / "owned", 2, now=NOW, path=owner_target) is not None
               and set(state_rows.read_rows(owner_target)) == {"legacy#1"},
               "remove clears an owner-carrying row exactly as before")
     finally:
