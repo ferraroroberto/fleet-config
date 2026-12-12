@@ -53,6 +53,7 @@
     {"key": ".claude/skills/learning-log/SKILL.md", "counts": {"user-path": 10, "term-handle": 2}},
     {"key": ".claude/skills/learning-log/gather.py", "counts": {"handle-default": 3}},
     {"key": ".claude/skills/learning-log/run-weekly.bat", "counts": {"user-path": 2}},
+    {"key": ".claude/skills/memory-review/run-weekly.bat", "counts": {"user-path": 2}},
     {"key": ".claude/skills/perf-sweep/SKILL.md", "counts": {"user-path": 3, "term-handle": 2, "term-app": 1}},
     {"key": ".claude/skills/perf-sweep/run-weekly.bat", "counts": {"user-path": 2}},
     {"key": ".claude/skills/prompt-audit/SKILL.md", "counts": {"user-path": 4, "term-handle": 1}},

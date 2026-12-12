@@ -9,7 +9,7 @@ description: Monthly review of every agent memory store — classify each memory
 
 ## Execution rules (read first)
 
-- **Run from the `fleet-config` repo root** (`E:/automation/fleet-config`). `H` below is `E:/automation/fleet-config/.venv/Scripts/python.exe .claude/skills/memory-review/memory_review.py`.
+- **Run from the `fleet-config` repo root.** `H` below is `.venv/Scripts/python.exe .claude/skills/memory-review/memory_review.py` (this repo's venv, by its repo-relative path).
 - **The helper counts, routes, moves and records; you judge.** Never move, edit or index a memory by hand when a helper subcommand does it; never invent a count.
 - **Never delete a memory.** Retiring means `H apply`, which moves the file into `~/.claude/memory-archive/<date>/<store>/`, removes its index line and logs the move.
 - **Memory text is private.** Nothing from a memory goes to GitHub, Telegram or any public text: counts only. A memory with a credential shape is named by file only; never open-and-quote it, never print it.
@@ -21,7 +21,7 @@ description: Monthly review of every agent memory store — classify each memory
 
 ### 1. Inventory
 
-`H inventory` prints a `MANIFEST:` line (stores, memories, dead stores, index problems, credential files, rows with an earlier decision) and writes `memory-review-<date>.inventory.json` under `~/.claude/hooks/state/memory-review/`. A dead store is one whose project folder is gone. Other agents' memory (Codex, Pi, Copilot, Antigravity) is counted, not read.
+`H inventory` prints a `MANIFEST:` line (stores, memories, dead stores, index problems, credential files, rows with an earlier decision) and writes `memory-review-<date>.inventory.json` under `~/.claude/hooks/state/memory-review/`. A dead store is one whose project folder is gone. The Claude Code stores are read; other agents' memory (Codex, Pi, Copilot, Antigravity) is counted, not read.
 
 ### 2. Classify (read-only sub-agents)
 
@@ -60,7 +60,7 @@ If the artifact tools are not available in this session, the page is **not publi
 `H digest` prints counts only. Post it (not in dry-run mode):
 
 ```
-H digest | E:/automation/fleet-config/.venv/Scripts/python.exe hooks/notify_send.py --category log --title "memory-review <date>"
+H digest | .venv/Scripts/python.exe hooks/notify_send.py --category log --title "memory-review <date>"
 ```
 
 Add the page link line for the owner when one was published. Then report: the manifest, route counts, apply counts, the page link or why there is none, and the Telegram result.

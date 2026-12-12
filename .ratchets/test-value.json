@@ -254,6 +254,7 @@
     "loopback": 1,
     "mac_premerge_check": 1,
     "main_commit_guard": 222,
+    "memory_review": 1,
     "near_limit": 122,
     "owner_check": 1,
     "parity": 1,

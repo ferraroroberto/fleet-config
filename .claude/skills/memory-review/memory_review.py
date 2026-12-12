@@ -27,15 +27,17 @@ import argparse
 import datetime as dt
 import hashlib
 import json
-import os
 import re
-import shutil
 import sqlite3
 import sys
 from collections import Counter
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "skills" / "_lib"))
+from fleet_core import runtime_files
+from fleet_core.hooks_state import atomic_write_text
 
 CLASSES = ("keep", "stale", "superseded", "duplicate", "contradiction", "promote", "junk")
 # Classes a run may apply on its own: each retires a memory whose content lives
@@ -97,10 +99,8 @@ def load_json(path: Path) -> Any:
 
 
 def write_json(path: Path, data: Any) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, path)
+    runtime_files.make_dirs(path.parent, parents=True, exist_ok=True)
+    atomic_write_text(path, json.dumps(data, indent=1, ensure_ascii=False))
 
 
 # ---------------------------------------------------------------- inventory
@@ -223,7 +223,7 @@ def other_agents(home: Path) -> list[dict[str, Any]]:
     entry: dict[str, Any] = {"agent": "codex", "path": str(codex), "state": "absent"}
     if codex.is_file():
         try:
-            con = sqlite3.connect(f"file:{codex.as_posix()}?mode=ro", uri=True)
+            con = runtime_files.connect_read_only(f"file:{codex.as_posix()}?mode=ro")
             try:
                 entry["rows"] = con.execute("SELECT count(*) FROM stage1_outputs").fetchone()[0]
                 entry["state"] = "counted"
@@ -389,12 +389,10 @@ def archive_one(paths: Paths, row: dict[str, Any], memory_dir: Path, round_label
     if dry_run:
         return {"action": "would-archive", "round": round_label, "to": str(dest), "at": entry["at"],
                 "index_lines": len(removed)}
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    shutil.move(str(src), str(dest))
+    runtime_files.make_dirs(dest.parent, parents=True, exist_ok=True)
+    runtime_files.move(src, dest)
     if removed:
-        tmp = index_path.with_suffix(".md.tmp")
-        tmp.write_text("".join(kept_lines), encoding="utf-8")
-        os.replace(tmp, index_path)
+        atomic_write_text(index_path, "".join(kept_lines), newline="")
     log_path = paths.archive / "archive-log.json"
     log = load_json(log_path) if log_path.is_file() else []
     log.append(entry)
