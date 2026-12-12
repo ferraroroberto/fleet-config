@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memory review envelope</title>
+<meta name="claude:search" content="A review page for agent memory notes. Each card shows a note, the proposed class and action, the reason and the confidence; the reviewer keeps or changes the default decision and adds a note. Grouped by store, with a progress count and a done button. Works like a checklist or triage queue.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--card:light-dark(#fff,#21262b);--ink:light-dark(#0d0f11,#eef1f4);--mute:light-dark(#4a535c,#a4adb6);--line:light-dark(#b9c2ca,#353c43);--red:#e8251a;--chg:light-dark(#fff1ef,#3a1d1a)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{line-height:1.05;margin:0}
+h1{font-size:clamp(30px,6vw,46px)}
+h2{font-size:20px;margin:28px 0 10px}
+.band{padding:clamp(20px,4vw,40px) max(4vw,16px)}
+.top{background:#0d0f11;color:#eef1f4}
+.top p{color:#c4ccd3;max-width:68ch;margin:10px 0 0}
+.wrap{max-width:1000px;margin:0 auto}
+.meter{display:flex;gap:18px;flex-wrap:wrap;align-items:end;margin-top:18px}
+.big{font:700 clamp(40px,9vw,72px)/1 system-ui,sans-serif}
+.big small{font-size:18px;font-weight:600;color:#c4ccd3}
+.bar{flex:1 1 220px;height:12px;background:#2c3238;border-radius:6px;overflow:hidden;align-self:center}
+.bar i{display:block;height:100%;background:var(--red);width:0}
+.tools{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding:10px max(4vw,16px)}
+.tools .wrap{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+select,textarea,button{font:inherit;font-size:16px;color:var(--ink)}
+select{min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:0 10px}
+button{min-height:44px;border:0;border-radius:8px;padding:0 16px;background:light-dark(#0d0f11,#eef1f4);color:light-dark(#fff,#0d0f11);font-weight:600;cursor:pointer}
+button.done{background:var(--red);color:#fff}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:0 0 10px}
+.card.chg{background:var(--chg);border-color:var(--red)}
+.hd{display:flex;gap:8px;flex-wrap:wrap;align-items:baseline}
+.file{font-weight:600;overflow-wrap:anywhere}
+.tag{font-size:13px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mute)}
+.tag.low{border-color:var(--red);color:var(--red)}
+.sum{margin:6px 0}
+.why{color:var(--mute);font-size:14px;margin:4px 0}
+.row{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);gap:8px;margin-top:10px}
+textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:8px 10px;resize:vertical}
+.st{font-size:13px;color:var(--mute);min-height:18px}
+.empty{padding:40px 0;color:var(--mute)}
+@media(max-width:560px){.row{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:no-preference){.bar i{transition:width .3s}}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+<h1>Memory review envelope</h1>
+<p>Every call this month's review could not settle on its own. Each card starts on the proposed decision; change it where you disagree and leave a note where you have an opinion. Nothing here is applied until you press “I’m done”. Your notes stay with the review, so next month's run does not propose an overruled call again.</p>
+<div class="meter"><div class="big" id="cnt">–<small> reviewed</small></div><div class="bar"><i id="pb"></i></div></div>
+</div></header>
+<div class="tools"><div class="wrap">
+<select id="fs" aria-label="Filter by store"><option value="">All stores</option></select>
+<select id="fv" aria-label="Filter"><option value="">All cards</option><option value="chg">Changed from default</option><option value="note">With a note</option><option value="open">Not yet looked at</option></select>
+<button id="dn" class="done" type="button">I’m done</button>
+<span class="st" id="gs"></span>
+</div></div>
+<main class="band"><div class="wrap" id="list"><p class="empty" id="ld">Loading the review rows…</p></div></main>
+<script>
+{
+const OPTS=[["keep","Keep"],["archive","Archive (move out, never delete)"],["rewrite","Rewrite or trim"],["merge","Merge with its twin"],["move","Move to another store"],["promote","Promote to a doc or rule"],["retire-store","Retire the whole store"]];
+const GRP=["Contradictions and promotions","Retire or reshape","Keep"];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $=id=>document.getElementById(id);
+let db=null,rows=new Map(),built=false;
+const seen=new Set();
+function card(r){
+  return `<article class="card${r.decision!==r.default?" chg":""}" id="c-${esc(r.id)}" data-id="${esc(r.id)}">
+  <div class="hd"><span class="file">${esc(r.file)}</span><span class="tag">${esc(r.store)}</span><span class="tag">${esc(r.cls)}</span><span class="tag${r.conf==="low"?" low":""}">${esc(r.conf)} confidence</span></div>
+  <p class="sum">${esc(r.summary)}</p>
+  <p class="why"><b>Why:</b> ${esc(r.reason)}</p>
+  <p class="why"><b>Proposed:</b> ${esc(r.proposed)}</p>
+  <div class="row"><select id="d-${esc(r.id)}" aria-label="Decision">${OPTS.map(([v,t])=>`<option value="${v}"${v===r.decision?" selected":""}>${esc(t)}${v===r.default?" (default)":""}</option>`).join("")}</select>
+  <textarea id="n-${esc(r.id)}" rows="1" placeholder="Your note (optional)" aria-label="Note">${esc(r.note)}</textarea></div>
+  <div class="st" id="s-${esc(r.id)}"></div></article>`;
+}
+function build(){
+  const fs=$("fs").value,fv=$("fv").value;
+  const all=[...rows.values()].sort((a,b)=>a.grp-b.grp||a.store.localeCompare(b.store)||a.file.localeCompare(b.file));
+  const vis=all.filter(r=>(!fs||r.store===fs)&&(!fv||(fv==="chg"&&r.decision!==r.default)||(fv==="note"&&r.note)||(fv==="open"&&!r.touched)));
+  let h="",g=-1,s="";
+  for(const r of vis){if(r.grp!==g){g=r.grp;s="";h+=`<h2>${GRP[g]}</h2>`}if(r.store!==s){s=r.store;h+=`<p class="why"><b>${esc(s)}</b></p>`}h+=card(r)}
+  $("list").innerHTML=h||'<p class="empty">No cards match this filter.</p>';
+  built=true;meter();
+}
+function meter(){
+  const all=[...rows.values()],n=all.filter(r=>r.touched).length;
+  $("cnt").innerHTML=`${n}<small> of ${all.length} reviewed</small>`;
+  $("pb").style.width=(all.length?100*n/all.length:0)+"%";
+}
+function stores(){
+  const cur=$("fs").value,ss=[...new Set([...rows.values()].map(r=>r.store))].sort();
+  $("fs").innerHTML='<option value="">All stores</option>'+ss.map(s=>`<option${s===cur?" selected":""}>${esc(s)}</option>`).join("");
+}
+async function save(id,patch){
+  const st=$("s-"+id);if(st)st.textContent="Saving…";
+  try{await db.doc("rows/"+id).update({...patch,touched:true,updatedAt:new Date().toISOString()});if(st)st.textContent="Saved";}
+  catch(e){if(st)st.textContent="Not saved: "+(e&&e.message||"error");}
+}
+$("list").addEventListener("change",e=>{
+  const c=e.target.closest(".card");if(!c||!db)return;const id=c.dataset.id;
+  if(e.target.tagName==="SELECT"){const r=rows.get(id);c.classList.toggle("chg",e.target.value!==r.default);save(id,{decision:e.target.value});}
+  if(e.target.tagName==="TEXTAREA")save(id,{note:e.target.value});
+});
+$("list").addEventListener("focusin",e=>{const c=e.target.closest(".card");if(c&&db&&!seen.has(c.dataset.id)){seen.add(c.dataset.id);const r=rows.get(c.dataset.id);if(r&&!r.touched)save(c.dataset.id,{});}});
+$("fs").addEventListener("change",build);$("fv").addEventListener("change",build);
+$("dn").addEventListener("click",async()=>{
+  if(!db)return;$("gs").textContent="Saving…";
+  try{const ref=db.doc("meta/status");const snap=await ref.get();const at=new Date().toISOString();
+    if(snap.exists)await ref.update({done:true,doneAt:at});else await ref.set({done:true,doneAt:at});
+    $("gs").textContent="Marked done. Tell the chief you are finished and the review reads these decisions back.";}
+  catch(e){$("gs").textContent="Not saved: "+(e&&e.message||"error");}
+});
+const t=setTimeout(()=>{if(!built)$("ld").textContent="The review rows did not load. Sign in to claude.ai and reopen this page.";},10000);
+(async()=>{
+  db=await claude.use("db");
+  if(!db){clearTimeout(t);$("ld").textContent="This view cannot reach the shared review data. Open the page on claude.ai while signed in.";return;}
+  db.collection("rows").onSnapshot(snap=>{
+    clearTimeout(t);
+    const first=!built;
+    for(const d of snap.docs){const v={...d.data(),id:d.id};rows.set(d.id,v);
+      if(!first){const sel=$("d-"+d.id);if(sel&&document.activeElement!==sel&&sel.value!==v.decision)sel.value=v.decision;
+        const ta=$("n-"+d.id);if(ta&&document.activeElement!==ta&&ta.value!==v.note)ta.value=v.note;
+        const c=$("c-"+d.id);if(c)c.classList.toggle("chg",v.decision!==v.default);}}
+    if(!rows.size&&!snap.metadata?.fromCache){$("list").innerHTML='<p class="empty">No rows yet.</p>';built=true;return;}
+    if(first&&rows.size){stores();build();}else meter();
+  },e=>{clearTimeout(t);$("ld").textContent="Could not read the review rows: "+(e&&e.message||"error");});
+  db.doc("meta/status").onSnapshot(s=>{if(s.exists&&s.data().done)$("gs").textContent="Marked done on "+String(s.data().doneAt||"").slice(0,16).replace("T"," ");});
+})();
+}
+</script>
+</body>
+</html>
