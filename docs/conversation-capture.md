@@ -4,7 +4,7 @@
 
 ## Opt in
 
-Existing `capture = true` projects keep Claude capture only. Codex and Copilot each additionally require an explicit harness allowlist in that project's registry entry (`"copilot"` goes in the same list; a project that omits it captures no Copilot session, live or backfilled):
+Existing `capture = true` projects keep Claude capture only. Codex, Copilot and Antigravity each additionally require an explicit harness allowlist in that project's registry entry (`"copilot"` and `"antigravity"` go in the same list; a project that omits one captures none of its sessions, live or backfilled):
 
 ```toml
 [example]
@@ -15,7 +15,7 @@ capture_routing = "flat"
 conversations_dir = "conversations"
 ```
 
-The shipped Codex `Stop` hook invokes the shared capture entry point. It is inert for unregistered projects, `capture = false`, or harnesses outside the allowlist. No project registry entry is opted into Codex or Copilot by default. Life OS adoption and launcher UI are separate issues. Claude's existing project hook wiring remains valid. Installed hook changes become live only when this branch is shipped to the primary checkout; native hook trust still follows the harness's normal approval flow.
+The shipped Codex `Stop` hook invokes the shared capture entry point. It is inert for unregistered projects, `capture = false`, or harnesses outside the allowlist. No project registry entry is opted into Codex, Copilot or Antigravity by default. Life OS adoption and launcher UI are separate issues. Claude's existing project hook wiring remains valid. Installed hook changes become live only when this branch is shipped to the primary checkout; native hook trust still follows the harness's normal approval flow.
 
 Before opting in, keep the selected capture directories, generated `index.md`/`index.json` and `.search.db` in the adopting project's ignored private storage. For flat routing, ignore `conversations/`; for skill routing, ignore each skill's `conversations/` and the archive. This engine never stages, publishes, approves curated memory, installs hooks or alters another project's capture preference. A disposable proof can override only its process's `CLAUDE_HOOKS_PROJECTS_TOML` and `CLAUDE_HOOKS_STATE_DIR` to temporary locations.
 
@@ -28,6 +28,14 @@ Copilot CLI stores each session at `~/.copilot/session-state/<session-id>/events
 **Backfill.** `hooks/conversation/backfill.py --harness copilot` walks `session-state`, takes each folder's `workspace.yaml` `cwd` (the `session.start` event's `cwd` when the file is missing) and keeps the sessions that ran in the project. `COPILOT_SESSION_STATE_DIR` overrides the store for a hermetic run.
 
 **Reader contract** (`copilot-events-v1`, observed on CLI 1.0.121; the store is not a documented schema). It reads one `session.start` whose `version` is `1` and `producer` is `copilot-agent`; the turns are `user.message` / `assistant.message` `data.content`, in file order. It never reads `transformedContent` (injected skill and context text) or an event carrying a top-level `agentId` (a subagent's turns), and an empty `content` is a tool-only assistant turn, skipped. Anything else is reported rather than guessed: a different `session.start` generation, a message without string `content`, or a source where either the user or the assistant events are absent is `unsupported`; two `session.start` events or a hook/store id mismatch is `parse_failure`. Either leaves a prior capture intact. A session the user never got an answer to is therefore `unsupported` until its first answer lands.
+
+## Antigravity
+
+`agy` stores each conversation at `~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript_full.jsonl`. No record in it names the conversation id or the working folder: the id is the `<id>` folder, and the folder it ran in comes from `conversation_summaries.db` (`workspace_uris`) beside `brain/`.
+
+**Live capture** is the `fleet-conversation-capture` plugin (`hooks/agents/agy/`, installed by `install.ps1`): its `Stop` hook runs `conversation_capture.py`, which is inert outside an opted-in project. `agy --conversation=<id>` resumes a captured conversation.
+
+**Backfill** (`--harness antigravity`) reads the database read-only. A database that cannot be read is reported as unknown and exits 1, never as nothing to recover. `ANTIGRAVITY_CLI_DIR` overrides the store root for tests.
 
 ## Skill routing and marker provenance
 
@@ -59,6 +67,7 @@ Unlike a live capture, a backfilled file's name is stamped from the transcript's
 | Claude stored JSONL | `user`/`assistant` records, `message.content` text; native append order. Existing Claude command-tag/preamble handling and skill inference remain. | Exact `sessionId`, checked against hook `session_id`. Conflicting session IDs fail rather than inventing a resume. A native resume retaining its ID updates the same capture. Different IDs are separate, even with identical opening text; absent cross-session lineage is unknown. |
 | Codex stored rollout JSONL | `session_meta` plus `event_msg.item_completed` containing `UserMessage`/`AgentMessage`, as observed on CLI 0.153.3. Duplicate completed item IDs are scoped by thread and turn. Separately supported older fixtures use `user_message`/`agent_message`. | Exact `session_meta.id`, checked against hook `session_id`; `forked_from_id` becomes `parent_sid`. Native resume keeps its ID; a fork keeps its own capture and points to its parent. The observed fork rollout contains only its new turns: the reader does not invent or fetch inherited history. |
 | Copilot stored `events.jsonl` | `session.start` (`version` 1, `producer` `copilot-agent`) plus `user.message` / `assistant.message` `data.content`, as observed on CLI 1.0.121. Subagent events (`agentId`) and `transformedContent` are excluded. | Exact `session.start.data.sessionId`, checked against hook `session_id`. A resume keeps the id and the file. Resume command `copilot --resume=<id>`. No fork lineage is recorded. |
+| `agy` stored `transcript_full.jsonl` | `USER_INPUT` (the `<USER_REQUEST>` block only) and `PLANNER_RESPONSE` text, as observed on `agy` 1.5.30. Tool results, system messages and injected metadata are excluded; a subagent conversation has no user input and is not captured. | The `brain/<id>` folder name, checked against the hook `conversationId`. Resume command `agy --conversation=<id>`. No fork lineage is recorded. |
 | Codex `exec --json` stdout | Unsupported as a transcript. This stream lacks stored conversation context/identity metadata. | A `thread.started` event is not a stored rollout. `--ephemeral` prevents persistence and is unsuitable for this proof. |
 | Pi / Grok / unknown formats | Unsupported until their own readers and native conformance evidence exist. | Never inferred from Claude-shaped hook envelopes or the first prompt. |
 

@@ -27,22 +27,28 @@ not reliably on ``PATH`` here; see ``_lib.find_python_executable``)::
     …/python.exe hooks/conversation/backfill.py --project life-os
     …/python.exe hooks/conversation/backfill.py --project life-os --harness codex
     …/python.exe hooks/conversation/backfill.py --project <name> --harness copilot
+    …/python.exe hooks/conversation/backfill.py --project <name> --harness antigravity
     …/python.exe hooks/conversation/backfill.py --project life-os --dry-run
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import logging
 import os
 import re
+import sqlite3
 import sys
 from pathlib import Path
 from typing import Optional
+from urllib.parse import urlsplit
+from urllib.request import url2pathname
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import _lib  # noqa: E402
+import runtime_files  # noqa: E402
 from conversation_capture import (  # noqa: E402
     CaptureConfig,
     capture_config_from_project,
@@ -79,6 +85,11 @@ def codex_store() -> Path:
 def copilot_store() -> Path:
     root = os.environ.get("COPILOT_SESSION_STATE_DIR")
     return Path(root) if root else Path.home() / ".copilot" / "session-state"
+
+
+def antigravity_store() -> Path:
+    root = os.environ.get("ANTIGRAVITY_CLI_DIR")
+    return Path(root) if root else Path.home() / ".gemini" / "antigravity-cli"
 
 
 def _peek_cwd(path: Path, *, max_lines: int = 50) -> str:
@@ -191,7 +202,49 @@ def find_copilot_sources(project_name: str, registry) -> "list[Path]":
     return found
 
 
-_FINDERS = {"claude": find_claude_sources, "codex": find_codex_sources, "copilot": find_copilot_sources}
+class StoreUnreadable(Exception):
+    """A store is there but cannot be read, so what it holds is unknown."""
+
+
+def _agy_workspaces(db: Path) -> "list[tuple[str, list[str]]]":
+    """``(conversation_id, workspace folders)`` rows from agy's summary database.
+
+    The transcript records no working directory; this is the only store that
+    names one for headless and interactive conversations alike.
+    """
+    try:
+        with contextlib.closing(runtime_files.connect_read_only(f"{db.resolve().as_uri()}?mode=ro")) as conn:
+            rows = conn.execute("select conversation_id, workspace_uris from conversation_summaries").fetchall()
+    except (OSError, sqlite3.Error) as exc:
+        raise StoreUnreadable(f"agy conversation summaries: {type(exc).__name__}: {exc}") from exc
+    found = []
+    for conversation_id, uris in rows:
+        try:
+            parsed = json.loads(uris or "[]")
+        except (TypeError, ValueError):
+            continue
+        folders = [url2pathname(urlsplit(u).path) for u in parsed
+                   if isinstance(u, str) and u.startswith("file:")] if isinstance(parsed, list) else []
+        found.append((str(conversation_id), folders))
+    return found
+
+
+def find_antigravity_sources(project_name: str, registry) -> "list[Path]":
+    """agy's ``brain/<id>/.system_generated/logs/transcript_full.jsonl`` for the project."""
+    store = antigravity_store()
+    brain = store / "brain"
+    if not brain.is_dir():
+        return []
+    found = []
+    for conversation_id, folders in _agy_workspaces(store / "conversation_summaries.db"):
+        path = brain / conversation_id / ".system_generated" / "logs" / "transcript_full.jsonl"
+        if path.is_file() and any(_belongs_to_project(f, project_name, registry) for f in folders):
+            found.append(path)
+    return found
+
+
+_FINDERS = {"claude": find_claude_sources, "codex": find_codex_sources, "copilot": find_copilot_sources,
+            "antigravity": find_antigravity_sources}
 
 
 def backfill_project(
@@ -200,7 +253,8 @@ def backfill_project(
 ) -> "dict[str, int]":
     """Capture every stored transcript for ``project`` that has no capture yet.
 
-    Returns ``{"scanned": n, "written": n}``. Routes through the same
+    Returns ``{"scanned": n, "written": n}``, plus ``"unreadable": n`` when a store
+    could not be read. Routes through the same
     ``skill``/``_archive`` decision the live hook makes, using transcript
     inference in place of the (long-gone) ``.active-skill`` marker. Never
     fabricates a resume; never overwrites an unrelated capture — all of that
@@ -215,7 +269,13 @@ def backfill_project(
         if finder is None:
             logger.warning("no transcript store known for harness %r — skipping", harness)
             continue
-        for source in finder(project.name, registry):
+        try:
+            sources = finder(project.name, registry)
+        except StoreUnreadable as exc:
+            logger.error("%s backfill not confirmed: %s", harness, exc)
+            stats["unreadable"] = stats.get("unreadable", 0) + 1
+            continue
+        for source in sources:
             stats["scanned"] += 1
             transcript = read_transcript(source, harness=harness)
             if transcript.status != "ok" or not transcript.messages:
@@ -271,7 +331,7 @@ def main() -> int:
 
     verb = "would capture" if args.dry_run else "captured"
     logger.info("scanned %d transcript(s), %s %d", stats["scanned"], verb, stats["written"])
-    return 0
+    return 1 if stats.get("unreadable") else 0
 
 
 if __name__ == "__main__":

@@ -13,8 +13,10 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/hooks/test_conve
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import shutil
+import sqlite3
 import sys
 import tempfile
 from pathlib import Path
@@ -38,6 +40,7 @@ tmp = Path(tempfile.mkdtemp(prefix="conv_backfill_"))
 saved_claude_env = _lib.os.environ.get("CLAUDE_TRANSCRIPTS_DIR")
 saved_codex_env = _lib.os.environ.get("CODEX_SESSIONS_DIR")
 saved_copilot_env = _lib.os.environ.get("COPILOT_SESSION_STATE_DIR")
+saved_agy_env = _lib.os.environ.get("ANTIGRAVITY_CLI_DIR")
 try:
     root = tmp / "testproj"
     other_root = tmp / "otherproj"
@@ -258,7 +261,78 @@ try:
     check(again["written"] == 0 and [f.read_bytes() for f in cop_files] == cop_before,
           "re-running the copilot backfill is a byte-identical no-op")
 
+    # ---- agy (#2477): brain/<id>/.../transcript_full.jsonl + a summary database ----
+    agy_store = tmp / "antigravity-cli"
+    _lib.os.environ["ANTIGRAVITY_CLI_DIR"] = str(agy_store)
+    agy_root = tmp / "agyproj"
+    agy_root.mkdir()
+    toml_path.write_text(
+        toml_path.read_text(encoding="utf-8")
+        + f'\n[agyproj]\ncwd_prefix = "{str(agy_root).replace(chr(92), "/")}"\n'
+        + 'capture = true\ncapture_harnesses = ["antigravity"]\nconversations_dir = "conversations"\n',
+        encoding="utf-8",
+    )
+    registry = _lib.load_registry(path=toml_path)
+    agy_project = next(p for p in registry.projects if p.name == "agyproj")
+    agy_cfg = cb.capture_config_from_project(agy_project)
+
+    def agy_step(index, kind, content):
+        return {"step_index": index, "type": kind, "status": "DONE",
+                "created_at": f"2026-08-05T07:00:{index:02d}Z", "content": content}
+
+    def agy_conversation(cid, cwd, steps):
+        logs = agy_store / "brain" / cid / ".system_generated" / "logs"
+        logs.mkdir(parents=True)
+        path = logs / "transcript_full.jsonl"
+        path.write_text("\n".join(json.dumps(r) for r in steps) + "\n", encoding="utf-8")
+        with contextlib.closing(sqlite3.connect(agy_store / "conversation_summaries.db")) as conn, conn:
+            conn.execute("create table if not exists conversation_summaries (conversation_id text, workspace_uris text)")
+            conn.execute("insert into conversation_summaries values (?, ?)", (cid, json.dumps([cwd.as_uri()])))
+        return path
+
+    steps = [
+        agy_step(0, "USER_INPUT", "<USER_REQUEST>\nagy lost-hook question\n</USER_REQUEST>\n"
+                                  "<ADDITIONAL_METADATA>\ninjected metadata\n</ADDITIONAL_METADATA>"),
+        agy_step(1, "PLANNER_RESPONSE", None),
+        agy_step(2, "GENERIC", "tool output"),
+        agy_step(3, "PLANNER_RESPONSE", "agy answer"),
+    ]
+    agy_path = agy_conversation("agy-conv-owned", agy_root, steps)
+    agy_conversation("agy-conv-other", other_root, steps)
+    agy_conversation("agy-conv-subagent", agy_root,
+                     [agy_step(0, "SYSTEM_MESSAGE", "brief"), agy_step(1, "PLANNER_RESPONSE", "sub answer")])
+
+    check(cb.backfill_project(project, cfg, harnesses=["antigravity"], registry=registry)["written"] == 0,
+          "an agy conversation run elsewhere is never discovered for another project")
+    agy_stats = cb.backfill_project(agy_project, agy_cfg, registry=registry)
+    check(agy_stats == {"scanned": 2, "written": 1},
+          f"agy backfill captures the project's conversation and skips its subagent's (got {agy_stats})")
+    agy_files = list((agy_root / "conversations").glob("*.md"))
+    agy_text = agy_files[0].read_text(encoding="utf-8")
+    agy_header = __import__("conversation_capture").parse_capture_header(agy_text)
+    check(agy_header.get("agent") == "antigravity" and agy_header.get("sid") == "agy-conv-owned"
+          and "**You**: agy lost-hook question" in agy_text and "**Antigravity**: agy answer" in agy_text
+          and "injected metadata" not in agy_text and "tool output" not in agy_text,
+          "backfilled agy capture holds only the dialogue, under the agy identity")
+    check(agy_files[0].name.startswith("2026-08-05-0700-"), "agy capture is stamped from the conversation's own start")
+
+    agy_files[0].unlink()
+    check(cb.backfill_project(agy_project, agy_cfg, registry=registry)["written"] == 1
+          and len(list((agy_root / "conversations").glob("*.md"))) == 1,
+          "backfill recovers a deleted agy capture")
+    live = cb.read_transcript(agy_path, harness="antigravity", session_id="someone-else")
+    check(live.status == "parse_failure", "a hook id that disagrees with the transcript's folder writes nothing")
+
+    (agy_store / "conversation_summaries.db").write_text("not a database", encoding="utf-8")
+    broken = cb.backfill_project(agy_project, agy_cfg, registry=registry)
+    check(broken == {"scanned": 0, "written": 0, "unreadable": 1},
+          f"an unreadable agy store is reported as unknown, not as nothing to recover (got {broken})")
+
 finally:
+    if saved_agy_env is None:
+        _lib.os.environ.pop("ANTIGRAVITY_CLI_DIR", None)
+    else:
+        _lib.os.environ["ANTIGRAVITY_CLI_DIR"] = saved_agy_env
     if saved_copilot_env is None:
         _lib.os.environ.pop("COPILOT_SESSION_STATE_DIR", None)
     else:

@@ -83,14 +83,16 @@ def read_transcript(path: Path, *, harness: Optional[str] = None, session_id: st
         entries.append(entry)
     if not entries:
         return Transcript("unavailable", detail="empty source")
-    if harness and harness not in {"claude", "codex", "copilot"}:
+    if harness and harness not in {"claude", "codex", "copilot", "antigravity"}:
         return Transcript("unsupported", harness=harness, detail="reader not implemented")
     is_codex = any(e.get("type") == "session_meta" for e in entries)
     is_claude = any(e.get("type") in {"user", "assistant"} and "sessionId" in e for e in entries)
     # Copilot's Stop payload is Claude-shaped and carries no harness hint, so its
     # own ``session.start`` event is what identifies the source.
     is_copilot = any(e.get("type") == "session.start" for e in entries)
-    detected = "codex" if is_codex else "claude" if is_claude else "copilot" if is_copilot else ""
+    is_agy = any(e.get("type") in _AGY_ROLES and "step_index" in e for e in entries)
+    detected = ("codex" if is_codex else "claude" if is_claude else "copilot" if is_copilot
+                else "antigravity" if is_agy else "")
     if harness and detected and harness != detected:
         return Transcript("parse_failure", detail="harness/source identity conflict")
     selected = harness or detected
@@ -101,6 +103,8 @@ def read_transcript(path: Path, *, harness: Optional[str] = None, session_id: st
             return _read_claude(entries, session_id)
         if selected == "copilot":
             return _read_copilot(entries, session_id)
+        if selected == "antigravity":
+            return _read_antigravity(entries, path, session_id)
     except (TypeError, ValueError, KeyError):
         return Transcript("parse_failure", detail="invalid native record shape")
     return Transcript("unsupported", detail="unrecognized stored transcript format")
@@ -224,3 +228,53 @@ def _read_copilot(entries: list[dict], session_id: str) -> Transcript:
         return Transcript("unsupported", detail="no supported Copilot conversational events")
     return Transcript("ok", "copilot", sid, source_format="copilot-events-v1",
                       source_version=str(start.get("copilotVersion") or ""), messages=messages, entries=entries)
+
+
+# agy's ``transcript_full.jsonl`` step types that are conversation; every other
+# step is a tool result, a system message or injected context.
+_AGY_ROLES = {"USER_INPUT": "user", "PLANNER_RESPONSE": "assistant"}
+# agy wraps the typed text beside injected metadata and settings blocks.
+_AGY_REQUEST_RE = re.compile(r"<USER_REQUEST>\n?(.*?)\n?</USER_REQUEST>", re.DOTALL)
+
+
+def antigravity_conversation_id(path: Path) -> str:
+    """The id from ``brain/<id>/.system_generated/logs/<file>``; no record carries it."""
+    if len(path.parents) < 3 or path.parents[1].name != ".system_generated":
+        return ""
+    return native_id(path.parents[2].name)
+
+
+def _read_antigravity(entries: list[dict], path: Path, session_id: str) -> Transcript:
+    stored = antigravity_conversation_id(path)
+    given = native_id(session_id)
+    if session_id and stored and given != stored:
+        return Transcript("parse_failure", detail="hook/store session identity conflict")
+    sid = stored or given
+    if not sid:
+        return Transcript("parse_failure", detail="no agy conversation id")
+    messages = []
+    seen_roles = set()
+    for entry in entries:
+        role = _AGY_ROLES.get(entry.get("type"), "")
+        content = entry.get("content")
+        # A tool-call-only reply step carries no content.
+        if not role or content is None:
+            continue
+        if not isinstance(content, str):
+            return Transcript("unsupported", detail="agy message without text content")
+        if role == "user":
+            request = _AGY_REQUEST_RE.search(_normalize_newlines(content))
+            if not request:
+                return Transcript("unsupported", detail="agy user input without USER_REQUEST")
+            content = request.group(1)
+        seen_roles.add(role)
+        text = _normalize_newlines(content).strip()
+        if text:
+            messages.append((role, text))
+    # A subagent conversation opens on a system message, never a user input.
+    if not messages or seen_roles != {"user", "assistant"}:
+        return Transcript("unsupported", detail="no supported agy conversational events")
+    # agy stamps ``created_at``; consumers read ``timestamp``.
+    stamped = [{**e, "timestamp": e.get("created_at")} for e in entries]
+    return Transcript("ok", "antigravity", sid, source_format="agy-transcript-v1",
+                      messages=messages, entries=stamped)

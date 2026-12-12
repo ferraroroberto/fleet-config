@@ -213,8 +213,8 @@ def agy_installed_copy_matches_source(check: _Checker) -> None:
     # possible between installs — this is the same anti-staleness contract as
     # .fleet.toml. Skips a plugin agy (or install.ps1) has not installed here.
     plugins = sorted(p for p in (REPO / "hooks" / "agents" / "agy").iterdir() if p.is_dir())
-    check("agy plugins: the repo holds the context-filter and session-state sources (fleet-config#2473)",
-          [p.name for p in plugins] == ["fleet-context-filter", "fleet-session-state"],
+    check("agy plugins: the repo holds the capture, context-filter and session-state sources (fleet-config#2473)",
+          [p.name for p in plugins] == ["fleet-context-filter", "fleet-conversation-capture", "fleet-session-state"],
           f"found {[p.name for p in plugins]}")
     live_home, live_root = _live_install()
     for plugin in plugins:
