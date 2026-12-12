@@ -250,6 +250,7 @@
     "instruction_delta": 29,
     "instruction_ratchet_gate": 16,
     "issue_state_gate": 1,
+    "lane_log": 9,
     "load_run_check": 1,
     "loopback": 1,
     "mac_premerge_check": 1,
