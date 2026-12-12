@@ -61,6 +61,7 @@ The trio and `/handoff-commit` are specified by their own `SKILL.md`, whose alwa
 - [`/context-audit`](skills/context-audit.md) — always-on context surface audit and the context-efficiency standard
 - [`/context-purge`](skills/context-purge.md) — compress CLAUDE.md and SKILL.md files, prove it with a harness
 - [`/prompt-audit`](skills/prompt-audit.md) — prompt-quality lens against the vendors' current guides
+- [`/memory-review`](skills/memory-review.md) — monthly review of every agent memory: clear-cut retirements archived, the rest on a private review page, and the memory lifecycle
 
 ## Shared primitives and gates
 

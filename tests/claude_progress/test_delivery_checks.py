@@ -321,6 +321,7 @@ wrapper_expectations = {
     "insights-weekly": ('"/insights-weekly"',),
     "inspiration-scan": ('"/inspiration-scan"',),
     "learning-log": ('"/learning-log"', "--model claude-sonnet-5"),
+    "memory-review": ('"/memory-review %~1"',),
     "perf-sweep": ('"/perf-sweep %~1"', "--model claude-sonnet-5"),
     "prompt-audit": ('"/prompt-audit %~1"', "--delivery-check"),
     "retro-fleet": ('"/retro-fleet"', "--model claude-sonnet-5"),
@@ -346,8 +347,8 @@ slot_claim = re.compile(
 )
 
 wrappers = sorted((ROOT / ".claude" / "skills").glob("*/run-weekly.bat"))
-check(len(wrappers) == len(wrapper_expectations) + len(direct_wrappers) == 17,
-      "the wiring test covers all seventeen scheduled wrappers")
+check(len(wrappers) == len(wrapper_expectations) + len(direct_wrappers) == 18,
+      "the wiring test covers all eighteen scheduled wrappers")
 for wrapper in wrappers:
     text = wrapper.read_text(encoding="utf-8")
     if wrapper.parent.name in direct_wrappers:

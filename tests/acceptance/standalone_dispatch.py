@@ -26,6 +26,9 @@ _STANDALONE_UNIT_CHECKS: Tuple[Tuple[str, str, str], ...] = (
     ("usage_outcome", "learning_log/test_usage_outcome.py",
      "learning-log's private 'Shipped and used': used, not used yet and each unknown from seeded logs, new ids "
      "only, the owner-only count, and no usage fact on stdout or in the public inputs"),
+    ("memory_review", "memory_review/test_memory_review.py",
+     "/memory-review's helper on a synthetic Claude home: the clear/envelope routing rule, archive moves that "
+     "never delete, index edits, the archive log, the owner read-back, and no memory text on stdout"),
     ("inspiration_scan", "inspiration_scan/test_inspiration_scan.py",
      "per-source states, cross-day dedupe, the X launch helper and an escaped digest, on recorded feeds"),
     ("retro_digest", "audit/test_retro_digest.py",
