@@ -109,15 +109,17 @@ def record_steer(sid: str, now: Optional[datetime] = None) -> None:
     _append(events_file(), row, EVENT_MAX_ROWS, timedelta(days=EVENT_MAX_AGE_DAYS), moment)
 
 
-def count_events(events: List[Dict[str, Any]], marker: Dict[str, Any], end: datetime) -> Dict[str, int]:
+def count_events(events: List[Dict[str, Any]], marker: Dict[str, Any],
+                 end: datetime) -> Dict[str, Optional[int]]:
     """``{"gate_reds", "steers"}`` for the lane ``marker`` describes, over ``[started_at, end]``.
 
     Gate reds are the non-zero ``gate`` runs in the lane's working tree; steers are the events carrying
-    the lane's session id (none when the lane has no known session).
+    the lane's session id. A count the marker cannot establish (no working-tree key, no session id) is
+    None, never zero.
     """
     start = parse_ts(marker.get("started_at"))
     if start is None:
-        return {"gate_reds": 0, "steers": 0}
+        return {"gate_reds": None, "steers": None}
     sid = marker.get("owner_session_id") or ""
     key = marker.get("checkout_key") or ""
     reds = steers = 0
@@ -130,7 +132,7 @@ def count_events(events: List[Dict[str, Any]], marker: Dict[str, Any], end: date
             reds += 1
         elif event.get("kind") == KIND_STEER and sid and event.get("sid") == sid:
             steers += 1
-    return {"gate_reds": reds, "steers": steers}
+    return {"gate_reds": reds if key else None, "steers": steers if sid else None}
 
 
 def build_row(marker: Dict[str, Any], dispatch: Optional[Dict[str, Any]], events: List[Dict[str, Any]],

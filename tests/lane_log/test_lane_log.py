@@ -67,7 +67,9 @@ try:
     check(counts == {"gate_reds": 2, "steers": 1},
           f"only this lane's non-zero gate runs and its own session's steers in the window count (got {counts})")
     no_sid = store.count_events(events, {**marker, "owner_session_id": None}, END)
-    check(no_sid["steers"] == 0, "a lane with no known session counts no steers")
+    check(no_sid["steers"] is None, "a lane with no known session has unknown steers, not zero")
+    check(store.count_events(events, {**marker, "checkout_key": None}, END)["gate_reds"] is None,
+          "a marker with no working-tree key has unknown gate reds, not zero")
 
     # ---- rows ----
     dispatch = {"agent": "antigravity", "model": "agy:gemini-4-neon"}
