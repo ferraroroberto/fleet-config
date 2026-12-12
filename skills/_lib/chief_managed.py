@@ -55,10 +55,14 @@ def mark(
     number: int,
     *,
     dispatch_id: Optional[str] = None,
+    agent: Optional[str] = None,
+    model: Optional[str] = None,
     now: Optional[datetime] = None,
     path: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Record `sid` as chief-managed. Returns the row written.
+
+    `agent` and `model` say what the lane was dispatched on; the lane log reads them at the merge.
 
     `dispatch_id` is the per-dispatch handle
     `hooks/chief_inbox.py` copies into every mailbox event; a row without
@@ -75,6 +79,10 @@ def mark(
     }
     if dispatch_id:
         row["dispatch_id"] = dispatch_id
+    if agent:
+        row["agent"] = agent
+    if model:
+        row["model"] = model
     with state_rows.state_lock(target):
         rows = state_rows.prune_rows(state_rows.read_rows(target), stamp_field=STAMP_FIELD, now=moment)
         rows[sid] = row

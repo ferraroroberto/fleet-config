@@ -45,6 +45,16 @@ def catalog_agent(model: Optional[str]) -> Optional[str]:
     return "antigravity" if key in AGY_FAMILIES else None
 
 
+# The launcher's provider prefix on a non-Claude model, and the agent it runs on.
+_PROVIDER_AGENTS = {"agy": "antigravity", "codex": "codex", "grok": "grok"}
+
+
+def lane_agent(model: Optional[str]) -> str:
+    """The agent a launcher-qualified `model` runs on; an unprefixed or absent model is a Claude tier."""
+    provider, sep, _ = (model or "").partition(":")
+    return _PROVIDER_AGENTS.get(provider.lower(), "claude") if sep else "claude"
+
+
 def _agy_entry(family: str, offered: List[dict]) -> Optional[dict]:
     """The offered Antigravity entry `gemini-<N>-<family>` with the highest N, else None."""
     pattern = re.compile(rf"gemini-(\d+(?:\.\d+)*)-{re.escape(family)}")
@@ -349,7 +359,8 @@ def _start_held(args: argparse.Namespace, brief: Optional[str], model: Optional[
     dispatch_id = uuid.uuid4().hex
     if sid:
         try:
-            chief_managed.mark(str(sid), args.repo, args.number, dispatch_id=dispatch_id)
+            chief_managed.mark(str(sid), args.repo, args.number, dispatch_id=dispatch_id,
+                               agent=lane_agent(model), model=model or "default")
         except OSError:
             pass  # best-effort -- a marking failure must never undo a real dispatch
     print(f"DISPATCHED session={sid} repo={args.repo} issue={args.number}")

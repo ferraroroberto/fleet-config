@@ -88,6 +88,7 @@ from fleet_core import (
 from fleet_core.state_rows import pid_state  # noqa: E402
 from fleet_core.utf8_stdio import ensure_utf8_stdio  # noqa: E402
 from git_run import run_git  # noqa: E402
+from lane_log import store as lane_store  # noqa: E402
 from no_window import NO_WINDOW  # noqa: E402
 from unit_history import ledger as unit_ledger  # noqa: E402
 
@@ -360,6 +361,7 @@ def run(repo: Path, label: str, argv: List[str], units: bool = False) -> Tuple[i
         print(f"gate_evidence: could not start {argv[0]!r}: {exc}", file=sys.stderr)
         code = 127
     seconds = time.monotonic() - started
+    _log_gate_run(repo, label, code)
     after, after_reason = tree_hash(repo) if before else (None, reason)
     if run_dir is not None:
         _record_units(run_dir, label, before, code, seconds)
@@ -388,6 +390,14 @@ def run(repo: Path, label: str, argv: List[str], units: bool = False) -> Tuple[i
                    "utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
     _store(evidence_path, data)
     return code, f"EVIDENCE=recorded label={label} exit={code} wtree={after[:12]}"
+
+
+def _log_gate_run(repo: Path, label: str, code: int) -> None:
+    """Count this run for the lane log (a red is a non-zero exit); never changes the gate's result."""
+    try:
+        lane_store.record_gate(repo, label, code)
+    except (OSError, ValueError, TimeoutError) as exc:
+        print(f"gate_evidence: lane log not written: {type(exc).__name__}", file=sys.stderr)
 
 
 def _record_units(run_dir: Path, label: str, wtree: Optional[str], code: int, seconds: float) -> None:

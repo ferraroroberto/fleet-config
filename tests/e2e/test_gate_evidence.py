@@ -60,6 +60,8 @@ def index_bytes(repo: Path) -> bytes:
 
 
 tmp = Path(tempfile.mkdtemp(prefix="gate_evidence_"))
+# Gate runs are logged for the lane log; keep this suite's out of the real hooks-state folder.
+os.environ["CLAUDE_HOOKS_STATE_DIR"] = str(tmp / "state")
 repo = init_repo(empty_commit=False)
 try:
     (repo / ".gitignore").write_text(".env\n", encoding="utf-8")
@@ -129,6 +131,11 @@ try:
     code, line = quiet_run(repo, "gate", [PY, "-c", "import sys; sys.exit(3)"])
     check(code == 3, "run: exits with the command's own exit code")
     check(ge.check(repo, "gate")[0] == "MISSING", "a failing run leaves no passing record -> MISSING")
+    from lane_log import store as lane_store
+    runs = [e for e in lane_store.read_rows(lane_store.events_file()) if e.get("kind") == "gate"]
+    check(runs and runs[-1]["exit"] == 3 and runs[-1]["label"] == "gate"
+          and runs[-1]["checkout_key"] == lane_store.checkout_key(repo),
+          f"a gate run is logged with its exit and working tree for the lane log ({runs[-1:]})")
 
     quiet_run(repo, "gate", OK_CMD)
     code, line = quiet_run(repo, "gate", [PY, "-c", "open('mid.txt','w').write('x')"])

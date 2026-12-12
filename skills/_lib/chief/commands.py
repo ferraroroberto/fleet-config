@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import subprocess
 import sys
 import time
@@ -28,6 +29,7 @@ import owner_check
 import worktree_claim
 from fleet_core import hooks_state, state_rows
 from grokbot import status as grokbot_status
+from lane_log import store as lane_store
 from no_window import NO_WINDOW
 from vendored_wave import primaries
 
@@ -60,6 +62,8 @@ from . import (
     say_recovery,
     stop_mark,
 )
+
+LOGGER = logging.getLogger("chief_ops")
 
 DEFAULT_TAIL = 2000
 
@@ -397,8 +401,20 @@ def cmd_say(args: argparse.Namespace) -> int:
             print(f"FAILED sid={args.sid} chars={len(text)} reason={posted['error']}")
             return 1
         print(f"SENT sid={args.sid} chars={len(text)}")
+        _log_steer(args.sid)
         return 0
-    return _say_verify(args, text, send_time)
+    rc = _say_verify(args, text, send_time)
+    if rc == 0:
+        _log_steer(args.sid)
+    return rc
+
+
+def _log_steer(sid: str) -> None:
+    """Count a delivered steer for the lane log; a log problem never changes the steer's result."""
+    try:
+        lane_store.record_steer(sid)
+    except (OSError, ValueError, TimeoutError) as exc:
+        LOGGER.warning("⚠️ lane log: steer to %s not logged: %s", sid, exc)
 
 
 def _say_verify(args: argparse.Namespace, text: str, send_time: datetime) -> int:
