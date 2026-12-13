@@ -58,9 +58,9 @@ KEEP_RUNS = weekly_burst.KEEP_RUNS
 GATE_EVIDENCE = REPO / "skills" / "_lib" / "gate_evidence.py"
 TEST_VALUE = REPO / "scripts" / "test_value_ratchet.py"
 _prune = weekly_burst.prune
-# The unloaded hermetic gate takes about 45 minutes and a loaded box has taken over an hour; this is
-# twice the slow case with room left, and still ends a leg that would otherwise never end.
-LEG_CEILING_S = 150 * 60
+# The unloaded hermetic gate takes about 45 minutes and a loaded box has taken almost two and a half
+# hours; the heartbeat keeps the Job alive meanwhile, so this only has to end a leg that would never end.
+LEG_CEILING_S = 240 * 60
 # Well inside the launcher's one hour of silence before it ends a job.
 HEARTBEAT_S = 600
 UNFINISHED = "started, never finished"

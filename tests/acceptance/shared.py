@@ -55,9 +55,9 @@ from _lib import LAUNCHER_SESSION_ID_ENV_VAR, NO_WINDOW, SCHEDULED_RUN_ENV_VAR, 
 # never be mistaken for an honest skip.
 SKIP_EXIT = 3
 
-# The slowest standalone suite takes about 15 minutes on a loaded box; past twice that it is stuck, and
-# a stuck suite would otherwise hold the whole gate open with no output.
-SUITE_TIMEOUT_S = 1800
+# The slowest standalone suite has taken almost 40 minutes on a loaded box and still finished; past an
+# hour it is stuck, and a stuck suite would otherwise hold the whole gate open with no output.
+SUITE_TIMEOUT_S = 3600
 # What a suite's process tree gets to exit and close its pipes once it has been ended.
 SUITE_END_GRACE_S = 30
 
