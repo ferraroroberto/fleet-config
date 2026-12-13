@@ -4,10 +4,8 @@ Real throwaway git repos hold fake dispatchers that report units the way the acc
 case drives the real `gate_evidence run --units` -> ledger -> verdict path: all green exits 0 with a summary
 written under the state dir, and the hermetic gate's coverage report built into the coverage map; a red unit exits 1 and is named; the hermetic legs run in a detached clone that
 lacks an ignored file the working tree has; a clone that cannot be made, a skipped leg, no `gate` history and
-a green exit with no ledger row are each `not-confirmed` (exit 3), never green; a leg past its ceiling has
-its process tree ended and is `not-confirmed` while a heartbeat line shows it, no coverage map is built from a
-cut-short gate; a run ended mid-leg leaves a provisional summary with that leg `not-confirmed`; old summaries are
-pruned; the weekly unit table names real files, and the gate no longer lists the moved units.
+a green exit with no ledger row are each `not-confirmed` (exit 3), never green; old summaries are pruned;
+the weekly unit table names real files, and the gate no longer lists the moved units.
 
 Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/weekly_burst/test_burst.py`  (also invoked by tests/run_acceptance.py)
 """
@@ -22,7 +20,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent.parent
@@ -30,7 +27,6 @@ sys.path[:0] = [str(REPO / sub) for sub in (".claude/skills/weekly-burst", "test
 STATE = Path(tempfile.mkdtemp(prefix="weekly_burst_state_"))
 os.environ["CLAUDE_HOOKS_STATE_DIR"] = str(STATE)
 import burst  # noqa: E402
-import leg_guard  # noqa: E402
 from acceptance.standalone_dispatch import _STANDALONE_UNIT_CHECKS  # noqa: E402
 from acceptance.weekly import units as weekly_units  # noqa: E402
 from check_harness import CheckHarness  # noqa: E402
@@ -45,9 +41,6 @@ _FAKE = """\
 import json, os, sys
 from pathlib import Path
 marker = Path(__file__).resolve().parent.parent / 'IGNORED_MARKER'
-if os.environ.get('FAKE_SLOW') == Path(__file__).name:
-    import time
-    time.sleep(600)
 rows = [{'unit': 'steady', 'status': 'pass', 'seconds': 0.1}]
 if os.environ.get('FAKE_RED') and Path(__file__).name == 'run_acceptance.py':
     rows.append({'unit': 'broken', 'status': 'fail', 'seconds': 0.2})
@@ -175,74 +168,6 @@ try:
     clone_leg = next((leg for leg in summary["legs"] if leg["leg"] == "hermetic"), None)
     check(code == 3 and clone_leg == {"leg": "hermetic", "state": "not-confirmed", "reason": "clone or detach failed"},
           f"an unmakeable clone is not-confirmed ({code}, {clone_leg})")
-
-    # ---- a leg past its ceiling: tree ended, not-confirmed, heartbeat shown ----
-    seed_gate_history()
-    saved_ceiling, saved_beat = burst.LEG_CEILING_S, burst.HEARTBEAT_S
-    burst.LEG_CEILING_S, burst.HEARTBEAT_S = 20, 1
-    try:
-        started = time.monotonic()
-        code, text = run_main(repo, "--skip-hermetic", env={"FAKE_SLOW": "run_weekly_units.py"})
-        took = time.monotonic() - started
-    finally:
-        burst.LEG_CEILING_S, burst.HEARTBEAT_S = saved_ceiling, saved_beat
-    summary = latest_summary()
-    slow = summary["legs"][0]
-    check(code == 3 and summary["verdict"] == "not-confirmed" and slow["leg"] == "units"
-          and slow["state"] == "not-confirmed" and "process tree ended" in slow.get("reason", "") and took < 300,
-          f"a leg past its ceiling is not-confirmed, exit 3, and does not wait it out ({code}, {slow}, {took:.0f} s)")
-    check("finished" not in summary, "the engine's final summary replaced the provisional one")
-    check("⏳ units: still running" in text, f"a heartbeat shows the running leg ({text[-400:]!r})")
-    check(os.environ.get("PYTHONUNBUFFERED") is None and burst.weekly_burst.run_leg is burst._engine_run_leg,
-          "the run's unbuffered legs and engine routing are undone after it")
-
-    # ---- no coverage map is built from a gate leg that was cut short ----
-    progress = burst._Progress(STATE / "weekly-burst", "20000101T000000Z")
-    progress.timed_out.add("hermetic-gate")
-    said = io.StringIO()
-    with contextlib.redirect_stdout(said):
-        skipped = progress.ratchet_leg(None, "coverage-map", ["--build-map", "x"], repo, STATE / "never.log")
-    check(skipped["state"] == "not-confirmed" and not (STATE / "never.log").exists()
-          and "coverage-map: not built" in said.getvalue(),
-          f"the coverage map is not built from a gate leg that did not finish ({skipped})")
-
-    # ---- a run ended mid-leg still leaves its summary, the running leg not-confirmed ----
-    def _ended_from_outside(*_args, **_kw):
-        raise KeyboardInterrupt  # stands in for the launcher ending the job mid-leg
-
-    saved_run_leg = burst._engine_run_leg
-    burst._engine_run_leg = _ended_from_outside
-    try:
-        run_main(repo, "--skip-hermetic")
-        check(False, "the interrupted run propagates the interruption")
-    except KeyboardInterrupt:
-        pass
-    finally:
-        burst._engine_run_leg = saved_run_leg
-    summary = latest_summary()
-    check(summary.get("finished") is False and summary["verdict"] == "not-confirmed"
-          and summary["legs"] == [{"leg": "units", "state": "not-confirmed", "reason": burst.UNFINISHED}],
-          f"a run ended mid-leg leaves its summary with that leg not-confirmed ({summary})")
-
-    # ---- the guard ends the command's whole tree, not only its first process ----
-    ticks = Path(tempfile.mkdtemp(prefix="weekly_burst_guard_"))
-    made.append(ticks)
-    grandchild = ("import time, pathlib\n"
-                  f"p = pathlib.Path({str(ticks / 'ticks')!r})\n"
-                  "while True:\n    p.open('a').write('x')\n    time.sleep(0.1)\n")
-    child = ("import subprocess, sys, time\n"
-             f"subprocess.Popen([sys.executable, '-c', {grandchild!r}])\n"
-             "time.sleep(600)\n")
-    started = time.monotonic()
-    guard_code = leg_guard.main(["3", "--", sys.executable, "-c", child])
-    took = time.monotonic() - started
-    size = (ticks / "ticks").stat().st_size if (ticks / "ticks").exists() else -1
-    time.sleep(1.0)
-    after = (ticks / "ticks").stat().st_size if (ticks / "ticks").exists() else -1
-    check(guard_code == leg_guard.TIMED_OUT_EXIT and took < 120 and size > 0 and after == size,
-          f"the guard exits {leg_guard.TIMED_OUT_EXIT} and its grandchild stops ({guard_code}, {took:.0f} s, {size} -> {after})")
-    check(leg_guard.main(["30", "--", sys.executable, "-c", "raise SystemExit(7)"]) == 7,
-          "the guard passes the command's own exit code through")
 
     # ---- only the newest KEEP_RUNS summaries survive, with their logs ----
     folder = STATE / "weekly-burst"

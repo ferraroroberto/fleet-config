@@ -27,6 +27,10 @@ Subcommands
         is counted; one ledger row per unit per run is appended to
         ``<hooks state>/gate-unit-ledger.jsonl`` (see ``unit_history/ledger.py``).
 
+        With ``--timeout-s <S>`` a command still running after ``S`` seconds has its
+        whole process tree ended and the run exits ``TIMED_OUT_EXIT`` (124), so a
+        caller can tell a run that never finished from a pass or a plain fail.
+
   mac-nightly [--label <L>] [--repo <path>]
         What the recorded run of ``L`` says about the Mac nightly, never folded
         into the gate's result: ``MAC_NIGHTLY=unverified`` then the line a
@@ -108,6 +112,10 @@ MAC_SUFFIX = ".mac_nightly"
 DRAIN_TIMEOUT_SECONDS = 10
 # A gate that prints without newlines must not grow the scan buffer without bound.
 SCAN_BUFFER_BYTES = 65536
+# `run --timeout-s`: the exit a gate ended at its ceiling reports, the `timeout` tool's convention.
+TIMED_OUT_EXIT = 124
+# taskkill answers in well under a second; past this the tree is reported as possibly still alive.
+TASKKILL_TIMEOUT_SECONDS = 60
 _MAC_LINE_RE = re.compile(r"^\s*MAC_NIGHTLY:\s*unverified\s*\((?P<detail>.*)\)\s*$")
 _MAC_PATHS_RE = re.compile(r"probe module\(s\)\s+(?P<paths>[^;]+)")
 
@@ -313,8 +321,25 @@ def _pump(stream, found: List[str], abandoned: threading.Event) -> None:
     _collect(pending, found)
 
 
-def _run_gate(argv: List[str], repo: Path, env: Optional[Dict[str, str]]) -> Tuple[int, List[str], bool]:
-    """Run the gate: ``(exit code, probe paths its stdout named, whether that stdout was read to its end)``."""
+def _end_tree(proc: subprocess.Popen) -> None:
+    """End the gate and every process it started: its suites outlive a plain kill of the parent."""
+    try:
+        if sys.platform == "win32":
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True,
+                           stdin=subprocess.DEVNULL, creationflags=NO_WINDOW, timeout=TASKKILL_TIMEOUT_SECONDS)
+        else:
+            proc.kill()
+        proc.wait(timeout=TASKKILL_TIMEOUT_SECONDS)
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(f"gate_evidence: the gate's process tree may still be running: {exc}", file=sys.stderr)
+
+
+def _run_gate(argv: List[str], repo: Path, env: Optional[Dict[str, str]],
+              timeout_s: Optional[float] = None) -> Tuple[int, List[str], bool]:
+    """Run the gate: ``(exit code, probe paths its stdout named, whether that stdout was read to its end)``.
+
+    With ``timeout_s``, a gate still running past it has its process tree ended and reports
+    ``TIMED_OUT_EXIT``: a run that never finished, never read as a pass or a plain fail."""
     found: List[str] = []
     # Explicit handles: with CREATE_NO_WINDOW and none passed, a console
     # child loses the inherited stderr and the gate's own FAIL lines vanish
@@ -326,7 +351,11 @@ def _run_gate(argv: List[str], repo: Path, env: Optional[Dict[str, str]]) -> Tup
     pump = threading.Thread(target=_pump, args=(proc.stdout, found, abandoned), daemon=True)
     pump.start()
     try:
-        code = proc.wait()
+        code = proc.wait(timeout=timeout_s)
+    except subprocess.TimeoutExpired:
+        print(f"gate_evidence: no end after {timeout_s:g} s, ending the gate's process tree", file=sys.stderr)
+        _end_tree(proc)
+        code = TIMED_OUT_EXIT
     except BaseException:
         proc.kill()
         raise
@@ -344,7 +373,8 @@ def _wants_units(argv: List[str]) -> bool:
     return any(Path(part).name == "run_acceptance.py" for part in argv)
 
 
-def run(repo: Path, label: str, argv: List[str], units: bool = False) -> Tuple[int, str]:
+def run(repo: Path, label: str, argv: List[str], units: bool = False,
+        timeout_s: Optional[float] = None) -> Tuple[int, str]:
     """Run ``argv`` in ``repo``; ``(exit_code, EVIDENCE=... line)``."""
     before, reason = tree_hash(repo)
     sys.stdout.flush()
@@ -356,7 +386,7 @@ def run(repo: Path, label: str, argv: List[str], units: bool = False) -> Tuple[i
     try:
         with inflight_marker(repo, label):
             env = unit_ledger.unit_env(run_dir, before) if run_dir else None
-            code, probes, scanned = _run_gate(argv, repo, env)
+            code, probes, scanned = _run_gate(argv, repo, env, timeout_s)
     except OSError as exc:
         print(f"gate_evidence: could not start {argv[0]!r}: {exc}", file=sys.stderr)
         code = 127
@@ -500,6 +530,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     run_p.add_argument("--label", required=True)
     run_p.add_argument("--repo", type=Path, default=Path.cwd())
     run_p.add_argument("--units", action="store_true", help="record per-unit history for a gate that reports it")
+    run_p.add_argument("--timeout-s", type=float, help=f"end the gate's process tree past this; exit {TIMED_OUT_EXIT}")
     chk = sub.add_parser("check")
     chk.add_argument("--label", required=True)
     chk.add_argument("--repo", type=Path, default=Path.cwd())
@@ -516,7 +547,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.cmd == "run":
         if not command:
             parser.error("run needs a command after --")
-        code, line = run(repo, args.label, command, units=args.units)
+        code, line = run(repo, args.label, command, units=args.units, timeout_s=args.timeout_s)
         sys.stdout.flush()
         print(line, flush=True)
         return code

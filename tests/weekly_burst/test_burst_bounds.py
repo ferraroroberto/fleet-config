@@ -1,0 +1,152 @@
+"""Tests for the weekly burst's bounds on a long or cut-off run (.claude/skills/weekly-burst/burst.py).
+
+A throwaway git repo holds a fake weekly dispatcher; each case drives the real `gate_evidence run --units
+--timeout-s` path. A leg past its ceiling has its whole process tree ended (a grandchild stops too) and is
+`not-confirmed`, exit 3, while a heartbeat line shows it running; no coverage map is built from a gate leg cut
+short; a run ended mid-leg leaves a provisional summary with that leg `not-confirmed`; the run's engine
+routing and unbuffered setting are undone after it.
+
+Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/weekly_burst/test_burst_bounds.py`  (also invoked by tests/run_acceptance.py)
+"""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent.parent
+sys.path[:0] = [str(REPO / sub) for sub in (".claude/skills/weekly-burst", "tests/_lib", "skills/_lib")]
+STATE = Path(tempfile.mkdtemp(prefix="weekly_burst_bounds_state_"))
+os.environ["CLAUDE_HOOKS_STATE_DIR"] = str(STATE)
+import burst  # noqa: E402
+from check_harness import CheckHarness  # noqa: E402
+from git_fixtures import init_repo  # noqa: E402
+from unit_history import ledger  # noqa: E402
+
+_h = CheckHarness()
+check = _h.check
+
+# Reports one unit; with FAKE_TICKS set it starts a grandchild that ticks that file, then never ends.
+_FAKE = """\
+import json, os, subprocess, sys, time
+from pathlib import Path
+Path(os.environ['FLEET_GATE_UNIT_REPORT']).write_text(
+    json.dumps({'unit': 'steady', 'status': 'pass', 'seconds': 0.1}) + chr(10), encoding='utf-8')
+ticks = os.environ.get('FAKE_TICKS')
+if ticks:
+    subprocess.Popen([sys.executable, '-c',
+                      'import time, pathlib' + chr(10) + 'p = pathlib.Path(%r)' % ticks + chr(10)
+                      + 'while True:' + chr(10) + '    p.open("a").write("x")' + chr(10) + '    time.sleep(0.1)'])
+    time.sleep(600)
+"""
+
+
+def make_repo() -> Path:
+    repo = init_repo()
+    (repo / "tests").mkdir()
+    (repo / "tests" / "run_weekly_units.py").write_text(_FAKE, encoding="utf-8")
+    for cmd in (["add", "-A"], ["commit", "-q", "-m", "fake dispatcher"]):
+        subprocess.run(["git", "-C", str(repo), *cmd], check=True, capture_output=True)
+    return repo
+
+
+def seed_gate_history() -> None:
+    rows = [{"kind": "unit", "run_id": "g1", "label": "gate", "unit": "steady", "status": "pass", "seconds": 2.0},
+            {"kind": "run", "run_id": "g1", "label": "gate", "exit": 0, "seconds": 2.0, "spawns": 1, "units": 1}]
+    path = ledger.ledger_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+
+
+def run_main(repo: Path, *args: str, env: dict | None = None) -> tuple[int, str]:
+    saved = burst.REPO
+    burst.REPO = repo
+    os.environ.update(env or {})
+    out = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out):
+            code = burst.main(list(args))
+    finally:
+        burst.REPO = saved
+        for key in env or {}:
+            os.environ.pop(key, None)
+    return code, out.getvalue()
+
+
+def latest_summary() -> dict:
+    newest = max((STATE / "weekly-burst").glob("*.json"))
+    return json.loads(newest.read_text(encoding="utf-8"))
+
+
+made: list[Path] = []
+try:
+    repo = make_repo()
+    made.append(repo)
+    seed_gate_history()
+
+    # ---- a leg past its ceiling: its whole tree ended, not-confirmed, heartbeat shown ----
+    ticks = Path(tempfile.mkdtemp(prefix="weekly_burst_ticks_"))
+    made.append(ticks)
+    saved_ceiling, saved_beat = burst.LEG_CEILING_S, burst.HEARTBEAT_S
+    burst.LEG_CEILING_S, burst.HEARTBEAT_S = 20, 1
+    try:
+        started = time.monotonic()
+        code, text = run_main(repo, "--skip-hermetic", env={"FAKE_TICKS": str(ticks / "ticks")})
+        took = time.monotonic() - started
+    finally:
+        burst.LEG_CEILING_S, burst.HEARTBEAT_S = saved_ceiling, saved_beat
+    summary = latest_summary()
+    slow = summary["legs"][0]
+    check(code == 3 and summary["verdict"] == "not-confirmed" and slow["leg"] == "units"
+          and slow["state"] == "not-confirmed" and "process tree ended" in slow.get("reason", "") and took < 300,
+          f"a leg past its ceiling is not-confirmed, exit 3, and does not wait it out ({code}, {slow}, {took:.0f} s)")
+    size = (ticks / "ticks").stat().st_size if (ticks / "ticks").exists() else -1
+    time.sleep(1.0)
+    after = (ticks / "ticks").stat().st_size if (ticks / "ticks").exists() else -1
+    check(size > 0 and after == size, f"the leg's grandchild was ended with it ({size} -> {after} bytes)")
+    check("finished" not in summary, "the engine's final summary replaced the provisional one")
+    check("⏳ units: still running" in text, f"a heartbeat shows the running leg ({text[-400:]!r})")
+    check(os.environ.get("PYTHONUNBUFFERED") is None and burst.weekly_burst.run_leg is burst._engine_run_leg,
+          "the run's unbuffered legs and engine routing are undone after it")
+
+    # ---- no coverage map is built from a gate leg that was cut short ----
+    progress = burst._Progress(STATE / "weekly-burst", "20000101T000000Z")
+    progress.timed_out.add("hermetic-gate")
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said):
+        skipped = progress.ratchet_leg(None, "coverage-map", ["--build-map", "x"], repo, STATE / "never.log")
+    check(skipped["state"] == "not-confirmed" and not (STATE / "never.log").exists()
+          and "coverage-map: not built" in said.getvalue(),
+          f"the coverage map is not built from a gate leg that did not finish ({skipped})")
+
+    # ---- a run ended mid-leg still leaves its summary, the running leg not-confirmed ----
+    def _ended_from_outside(*_args, **_kw):
+        raise KeyboardInterrupt  # stands in for the launcher ending the job mid-leg
+
+    saved_run_leg = burst._engine_run_leg
+    burst._engine_run_leg = _ended_from_outside
+    try:
+        run_main(repo, "--skip-hermetic")
+        check(False, "the interrupted run propagates the interruption")
+    except KeyboardInterrupt:
+        pass
+    finally:
+        burst._engine_run_leg = saved_run_leg
+    summary = latest_summary()
+    check(summary.get("finished") is False and summary["verdict"] == "not-confirmed"
+          and summary["legs"] == [{"leg": "units", "state": "not-confirmed", "reason": burst.UNFINISHED}],
+          f"a run ended mid-leg leaves its summary with that leg not-confirmed ({summary})")
+finally:
+    for path in made:
+        shutil.rmtree(path, ignore_errors=True)
+    shutil.rmtree(STATE, ignore_errors=True)
+
+_h.report_and_exit("test_burst_bounds")

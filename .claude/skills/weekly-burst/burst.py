@@ -30,7 +30,7 @@ and a loaded box can take longer than that over the hermetic gate:
 
   - each leg runs unbuffered, so its log shows where it is while it runs;
   - a heartbeat line every `HEARTBEAT_S` while a leg runs;
-  - each test leg runs under `leg_guard.py`, which ends its process tree after `LEG_CEILING_S`; that leg
+  - the evidence helper ends a test leg's process tree after `LEG_CEILING_S` (`--timeout-s`); that leg
     is `not-confirmed`, and no coverage map is built from a gate leg that did not finish;
   - a provisional summary is written before and after every leg, the running leg `not-confirmed`
     ("started, never finished"); the engine's final summary replaces it, so a run ended from outside
@@ -52,14 +52,12 @@ sys.path.insert(0, str(REPO / "skills" / "_lib"))
 from fleet_core import hooks_state, runtime_files  # noqa: E402
 from fleet_core.utf8_stdio import ensure_utf8_stdio  # noqa: E402
 from unit_history import ledger, weekly_burst  # noqa: E402
+import gate_evidence  # noqa: E402
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import leg_guard  # noqa: E402
 
 KEEP_RUNS = weekly_burst.KEEP_RUNS
 GATE_EVIDENCE = REPO / "skills" / "_lib" / "gate_evidence.py"
 TEST_VALUE = REPO / "scripts" / "test_value_ratchet.py"
-LEG_GUARD = Path(__file__).resolve().with_name("leg_guard.py")
 _prune = weekly_burst.prune
 # The unloaded hermetic gate takes about 45 minutes and a loaded box has taken over an hour; this is
 # twice the slow case with room left, and still ends a leg that would otherwise never end.
@@ -77,8 +75,8 @@ def results_dir() -> Path:
 
 def _gate_evidence_leg(label: str, tree: Path, command: List[str]) -> List[str]:
     """Each leg runs through the evidence helper, which records its units in the hooks-state ledger."""
-    return [sys.executable, str(LEG_GUARD), str(LEG_CEILING_S), "--",
-            sys.executable, str(GATE_EVIDENCE), "run", "--label", label, "--units", "--repo", str(tree), "--", *command]
+    return [sys.executable, str(GATE_EVIDENCE), "run", "--label", label, "--units", "--repo", str(tree),
+            "--timeout-s", str(LEG_CEILING_S), "--", *command]
 
 
 @contextlib.contextmanager
@@ -128,7 +126,7 @@ class _Progress:
         self.write(name)
         with _heartbeat(name, log, HEARTBEAT_S):
             leg = _engine_run_leg(burst, name, label, spec, tree, log, extra_env)
-        if leg.get("exit") == leg_guard.TIMED_OUT_EXIT:
+        if leg.get("exit") == gate_evidence.TIMED_OUT_EXIT:
             leg.update(state=weekly_burst.UNKNOWN, reason=f"no end within {LEG_CEILING_S // 60} min, process tree ended")
             self.timed_out.add(name)
             print(f"❌ {name}: not-confirmed, no end within {LEG_CEILING_S // 60} min", flush=True)
