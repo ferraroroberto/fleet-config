@@ -145,3 +145,35 @@ SAFE_KILL_CASES += [
      "safe_kill_guard", {"tool_name": tool, "tool_input": {"command": command}}, 0)
     for tool, command in _NAMED_KILL_ALLOWED
 ]
+
+# A `tail -f /dev/null` nothing ends outlives its shell on Windows; `timeout` in
+# front of it, or text that only names it, passes.
+_KEEPALIVE_BLOCKED = [
+    "for i in $(seq 1 5); do grep -q done gate.log && break; read -t 10 < <(tail -f /dev/null); done",
+    "(tail -f /dev/null | python server.py > out.log 2>&1)",
+    "tail -f /dev/null &",
+    "read -t 3 < <(/usr/bin/tail -n0 -F /dev/null)",
+    "bash -c \"tail -f /dev/null | python server.py\"",
+    "timeout 5 true; tail -f /dev/null | cat",
+]
+_KEEPALIVE_ALLOWED = [
+    "for i in $(seq 1 5); do timeout 10 tail -f /dev/null; done",
+    "timeout -k 5 600 tail -f /dev/null | python server.py",
+    "timeout \"$T\" /usr/bin/tail -f /dev/null",
+    "for i in 1 2; do timeout $((i*10)) tail -f /dev/null; done",
+    "timeout $(cat wait.txt) tail -f /dev/null",
+    "grep -rn 'tail -f /dev/null' docs/",
+    "git commit -m \"fix: refuse tail -f /dev/null\"",
+    "cat > note.md <<'END'\nread -t 1 < <(tail -f /dev/null)\nEND",
+    "tail -n +1 -f gate.log",
+    "tail -n 5 gate.log 2>/dev/null",
+]
+SAFE_KILL_CASES += [
+    (f"safe_kill: keep-alive nothing ends -> block ({command[:48]})",
+     "safe_kill_guard", {"tool_name": "Bash", "tool_input": {"command": command}}, 2)
+    for command in _KEEPALIVE_BLOCKED
+] + [
+    (f"safe_kill: bounded keep-alive, or text naming one -> allow ({command[:48]})",
+     "safe_kill_guard", {"tool_name": "Bash", "tool_input": {"command": command}}, 0)
+    for command in _KEEPALIVE_ALLOWED
+]
