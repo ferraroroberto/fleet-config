@@ -243,6 +243,13 @@ _BOUNDED_TAIL_RE = re.compile(
     r"""\s+(?:[^\s;&|()"']*/)?tail(?:\.exe)?\b"""
 )
 _FOLLOW_FLAG_RE = re.compile(r"--follow(?:=\S*)?|-[A-Za-z0-9]*[fF][A-Za-z0-9]*")
+_KEEPALIVE_REFUSAL = (
+    "Blocked: `tail -f /dev/null` with no `timeout` in front of it. On Windows it outlives "
+    "the shell and stays running: `read -t N < <(tail -f /dev/null)` leaves one per pass. "
+    "To wait N seconds run `timeout N tail -f /dev/null`; to hold a program's stdin open, "
+    "`timeout N tail -f /dev/null | prog`; for a long wait, run the job in the background "
+    "and use your harness's wait tool."
+)
 
 
 def unbounded_keepalive(cmd: str) -> bool:
@@ -672,13 +679,7 @@ def main() -> None:
 
     # 3) A keep-alive that would outlive the shell
     if unbounded_keepalive(cmd):
-        _lib.block(
-            "Blocked: `tail -f /dev/null` with no `timeout` in front of it. On Windows it outlives "
-            "the shell and stays running: `read -t N < <(tail -f /dev/null)` leaves one per pass. "
-            "To wait N seconds run `timeout N tail -f /dev/null`; to hold a program's stdin open, "
-            "`timeout N tail -f /dev/null | prog`; for a long wait, run the job in the background "
-            "and use your harness's wait tool."
-        )
+        _lib.block(_KEEPALIVE_REFUSAL)
 
     # 4) Force push to main/master
     if forced_push_hits_protected(cmd, _lib.cwd(payload)):
