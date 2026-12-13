@@ -49,11 +49,10 @@ from typing import Any, Dict, Iterator, List, Optional
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "skills" / "_lib"))
+import gate_evidence  # noqa: E402
 from fleet_core import hooks_state, runtime_files  # noqa: E402
 from fleet_core.utf8_stdio import ensure_utf8_stdio  # noqa: E402
 from unit_history import ledger, weekly_burst  # noqa: E402
-import gate_evidence  # noqa: E402
-
 
 KEEP_RUNS = weekly_burst.KEEP_RUNS
 GATE_EVIDENCE = REPO / "skills" / "_lib" / "gate_evidence.py"
