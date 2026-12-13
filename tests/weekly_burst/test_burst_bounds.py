@@ -4,7 +4,8 @@ A throwaway git repo holds a fake weekly dispatcher; each case drives the real `
 --timeout-s` path. A leg past its ceiling has its whole process tree ended (a grandchild stops too) and is
 `not-confirmed`, exit 3, while a heartbeat line shows it running; no coverage map is built from a gate leg cut
 short; a run ended mid-leg leaves a provisional summary with that leg `not-confirmed`; the run's engine
-routing and unbuffered setting are undone after it.
+routing and unbuffered setting are undone after it; a standalone suite still running past its timeout has its
+process tree ended and fails with that reason instead of holding the gate open.
 
 Run: `.venv/Scripts/python.exe tests/weekly_burst/test_burst_bounds.py` from the repo root  (also invoked by tests/run_acceptance.py)
 """
@@ -20,12 +21,14 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parent.parent.parent
-sys.path[:0] = [str(REPO / sub) for sub in (".claude/skills/weekly-burst", "tests/_lib", "skills/_lib")]
+sys.path[:0] = [str(REPO / sub) for sub in (".claude/skills/weekly-burst", "tests/_lib", "tests", "skills/_lib")]
 STATE = Path(tempfile.mkdtemp(prefix="weekly_burst_bounds_state_"))
 os.environ["CLAUDE_HOOKS_STATE_DIR"] = str(STATE)
 import burst  # noqa: E402
+from acceptance import shared  # noqa: E402
 from burst_fixture import latest_summary, run_main, seed_gate_history  # noqa: E402
 from check_harness import CheckHarness  # noqa: E402
 from git_fixtures import init_repo  # noqa: E402
@@ -116,6 +119,31 @@ try:
     check(summary.get("finished") is False and summary["verdict"] == "not-confirmed"
           and summary["legs"] == [{"leg": "units", "state": "not-confirmed", "reason": burst.UNFINISHED}],
           f"a run ended mid-leg leaves its summary with that leg not-confirmed ({summary})")
+    # ---- a stuck standalone suite is ended and fails, it does not hold the gate open ----
+    class _StuckSuite:
+        """Stands in for a suite process that never ends until its tree is ended."""
+        args = ["suite"]
+        pid = 0
+        returncode = None
+
+        def __init__(self, *_args, **_kw):
+            self.calls = 0
+
+        def communicate(self, timeout=None):
+            self.calls += 1
+            if self.calls == 1:
+                raise subprocess.TimeoutExpired(self.args, timeout)
+            return "last words of the stuck suite\n", ""
+
+    ended: list = []
+    said = io.StringIO()
+    with mock.patch.object(shared.subprocess, "Popen", _StuckSuite), \
+            mock.patch.object(shared, "_end_suite_tree", ended.append), contextlib.redirect_stdout(said):
+        result = shared._subprocess_unit_check("stuck_suite", "never_runs.py")
+    check(result == (1, 1, 0) and len(ended) == 1
+          and f"did not finish within {shared.SUITE_TIMEOUT_S} s" in said.getvalue()
+          and "last words of the stuck suite" in said.getvalue(),
+          f"a stuck suite is ended and fails with its reason and output ({result}, {said.getvalue()!r})")
 finally:
     for path in made:
         shutil.rmtree(path, ignore_errors=True)
