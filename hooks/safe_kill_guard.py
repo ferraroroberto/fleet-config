@@ -31,6 +31,11 @@ Triggers on `PreToolUse` for `Bash` and `PowerShell`. Blocks:
     app it starts dies with the run. The same recipe run through
     `detached_restart.py` passes.
 
+  * `tail -f /dev/null` with no `timeout` in front of it. Used as a sleep
+    (`read -t 5 < <(tail -f /dev/null)`) or to hold stdin open
+    (`tail -f /dev/null | prog`), it outlives its shell on Windows and the
+    processes pile up. `timeout N tail -f /dev/null` ends itself and passes.
+
 Allow-listed (passes through):
   * Kills by explicit PID: `Stop-Process -Id <n>`, `taskkill /PID <n>`, `kill <n>`.
   * Port-scoped kills against ports NOT in `never_kill_ports` —
@@ -225,6 +230,31 @@ def git_bypass_flag(cmd: str) -> Optional[str]:
         if _lib.GIT_TOKEN_RE.search(words[0]) and (hit := _git_bypass_in_words(words)):
             return hit
     return None
+
+
+# ----- keep-alives nothing ends -----
+# `tail -f /dev/null` never writes, so no broken pipe or shell exit reaches it on
+# Windows. Only `timeout` in front of it gives it an end, and the command scan
+# drops wrapper words, so the bounded form is blanked out before scanning.
+# A duration as a number, `$T`, `$(…)` or `$((…))`.
+_TIMEOUT_DURATION = r"""\d+(?:\.\d+)?[smhd]?|"?\$(?:\(\([^\n]*?\)\)|\([^()\n]*\)|\{?\w+\}?)"?"""
+_BOUNDED_TAIL_RE = re.compile(
+    r"""\btimeout(?:\.exe)?(?:\s+(?:-s\s+\w+|-[^\s;&|()]+|""" + _TIMEOUT_DURATION + r"""))+"""
+    r"""\s+(?:[^\s;&|()"']*/)?tail(?:\.exe)?\b"""
+)
+_FOLLOW_FLAG_RE = re.compile(r"--follow(?:=\S*)?|-[A-Za-z0-9]*[fF][A-Za-z0-9]*")
+
+
+def unbounded_keepalive(cmd: str) -> bool:
+    """True when `cmd` runs `tail -f /dev/null` with no `timeout` bounding it."""
+    if "/dev/null" not in cmd:
+        return False
+    return any(
+        command_stem(words[0]) == "tail"
+        and "/dev/null" in words[1:]
+        and any(_FOLLOW_FLAG_RE.fullmatch(w) for w in words[1:])
+        for words in command_invocations(_BOUNDED_TAIL_RE.sub("bounded-tail", cmd))
+    )
 
 
 def destination_branch(refspec: str) -> str:
@@ -640,7 +670,17 @@ def main() -> None:
             "Fix the underlying hook/signing problem instead of skipping it."
         )
 
-    # 3) Force push to main/master
+    # 3) A keep-alive that would outlive the shell
+    if unbounded_keepalive(cmd):
+        _lib.block(
+            "Blocked: `tail -f /dev/null` with no `timeout` in front of it. On Windows it outlives "
+            "the shell and stays running: `read -t N < <(tail -f /dev/null)` leaves one per pass. "
+            "To wait N seconds run `timeout N tail -f /dev/null`; to hold a program's stdin open, "
+            "`timeout N tail -f /dev/null | prog`; for a long wait, run the job in the background "
+            "and use your harness's wait tool."
+        )
+
+    # 4) Force push to main/master
     if forced_push_hits_protected(cmd, _lib.cwd(payload)):
         _lib.block(
             "Blocked: `git push --force` targeting main/master. "
@@ -648,7 +688,7 @@ def main() -> None:
             "If you really mean to do this, ask the user first."
         )
 
-    # 4) Port-scoped kills against protected ports - PowerShell-only patterns
+    # 5) Port-scoped kills against protected ports - PowerShell-only patterns
     targeted = _scan_port_kills(cmd) if (tn == "PowerShell" or ambiguous) else []
     if targeted:
         reg = _lib.load_registry()
@@ -662,7 +702,7 @@ def main() -> None:
                 "Killing it would break unrelated apps." + shell_note
             )
 
-    # 5) Powering off, restarting, sleeping or hibernating this host
+    # 6) Powering off, restarting, sleeping or hibernating this host
     power = host_power_command(cmd)
     if power:
         _lib.block(
@@ -672,7 +712,7 @@ def main() -> None:
             "message or `Get-Help` is fine; only running it is refused."
         )
 
-    # 6) A restart that would die with the scheduled run issuing it
+    # 7) A restart that would die with the scheduled run issuing it
     if _lib.is_scheduled_run():
         restart = bare_restart(cmd, _lib.load_registry().globals.scheduled_restart_commands)
         if restart:
