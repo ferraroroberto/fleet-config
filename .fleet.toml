@@ -324,6 +324,12 @@ interval_s = 2.0
 why        = "a one-shot steer command confirming delivery, polling at the caller's --poll-interval (default 2 s) until the deadline"
 
 [[request_budget.loops]]
+path       = ".claude/skills/weekly-burst/burst.py"
+function   = "_heartbeat.beat"
+interval_s = 600.0
+why        = "the weekly burst's progress line while a leg runs, so the launcher's one-hour silence watchdog sees a working job; it reads one file size, makes no request, and ends with the leg"
+
+[[request_budget.loops]]
 path       = "skills/_lib/chief/repo_hold.py"
 function   = "await_listed"
 interval_s = 2.0

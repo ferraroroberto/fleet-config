@@ -330,6 +330,7 @@
     "wait_for_sentinel": 3,
     "watchlist": 4,
     "weekly_burst": 130,
+    "weekly_burst_bounds": 17,
     "workflow_capabilities": 39,
     "worktree_claim_decisions": 3,
     "worktree_claim_git_cli": 264,

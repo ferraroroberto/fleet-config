@@ -55,6 +55,12 @@ from _lib import LAUNCHER_SESSION_ID_ENV_VAR, NO_WINDOW, SCHEDULED_RUN_ENV_VAR, 
 # never be mistaken for an honest skip.
 SKIP_EXIT = 3
 
+# The slowest standalone suite has taken almost 40 minutes on a loaded box and still finished; past an
+# hour it is stuck, and a stuck suite would otherwise hold the whole gate open with no output.
+SUITE_TIMEOUT_S = 3600
+# What a suite's process tree gets to exit and close its pipes once it has been ended.
+SUITE_END_GRACE_S = 30
+
 
 def _is_windowsapps_alias(path: str) -> bool:
     return "\\windowsapps\\" in path.replace("/", "\\").lower()
@@ -306,6 +312,31 @@ def spawns_during(call: Callable[[], object]) -> int:
     return len(started)
 
 
+def _end_suite_tree(proc: subprocess.Popen) -> None:
+    """End a stuck suite and every process it started, which may hold its output pipes open."""
+    if sys.platform == "win32":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True,
+                       stdin=subprocess.DEVNULL, creationflags=NO_WINDOW, timeout=SUITE_END_GRACE_S, check=False)
+    else:
+        proc.kill()
+
+
+def _run_suite(path: Path) -> subprocess.CompletedProcess:
+    """Run one suite file; a suite still running after `SUITE_TIMEOUT_S` is ended, `returncode` None."""
+    proc = subprocess.Popen([PYTHON, str(path)], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            text=True, encoding="utf-8", errors="replace")
+    try:
+        out, err = proc.communicate(timeout=SUITE_TIMEOUT_S)
+        return subprocess.CompletedProcess(proc.args, proc.returncode, out, err)
+    except subprocess.TimeoutExpired:
+        try:
+            _end_suite_tree(proc)
+            out, err = proc.communicate(timeout=SUITE_END_GRACE_S)
+        except (OSError, subprocess.SubprocessError):
+            out, err = "", "the suite's process tree may still be running"
+        return subprocess.CompletedProcess(proc.args, None, out, err)
+
+
 def _subprocess_unit_check(label: str, test_file: str, routed_out: str | None = None) -> Tuple[int, int, int]:
     """Run a standalone pure-logic test file as a subprocess and report it as
     one pass/fail/skip check -- the shared body every row of
@@ -321,6 +352,9 @@ def _subprocess_unit_check(label: str, test_file: str, routed_out: str | None = 
     Failed, exactly like `_Checker.advisory`, and its stdout is echoed so the
     reason is visible.
 
+    A suite still running after `SUITE_TIMEOUT_S` has its process tree ended
+    and fails with that reason, so one stuck suite cannot hold the gate open.
+
     `routed_out` is a reason the gate chose not to run the suite for this diff
     (`gate_routing.routed_out`, fleet-config#1481): reported as SKIP, its own
     state, never as a pass.
@@ -328,10 +362,12 @@ def _subprocess_unit_check(label: str, test_file: str, routed_out: str | None = 
     if routed_out:
         print(f"SKIP  {label}: NOT run -- {routed_out}")
         return 0, 0, 1
-    proc = subprocess.run(
-        [PYTHON, str(REPO / "tests" / test_file)],
-        capture_output=True, text=True, encoding="utf-8", errors="replace",
-    )
+    proc = _run_suite(REPO / "tests" / test_file)
+    if proc.returncode is None:
+        print(f"FAIL  {label}: pure-logic unit tests did not finish within {SUITE_TIMEOUT_S} s; process tree ended")
+        for line in ((proc.stdout or "") + (proc.stderr or "")).strip().splitlines()[-20:]:
+            print(f"        | {line}")
+        return 1, 1, 0
     if proc.returncode == SKIP_EXIT:
         print(f"SKIP  {label}: pure-logic unit tests NOT verified")
         for line in (proc.stdout or "").strip().splitlines():

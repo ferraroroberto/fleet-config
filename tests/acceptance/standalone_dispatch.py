@@ -744,6 +744,11 @@ _STANDALONE_UNIT_CHECKS: Tuple[Tuple[str, str, str], ...] = (
      "without the working tree's ignored files, and a skipped leg, an unmakeable clone, missing gate history or "
      "a green exit with no ledger row is not-confirmed (exit 3) -- against throwaway repos and a temp state dir "
      "(fleet-config#2120)"),
+    ("weekly_burst_bounds", "weekly_burst/test_burst_bounds.py",
+     "the weekly burst's bounds -- a leg past its ceiling has its whole process tree ended and is "
+     "not-confirmed (exit 3) with a heartbeat while it runs, no coverage map comes from a cut-short gate, and "
+     "a run ended mid-leg leaves its summary with that leg not-confirmed -- against a throwaway repo "
+     "(fleet-config#2577)"),
     ("test_value_ratchet", "test_value/test_test_value_ratchet.py",
      "the test-value ratchet's four rules -- spawn-budget, flake-ledger, new-test-value against the merge "
      "base's baseline and the weekly coverage map, hermetic -- each failing without its rule, and a missing "

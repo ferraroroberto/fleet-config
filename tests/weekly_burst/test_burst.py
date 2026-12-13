@@ -12,8 +12,6 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/weekly_burst/tes
 
 from __future__ import annotations
 
-import contextlib
-import io
 import json
 import os
 import shutil
@@ -29,6 +27,7 @@ os.environ["CLAUDE_HOOKS_STATE_DIR"] = str(STATE)
 import burst  # noqa: E402
 from acceptance.standalone_dispatch import _STANDALONE_UNIT_CHECKS  # noqa: E402
 from acceptance.weekly import units as weekly_units  # noqa: E402
+from burst_fixture import latest_summary, run_main, seed_gate_history  # noqa: E402
 from check_harness import CheckHarness  # noqa: E402
 from git_fixtures import init_repo  # noqa: E402
 from unit_history import ledger  # noqa: E402
@@ -74,34 +73,6 @@ def make_repo() -> Path:
     return repo
 
 
-def seed_gate_history() -> None:
-    rows = [{"kind": "unit", "run_id": "g1", "label": "gate", "unit": "steady", "status": "pass", "seconds": 2.0},
-            {"kind": "run", "run_id": "g1", "label": "gate", "exit": 0, "seconds": 2.0, "spawns": 1, "units": 1}]
-    path = ledger.ledger_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
-
-
-def run_main(repo: Path, *args: str, env: dict | None = None) -> tuple[int, str]:
-    saved = burst.REPO
-    burst.REPO = repo
-    os.environ.update(env or {})
-    out = io.StringIO()
-    try:
-        with contextlib.redirect_stdout(out):
-            code = burst.main(list(args))
-    finally:
-        burst.REPO = saved
-        for key in env or {}:
-            os.environ.pop(key, None)
-    return code, out.getvalue()
-
-
-def latest_summary() -> dict:
-    newest = sorted((STATE / "weekly-burst").glob("*.json"))[-1]
-    return json.loads(newest.read_text(encoding="utf-8"))
-
-
 made: list[Path] = []
 try:
     repo = make_repo()
@@ -110,7 +81,7 @@ try:
     # ---- every leg green: exit 0, a summary under the state dir, medians from the gate history ----
     seed_gate_history()
     code, text = run_main(repo)
-    summary = latest_summary()
+    summary = latest_summary(STATE)
     check(code == 0 and summary["verdict"] == "green", f"all legs green exit 0 ({code}) -- {text[-300:]}")
     check([leg["leg"] for leg in summary["legs"]]
           == ["units", "hermetic-units", "hermetic-gate", "coverage-map", "hermetic-rule"],
@@ -132,7 +103,7 @@ try:
 
     # ---- a red unit in the hermetic gate: exit 1, named ----
     code, text = run_main(repo, env={"FAKE_RED": "1"})
-    summary = latest_summary()
+    summary = latest_summary(STATE)
     red = [leg for leg in summary["legs"] if leg["state"] == "red"]
     check(code == 1 and summary["verdict"] == "red" and red and red[0]["red_units"] == ["broken"],
           f"a red unit exits 1 and is named ({code}, {red})")
@@ -140,20 +111,20 @@ try:
 
     # ---- a green exit with no ledger row is not a pass ----
     code, _text = run_main(repo, "--skip-hermetic", env={"FAKE_SILENT": "1"})
-    summary = latest_summary()
+    summary = latest_summary(STATE)
     check(code == 3 and summary["legs"][0]["state"] == "not-confirmed",
           f"exit 0 with no ledger row for the run is not-confirmed, exit 3 ({code}, {summary['legs'][0]})")
 
     # ---- a skipped hermetic leg is its own state, never green ----
     code, _text = run_main(repo, "--skip-hermetic")
-    summary = latest_summary()
+    summary = latest_summary(STATE)
     check(code == 3 and summary["verdict"] == "not-confirmed" and summary["legs"][1]["state"] == "not-confirmed",
           f"--skip-hermetic does not read as green ({code}, {summary['verdict']})")
 
     # ---- no gate history: medians are not confirmed ----
     ledger.ledger_path().unlink()
     code, _text = run_main(repo)
-    summary = latest_summary()
+    summary = latest_summary(STATE)
     check(code == 3 and summary["medians"]["state"] == "not-confirmed" and summary["verdict"] == "not-confirmed",
           f"no `gate` run in the ledger is not-confirmed ({code}, {summary['medians']})")
 
@@ -164,7 +135,7 @@ try:
     shutil.copy(repo / "tests" / "run_weekly_units.py", plain / "tests" / "run_weekly_units.py")
     seed_gate_history()
     code, _text = run_main(plain)
-    summary = latest_summary()
+    summary = latest_summary(STATE)
     clone_leg = next((leg for leg in summary["legs"] if leg["leg"] == "hermetic"), None)
     check(code == 3 and clone_leg == {"leg": "hermetic", "state": "not-confirmed", "reason": "clone or detach failed"},
           f"an unmakeable clone is not-confirmed ({code}, {clone_leg})")
