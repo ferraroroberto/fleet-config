@@ -9,7 +9,10 @@ round passes as `doubt-unresolved`; a disputed doubt passes with its evidence;
 an unreadable record is `unknown`; a worktree lane's page and record reach the
 primary's `.proof/`.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/web_review/test_ui_proof_judge.py`  (also invoked by tests/run_acceptance.py)
+The merge gate's reading of the record (never judged or a doubt refuses, `ok`
+and `not_judged` pass, an unreadable record is `GATE=unknown`) is here too.
+
+Run: `.venv/Scripts/python.exe tests/web_review/test_ui_proof_judge.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations
@@ -23,7 +26,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "skills" / "_lib"))
 from git_run import run_git  # noqa: E402
-from ui_proof import judge, store  # noqa: E402
+from ui_proof import judge, merge_gate, store  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
@@ -34,6 +37,7 @@ check = _h.check
 
 PR, ISSUE = 7, 41
 TRUNCATED = "the Save button's label is cut to 'Sa…' on phone"
+UX_CLAUDE_MD = "# Project\n\n## UX surface\n- design spec applies: yes\n- paths:\n  - app/static/**/*.css\n"
 
 
 def git(repo: Path, *args: str) -> None:
@@ -78,6 +82,7 @@ def judged(repo: Path, launcher, issue=None):
 
 
 repo = init_repo(empty_commit=True)
+ux = None
 wt_parent = Path(str(repo) + "-wts")
 try:
     folder = write_page(repo, "Sa…")
@@ -160,6 +165,46 @@ try:
     code, lines = judge.run(repo, "widget", 99, ISSUE, ask=Launcher(), publish=NO_PUBLISH)
     check(code == 2 and "run `ui_proof build` first" in lines[1], f"no page is a bad call — got {code} {lines}")
 
+    # The merge gate reads the record once the page is there: never judged or a doubt refuses,
+    # ok and not_judged pass, an unreadable record is unknown.
+    ux = init_repo(empty_commit=False)
+    for rel, text in (("CLAUDE.md", UX_CLAUDE_MD), (".gitignore", ".proof/\n")):
+        (ux / rel).write_text(text, encoding="utf-8")
+    git(ux, "add", "-A")
+    git(ux, "commit", "-q", "-m", "base")
+    git(ux, "remote", "add", "origin", "https://github.com/acme/widget.git")
+    git(ux, "update-ref", "refs/remotes/origin/main", "main")
+    git(ux, "checkout", "-q", "-b", "feat/x")
+    (ux / "app" / "static").mkdir(parents=True)
+    (ux / "app" / "static" / "view.css").write_text("a{}\n", encoding="utf-8")
+    git(ux, "add", "-A")
+    git(ux, "commit", "-q", "-m", "view")
+    ux_page = write_page(ux, "Sa…")
+    pr_info = lambda selector, slug: {"number": PR, "headRefName": "feat/x", "baseRefName": "main"}  # noqa: E731
+
+    def gate_out(*states: str):
+        if states:
+            rounds = [{"state": s, "page_sha256": judge.page_sha(ux_page), "doubts": [TRUNCATED] if s == "doubt" else []}
+                      for s in states]
+            (ux_page / judge.RECORD_NAME).write_text(json.dumps({"rounds": rounds}), encoding="utf-8")
+        code, lines = merge_gate.run(ux, str(PR), None, pr_info, lambda n, s: None)
+        return code, dict(line.split("=", 1) for line in lines if "=" in line)
+
+    code, out = gate_out()
+    check(code == 1 and out["GATE"] == "refuse" and out["JUDGE"] == "not_run" and f"ui_proof judge . --pr {PR}" in out["NEED"],
+          f"gate: a page never judged is refused — got {code} {out}")
+    code, out = gate_out("doubt")
+    check(code == 1 and out["JUDGE"] == "doubt" and out["DOUBT"] == TRUNCATED and "--dispute" in out["NEED"],
+          f"gate: a doubt refuses the merge, quoting it — got {code} {out}")
+    code, out = gate_out("doubt", "ok")
+    check(code == 0 and out["GATE"] == "pass" and out["JUDGE"] == "ok", f"gate: ok passes — got {code} {out}")
+    code, out = gate_out("not_judged")
+    check(code == 0 and out["JUDGE"] == "not_judged", f"gate: not_judged passes as itself — got {code} {out}")
+    (ux_page / judge.RECORD_NAME).write_text("{", encoding="utf-8")
+    code, out = gate_out()
+    check(code == 3 and out["GATE"] == "unknown" and out["JUDGE"] == "unknown",
+          f"gate: an unreadable record is unknown — got {code} {out}")
+
     # A worktree lane: the page is published to the primary first, the record written to both.
     shutil.rmtree(repo / ".proof")
     wt = wt_parent / "wt"
@@ -176,6 +221,8 @@ finally:
     shutil.rmtree(wt_parent, ignore_errors=True)
     run_git(["-C", str(repo), "worktree", "prune"])
     shutil.rmtree(repo, ignore_errors=True)
+    if ux is not None:
+        shutil.rmtree(ux, ignore_errors=True)
 
 
 _h.report_and_exit("ui_proof_judge")

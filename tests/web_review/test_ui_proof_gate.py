@@ -3,9 +3,8 @@
 Against real temp repos, with the two `gh` lookups replaced by fakes so no
 network is touched: a repo with no UX surface passes before any `gh` call; a
 UI diff on the checked-out PR branch is refused without `.proof/<PR>/index.html`
-and, once the page is there, by the proof judge's record of it (never judged
-or a doubt refuses, `ok` and `not_judged` pass, an unreadable record is
-unknown); a backend-only diff passes; with the branch not checked
+and passes with it judged ok (the other judge states are in
+test_ui_proof_judge.py); a backend-only diff passes; with the branch not checked
 out, the PR's own file list decides (a mobile PWA-shell file included); every
 fact the gate cannot establish is `GATE=unknown`, exit 3.
 
@@ -98,32 +97,11 @@ try:
     page = ux / ".proof" / "7" / "index.html"
     page.parent.mkdir(parents=True)
     page.write_text("<html></html>", encoding="utf-8")
+    rounds = [{"state": "ok", "page_sha256": judge.page_sha(page.parent)}]
+    (page.parent / judge.RECORD_NAME).write_text(json.dumps({"rounds": rounds}), encoding="utf-8")
     code, out = gate(ux, Fakes())
-    check(code == 1 and out["GATE"] == "refuse" and out["PROOF_PAGE"] == "present" and out["JUDGE"] == "not_run"
-          and "ui_proof judge . --pr 7" in out["NEED"],
-          f"the page present but never judged is refused — got {code} {out}")
-
-    # The judge's record of the page decides once the page is there.
-    def record(*states: str) -> None:
-        sha = judge.page_sha(page.parent)
-        rounds = [{"state": s, "page_sha256": sha, "doubts": ["label cut"] if s == "doubt" else []} for s in states]
-        (page.parent / judge.RECORD_NAME).write_text(json.dumps({"rounds": rounds}), encoding="utf-8")
-
-    record("doubt")
-    code, out = gate(ux, Fakes())
-    check(code == 1 and out["JUDGE"] == "doubt" and out["DOUBT"] == "label cut" and "--dispute" in out["NEED"],
-          f"a judge doubt refuses the merge, quoting it — got {code} {out}")
-    record("doubt", "ok")
-    code, out = gate(ux, Fakes())
-    check(code == 0 and out["GATE"] == "pass" and out["JUDGE"] == "ok",
-          f"an ok verdict on the current page lets the merge through — got {code} {out}")
-    record("not_judged")
-    code, out = gate(ux, Fakes())
-    check(code == 0 and out["JUDGE"] == "not_judged", f"not_judged passes, shown as itself — got {code} {out}")
-    (page.parent / judge.RECORD_NAME).write_text("{", encoding="utf-8")
-    code, out = gate(ux, Fakes())
-    check(code == 3 and out["GATE"] == "unknown" and out["JUDGE"] == "unknown",
-          f"an unreadable judge record is unknown — got {code} {out}")
+    check(code == 0 and out["GATE"] == "pass" and out["PROOF_PAGE"] == "present" and out["JUDGE"] == "ok",
+          f"the page present and judged ok lets the merge through — got {code} {out}")
     shutil.rmtree(ux / ".proof")
 
     # Merging from a checkout that is not on the PR branch: the PR's file list decides.

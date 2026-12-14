@@ -31,7 +31,7 @@ from typing import Callable, List, Optional, Tuple
 import git_run
 import ux_surface
 
-from ui_proof import judge, proof, store
+from ui_proof import judge, proof
 
 # skills/_lib/ui_proof/merge_gate.py -> the folder that holds every fleet checkout.
 FLEET_ROOT = Path(__file__).resolve().parents[4]
@@ -149,10 +149,8 @@ def run(cwd: Path, selector: Optional[str], slug: Optional[str],
         where = f"the PR's file list ({head or 'branch'} is not checked out here)"
     need = list(verdict.need)
     reading = None
-    if not verdict.blocks and verdict.page == "present":
-        folder = store.pr_folder(tree or repo, number)
-        reading = judge.evaluate(folder) if folder is not None else judge.Reading(
-            "unknown", unknown=True, lines=["JUDGE=unknown", f"JUDGE_REASON=.proof/{number}/ not found again"])
+    if not verdict.blocks and verdict.page == "present" and verdict.folder is not None:
+        reading = judge.evaluate(verdict.folder)
         if reading.blocks:
             need.append(_JUDGE_NEED[reading.state].format(pr=number))
     judge_lines = reading.lines if reading else []

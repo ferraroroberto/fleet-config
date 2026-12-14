@@ -53,8 +53,8 @@ Tested by `tests/web_review/test_ui_proof.py`, `tests/web_review/test_ui_proof_s
 A fresh model reads the built page against the issue before the merge, so a doubt (a truncated label, a clipped control, wrong text) is fixed by the lane that made it, in the same branch, while it still has the context. The judge is app-launcher's (`src/board/proof_judge.py`, route `POST /api/board/proof/{repo}/{pr}/judge`, loopback only); there is no second copy here.
 
 ```
-E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/skills/_lib/ui_proof judge . --pr <PR> [--issue <N>]
-E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/skills/_lib/ui_proof judge . --pr <PR> --dispute "<computed-style or geometry evidence>"
+<fleet-config python> <skills>/_lib/ui_proof judge . --pr <PR> [--issue <N>]
+<fleet-config python> <skills>/_lib/ui_proof judge . --pr <PR> --dispute "<computed-style or geometry evidence>"
 ```
 
 - **Run.** `judge` publishes `.proof/<PR>/` to the primary checkout first, because the launcher reads only the primary's store. It then waits for the verdict, which can take minutes, and appends a round to `.proof/<PR>/judge.json` bound to the page's sha256. The issue comes from the page's index row (`build --issue`) unless `--issue` names it. It prints `JUDGE=ok|doubt|not_judged|doubt-unresolved`, one `DOUBT=` line per doubt, and `JUDGE_ROUNDS=<n>/3`. It exits 1 on a doubt to fix, 0 when the merge may go ahead, and 2 on a bad call (no page, no issue).
@@ -73,7 +73,7 @@ E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/skill
 - **The loop.** A doubt is a red gate. Fix each doubt in the branch, rebuild the page with `build`, and judge again. A doubt the lane judges to be a false positive is not argued in prose: measure it (a computed-style or geometry check such as `scrollWidth` against `clientWidth`) and record that with `--dispute`. No doubt waits on the owner. After three doubt rounds the merge goes ahead as `doubt-unresolved`, so a lane never stalls on the judge.
 - **Report after the fact.** The PR body lists each doubt the judge raised, what changed for it (or the dispute's evidence), and the final `JUDGE=` line. The launcher stores the verdict it returned, so the post-merge Board judge never judges that PR again, and the Done card shows that verdict.
 
-Tested by `tests/web_review/test_ui_proof_judge.py` (the launcher route faked) and the judge cases in `tests/web_review/test_ui_proof_gate.py`.
+Tested by `tests/web_review/test_ui_proof_judge.py`, with the launcher route faked; the gate's reading of each state is tested there too.
 
 ### Merge hook
 
