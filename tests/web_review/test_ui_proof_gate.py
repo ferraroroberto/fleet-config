@@ -3,7 +3,8 @@
 Against real temp repos, with the two `gh` lookups replaced by fakes so no
 network is touched: a repo with no UX surface passes before any `gh` call; a
 UI diff on the checked-out PR branch is refused without `.proof/<PR>/index.html`
-and passes with it; a backend-only diff passes; with the branch not checked
+and passes with it judged ok (the other judge states are in
+test_ui_proof_judge.py); a backend-only diff passes; with the branch not checked
 out, the PR's own file list decides (a mobile PWA-shell file included); every
 fact the gate cannot establish is `GATE=unknown`, exit 3.
 
@@ -12,6 +13,7 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/web_review/test_
 
 from __future__ import annotations
 
+import json
 import shutil
 import sys
 from pathlib import Path
@@ -19,7 +21,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "skills" / "_lib"))
 from git_run import run_git  # noqa: E402
-from ui_proof import merge_gate  # noqa: E402
+from ui_proof import judge, merge_gate  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
@@ -95,9 +97,11 @@ try:
     page = ux / ".proof" / "7" / "index.html"
     page.parent.mkdir(parents=True)
     page.write_text("<html></html>", encoding="utf-8")
+    rounds = [{"state": "ok", "page_sha256": judge.page_sha(page.parent)}]
+    (page.parent / judge.RECORD_NAME).write_text(json.dumps({"rounds": rounds}), encoding="utf-8")
     code, out = gate(ux, Fakes())
-    check(code == 0 and out["GATE"] == "pass" and out["PROOF_PAGE"] == "present",
-          f"the page present lets the merge through — got {code} {out}")
+    check(code == 0 and out["GATE"] == "pass" and out["PROOF_PAGE"] == "present" and out["JUDGE"] == "ok",
+          f"the page present and judged ok lets the merge through — got {code} {out}")
     shutil.rmtree(ux / ".proof")
 
     # Merging from a checkout that is not on the PR branch: the PR's file list decides.

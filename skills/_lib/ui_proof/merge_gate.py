@@ -9,6 +9,12 @@ When no local worktree has the branch, the PR's own file list from `gh` takes
 the diff's place, and the page must be in this checkout's or the primary's
 `.proof/`.
 
+Once the page is there, the gate reads the proof judge's record of it
+(`judge.evaluate`, `JUDGE=`): no verdict on the current page, or a doubt still
+inside its round cap, refuses; `ok`, `not_judged`, `disputed` and
+`doubt-unresolved` pass, each shown as itself. The judge itself runs as
+`ui_proof judge`, never here: it takes minutes and the hook may wait 50 s.
+
 A repo with no design-gated UX surface answers `n/a` before any `gh` call, so
 a non-UX merge pays one CLAUDE.md read. A fact the gate cannot establish (no
 local checkout, `gh` failing, no PR for the branch) is `GATE=unknown`, exit 3,
@@ -25,7 +31,7 @@ from typing import Callable, List, Optional, Tuple
 import git_run
 import ux_surface
 
-from ui_proof import proof
+from ui_proof import judge, proof
 
 # skills/_lib/ui_proof/merge_gate.py -> the folder that holds every fleet checkout.
 FLEET_ROOT = Path(__file__).resolve().parents[4]
@@ -33,6 +39,14 @@ FLEET_ROOT = Path(__file__).resolve().parents[4]
 _GH_TIMEOUT_S = 20
 # A PR named by URL carries its own repo, which outranks the cwd's.
 _PR_URL_RE = re.compile(r"github\.com/([^/\s]+/[^/\s]+)/pull/\d+")
+
+_JUDGE_CMD = "ui_proof judge . --pr {pr}"
+# What a lane does about each blocking judge state.
+_JUDGE_NEED = {
+    "not_run": "the proof judge's verdict on the current page: run `" + _JUDGE_CMD + "` (it takes minutes)",
+    judge.DOUBT: "fix the judge's doubts (JUDGE_ROUNDS shows the round), rebuild the page, then `" + _JUDGE_CMD
+                 + "` again; a false positive: `" + _JUDGE_CMD + " --dispute \"<evidence>\"`",
+}
 
 PrInfo = dict
 FetchPr = Callable[[str, str], Optional[PrInfo]]
@@ -133,7 +147,18 @@ def run(cwd: Path, selector: Optional[str], slug: Optional[str],
             return _unknown(f"`gh pr diff {number} -R {slug} --name-only` failed")
         verdict = proof.evaluate(repo, None, number, changed=files)
         where = f"the PR's file list ({head or 'branch'} is not checked out here)"
-    lines = ["GATE=" + ("refuse" if verdict.blocks else "pass"), f"PR={slug}#{number}",
+    need = list(verdict.need)
+    reading = None
+    if not verdict.blocks and verdict.page == "present" and verdict.folder is not None:
+        reading = judge.evaluate(verdict.folder)
+        if reading.blocks:
+            need.append(_JUDGE_NEED[reading.state].format(pr=number))
+    judge_lines = reading.lines if reading else []
+    if reading is not None and reading.unknown:
+        return 3, ["GATE=unknown", f"PR={slug}#{number}", *judge_lines,
+                   f"REASON=the proof judge's record for .proof/{number}/ could not be read; re-run `ui_proof judge`"]
+    blocks = verdict.blocks or bool(reading and reading.blocks)
+    lines = ["GATE=" + ("refuse" if blocks else "pass"), f"PR={slug}#{number}",
              f"VISUAL_PROOF={verdict.state}", f"TOUCHED={verdict.touched}", f"PROOF_PAGE={verdict.page}",
-             "NEED=" + " | ".join(verdict.need), f"DETAIL=judged {where}; {verdict.detail}"]
-    return (1 if verdict.blocks else 0), lines
+             *judge_lines, "NEED=" + " | ".join(need), f"DETAIL=judged {where}; {verdict.detail}"]
+    return (1 if blocks else 0), lines

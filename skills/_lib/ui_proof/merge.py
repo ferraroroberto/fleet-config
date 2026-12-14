@@ -87,8 +87,8 @@ def merge(cwd: Path, selector: str, slug: Optional[str], gh_args: Sequence[str],
         fields = _fields(lines)
         if code == 1 and fields.get("GATE") == "refuse":
             return 1, lines + ["MERGE=refused",
-                               "REASON=the PR touches the UX surface without its visual proof; "
-                               "see docs/skills/ux-conformance-gate.md"]
+                               "REASON=the PR touches the UX surface without its visual proof or the proof "
+                               "judge's passing verdict (NEED= says which); see docs/skills/ux-conformance-gate.md"]
         if code != 0 or fields.get("GATE") != "pass":
             return 3, lines + ["MERGE=refused", "REASON=proof state unknown, so the merge did not run; "
                                "this is not a missing-proof verdict"]

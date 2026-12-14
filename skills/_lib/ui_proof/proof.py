@@ -39,6 +39,8 @@ class Verdict:
     # both refuse whether or not layout_lint is vendored, since neither needs the capture helper.
     page: str = "not checked"
     hygiene: List[str] = field(default_factory=list)
+    # `.proof/<PR>/` when the page was found, so the merge gate reads the judge's record without another git call.
+    folder: Optional[Path] = None
 
     @property
     def blocks(self) -> bool:
@@ -190,6 +192,7 @@ def evaluate(repo: Path, base: Optional[str] = None, pr: Optional[int] = None,
             verdict.need = [n for n in verdict.need if not n.startswith(NO_RECORD)]
         folder = store.pr_folder(repo, pr)
         verdict.page = "present" if folder else "missing"
+        verdict.folder = folder
         if folder is None:
             verdict.need.append(f"no .proof/{pr}/index.html; `ui_proof capture-before`/`capture-after`, "
                                 f"then `ui_proof build . --pr {pr}`")

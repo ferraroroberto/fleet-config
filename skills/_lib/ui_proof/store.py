@@ -3,11 +3,12 @@
 Layout, rooted at the checkout the command runs in, so a lane never writes outside its own tree:
 
   .proof/_branch/<branch>/   captures taken before the PR number exists
-  .proof/<PR>/               before-*.png, after-*.png, proof.json, index.html
+  .proof/<PR>/               before-*.png, after-*.png, proof.json, index.html, judge.json
   .proof/index.json          {"<PR>": {title, issue, merge_sha, utc, branch}}
 
 A worktree lane's proof reaches the primary checkout's `.proof/` only through
-`publish`, at merge, so it outlives the worktree. `.proof/` is never tracked:
+`publish`: before the proof judge (the launcher reads only the primary's store)
+and again at merge, so it outlives the worktree. `.proof/` is never tracked:
 it holds screenshots of a running app, and every repo is treated as public.
 """
 
@@ -217,6 +218,13 @@ def update_index(root: Path, pr: int, row: dict) -> None:
     index = _load_json(root / INDEX_NAME)
     index[str(pr)] = {**(index.get(str(pr)) or {}), **{k: v for k, v in row.items() if v not in (None, "")}}
     _write_json(root / INDEX_NAME, index)
+
+
+def index_row(repo: Path, pr: int) -> dict:
+    """This checkout's `.proof/index.json` row for `pr`, `{}` when there is none."""
+    root = proof_root(repo)
+    row = _load_json(root / INDEX_NAME).get(str(pr)) if root else None
+    return row if isinstance(row, dict) else {}
 
 
 def pr_folder(repo: Path, pr: int) -> Optional[Path]:

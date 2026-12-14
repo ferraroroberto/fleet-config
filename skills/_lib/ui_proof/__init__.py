@@ -50,8 +50,16 @@ and answers the finish gate's question.
       or "not run") and the `.proof/index.json` row; copy it under
       `%TEMP%/claude` for `send_file.py`. Re-run with `--sha` after the merge
       to stamp it and copy the folder into the primary checkout's `.proof/`
-      (`PUBLISHED=`); before that a worktree lane writes only inside its own
-      tree. Never posted to GitHub.
+      (`PUBLISHED=`); before that a worktree lane writes outside its own tree
+      only through `judge`. Never posted to GitHub.
+
+  judge <repo> --pr <N> [--issue N] [--dispute "<evidence>"]
+      Publish the page to the primary's `.proof/` and have the launcher's
+      proof judge read it now (minutes); append the verdict, bound to the
+      page's sha256, to `.proof/<PR>/judge.json`. `JUDGE=ok|doubt|not_judged|
+      doubt-unresolved` with one `DOUBT=` line each; exit 1 on a doubt to fix.
+      `--dispute` records the last doubt as a false positive with its
+      evidence (see `judge.py`).
 
   prune <repo> [--older-than 30d]
       Remove `.proof/` PR and staging folders older than the threshold.
@@ -59,7 +67,8 @@ and answers the finish gate's question.
   gate <cwd> [--pr <number|url|branch>] [--repo-slug owner/name]
       The `ui_proof_merge_guard` hook's check before `gh pr merge`: finds the
       tree holding the PR (the worktree on its head branch, else the PR's file
-      list from `gh`) and judges it as `check --pr` does. `GATE=pass` exit 0,
+      list from `gh`) and judges it as `check --pr` does, then reads the
+      judge's record of the page (`JUDGE=`). `GATE=pass` exit 0,
       `GATE=refuse` exit 1, `GATE=unknown` exit 3. No UX surface answers
       `n/a` before any `gh` call (see `merge_gate.py`).
 

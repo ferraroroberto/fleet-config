@@ -278,6 +278,13 @@ _STANDALONE_UNIT_CHECKS: Tuple[Tuple[str, str, str], ...] = (
      "PR's own file list when it is not (a mobile PWA-shell file included), "
      "and every fact it cannot establish reported as GATE=unknown "
      "(fleet-config#1768)"),
+    ("ui_proof_judge", "web_review/test_ui_proof_judge.py",
+     "`ui_proof judge`, the proof judge before merge -- a doubt (a truncated "
+     "label) refused with its text and passing once fixed and judged ok, a "
+     "rebuilt page judged again, not_judged passing but never as ok, the "
+     "three-round cap, a disputed doubt with its evidence, an unreadable "
+     "record as unknown, and a worktree page published to the primary "
+     "(fleet-config#2582)"),
     ("ui_proof_merge", "web_review/test_ui_proof_merge.py",
      "`ui_proof merge`, the one scripted `gh pr merge` -- a refused or "
      "unknown gate never reaches gh, a pass merges once in the judged repo, "

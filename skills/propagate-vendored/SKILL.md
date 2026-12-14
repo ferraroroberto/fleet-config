@@ -349,7 +349,9 @@ above; steps 5-7 run once for the whole repo.
    per PR; never wrap merges in your own script or loop, and never call
    `gh pr merge` from code — the merge hook cannot see a merge a script
    spawns, and the helper carries its check. `MERGE=refused` (exit 1: UI diff
-   with no `.proof/<PR>/index.html`; exit 3: proof state unknown) means
+   with no `.proof/<PR>/index.html`, or `JUDGE=not_run`/`doubt` — run
+   `ui_proof judge <tree> --pr <PR>` and fix its doubts, per
+   docs/skills/ux-conformance-gate.md; exit 3: proof state unknown) means
    BLOCKED with its `NEED=`/`REASON=` line. Do not force-merge past a red
    gate/CI.
    **In `MODE=worktree`, drop `--delete-branch`** — from a worktree its local
