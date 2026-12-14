@@ -48,9 +48,36 @@ E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/skill
 
 Tested by `tests/web_review/test_ui_proof.py`, `tests/web_review/test_ui_proof_store.py`, `tests/web_review/test_ui_proof_capture.py` and `tests/web_review/test_ui_proof_gate.py` against a temp repo.
 
+### Proof judge before merge
+
+A fresh model reads the built page against the issue before the merge, so a doubt (a truncated label, a clipped control, wrong text) is fixed by the lane that made it, in the same branch, while it still has the context. The judge is app-launcher's (`src/board/proof_judge.py`, route `POST /api/board/proof/{repo}/{pr}/judge`, loopback only); there is no second copy here.
+
+```
+E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/skills/_lib/ui_proof judge . --pr <PR> [--issue <N>]
+E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/skills/_lib/ui_proof judge . --pr <PR> --dispute "<computed-style or geometry evidence>"
+```
+
+- **Run.** `judge` publishes `.proof/<PR>/` to the primary checkout first, because the launcher reads only the primary's store. It then waits for the verdict, which can take minutes, and appends a round to `.proof/<PR>/judge.json` bound to the page's sha256. The issue comes from the page's index row (`build --issue`) unless `--issue` names it. It prints `JUDGE=ok|doubt|not_judged|doubt-unresolved`, one `DOUBT=` line per doubt, and `JUDGE_ROUNDS=<n>/3`. It exits 1 on a doubt to fix, 0 when the merge may go ahead, and 2 on a bad call (no page, no issue).
+- **Gate.** `ui_proof gate`, and so the merge hook and `ui_proof merge`, reads only the record, never the model. On a UX PR whose page is present:
+
+| `JUDGE=` | Meaning | Gate |
+|---|---|---|
+| `not_run` | No round on file, or the page changed since its last round | refuse: run `judge` |
+| `doubt` | The judge doubts the page, round 1 or 2 | refuse, quoting each doubt |
+| `ok` | The judge passed the current page | pass |
+| `not_judged` | The judge could not run (launcher or hub unreachable, report unreadable, an odd answer), with `JUDGE_REASON=` | pass, shown as itself, never as `ok` |
+| `disputed` | The lane recorded evidence that the last doubt is a false positive, with `JUDGE_EVIDENCE=` | pass |
+| `doubt-unresolved` | The third doubt round | pass, the doubts still shown |
+| `unknown` | `judge.json` or the page could not be read | `GATE=unknown` |
+
+- **The loop.** A doubt is a red gate. Fix each doubt in the branch, rebuild the page with `build`, and judge again. A doubt the lane judges to be a false positive is not argued in prose: measure it (a computed-style or geometry check such as `scrollWidth` against `clientWidth`) and record that with `--dispute`. No doubt waits on the owner. After three doubt rounds the merge goes ahead as `doubt-unresolved`, so a lane never stalls on the judge.
+- **Report after the fact.** The PR body lists each doubt the judge raised, what changed for it (or the dispute's evidence), and the final `JUDGE=` line. The launcher stores the verdict it returned, so the post-merge Board judge never judges that PR again, and the Done card shows that verdict.
+
+Tested by `tests/web_review/test_ui_proof_judge.py` (the launcher route faked) and the judge cases in `tests/web_review/test_ui_proof_gate.py`.
+
 ### Merge hook
 
-The folder gate is enforced on the merge itself, not only as a finish step: `hooks/ui_proof_merge_guard.py` (`PreToolUse` on `Bash` and `PowerShell`) refuses `gh pr merge` on a UX diff with no `.proof/<PR>/index.html`. It runs `ui_proof gate <cwd> [--pr <number|url|branch>] [--repo-slug owner/name]`, which answers `GATE=pass` (exit 0), `GATE=refuse` (exit 1) or `GATE=unknown` (exit 3).
+The folder gate is enforced on the merge itself, not only as a finish step: `hooks/ui_proof_merge_guard.py` (`PreToolUse` on `Bash` and `PowerShell`) refuses `gh pr merge` on a UX diff with no `.proof/<PR>/index.html`, or whose page the proof judge has not passed (above). The hook reads the judge's record and never runs the judge itself, since that takes minutes and the hook waits at most 50 s. It runs `ui_proof gate <cwd> [--pr <number|url|branch>] [--repo-slug owner/name]`, which answers `GATE=pass` (exit 0), `GATE=refuse` (exit 1) or `GATE=unknown` (exit 3).
 
 - **Which tree.** `check` judges the checkout it is given, so a merge run from `main` or with `-R` from another repo would diff nothing. The gate resolves the repo (the cwd's checkout when its origin matches, else the sibling fleet checkout named by `-R`), then the worktree on the PR's head branch, and judges that tree exactly as `check --pr` does. When no worktree has the branch, `gh pr diff --name-only` supplies the PR's file list, the tree-bound manifest record is skipped, and the page must be in this checkout's or the primary's `.proof/` (published by `build --sha`).
 - **Cost.** A command with no `gh pr merge` costs a regex. A repo with no `## UX surface` block answers `n/a` from one `CLAUDE.md` read, before any `gh` call. A UX repo adds one or two `gh` calls (about 2 s).

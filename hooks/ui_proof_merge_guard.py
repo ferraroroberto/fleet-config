@@ -165,7 +165,8 @@ def refusal(call: MergeCall, code: Optional[int], fields: Dict[str, str], err: s
         return None
     if code == 1 and fields.get("GATE") == "refuse":
         return (f"Refused: `{call.text}` merges a PR ({fields.get('PR', '?')}) that touches the UX "
-                f"surface without its visual proof. Missing: {fields.get('NEED') or '(not named)'}. "
+                f"surface without its visual proof or the proof judge's passing verdict "
+                f"(JUDGE={fields.get('JUDGE', 'n/a')}). Missing: {fields.get('NEED') or '(not named)'}. "
                 f"Steps: docs/skills/ux-conformance-gate.md; then merge again. ({fields.get('DETAIL', '')})")
     why = fields.get("REASON") or err or f"exit {code}, GATE={fields.get('GATE', '(none)')}"
     return (f"Refused: proof state unknown for `{call.text}`. The visual-proof check could not run "
