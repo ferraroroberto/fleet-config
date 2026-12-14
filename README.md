@@ -151,7 +151,7 @@ fleet-config/
 │   ├── bash_cmdexe_syntax_guard.py # PreToolUse on Bash: nudge cmd.exe-only syntax (%VAR%, dir /s, caret continuation) — Bash tool runs Git Bash, not cmd.exe
 │   ├── bash_windows_path_guard.py  # PreToolUse on Bash: block unquoted Windows drive-letter backslash paths — Git Bash strips the backslashes
 │   ├── safe_kill_guard.py          # PreToolUse on Bash/PowerShell: refuse dangerous kill/push/power commands, unbounded keep-alives, bare restarts in scheduled runs
-│   ├── ui_proof_merge_guard.py     # PreToolUse on Bash/PowerShell: refuse `gh pr merge` on a UX diff without .proof/<PR>/index.html
+│   ├── ui_proof_merge_guard.py     # PreToolUse on Bash/PowerShell: refuse `gh pr merge` on a UX diff without .proof/<PR>/index.html or the proof judge's pass
 │   ├── main_commit_guard.py        # PreToolUse on Bash/PowerShell: refuse `git commit` on the default branch unless a scheduled map refresh holds its marker
 │   ├── venv_discipline.py
 │   ├── py_syntax_check.py
