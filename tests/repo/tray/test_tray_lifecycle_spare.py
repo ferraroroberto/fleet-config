@@ -11,6 +11,7 @@ Windows PowerShell 5.1 only; elsewhere the suite records a skip.
 """
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
@@ -18,6 +19,7 @@ import tempfile
 import textwrap
 import time
 from pathlib import Path
+from typing import Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
@@ -30,6 +32,7 @@ from tray_fixture import (  # noqa: E402
     init_repo,
     kill_under,
     pid_running,
+    process_started,
     run_ps,
 )
 
@@ -74,13 +77,20 @@ def tree_pids(venv: Path) -> dict[str, int]:
     while time.time() < end:
         found = {role: venv / f"{role}.pid" for role in ROLES}
         if all(path.exists() for path in found.values()):
-            return {role: int(path.read_text()) for role, path in found.items()}
+            pids = {role: int(path.read_text()) for role, path in found.items()}
+            # Each role's creation time, read while it surely runs: a PID Windows hands to a new
+            # process after the role's stop must not read as the role still running.
+            STARTED.update({pid: process_started(pid) for pid in pids.values()})
+            return pids
         time.sleep(0.2)
     return {}
 
 
+STARTED: dict[int, Optional[int]] = {}
+
+
 def alive(pids: dict[str, int]) -> set[str]:
-    return {role for role, pid in pids.items() if pid_running(pid)}
+    return {role for role, pid in pids.items() if pid_running(pid, STARTED.get(pid))}
 
 
 def settled(pids: dict[str, int], gone: set[str], timeout: float = 30.0) -> set[str]:
@@ -141,6 +151,12 @@ def restart(base: Path, head: str, extra: list[str], gone: set[str]) -> tuple[su
 if sys.platform != "win32" or not Path(POWERSHELL).exists():
     _h.skip("tray_lifecycle -SpareMatch: needs Windows PowerShell 5.1")
     _h.report_and_exit("test_tray_lifecycle_spare")
+
+# A PID now held by another process than the one recorded (another creation time) is not that
+# process: under load Windows reuses a stopped role's PID within the settle wait.
+me, born = os.getpid(), process_started(os.getpid())
+check(born is not None and pid_running(me, born) and not pid_running(me, born + 1),
+      f"a live PID with another creation time reads as not running (born={born})")
 
 tmp = Path(tempfile.mkdtemp(prefix="trayspare_"))
 try:

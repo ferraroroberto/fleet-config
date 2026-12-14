@@ -9,6 +9,7 @@ import textwrap
 import time
 import urllib.request
 from pathlib import Path
+from typing import Optional
 
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = ROOT / "scripts" / "tray" / "tray_lifecycle.ps1"
@@ -65,21 +66,40 @@ def run_ps(args: list[str], env: dict | None = None, timeout: int = 120) -> subp
     )
 
 
-def pid_running(pid: int) -> bool:
-    """Whether ``pid`` is still running, asked of the OS directly: a spawned probe per poll would make a
-    suite's spawn count follow how long a process takes to exit, which moves with box load."""
+def _process_state(pid: int) -> tuple[bool, Optional[int]]:
+    """``(still running, creation time)`` of ``pid``, asked of the OS directly: a spawned probe per poll would
+    make a suite's spawn count follow how long a process takes to exit, which moves with box load."""
     import ctypes
 
     kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
     kernel32.OpenProcess.restype = ctypes.c_void_p
     handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
     if not handle:
-        return False
+        return False, None
     try:
         code = ctypes.c_ulong()
-        return bool(kernel32.GetExitCodeProcess(ctypes.c_void_p(handle), ctypes.byref(code))) and code.value == 259  # STILL_ACTIVE
+        running = bool(kernel32.GetExitCodeProcess(ctypes.c_void_p(handle), ctypes.byref(code))) and code.value == 259  # STILL_ACTIVE
+        times = [ctypes.c_ulonglong() for _ in range(4)]
+        got = kernel32.GetProcessTimes(ctypes.c_void_p(handle), *(ctypes.byref(t) for t in times))
+        return running, (times[0].value if got else None)
     finally:
         kernel32.CloseHandle(ctypes.c_void_p(handle))
+
+
+def process_started(pid: int) -> Optional[int]:
+    """The creation time of ``pid`` (a FILETIME count), or ``None`` when it cannot be read."""
+    return _process_state(pid)[1]
+
+
+def pid_running(pid: int, started: Optional[int] = None) -> bool:
+    """Whether ``pid`` is still running; with ``started``, only while it is still that same process.
+
+    Windows hands a freed PID to a new process quickly when many are being spawned, so a process
+    that was stopped can read as running through a newcomer holding its PID. The creation time
+    tells the two apart.
+    """
+    running, created = _process_state(pid)
+    return running and (started is None or created == started)
 
 
 def blind_script(folder: Path) -> Path:
