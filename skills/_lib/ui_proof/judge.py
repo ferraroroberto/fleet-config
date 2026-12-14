@@ -35,7 +35,7 @@ from ui_proof import store
 RECORD_NAME = "judge.json"
 OK, DOUBT, NOT_JUDGED, DISPUTED = "ok", "doubt", "not_judged", "disputed"
 DOUBT_UNRESOLVED = "doubt-unresolved"
-# The owner's cap (fleet-config#2582): three doubt rounds, then merge with the doubt shown.
+# The owner's cap: three doubt rounds, then merge with the doubt shown, so a lane never stalls.
 MAX_DOUBT_ROUNDS = 3
 # The launcher's own judge allows the hub 300 s; gh reads and the page parse come on top.
 ROUTE_TIMEOUT_S = 600.0

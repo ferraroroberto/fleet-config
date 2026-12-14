@@ -26,6 +26,16 @@ def _print_verdict(v: proof.Verdict) -> None:
     print(f"DETAIL={v.detail}")
 
 
+def _add_judge_parser(sub: argparse._SubParsersAction) -> None:
+    jdg = sub.add_parser("judge", help="have the launcher's proof judge read .proof/<PR>/ now (minutes); "
+                                       "exit 0 the merge may go ahead, 1 a doubt to fix, 2 bad call")
+    jdg.add_argument("repo", type=Path)
+    jdg.add_argument("--pr", type=int, required=True)
+    jdg.add_argument("--issue", type=int, default=None, help="default: the issue the page was built with")
+    jdg.add_argument("--dispute", default=None, metavar="EVIDENCE",
+                     help="record the last doubt as a false positive, with computed-style or geometry evidence")
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     ensure_utf8_stdio()
     ap = argparse.ArgumentParser(description="Visual proof for UI-touching diffs.")
@@ -50,13 +60,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     mrg.add_argument("--repo-slug", default=None, help="owner/name of the PR's repo (default: the checkout's origin)")
     mrg.add_argument("gh_args", nargs="*",
                      help="after `--`: the `gh pr merge` flags, e.g. -- --auto --squash")
-    jdg = sub.add_parser("judge", help="have the launcher's proof judge read .proof/<PR>/ now (minutes); "
-                                       "exit 0 the merge may go ahead, 1 a doubt to fix, 2 bad call")
-    jdg.add_argument("repo", type=Path)
-    jdg.add_argument("--pr", type=int, required=True)
-    jdg.add_argument("--issue", type=int, default=None, help="default: the issue the page was built with")
-    jdg.add_argument("--dispute", default=None, metavar="EVIDENCE",
-                     help="record the last doubt as a false positive, with computed-style or geometry evidence")
+    _add_judge_parser(sub)
     for phase in store.PHASES:
         cap = sub.add_parser(f"capture-{phase}", help=f"copy the {phase} screenshots into .proof/")
         cap.add_argument("repo", type=Path)
@@ -111,13 +115,17 @@ def main(argv: Optional[List[str]] = None) -> int:
         print("\n".join(lines))
         return code
     if args.cmd == "judge":
-        if args.dispute is not None:
-            code, lines = judge.dispute(repo, args.pr, args.dispute)
-        else:
-            code, lines = judge.run(repo, active_issue.resolve_repo_name(repo), args.pr, args.issue)
-        print("\n".join(lines))
-        return code
+        return _judge_command(repo, args)
     return _store_command(repo, args)
+
+
+def _judge_command(repo: Path, args: argparse.Namespace) -> int:
+    if args.dispute is not None:
+        code, lines = judge.dispute(repo, args.pr, args.dispute)
+    else:
+        code, lines = judge.run(repo, active_issue.resolve_repo_name(repo), args.pr, args.issue)
+    print("\n".join(lines))
+    return code
 
 
 def _store_command(repo: Path, args: argparse.Namespace) -> int:

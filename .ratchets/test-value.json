@@ -313,6 +313,7 @@
     "ui_proof": 96,
     "ui_proof_capture": 25,
     "ui_proof_gate": 96,
+    "ui_proof_judge": 114,
     "ui_proof_merge": 14,
     "ui_proof_merge_guard": 39,
     "ui_proof_store": 84,
