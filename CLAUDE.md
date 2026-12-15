@@ -32,6 +32,7 @@ Versioned home for user-scope coding-agent configuration. After `install.ps1`, `
 - `request_budget`: `docs/request-budget-ratchet.md`. A counted loop is declared in `[[request_budget.loops]]`, never baselined.
 - `glossary`: `docs/glossary-ratchet.md`
 - `personal_data`: `docs/personal-data-ratchet.md`
+- `start_here`: `docs/start-here-ratchet.md`
 
 ## Internal architecture
 

@@ -34,7 +34,7 @@ work in this repo doesn't cost the whole catalogue:
   explanation of how code quality is guaranteed: the principles, the life of
   a check, the hook / gate / audit layers, one section per ratchet, how to
   add a check and how to port the system to another codebase.
-- **[`docs/ratchets.md`](docs/ratchets.md)** — the thirteen ratchets that gate
+- **[`docs/ratchets.md`](docs/ratchets.md)** — the fourteen ratchets that gate
   the acceptance run: what each fails on, its gate, `.fleet.toml` options,
   baseline size and scaffold doc, and how to fix a hit or burn a baseline
   down.
@@ -222,53 +222,7 @@ The live `~/.claude/settings.json` is **not** in this repo — it carries machin
 
 ## Install
 
-Windows + PowerShell 7+ (or 5.1):
-
-```powershell
-git clone https://github.com/ferraroroberto/fleet-config.git
-cd fleet-config
-.\install.ps1
-```
-
-`install.ps1` creates junctions for the directory entries and symlinks for the
-single-file entries; the full link table, the one-UAC-prompt caveat, and the
-recipes for migrating an agent home that already holds real files are in
-[`docs/install.md`](docs/install.md). The per-agent capability matrix — what
-each agent supports, what is wired, and where a class is a deliberate non-goal
-— is in [`docs/cross-agent-parity.md`](docs/cross-agent-parity.md).
-
-To add the supported context, model, location, branch, five-hour-limit, and weekly-limit items to the native Codex terminal footer, run `.\install.ps1 -ConfigureCodexStatusline` from the primary checkout. This opt-in merge preserves existing footer items, their order, comments, `terminal_title`, and unrelated settings; see [`docs/install.md`](docs/install.md#codex-terminal-footer-opt-in).
-
-To turn on the Grok Build status line, run `.\install.ps1 -ConfigureGrokStatusline` from the primary checkout. It adds a command-type `[ui.status_line]` to `~/.grok/config.toml` only when none is set; see [`docs/install.md`](docs/install.md#grok-status-line-opt-in).
-
-To apply the versioned Codex model policy, run `.\install.ps1 -ConfigureCodexModelPolicy` from the primary checkout. It defaults new threads to Sol, filters the native picker to Luna, Terra, Sol, and Astra, and installs the unbudgeted `easy` (Luna/xhigh), `normal` (Terra/high), and `hard` (Sol/high) native roles; see [`docs/install.md`](docs/install.md#codex-model-policy-opt-in). Context capacity is controlled by the native model, not this policy.
-
-To pin local native conversation persistence for both agents, run `.\install.ps1 -ConfigureSessionRetention`. It sets Claude Code's `cleanupPeriodDays` to 3650 (ten years), removes the prompt-history opt-out if present, sets Codex `history.persistence = "save-all"`, and removes `history.max_bytes`; unrelated settings and machine-local secrets are retained. See [`docs/install.md`](docs/install.md#session-retention-opt-in).
-
-Edits on either side are visible on the other instantly — no copy step, no sync ritual. The installer is idempotent:
-- existing link pointing at the repo → no-op
-- existing real file/directory → refuses and prints a one-line "rename it, then re-run"
-
-After `install.ps1`, merge the `hooks`, `env`, and root-level `cleanupPeriodDays`/`feedbackSurveyRate`/`attribution` blocks from `settings.template.json` into your `~/.claude/settings.json` and ensure `statusLine.command` runs `~/.claude/statusline-command.ps1`. Restart Claude Code to pick up the new hooks. The `env` block sets `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=70`, which fires auto-compaction at 70% of the active context window (700k on the 1M Opus window); the statusline shows the **used** context % color-coded green/yellow/red as you approach that line. `DISABLE_ERROR_REPORTING` opts out of Anthropic-side error reporting (unrelated to the separate `CLAUDE_CODE_ENABLE_TELEMETRY`/OTel-export env vars, which stay on to feed `local-llm-hub`); `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` is **deliberately not set** — despite the name it also disables the feature-flag check Remote Control depends on, silently breaking mobile/web session pairing with no error anywhere. `cleanupPeriodDays: 3650` keeps local session data for ten years instead of the 30-day default; `feedbackSurveyRate: 0` suppresses the session-quality survey; `attribution: {commit: "", pr: ""}` stops Claude Code auto-appending its own commit/PR trailer (`hooks/pre_commit_no_ai_trailer.py` remains the hard backstop against a trailer showing up any other way).
-
-**Adding a new hook: wire it live only after the merge.** `~/.claude/hooks` is a junction to the primary checkout, so a hook added on a branch has no module there until the change is on `main` and the primary has pulled it. Wiring the live `settings.json` early makes `run-hook.ps1` print `Hook module not found` on every session start fleet-wide until the merge lands. So the order is: add the module and its `settings.template.json` entry on the branch → merge → pull the primary → copy the entry into the live `settings.json`. While the branch is open, the `settings_sync` acceptance check reports the hook as `PEND` (counted in Skipped, not in Total or Failed) because its module is not in `~/.claude/hooks` yet. Once the module is live, a hook the template wires but the live file doesn't is a hard `FAIL` again.
-
-For interstitial-free browser inspection, add `FLEET_BROWSER_HOST` to the live `env` block with this machine's Tailscale hostname only (for example `<pc>.<tailnet>.ts.net`, with no scheme or port). Normal Chrome combines it with each app's `webapp_port`; agent-owned screenshot tools use the loopback target and their narrowly-scoped certificate bypass instead. The real hostname stays out of this public repository.
-
-### Python interpreter — this repo's own `.venv`
-
-Every hook, skill helper, test, and doc example in this repo invokes Python by the **absolute path to this repo's project `.venv`** — `E:/automation/fleet-config/.venv/Scripts/python.exe`. Absolute because these files run from *any* repo's cwd (the hooks/skills are junctioned into every agent's home), so an absolute interpreter path resolves identically regardless of caller; a project-owned `.venv` is preferred over depending on a specific machine-wide Python install path. The runtime is **stdlib-only** — no third-party dependencies for the hooks or skills. `ruff` is a *dev tool*, pinned in `requirements.txt`, because the acceptance run's static-analysis ratchet (`scripts/static_ratchet.py`) calls it; that stage also needs Node (`npx`, which fetches the pinned `jscpd` on first use). A missing detector fails the gate as NOT CONFIRMED rather than passing:
-
-```powershell
-py -m venv .venv     # any Python >=3.12; run once from the repo root
-& .\.venv\Scripts\python.exe -m pip install -r requirements.txt   # ruff, for the ratchet stage
-```
-
-Codex safety hooks treat the `Bash` tool label as an unknown execution shell and apply both PowerShell and Bash safety checks. Refusals state that uncertainty; the trusted `~/.codex/hooks/` invocation path identifies the harness without consulting inherited launcher variables. See [the shell contract](docs/adding-a-coding-harness.md#step-3--hooks-and-the-payload-contract).
-
-The live agent wiring picks the venv up automatically, no manual path edit required: Claude Code's hooks route through the junctioned `hooks/run-hook.ps1`, which prefers the venv (falling back to a system Python only if it is absent), and Codex's `~/.codex/hooks.json` is a symlink to this repo's `codex-hooks.json`. Verify anytime with the gate in `CLAUDE.md` (`& .\.venv\Scripts\python.exe skills/_lib/gate_evidence.py run --label gate -- E:/automation/fleet-config/.venv/Scripts/python.exe tests/run_acceptance.py`).
-
-Telegram hook delivery resolves `TELEGRAM_BOT_TOKEN` from the process environment, the gitignored root `.env` (shape in `.env.example`), or Claude settings, in that order. Put `FLEET_BOARD_URL` in that same ignored `.env` so Codex alerts can include the phone-reachable Board link. Destination chats remain project-aware entries in `hooks/projects.toml`.
+Run `.\install.ps1` from a clone and follow [`docs/start-here.md`](docs/start-here.md), the numbered install-and-run steps with a check for each. Link mechanics, opt-in switches and the interpreter rule are in [`docs/install.md`](docs/install.md); how the repo runs once installed is in [`docs/quick-reference.md`](docs/quick-reference.md).
 
 ## Uninstall
 

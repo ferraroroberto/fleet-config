@@ -72,7 +72,7 @@ The finish flow runs these in order, each deterministic:
 
 ## The ratchets
 
-Thirteen ratchets gate this repository. Each section below says what it catches, why, and what a hit and its fix look like. The mechanics (flags, exit codes, baseline format, scope options) are the same for all of them and are described in [The life of a check](#the-life-of-a-check); the linked scaffold page for each ratchet is the full reference.
+Fourteen ratchets gate this repository. Each section below says what it catches, why, and what a hit and its fix look like. The mechanics (flags, exit codes, baseline format, scope options) are the same for all of them and are described in [The life of a check](#the-life-of-a-check); the linked scaffold page for each ratchet is the full reference.
 
 ### Static analysis
 
@@ -150,6 +150,12 @@ Reference: [glossary ratchet](https://github.com/ferraroroberto/project-scaffold
 Counts the personal data in tracked files, per file and rule: an absolute local user or checkout path, a personal email address, the owner's handle used as a value, and any word on a term list kept on the machine and never committed. Why: a repository that will be shared must not gain details that identify its owner. A finding names the file, line and rule, never the matched text, because gate logs get copied. With no term list the term rules are unknown, which is exit 3. The fix is a placeholder or ignored machine-local config; a hit that must stay carries `<rule>-exempt: <reason>`.
 
 Reference: [personal data ratchet](https://github.com/ferraroroberto/project-scaffolding/blob/main/docs/personal-data-ratchet.md).
+
+### Start here
+
+Reads `docs/start-here.md` and `docs/quick-reference.md` and fails when either is missing or still holds template text, when the README has no link to the start page, or when a start step lacks its `Check:` or `If it fails:` line or the page is not closed by `## For an agent`. Why: every "how do I install this" question is otherwise answered by an agent re-reading the README and the docs. The fix is the page itself, copied from the scaffold template and filled in with every command run once; an exempt repo declares a reason in `.fleet.toml`.
+
+Reference: [start here ratchet](https://github.com/ferraroroberto/project-scaffolding/blob/main/docs/start-here-ratchet.md).
 
 ### Dead code
 
@@ -304,7 +310,7 @@ The manual steps below are what those scripts automate.
 
 Not everything described here is switched on everywhere. State as of the current main branch:
 
-- **On in this repository's gate:** all thirteen ratchets; the hook matrix, spawn scanner, tree boundary, fleet-scope guard, index drift and tool-id leak checks; the debug-tag scan, instruction delta, gate evidence, red-first evidence and PR-body checker in the finish flow.
+- **On in this repository's gate:** all fourteen ratchets; the hook matrix, spawn scanner, tree boundary, fleet-scope guard, index drift and tool-id leak checks; the debug-tag scan, instruction delta, gate evidence, red-first evidence and PR-body checker in the finish flow.
 - **Off until a repository opts in:** the comment ratchet's docstring and history-phrase rules; the conventions ratchet's rules marked off in [`ratchets.md`](ratchets.md#conventions-rules), which gives the reason for each; the instruction ratchet's file-shape and repeated-text rules, which a repository enables per table; every ratchet in a repository that has not declared its table.
 - **Awaiting adoption in other repositories:** the newest rules, such as the docstring and history-phrase counts, the import-order rule and the instruction-file shape rules, have landed in the source repository as opt-in. Each repository records its existing debt with `--init` or `--update-baseline --allow-additions` in its own pull request, and the per-repository burn-down follows from those baselines.
 - **Live but harness-limited:** the default-branch commit guard is wired in the settings template and in the live agent settings, so it blocks `git commit` on the default branch in Claude Code. The other harnesses do not support the event (see [`cross-agent-parity.md`](cross-agent-parity.md)). A new machine takes effect once its live settings are refreshed from the template, and the acceptance run's settings-sync check fails by name until they are.

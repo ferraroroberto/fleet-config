@@ -68,6 +68,8 @@ ratchet_baseline = { src = "scripts/ratchets/ratchet_baseline.py", sha = "ba5188
 fleet_glossary = { src = "docs/fleet-glossary.md", sha = "a43dfb7c90ac6b2d30b70f925bc6d5545a364e34", dest = "docs/fleet-glossary.md" }
 glossary_ratchet = { src = "scripts/ratchets/glossary_ratchet.py", sha = "ba5188e179daeb5032a0141cad6375731ed4fd5a", dest = "scripts/glossary_ratchet.py" }
 personal_data_ratchet = { src = "scripts/ratchets/personal_data_ratchet.py", sha = "ba5188e179daeb5032a0141cad6375731ed4fd5a", dest = "scripts/personal_data_ratchet.py" }
+start_here_ratchet = { src = "scripts/ratchets/start_here_ratchet.py", sha = "849acbe6f263a59799079863d6d5d6d1f4b78ba1", dest = "scripts/start_here_ratchet.py" }
+start_here_ratchet_doc = { src = "docs/start-here-ratchet.md", sha = "849acbe6f263a59799079863d6d5d6d1f4b78ba1", dest = "docs/start-here-ratchet.md" }
 conventions_hub = { src = "scripts/ratchets/conventions_hub.py", sha = "ba5188e179daeb5032a0141cad6375731ed4fd5a", dest = "scripts/conventions_hub.py" }
 doc_refs_trees = { src = "scripts/ratchets/doc_refs/doc_refs_trees.py", sha = "ba5188e179daeb5032a0141cad6375731ed4fd5a", dest = "scripts/doc_refs/doc_refs_trees.py" }
 
@@ -162,6 +164,13 @@ baseline = ".ratchets/glossary.json"
 enabled  = true
 baseline = ".ratchets/personal-data.json"
 exclude  = ["LICENSE"]
+
+# [start_here_ratchet] -- scripts/start_here_ratchet.py fails when docs/start-here.md or
+# docs/quick-reference.md is missing or still holds template text, when the README does not link the
+# start page, or when a step lacks its Check / If it fails line. Baseline stays empty.
+[start_here_ratchet]
+enabled  = true
+baseline = ".ratchets/start-here.json"
 
 [dead_code_ratchet]
 enabled  = true
