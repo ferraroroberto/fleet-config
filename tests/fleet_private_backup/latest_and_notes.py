@@ -1,5 +1,4 @@
 import os
-import shutil
 import sys
 from pathlib import Path
 
@@ -36,7 +35,7 @@ check(not (mirror_root / (bp.LATEST_DIR + ".new")).exists(),
       "latest: the staging directory is swapped in, not left behind")
 
 # ---- latest/ survives an interrupt during teardown ---------------------
-# fleet-config#720: rebuild_latest() used to shutil.rmtree() the live
+# fleet-config#720: rebuild_latest() used to delete the live
 # `latest/` *before* renaming the new one in — a kill mid-delete left
 # `latest/` half-deleted for as long as the delete took (minutes, on a
 # large tree). The swap is now two instant renames with the slow delete
@@ -44,14 +43,14 @@ check(not (mirror_root / (bp.LATEST_DIR + ".new")).exists(),
 # already-fully-swapped `latest/`, never a partial one.
 retiring_dir = mirror_root / (bp.LATEST_DIR + ".old")
 _write(mirror_snap / "g" / "c.md", "gamma")
-real_rmtree = shutil.rmtree
+real_remove = bp.retention.remove_tree
 
-def _rmtree_raise_on_retiring(path, *args, **kwargs):
+def _remove_raise_on_retiring(path, step):
     if Path(path) == retiring_dir:
         raise OSError("simulated kill during teardown")
-    return real_rmtree(path, *args, **kwargs)
+    return real_remove(path, step)
 
-bp.shutil.rmtree = _rmtree_raise_on_retiring
+bp.retention.remove_tree = _remove_raise_on_retiring
 try:
     raised = False
     try:
@@ -59,7 +58,7 @@ try:
     except OSError:
         raised = True
 finally:
-    bp.shutil.rmtree = real_rmtree
+    bp.retention.remove_tree = real_remove
 check(raised, "latest: the simulated teardown kill actually raised")
 check((mirror_root / bp.LATEST_DIR / "g" / "c.md").is_file(),
       "latest: an interrupt during teardown still leaves latest/ fully rebuilt")

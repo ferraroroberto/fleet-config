@@ -3,18 +3,16 @@
 and the retention/freshness state machine.
 
 Split out of `hooks/backup_private.py`. Depends only on
-`config.py` and the hooks' shared `_lib` -- nothing here reaches into `select.py` or `snapshot.py`, so
+`config.py`, the `progress.py`/`tree.py` primitives and the hooks' shared `_lib` -- nothing here reaches into `select.py` or `snapshot.py`, so
 `cli.py` (the orchestrator) is the only module that has to know both this
 module's bookkeeping and `snapshot.py`'s file-writing exist.
 """
 
 from __future__ import annotations
 
-import hashlib
 import json
 import logging
 import os
-import shutil
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -41,6 +39,8 @@ from .config import (
     BackupConfig,
     LegStatus,
 )
+from .progress import beat
+from .tree import iter_files, remove_empty_dirs, remove_tree, sha256_file, tree_key
 
 logger = logging.getLogger("backup_private")
 
@@ -239,14 +239,6 @@ def _replace_hardlink(source: Path, target: Path) -> None:
         temporary.unlink(missing_ok=True)
 
 
-def _sha256(path: Path, chunk_size: int = 1024 * 1024) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(chunk_size), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
 def reconcile_session_archive(dest_root: Path, snapshot_dir: Path,
                               manifest: Dict[str, Any]) -> Dict[str, Any]:
     """Merge a session snapshot into an explicit-deletion-only archive.
@@ -275,57 +267,52 @@ def reconcile_session_archive(dest_root: Path, snapshot_dir: Path,
     current_keys: set[str] = set()
     added = updated = unchanged = 0
     errors: List[str] = []
+    archived_sizes = _listed_sizes(archive_root)
+    entries = [(group, entry)
+               for group, payload in sorted((manifest.get("groups") or {}).items())
+               for entry in payload.get("files") or []]
 
-    for group, payload in sorted((manifest.get("groups") or {}).items()):
-        for entry in payload.get("files") or []:
-            rel = str(entry.get("path") or "").replace("\\", "/")
-            if not rel or rel.startswith("/") or ".." in Path(rel).parts:
-                errors.append(f"unsafe archive path: {group}/{rel}")
+    for done, (group, entry) in enumerate(entries, 1):
+        beat(f"{leg}: reconciling the archive", done, len(entries))
+        rel = str(entry.get("path") or "").replace("\\", "/")
+        if not rel or rel.startswith("/") or ".." in Path(rel).parts:
+            errors.append(f"unsafe archive path: {group}/{rel}")
+            continue
+        key = f"{group}/{rel}"
+        current_keys.add(key)
+        source = snapshot_dir / group / Path(rel)
+        target = archive_root / group / Path(rel)
+        previous = files.get(key) if isinstance(files.get(key), dict) else {}
+        expected_hash = entry.get("sha256")
+        expected_size = entry.get("size")
+        same = (
+            previous.get("sha256") == expected_hash
+            and previous.get("size") == expected_size
+            and _has_size(target, archived_sizes.get(tree_key(key)), expected_size)
+        )
+        if same:
+            unchanged += 1
+        else:
+            try:
+                _replace_hardlink(source, target)
+                if target.stat().st_size != expected_size or sha256_file(target) != expected_hash:
+                    raise OSError("archive copy did not match snapshot manifest")
+                if key in files:
+                    updated += 1
+                else:
+                    added += 1
+            except OSError as exc:
+                errors.append(f"archive {key}: {exc}")
                 continue
-            key = f"{group}/{rel}"
-            current_keys.add(key)
-            source = snapshot_dir / group / Path(rel)
-            target = archive_root / group / Path(rel)
-            previous = files.get(key) if isinstance(files.get(key), dict) else {}
-            expected_hash = entry.get("sha256")
-            expected_size = entry.get("size")
-            same = (
-                previous.get("sha256") == expected_hash
-                and previous.get("size") == expected_size
-                and target.is_file()
-                and target.stat().st_size == expected_size
-            )
-            if same:
-                unchanged += 1
-            else:
-                try:
-                    _replace_hardlink(source, target)
-                    if target.stat().st_size != expected_size or _sha256(target) != expected_hash:
-                        raise OSError("archive copy did not match snapshot manifest")
-                    if key in files:
-                        updated += 1
-                    else:
-                        added += 1
-                except OSError as exc:
-                    errors.append(f"archive {key}: {exc}")
-                    continue
-            files[key] = {
-                "group": group,
-                "path": rel,
-                "sha256": expected_hash,
-                "size": expected_size,
-                "last_seen": manifest.get("date"),
-            }
+        files[key] = {
+            "group": group,
+            "path": rel,
+            "sha256": expected_hash,
+            "size": expected_size,
+            "last_seen": manifest.get("date"),
+        }
 
-        for session in payload.get("sessions") or []:
-            session_id = str(session.get("id") or "").lower()
-            if not session_id:
-                continue
-            stored = dict(session)
-            stored["group"] = group
-            stored["last_seen"] = manifest.get("date")
-            sessions[session_id] = stored
-
+    _merge_sessions(sessions, manifest)
     unresolved, vanished_sessions = _unresolved_sessions(
         sessions, files, manifest.get("date"), _vanished_keys(manifest))
     if unresolved:
@@ -346,6 +333,41 @@ def reconcile_session_archive(dest_root: Path, snapshot_dir: Path,
         "vanished_sessions": vanished_sessions,
         "errors": errors,
     }
+
+
+def _merge_sessions(sessions: Dict[str, Any], manifest: Dict[str, Any]) -> None:
+    """Record every session this run saw, with its group and date."""
+    for group, payload in sorted((manifest.get("groups") or {}).items()):
+        for session in payload.get("sessions") or []:
+            session_id = str(session.get("id") or "").lower()
+            if not session_id:
+                continue
+            stored = dict(session)
+            stored["group"] = group
+            stored["last_seen"] = manifest.get("date")
+            sessions[session_id] = stored
+
+
+def _listed_sizes(root: Path) -> Dict[str, int]:
+    """`{tree_key: size}` of every file under `root`, read from directory listings."""
+    sizes: Dict[str, int] = {}
+    for rel, entry in iter_files(root, "listing archive/"):
+        try:
+            sizes[tree_key(rel)] = entry.stat(follow_symlinks=False).st_size
+        except OSError:
+            continue
+    return sizes
+
+
+def _has_size(target: Path, listed: Optional[int], expected: Any) -> bool:
+    """True if the archived file exists at the expected size.
+
+    A listing may lag a hardlinked file's real size, so a mismatch is confirmed
+    with a `stat` before the file is relinked and re-hashed.
+    """
+    if listed is None:
+        return False
+    return listed == expected or (target.is_file() and target.stat().st_size == expected)
 
 
 def _vanished_keys(manifest: Dict[str, Any]) -> set[str]:
@@ -490,15 +512,14 @@ def rebuild_latest(dest_root: Path, snapshot_dir: Path) -> int:
     staging = dest_root / (LATEST_DIR + ".new")
     retiring = dest_root / (LATEST_DIR + ".old")
     if staging.exists():
-        shutil.rmtree(staging, ignore_errors=True)
+        remove_tree(staging, "removing a stale latest.new")
     if retiring.exists():
-        shutil.rmtree(retiring, ignore_errors=True)
+        remove_tree(retiring, "removing a stale latest.old")
 
     count = 0
-    for source in snapshot_dir.rglob("*"):
-        if source.is_dir():
-            continue
-        target = staging / source.relative_to(snapshot_dir)
+    for rel, _ in iter_files(snapshot_dir, "rebuilding latest/"):
+        source = snapshot_dir / rel
+        target = staging / rel
         runtime_files.make_dirs(target.parent, parents=True, exist_ok=True)
         try:
             os.link(source, target)
@@ -510,33 +531,8 @@ def rebuild_latest(dest_root: Path, snapshot_dir: Path) -> int:
         latest.rename(retiring)
     staging.rename(latest)
     if retiring.exists():
-        shutil.rmtree(retiring, ignore_errors=True)
+        remove_tree(retiring, "removing the retired latest/")
     return count
-
-
-def _prune_empty_dirs(root: Path) -> None:
-    """Remove directories left empty by `reconcile_latest`'s removals.
-
-    Bottom-up so a directory that only becomes empty once its last child is
-    pruned is still caught in the same pass. Re-checks each directory's actual
-    contents rather than `os.walk`'s cached listing, since siblings deeper in
-    the same walk may have just emptied it.
-    """
-    if not root.is_dir():
-        return
-    for dirpath, _dirnames, _filenames in os.walk(root, topdown=False):
-        path = Path(dirpath)
-        if path == root:
-            continue
-        try:
-            next(path.iterdir())
-        except StopIteration:
-            try:
-                path.rmdir()
-            except OSError:
-                pass
-        except OSError:
-            pass
 
 
 def _previous_snapshot(
@@ -584,7 +580,8 @@ def reconcile_latest(dest_root: Path, snapshot_dir: Path, manifest: Dict[str, An
     as it already sits in `latest/`.
 
     An entry unchanged since `prev_manifest` is skipped only after confirming it
-    is still actually there — a cheap `is_file()` stat, not a full re-link — so
+    is still actually there — a lookup in one listing of
+    `latest/`, not a `stat` per file or a full re-link — so
     `latest/` self-heals from any prior drift (a killed reconcile, manual
     meddling) instead of silently trusting a manifest that no longer matches
     disk. The dated snapshot such a file was originally hardlinked from may
@@ -604,11 +601,14 @@ def reconcile_latest(dest_root: Path, snapshot_dir: Path, manifest: Dict[str, An
     prev_index = _index_manifest(prev_manifest)
 
     added = updated = removed = 0
-    for key, entry in new_index.items():
+    emptied: List[Path] = []
+    present = {tree_key(rel) for rel, _ in iter_files(latest, "listing latest/", emptied)}
+    for done, (key, entry) in enumerate(new_index.items(), 1):
+        beat("reconciling latest/", done, len(new_index))
         prev_entry = prev_index.get(key)
         target = latest / key
         if (prev_entry is not None and prev_entry.get("sha256") == entry.get("sha256")
-                and target.is_file()):
+                and tree_key(key) in present):
             continue
         source = snapshot_dir / key
         runtime_files.make_dirs(target.parent, parents=True, exist_ok=True)
@@ -624,10 +624,12 @@ def reconcile_latest(dest_root: Path, snapshot_dir: Path, manifest: Dict[str, An
             updated += 1
 
     for key in prev_index.keys() - new_index.keys():
+        beat("removing dropped files from latest/", removed)
         try:
             (latest / key).unlink()
         except OSError:
             continue
+        emptied.append((latest / key).parent)
         removed += 1
 
     # `manifest.json` sits at `snapshot_dir`'s top level, outside every group, so
@@ -645,7 +647,7 @@ def reconcile_latest(dest_root: Path, snapshot_dir: Path, manifest: Dict[str, An
         except OSError:
             runtime_files.copy_with_metadata(source_manifest, latest_manifest)
 
-    _prune_empty_dirs(latest)
+    remove_empty_dirs(latest, emptied, "removing empty directories from latest/")
     return added, updated, removed
 
 
@@ -677,7 +679,7 @@ def prune(dest_root: Path, cfg: BackupConfig) -> List[str]:
     names = [p.name for p in dated_snapshots(dest_root)]
     removed = []
     for name in plan_retention(names, cfg.keep_daily, cfg.keep_weekly):
-        shutil.rmtree(dest_root / name, ignore_errors=True)
+        remove_tree(dest_root / name, f"pruning the {name} snapshot")
         removed.append(name)
     return removed
 

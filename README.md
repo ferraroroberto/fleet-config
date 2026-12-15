@@ -186,7 +186,7 @@ fleet-config/
 │   ├── conversation_title.py       # CLI: set/clear a conversation's user title (titles.json sidecar, survives re-indexing)
 │   ├── conversation/backfill.py    # CLI: capture a stored transcript a live Stop hook never captured (harness store scan, session-start filename stamping)
 │   ├── backup_private.py           # thin CLI shim (not a hook — a scheduled program) → hooks/backup/'s `main`
-│   ├── backup/                     # the daily fleet-private backup engine: config/select/snapshot/retention/report + a thin cli.py
+│   ├── backup/                     # the daily fleet-private backup engine: config/select/snapshot/retention/report/progress/tree + a thin cli.py
 │   ├── run-backup-daily.bat        # its scheduled launcher (app-launcher Job → Task Scheduler)
 │   ├── agents/agy/fleet-conversation-capture/  # Antigravity `agy` Stop plugin → conversation_capture.py (opt-in per project) — installed the same way
 │   ├── agents/agy/fleet-context-filter/   # Antigravity `agy` PreToolUse plugin: safety guards + context filter (plugin.json + hooks.json) — installed by copy, not junction, with the `{{HOME}}` and `{{REPO}}` placeholders rendered to real paths; drift-guarded by tests/run_acceptance.py

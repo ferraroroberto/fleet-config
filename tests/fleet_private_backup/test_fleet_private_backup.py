@@ -30,6 +30,8 @@ try:
     import end_to_end_run  # noqa: F401
     # isort: split
     import interrupted_and_exit_codes  # noqa: F401
+    # isort: split
+    import silence  # noqa: F401
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
