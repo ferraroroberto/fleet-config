@@ -195,13 +195,17 @@ def _unconfirmed_dispatch_text(repo: str, number: int, reason: str) -> str:
     )
 
 
-def _plan_weight(repo: str, number: int) -> Optional[str]:
-    """The weight the plan row for `repo#number` carries; None when there is no row, no weight or no readable plan."""
+def _plan_queue() -> Optional[List[Dict[str, Any]]]:
+    """The plan's queue rows; None when the plan cannot be read."""
     try:
-        doc = chief_plan.load(chief_plan.plan_file())
+        return chief_plan.load(chief_plan.plan_file())["queue"]
     except (ValueError, OSError):
         return None
-    for row in doc["queue"]:
+
+
+def _plan_weight(repo: str, number: int) -> Optional[str]:
+    """The weight the plan row for `repo#number` carries; None when there is no row, no weight or no readable plan."""
+    for row in _plan_queue() or []:
         if row["repo"].lower() == repo.lower() and row["ref"] == f"#{number}":
             return row.get("weight")
     return None
@@ -261,8 +265,10 @@ def _dispatch_rail_refusal(args: argparse.Namespace,
     ) or _owner_check_refusal(args.repo, args.number)
     if refusal is None and worker_cap != 0:
         # A lane still spawning is not on the Board yet, so the in-flight marks count it too.
-        refusal, weight_line = admission.refusal(max(alive, len(chief_lanes)),
-                                                 lambda: _lane_weight(args, brief), settings)
+        lanes = rails.live_lanes(columns, chief_lanes, self_sid, managed_sids)
+        refusal, weight_line = admission.refusal(
+            len(lanes), lambda: _lane_weight(args, brief), settings,
+            heavy_lanes=lambda: admission.heavy_lane_count(lanes, managed_rows, _plan_queue()))
         if weight_line:
             print(weight_line)
     return refusal, columns if worker_cap == 0 else None
@@ -404,7 +410,8 @@ def _start_held(args: argparse.Namespace, brief: Optional[str], model: Optional[
     if sid:
         try:
             chief_managed.mark(str(sid), args.repo, args.number, dispatch_id=dispatch_id,
-                               agent=lane_agent(model), model=model or "default")
+                               agent=lane_agent(model), model=model or "default",
+                               weight=getattr(args, "weight", None))
         except OSError:
             pass  # best-effort -- a marking failure must never undo a real dispatch
     print(f"DISPATCHED session={sid} repo={args.repo} issue={args.number}")

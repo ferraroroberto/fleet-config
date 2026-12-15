@@ -57,12 +57,14 @@ def mark(
     dispatch_id: Optional[str] = None,
     agent: Optional[str] = None,
     model: Optional[str] = None,
+    weight: Optional[str] = None,
     now: Optional[datetime] = None,
     path: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Record `sid` as chief-managed. Returns the row written.
 
     `agent` and `model` say what the lane was dispatched on; the lane log reads them at the merge.
+    `weight` is the admission weight given to dispatch, which admission counts the lane by.
 
     `dispatch_id` is the per-dispatch handle
     `hooks/chief_inbox.py` copies into every mailbox event; a row without
@@ -83,6 +85,8 @@ def mark(
         row["agent"] = agent
     if model:
         row["model"] = model
+    if weight:
+        row["weight"] = weight
     with state_rows.state_lock(target):
         rows = state_rows.prune_rows(state_rows.read_rows(target), stamp_field=STAMP_FIELD, now=moment)
         rows[sid] = row

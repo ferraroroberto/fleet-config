@@ -1,11 +1,10 @@
-"""The admission queue: which lane may start once three are already running.
+"""The admission queue: which lane may start beside the ones already running.
 
 Lane gates share one machine, and browser or process-tree gates go red from load alone when too
 many run at once. The worker cap is one flat number, so this rule sits under it:
 
-- While fewer than `ALWAYS_ADMITTED` lanes are live, any lane starts, whatever its weight.
-- Past that, only `light` work starts, and only while the machine is not busy.
-- `heavy` work waits until fewer than `ALWAYS_ADMITTED` lanes are live.
+- `heavy` work waits while the live heavy lanes are at the heavy limit (`admission_heavy_max`).
+- Past `ALWAYS_ADMITTED` live lanes of any weight, a lane starts only while the machine is not busy.
 
 A load reading that cannot be taken counts as busy, never as idle. `dispatch` asks this module;
 each wait is a refusal whose text starts with `WAIT_PREFIX`, which `drain` reads as "skip this
@@ -25,11 +24,15 @@ from chief_plan import HEAVY, LIGHT
 
 from . import rails
 
+# With fewer live lanes than this, a start does not depend on the machine's load.
 ALWAYS_ADMITTED = 3
 WAIT_PREFIX = "queued: "
 
-# Launcher chief settings that tune the busy test; absent keys take these defaults. One second of
-# CPU over 75% or under 4 GB of free memory leaves too little headroom for another gate.
+# Launcher chief settings that tune the rule; absent keys take these defaults. Three gates with a
+# browser or process tree are what the machine runs green; one second of CPU over 75% or under 4 GB
+# of free memory leaves too little headroom for another.
+HEAVY_MAX_KEY = "admission_heavy_max"
+DEFAULT_HEAVY_MAX = 3
 CPU_MAX_KEY = "admission_cpu_max_pct"
 FREE_MEM_MIN_KEY = "admission_free_mem_min_gb"
 DEFAULT_CPU_MAX_PCT = 75.0
@@ -130,17 +133,61 @@ def default_weight(repo: str, brief: Optional[str], tags: Iterable[str] = (),
     return HEAVY if _has_e2e(repo, resolve) else LIGHT
 
 
+def heavy_limit(settings: Mapping[str, Any]) -> Tuple[Optional[int], str]:
+    """`(limit, error)`: how many heavy lanes may run at once. A value that is not a whole number
+    of 1 or more leaves the limit None with the error, never the default."""
+    raw = settings.get(HEAVY_MAX_KEY, DEFAULT_HEAVY_MAX)
+    if isinstance(raw, bool) or not isinstance(raw, int) or raw < 1:
+        return None, f"{HEAVY_MAX_KEY} {raw!r} is not a whole number of 1 or more"
+    return raw, ""
+
+
+def heavy_lane_count(lanes: Mapping[str, str], marks: Mapping[str, Any],
+                     queue: Optional[Iterable[Mapping[str, Any]]],
+                     resolve: Callable[[str], Path] = rails.resolve_repo_path) -> int:
+    """How many of `lanes` (session id -> its card's folder, "" when not listed yet) are heavy.
+
+    A lane's weight is read in dispatch's order: the one in its chief-managed mark, else its plan
+    row's, else the repo's default. `queue` None is an unreadable plan: a lane with no recorded
+    weight then counts as heavy, as does one whose repo is unknown.
+    """
+    planned = {f"{row['repo']}{row['ref']}".lower(): row.get("weight") for row in queue or []}
+    count = 0
+    for sid, folder in lanes.items():
+        mark = marks.get(sid)
+        mark = mark if isinstance(mark, dict) else {}
+        repo = str(mark.get("repo") or folder)
+        weight = mark.get("weight") or planned.get(f"{repo}#{mark.get('number')}".lower())
+        if not weight:
+            # An empty name would resolve to the current directory, so it is never looked up.
+            weight = HEAVY if queue is None or not repo else default_weight(repo, None, resolve=resolve)
+        count += weight != LIGHT
+    return count
+
+
 def refusal(lanes: int, weight: Callable[[], Tuple[str, str]], settings: Mapping[str, Any],
-            load: Optional[Callable[[], Load]] = None) -> Tuple[Optional[str], Optional[str]]:
-    """`(refusal, weight_line)` for a lane that would join `lanes` live ones. `weight` is asked
-    only past `ALWAYS_ADMITTED` and returns `(weight, source)`; the load only for light work."""
-    if lanes < ALWAYS_ADMITTED:
+            load: Optional[Callable[[], Load]] = None,
+            heavy_lanes: Optional[Callable[[], int]] = None) -> Tuple[Optional[str], Optional[str]]:
+    """`(refusal, weight_line)` for a lane that would join `lanes` live ones. `weight` returns
+    `(weight, source)` and is asked only when it can change the answer; the load only past
+    `ALWAYS_ADMITTED`. `heavy_lanes` counts the live heavy ones, asked only for heavy work; a
+    caller that cannot count them leaves it out, and every live lane counts as heavy."""
+    limit, error = heavy_limit(settings)
+    crowded = lanes >= ALWAYS_ADMITTED
+    if not crowded and not error and lanes < limit:
         return None, None
     value, source = weight()
     line = f"WEIGHT={value} source={source}"
     if value == HEAVY:
-        return (f"{WAIT_PREFIX}heavy slots full ({lanes} lanes live; past {ALWAYS_ADMITTED} "
-                "only light work starts)"), line
+        if error:
+            return f"{WAIT_PREFIX}heavy limit unreadable ({error})", line
+        running = lanes if heavy_lanes is None else heavy_lanes()
+        if running >= limit:
+            counted = ("lanes live, heavy ones not counted" if heavy_lanes is None
+                       else "heavy lanes live")
+            return f"{WAIT_PREFIX}heavy slots full ({running} {counted}; limit {limit})", line
+    if not crowded:
+        return None, line
     busy = busy_reason((load or read_load)(), settings)
     return (f"{WAIT_PREFIX}{busy}" if busy else None), line
 

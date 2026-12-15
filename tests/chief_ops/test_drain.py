@@ -630,8 +630,8 @@ check(not _idle_lines(out), "a drain that is switched off reports no idle slots"
 
 
 # ---- the admission queue (fleet-config#2587) --------------------------------------------
-# Past three live lanes a heavy row waits and drain goes on to the light row behind it; slots the
-# queue held back are not idle, so the Stop hook does not ask for more work.
+# With the heavy slots full a heavy row waits and drain goes on to the light row behind it; held slots
+# are not idle. `_run` stubs the lane mark, so the lane just started counts as heavy by its unknown repo.
 
 _live3 = [_session_card(project=f"live-{i}", session_id=f"live-{i}") for i in range(3)]
 _prior_load = admission.read_load
@@ -644,9 +644,9 @@ try:
 finally:
     admission.read_load = _prior_load
 check([body["repo"] for body in fake.posted] == ["app-b"],
-      f"admission: only the light row starts past three live lanes (got {fake.posted})")
-check("DRAIN_SKIPPED=app-a#1 reason=admission (heavy slots full (3 lanes live" in out
-      and "DRAIN_SKIPPED=app-c#3 reason=admission (heavy slots full (4 lanes live" in out,
+      f"admission: only the light row starts beside three heavy lanes (got {fake.posted})")
+check("DRAIN_SKIPPED=app-a#1 reason=admission (heavy slots full (3 heavy lanes live" in out
+      and "DRAIN_SKIPPED=app-c#3 reason=admission (heavy slots full (4 heavy lanes live" in out,
       f"admission: each held heavy row prints why it waits (got {out!r})")
 check(_idle_lines(out) == ["SLOTS_IDLE=0 reason=admission-wait held=2"],
       f"admission: held slots are not reported idle (got {_idle_lines(out)})")

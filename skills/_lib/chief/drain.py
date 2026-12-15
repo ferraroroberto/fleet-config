@@ -38,8 +38,8 @@ judgment (verifying each merge, closing each lane) with the chief:
    this turn. A Claude row whose repo folder Claude Code has not trusted is left out
    before that, as `reason=folder-not-trusted` (`folder-trust-unknown` when the config
    cannot say), so the rows behind it still dispatch (`folder_trust.py`).
-   A row the admission queue holds back (`admission.py`: past three live lanes only light work
-   starts, and only on a machine that is not busy) prints `DRAIN_SKIPPED=<ref> reason=admission
+   A row the admission queue holds back (`admission.py`: heavy work past the heavy limit, or any
+   lane past three live ones on a busy machine) prints `DRAIN_SKIPPED=<ref> reason=admission
    (<why>)` and the rows behind it still dispatch. Each row carries its `weight` to dispatch.
 
 Drain's ledger (`chief-drain.json` in the hooks state dir) lists every ref it
