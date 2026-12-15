@@ -15,9 +15,19 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 import chief_managed
+import chief_plan
 from fleet_core import state_rows
 
-from . import brief_rules, digest, folder_trust, launcher, owner_hold, rails, repo_hold
+from . import (
+    admission,
+    brief_rules,
+    digest,
+    folder_trust,
+    launcher,
+    owner_hold,
+    rails,
+    repo_hold,
+)
 from .models import (
     AGY_DEFAULT_EFFORT,
     AGY_FAMILIES,
@@ -185,10 +195,36 @@ def _unconfirmed_dispatch_text(repo: str, number: int, reason: str) -> str:
     )
 
 
-def _dispatch_rail_refusal(args: argparse.Namespace) -> Tuple[Optional[str], Optional[Dict[str, Any]]]:
+def _plan_weight(repo: str, number: int) -> Optional[str]:
+    """The weight the plan row for `repo#number` carries; None when there is no row, no weight or no readable plan."""
+    try:
+        doc = chief_plan.load(chief_plan.plan_file())
+    except (ValueError, OSError):
+        return None
+    for row in doc["queue"]:
+        if row["repo"].lower() == repo.lower() and row["ref"] == f"#{number}":
+            return row.get("weight")
+    return None
+
+
+def _lane_weight(args: argparse.Namespace, brief: Optional[str]) -> Tuple[str, str]:
+    """`(weight, source)`: the one given to dispatch, else the plan row's, else the default."""
+    given = getattr(args, "weight", None)
+    if given:
+        return given, "given"
+    planned = _plan_weight(args.repo, args.number)
+    if planned:
+        return planned, "plan"
+    labels = [label.get("name") or "" for label in
+              launcher.fetch_issue_state(args.repo, args.number).get("labels") or []]
+    return admission.default_weight(args.repo, brief, labels), "default"
+
+
+def _dispatch_rail_refusal(args: argparse.Namespace,
+                           brief: Optional[str] = None) -> Tuple[Optional[str], Optional[Dict[str, Any]]]:
     """`(refusal, hold_columns)` from the live Board and settings. `refusal` is why the rails refuse
-    this dispatch (sessions unread or stale, cap scope, managed marks, repo, cap, yolo, owner check),
-    None to proceed. `hold_columns` is set at worker cap 0, where the start takes `owner_hold`."""
+    this dispatch (sessions unread or stale, cap scope, managed marks, repo, cap, yolo, owner check,
+    admission), None to proceed. `hold_columns` is set at worker cap 0, where the start takes `owner_hold`."""
     board = launcher._request(args.base_url, "/api/board")
     unread = digest.source_unavailable(board, "live_sessions")
     if unread is not None:
@@ -198,8 +234,8 @@ def _dispatch_rail_refusal(args: argparse.Namespace) -> Tuple[Optional[str], Opt
     if stale is not None:
         return stale, None
     columns = board.get("columns") or {}
-    settings = launcher._request(args.base_url, "/api/board/chief/settings")
-    worker_cap, managed_sids, scope_error = _worker_cap_inputs(settings.get("settings") or {})
+    settings = launcher._request(args.base_url, "/api/board/chief/settings").get("settings") or {}
+    worker_cap, managed_sids, scope_error = _worker_cap_inputs(settings)
     if scope_error:
         # What the cap counts is unknown: refuse rather than count either way.
         return f"worker cap scope not confirmed: {scope_error}", None
@@ -211,16 +247,24 @@ def _dispatch_rail_refusal(args: argparse.Namespace) -> Tuple[Optional[str], Opt
         return f"chief-managed state not confirmed: {managed_error}", None
 
     self_sid = rails.caller_session_id()
+    alive = rails.alive_worker_count(columns, exclude_sid=self_sid, managed_sids=managed_sids)
+    chief_lanes = rails.chief_lanes_in_flight(columns, managed_rows, self_sid, state_rows.utc_now())
     refusal = rails.refuse_dispatch(
         args.repo,
         args.mode,
         rails.repo_occupancy(columns, exclude_sid=self_sid, managed=managed_rows),
-        rails.alive_worker_count(columns, exclude_sid=self_sid, managed_sids=managed_sids),
+        alive,
         worker_cap,
         args.yolo_confirmed,
         owner_asked=args.owner_asked,
-        chief_lanes=rails.chief_lanes_in_flight(columns, managed_rows, self_sid, state_rows.utc_now()),
+        chief_lanes=chief_lanes,
     ) or _owner_check_refusal(args.repo, args.number)
+    if refusal is None and worker_cap != 0:
+        # A lane still spawning is not on the Board yet, so the in-flight marks count it too.
+        refusal, weight_line = admission.refusal(max(alive, len(chief_lanes)),
+                                                 lambda: _lane_weight(args, brief), settings)
+        if weight_line:
+            print(weight_line)
     return refusal, columns if worker_cap == 0 else None
 
 
@@ -307,7 +351,7 @@ def _start_held(args: argparse.Namespace, brief: Optional[str], model: Optional[
                 ref: str) -> Tuple[int, Optional[str], bool]:
     """`(rc, sid, spawn_possible)` for a dispatch that holds its repo: the rails, the start POST and
     its report. `spawn_possible` is False only when no lane can have been started."""
-    reason, hold_columns = _dispatch_rail_refusal(args)
+    reason, hold_columns = _dispatch_rail_refusal(args, brief)
     if reason is not None:
         print(f"REFUSED={reason}")
         return 1, None, False

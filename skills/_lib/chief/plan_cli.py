@@ -18,6 +18,7 @@ from chief_plan import (
     LANE_STATUSES,
     MODELS,
     QUEUE_STATUSES,
+    WEIGHTS,
     QueueStatus,
     add_item,
     add_question,
@@ -39,7 +40,7 @@ from chief_plan import (
 )
 from fleet_core.state_rows import utc_now
 
-from chief import journal, lane_rows, reminders
+from chief import admission, journal, lane_rows, reminders
 
 
 def _summary(doc: Dict[str, Any]) -> str:
@@ -103,7 +104,7 @@ def _set_mutation(args: argparse.Namespace, events: List[JournalEvent],
         row = next((r for r in doc["queue"] if r["repo"] == repo and r["ref"] == local), None)
         prior = row["status"] if row else None
         set_item(doc, args.ref, args.status, args.note, args.title, args.model, args.kind,
-                 args.brief, args.after)  # raises for a ref that is not in the queue
+                 args.brief, args.after, args.weight)  # raises for a ref that is not in the queue
         if args.status in (QueueStatus.MERGED, QueueStatus.PARKED):
             # A lane row says a worker is on the repo; the item it was on is done or shelved.
             dropped = lane_rows.drop_for_item(doc, repo, local)
@@ -146,9 +147,10 @@ def _mutation(action: str, args: argparse.Namespace, added: List[str],
     """The one document mutation for a writing `plan` action; the transitions it makes are
     appended to `events` for the journal, and extra result lines to `notes`."""
     def add(doc: Dict[str, Any]) -> None:
-        add_item(doc, args.ref, args.title, args.status, args.note, args.at, args.model, args.kind,
-                 args.brief, args.after, args.children)
         repo, local = split_ref(args.ref)
+        weight = args.weight or admission.default_weight(repo, admission.brief_text(args.brief))
+        add_item(doc, args.ref, args.title, args.status, args.note, args.at, args.model, args.kind,
+                 args.brief, args.after, args.children, weight=weight)
         events.append(("filed", f"filed: {args.title}", f"{repo}{local}"))
 
     simple: Dict[str, Callable[[Dict[str, Any]], None]] = {
@@ -233,13 +235,14 @@ def _run(args: argparse.Namespace) -> int:
 _BRIEF_HELP = "path to the lane brief file `drain` hands the lane; \"\" clears it"
 _AFTER_HELP = ("conditions `drain` waits for, space-separated: <repo>#<N> (merged or closed) "
                "and no-lane:<repo>; \"\" clears it")
+_WEIGHT_HELP = ("heavy | light: past three live lanes only light work starts (chief/admission.py); "
+                "add defaults it from the repo and brief")
 _KIND_HELP = "why it is parked (needed with --status parked): owner | umbrella | 'blocked-by <repo>#<N>'"
 
 
 def add_cli(parser: argparse.ArgumentParser) -> None:
     """Mount the plan actions on `chief_ops.py plan`."""
-    parser.add_argument("--plan-file", default=None,
-                        help="override the plan path (tests); default hooks/state/chief-plan.json")
+    parser.add_argument("--plan-file", default=None, help="override the plan path (tests); default hooks/state/chief-plan.json")
     acts = parser.add_subparsers(dest="plan_action", required=True)
 
     acts.add_parser("show", help="print the current plan")
@@ -264,11 +267,12 @@ def add_cli(parser: argparse.ArgumentParser) -> None:
     add.add_argument("--kind", default=None, help=_KIND_HELP)
     add.add_argument("--brief", default=None, help=_BRIEF_HELP)
     add.add_argument("--after", default=None, help=_AFTER_HELP)
+    add.add_argument("--weight", default=None, choices=WEIGHTS, help=_WEIGHT_HELP)
     add.add_argument("--children", default=None,
                      help="umbrella/wave expansion: <repo>#<N>,... each queued after no-lane:<its repo>, "
                           "with this row's --brief and --model")
 
-    set_p = acts.add_parser("set", help="change a queued item's status, note, title, model, brief or after")
+    set_p = acts.add_parser("set", help="change a queued item's status, note, title, model, brief, after or weight")
     set_p.add_argument("ref")
     set_p.add_argument("--status", choices=QUEUE_STATUSES, default=None)
     set_p.add_argument("--note", default=None, help='"" clears it')
@@ -277,6 +281,7 @@ def add_cli(parser: argparse.ArgumentParser) -> None:
     set_p.add_argument("--kind", default=None, help=_KIND_HELP)
     set_p.add_argument("--brief", default=None, help=_BRIEF_HELP)
     set_p.add_argument("--after", default=None, help=_AFTER_HELP)
+    set_p.add_argument("--weight", default=None, help=_WEIGHT_HELP + "; \"\" clears it")
 
     move = acts.add_parser("move", help="move a queued item to a 1-based position")
     move.add_argument("ref")
@@ -299,8 +304,7 @@ def add_cli(parser: argparse.ArgumentParser) -> None:
     ask.add_argument("--ref", default=None, help="<repo>#<N>")
     ask.add_argument("--detail", default=None, help="descriptive context")
     ask.add_argument("--recommend", default=None, help="your recommendation, free text")
-    ask.add_argument("--option", action="append", default=None,
-                     help='"Label::description"; repeat, up to 4')
+    ask.add_argument("--option", action="append", default=None, help='"Label::description"; repeat, up to 4')
     ask.add_argument("--recommended", action="append", default=None,
                      help="an --option label to mark recommended (more than one needs --multi)")
     ask.add_argument("--multi", action="store_true", help="more than one option may be chosen")

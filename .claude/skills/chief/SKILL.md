@@ -240,13 +240,13 @@ covers (it enforces the mechanical half of the safety rails below, not
 just the launcher call):
 
 - Start an issue: `chief_ops.py dispatch <repo> <number> [--mode
-  start|yolo] [--model sonnet|opus|fable|luna|grok] [--effort E] [--brief-file <path>] [--owner-asked]` —
+  start|yolo] [--model sonnet|opus|fable|luna|grok] [--effort E] [--brief-file <path>] [--weight heavy|light] [--owner-asked]` —
   **refuses** (prints `REFUSED=...`, no session spawned) if the session list
   is unread (`sessions not read`) or a stale copy (`sessions stale`): retry, never a free slot; if that repo
   already has a live session, if the worker cap is at/over, if `--mode yolo`
   is given without `--yolo-confirmed`, or if the brief file is missing or
   empty. `REFUSED=repo busy: ...` with `DISPATCH=skipped reason=repo-dispatch-in-flight`: another dispatch (autopilot, `drain`) is starting a lane in that repo; never dispatch it again, read `sessions` for that lane. Pass `--yolo-confirmed` only when the user's message contained the
-  literal word "yolo". **`REFUSED=folder not trusted repo=<repo>`**: the folder was never trusted, so a lane would sit at the trust prompt unseen, with no transcript. Never retry, never answer the prompt; raise it at once (`plan ask`): the owner opens one session in that folder and accepts the trust prompt. `REFUSED=folder trust unknown ...` is an unreadable config (a retry may clear it) or a missing trust key: also not trusted. `drain` leaves such a row out as `DRAIN_SKIPPED=<ref> reason=folder-not-trusted|folder-trust-unknown`. Only default-agent lanes are checked.
+  literal word "yolo". **`REFUSED=folder not trusted repo=<repo>`**: the folder was never trusted, so a lane would sit at the trust prompt unseen, with no transcript. Never retry, never answer the prompt; raise it at once (`plan ask`): the owner opens one session in that folder and accepts the trust prompt. `REFUSED=folder trust unknown ...` is an unreadable config (a retry may clear it) or a missing trust key: also not trusted. `drain` leaves such a row out as `DRAIN_SKIPPED=<ref> reason=folder-not-trusted|folder-trust-unknown`. Only default-agent lanes are checked. **`REFUSED=queued: ...`** is the admission queue (docs/chief-plan.md "Admission queue"): past 3 live lanes only `light` work starts, on a machine that is not busy; not an error, never retry around it, and `drain` starts the rows behind it. Set `plan set <ref> --weight light` on docs, article or issue-filing work in a heavy repo.
   **Check running fleet jobs first** (the `board` digest's `fleet jobs
   running:` line): `dispatch` prints `WARNING=fleet-job-running job=<id>`
   while one runs and refuses a fleet-wide brief (`/propagate-vendored`,

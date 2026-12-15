@@ -366,7 +366,7 @@ def _mark_plan_merged(plan_path: Path, ref: str) -> Optional[str]:
     """`plan set <ref> --status merged`, journalled as the autopilot's; None also when no row."""
     events: List[Tuple[str, str, Optional[str]]] = []
     ns = argparse.Namespace(ref=ref, status=chief_plan.QueueStatus.MERGED.value, note=None, title=None,
-                            model=None, kind=None, brief=None, after=None)
+                            model=None, kind=None, brief=None, after=None, weight=None)
     try:
         doc = chief_plan.load(plan_path)
         if not any(f"{row['repo']}{row['ref']}".lower() == ref.lower() for row in doc["queue"]):
