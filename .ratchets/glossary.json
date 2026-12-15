@@ -10,7 +10,7 @@
     {"key": ".claude/workflows/cleanup-fleet-all.js", "counts": {"avoided-word": 6}},
     {"key": ".env.example", "counts": {"avoided-word": 2}},
     {"key": ".gitignore", "counts": {"avoided-word": 1}},
-    {"key": "README.md", "counts": {"avoided-word": 4}},
+    {"key": "README.md", "counts": {"avoided-word": 3}},
     {"key": "architecture/config.data.js", "counts": {"avoided-word": 4}},
     {"key": "codex-hooks.json", "counts": {"avoided-word": 4}},
     {"key": "docs/adding-a-fleet-project.md", "counts": {"avoided-word": 1}},
