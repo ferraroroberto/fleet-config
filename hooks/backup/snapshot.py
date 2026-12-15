@@ -3,7 +3,8 @@ zero-file-regression detection, and SQLite's online-backup snapshotting.
 
 Split out of `hooks/backup_private.py`. Consumes plain
 tuples/dicts (never a `Selection` from `select.py`, never anything from
-`retention.py`) so it has no sibling dependency but `config.py` -- `select.py`
+`retention.py`) so its only sibling dependencies are `config.py`, `progress.py`
+and `tree.py` -- `select.py`
 imports `snapshot_sqlite`/`is_sqlite_sidecar` from here for the runtime-data
 leg, not the other way round.
 """
@@ -11,11 +12,9 @@ leg, not the other way round.
 from __future__ import annotations
 
 import contextlib
-import hashlib
 import logging
 import os
 import random
-import shutil
 import sqlite3
 import tempfile
 import time
@@ -25,6 +24,8 @@ from typing import Any, Dict, Iterable, Iterator, List, Optional, Sequence, Tupl
 import runtime_files
 
 from .config import DB_LOCK_TIMEOUT_SECONDS, DB_SIDECAR_MARKERS, DB_SUFFIXES
+from .progress import beat
+from .tree import remove_tree, sha256_file
 
 logger = logging.getLogger("backup_private")
 
@@ -40,17 +41,6 @@ _BACKUP_BUSY_SLICE_SECONDS = 1.0
 
 class _BackupStalled(Exception):
     """Raised from the backup progress callback to abort a copy that stopped moving."""
-
-
-def sha256_file(path: Path, chunk: int = 1024 * 1024) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as fh:
-        while True:
-            block = fh.read(chunk)
-            if not block:
-                break
-            digest.update(block)
-    return digest.hexdigest()
 
 
 def is_sqlite_sidecar(rel: str) -> bool:
@@ -112,6 +102,7 @@ def snapshot_sqlite(src: Path, dst: Path,
         now = time.monotonic()
         if status in (sqlite3.SQLITE_OK, sqlite3.SQLITE_DONE) and remaining < best_remaining:
             best_remaining, last_advance = remaining, now
+            beat("copying database pages", total - remaining, total)
         elif now - last_advance >= timeout:
             raise _BackupStalled(
                 f"no progress for {now - last_advance:.0f}s "
@@ -163,7 +154,7 @@ def runtime_data_staging() -> Iterator[Path]:
     try:
         yield staging
     finally:
-        shutil.rmtree(staging, ignore_errors=True)
+        remove_tree(staging, "removing staged database copies")
 
 
 def write_group(items: Sequence[Tuple[Path, str, int]], group: str, snapshot_dir: Path,
@@ -189,7 +180,8 @@ def write_group(items: Sequence[Tuple[Path, str, int]], group: str, snapshot_dir
     vanished = vanished if vanished is not None else []
     entries: List[Dict[str, Any]] = []
     linked = copied = 0
-    for abs_path, rel, size in items:
+    for done, (abs_path, rel, size) in enumerate(items, 1):
+        beat(f"snapshotting {group}", done, len(items))
         target = snapshot_dir / group / rel
         try:
             digest = sha256_file(abs_path)
@@ -247,7 +239,8 @@ def verify_sample(snapshot_dir: Path, manifest: Dict[str, Any],
 
     size = min(len(population), max(20, min(500, len(population) // 20)))
     mismatches: List[Dict[str, Any]] = []
-    for group, entry in rng.sample(population, size):
+    for done, (group, entry) in enumerate(rng.sample(population, size), 1):
+        beat("verifying the sample", done, size)
         path = snapshot_dir / group / entry["path"]
         try:
             actual = sha256_file(path)

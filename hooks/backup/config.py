@@ -37,6 +37,17 @@ EXIT_REPO_FAILURE = 1          # one or more repos hit IO errors; the rest still
 EXIT_VERIFY_FAILED = 2         # the written snapshot does not match its own manifest
 EXIT_DEST_UNUSABLE = 3         # destination missing, unwritable, or on the source volume
 EXIT_ZERO_FILES_REGRESSION = 4 # a repo that had files last run backed up none this run
+EXIT_CRASHED = 5               # an unhandled error ended the run early
+
+#: What the run's last log line says about each code.
+EXIT_REASONS = {
+    EXIT_OK: "ok",
+    EXIT_REPO_FAILURE: "a group had file errors",
+    EXIT_VERIFY_FAILED: "a sample or session-archive check failed",
+    EXIT_DEST_UNUSABLE: "a destination is unusable",
+    EXIT_ZERO_FILES_REGRESSION: "a group backed up no files",
+    EXIT_CRASHED: "unhandled error",
+}
 
 _SEVERITY = {
     EXIT_DEST_UNUSABLE: 40,

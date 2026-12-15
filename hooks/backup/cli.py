@@ -34,8 +34,10 @@ from .config import (
     CODEX_SESSIONS_GROUP,
     CODEX_SESSIONS_LEG,
     DATE_FMT,
+    EXIT_CRASHED,
     EXIT_DEST_UNUSABLE,
     EXIT_OK,
+    EXIT_REASONS,
     EXIT_REPO_FAILURE,
     EXIT_VERIFY_FAILED,
     EXIT_ZERO_FILES_REGRESSION,
@@ -166,13 +168,14 @@ def run_leg(leg: str, groups: Dict[str, Selection], source: Path, dest_root: Pat
         manifest["finished_at"] = datetime.now(timezone.utc).isoformat()
         return manifest
 
-    logger.info("⏳ %s: verifying the sample and reconciling the archive", leg)
+    logger.info("⏳ %s: verifying the sample", leg)
     manifest["verification"] = verify_sample(snapshot_dir, manifest)
     manifest["regressions"], manifest["regression_warnings"] = check_zero_file_regressions(
         manifest, prev_manifest, cfg.deny_dirs)
     failed_groups = [
         name for name, payload in manifest["groups"].items() if payload["status"] == LegStatus.FAILED
     ]
+    logger.info("⏳ %s: reconciling the archive", leg)
     manifest["archive"] = reconcile_session_archive(dest_root, snapshot_dir, manifest)
     manifest["status"] = leg_status(manifest["verification"]["status"], manifest["regressions"],
                                     failed_groups, manifest["archive"])
@@ -184,7 +187,7 @@ def run_leg(leg: str, groups: Dict[str, Selection], source: Path, dest_root: Pat
     # The manifest now describes this directory (even a "failed" one) — the
     # marker's job, proving the tree is torn, is done.
     clear_run_marker(snapshot_dir)
-    logger.info("⏳ %s: updating latest/ and pruning old snapshots", leg)
+    logger.info("⏳ %s: updating latest/", leg)
     # A full rebuild is the only correct move with nothing to diff against — no
     # `latest/` yet, or no readable previous manifest — and is always available
     # as an explicit repair path via `force_rebuild_latest`.
@@ -196,6 +199,7 @@ def run_leg(leg: str, groups: Dict[str, Selection], source: Path, dest_root: Pat
         manifest["latest_files"] = total_files
         manifest["latest_mode"] = "incremental"
         manifest["latest_delta"] = {"added": added, "updated": updated, "removed": removed}
+    logger.info("⏳ %s: pruning old snapshots", leg)
     manifest["pruned"] = prune(dest_root, cfg)
     write_restore_note(dest_root, leg, source)
     return manifest
@@ -418,6 +422,24 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         sys.stderr.reconfigure(encoding="utf-8", line_buffering=True)
     logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
 
+    started = time.monotonic()
+    try:
+        return _dispatch(args, started)
+    except BaseException as exc:  # every exit path ends on a line naming its reason
+        logger.error("❌ unhandled error", exc_info=True)
+        return _final_line(EXIT_CRASHED, started, f": {type(exc).__name__}")
+
+
+def _final_line(exit_code: int, started: float, detail: str = "") -> int:
+    """Log the run's last line, naming why it ended; returns `exit_code`."""
+    logger.info("%s in %.1fs (exit %d: %s%s)",
+                "✅ backup complete" if exit_code == EXIT_OK else "❌ backup FAILED",
+                time.monotonic() - started, exit_code, EXIT_REASONS[exit_code], detail)
+    return exit_code
+
+
+def _dispatch(args: argparse.Namespace, started: float) -> int:
+    """Load the config and run whichever mode `args` asks for."""
     cfg = load_backup_config(args.config)
 
     if args.audit_sessions:
@@ -426,7 +448,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.check_freshness:
         return _check_freshness(cfg)
 
-    started = time.monotonic()
     exit_code, manifests = run(
         cfg, dry_run=args.dry_run, only=args.only, toml_path=args.config,
         notify=not args.no_notify, rebuild_latest_full=args.rebuild_latest_full,
@@ -436,10 +457,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             [{k: v for k, v in m.items() if k != "groups"} for m in manifests],
             indent=2, ensure_ascii=False,
         ))
-    logger.info("%s in %.1fs (exit %d)",
-                "✅ backup complete" if exit_code == EXIT_OK else "❌ backup FAILED",
-                time.monotonic() - started, exit_code)
-    return exit_code
+    return _final_line(exit_code, started)
 
 
 def _audit_sessions(cfg: BackupConfig) -> int:

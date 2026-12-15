@@ -25,6 +25,7 @@ import _lib  # noqa: E402
 import runtime_files
 
 from .config import DB_SUFFIXES, BackupConfig, RepoOverrides
+from .progress import beat
 from .snapshot import is_sqlite_sidecar, snapshot_sqlite
 
 logger = logging.getLogger("backup_private")
@@ -121,6 +122,7 @@ def walk_files(base: Path, rel_prefix: str, cfg: BackupConfig, errors: List[str]
             errors.append(f"scandir {current}: {exc}")
             continue
         for entry in entries:
+            beat("selecting files")
             entry_path = Path(entry.path)
             rel = f"{prefix}{entry.name}"
             if is_reparse_point(entry_path):
@@ -254,6 +256,7 @@ def select_repo(repo_dir: Path, cfg: BackupConfig, overrides: RepoOverrides) -> 
 
     candidates: List[Tuple[Path, str, int]] = []
     for entry in entries:
+        beat("selecting files")
         rel = entry.replace("\\", "/")
         if _denied(rel, cfg, overrides) or _matches_any(rel, overrides.exclude):
             continue

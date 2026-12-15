@@ -108,6 +108,10 @@ so each lives in its own module):
                 exit/freshness/name constant. The bottom of the DAG -- every
                 sibling module imports from here, this one imports nothing
                 from them.
+  progress.py   The heartbeat every tree-sized loop beats, so no step goes
+                silent long enough for the launcher to kill the job.
+  tree.py       Listing-based walks and deletes of the large trees, file
+                hashing.
   snapshot.py   Hardlink-vs-copy file writing, sample re-hash verification,
                 zero-file-regression detection, and SQLite's online-backup
                 snapshotting (a live WAL database has to be *snapshotted*,
@@ -133,7 +137,6 @@ former flat namespace.
 from __future__ import annotations
 
 import logging
-import shutil as shutil  # tests patch `backup.shutil.rmtree`
 import sys
 from pathlib import Path
 
@@ -160,6 +163,7 @@ from .config import (  # noqa: E402
     DB_SUFFIXES,
     DEFAULT_DENY_DIRS,
     DEFAULT_DENY_GLOBS,
+    EXIT_CRASHED,
     EXIT_DEST_UNUSABLE,
     EXIT_OK,
     EXIT_REPO_FAILURE,
@@ -232,7 +236,7 @@ logger = logging.getLogger("backup_private")
 __all__ = [
     "BackupConfig", "RepoOverrides", "Selection", "LegStatus", "leg_status",
     "EXIT_OK", "EXIT_REPO_FAILURE", "EXIT_VERIFY_FAILED", "EXIT_DEST_UNUSABLE",
-    "EXIT_ZERO_FILES_REGRESSION", "FRESHNESS_OK", "FRESHNESS_STALE", "FRESHNESS_UNKNOWN",
+    "EXIT_ZERO_FILES_REGRESSION", "EXIT_CRASHED", "FRESHNESS_OK", "FRESHNESS_STALE", "FRESHNESS_UNKNOWN",
     "MANIFEST_NAME", "RUN_MARKER_NAME", "LATEST_DIR", "DATE_FMT", "RUNTIME_DATA_LEG",
     "RUNTIME_DATA_GROUP", "DB_SUFFIXES", "DB_SIDECAR_MARKERS", "DB_LOCK_TIMEOUT_SECONDS",
     "CLAUDE_SESSIONS_LEG", "CODEX_SESSIONS_LEG", "CODEX_SESSIONS_GROUP",
