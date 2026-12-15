@@ -210,9 +210,9 @@ from acceptance.spawn_scanner import (  # noqa: E402
     _origin_slug_wrapper_unit_check,
 )
 from acceptance.standalone_dispatch import _STANDALONE_UNIT_CHECKS  # noqa: E402
+from acceptance.start_here.start_here_ratchet_gate import _start_here_ratchet_check  # noqa: E402
 from acceptance.static_ratchet_gate import _static_ratchet_check  # noqa: E402
 from acceptance.structure_ratchet_gate import _structure_ratchet_check  # noqa: E402
-from acceptance.start_here.start_here_ratchet_gate import _start_here_ratchet_check  # noqa: E402
 from acceptance.system_map_coverage import _system_map_coverage_check  # noqa: E402
 from acceptance.test_value.clone_parity_gate import _clone_spawn_parity_check  # noqa: E402
 from acceptance.test_value.test_value_ratchet_gate import _test_value_ratchet_check  # noqa: E402

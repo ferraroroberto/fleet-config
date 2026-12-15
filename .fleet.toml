@@ -126,6 +126,7 @@ repeated_text_exclude = [
   "docs/personal-data-ratchet.md",
   "docs/request-budget-ratchet.md",
   "docs/runtime-write-ratchet.md",
+  "docs/start-here-ratchet.md",
   "docs/static-ratchet.md",
   "docs/structure-ratchet.md",
   "docs/test-value-ratchet.md",

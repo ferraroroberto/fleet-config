@@ -739,6 +739,7 @@ def _readme_layout_check() -> Tuple[int, int]:
 
 _MD_LINK_RE = re.compile(r"\]\(([^)\s]+)\)")
 _FENCE_RE = re.compile(r"^\s*(```|~~~)")
+_CODE_SPAN_RE = re.compile(r"`[^`]*`")
 
 
 def _dead_docs_links(rel: str, text: str, exists) -> list[str]:
@@ -748,7 +749,8 @@ def _dead_docs_links(rel: str, text: str, exists) -> list[str]:
     resolved against that file's own directory (`docs/skills.md` linking
     `skills/x.md`, a `docs/skills/x.md` linking `../y.md`, README linking
     `docs/z.md`). Fenced code is skipped, as are absolute URLs and bare
-    `#anchor`s. Only the file part of a target is checked, not its anchor.
+    `#anchor`s, and inline code spans (a vendored page quotes a link form there). Only the
+    file part of a target is checked, not its anchor.
     """
     dead: list[str] = []
     base = Path(rel).parent
@@ -759,7 +761,7 @@ def _dead_docs_links(rel: str, text: str, exists) -> list[str]:
             continue
         if in_fence:
             continue
-        for target in _MD_LINK_RE.findall(line):
+        for target in _MD_LINK_RE.findall(_CODE_SPAN_RE.sub("", line)):
             path = target.split("#", 1)[0]
             if not path or re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", path) or not path.endswith(".md"):
                 continue
@@ -810,6 +812,7 @@ def _docs_links_check() -> Tuple[int, int]:
         "```",
         "[fenced](docs/nope.md)",
         "```",
+        "A form quoted in a code span: `[text](docs/quoted.md)`.",
     ])
     check(
         "docs_links: a dead docs/ link is reported, a live, external or fenced one is not",
