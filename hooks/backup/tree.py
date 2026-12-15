@@ -63,7 +63,7 @@ def iter_files(root: Path, step: str,
         for entry in entries:
             seen += 1
             beat(step, seen)
-            if not entry.is_dir(follow_symlinks=False):
+            if not entry.is_dir():
                 yield f"{prefix}{entry.name}", entry
             elif not _entry_is_link(entry):
                 stack.append((entry.path, f"{prefix}{entry.name}/"))
