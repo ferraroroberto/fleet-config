@@ -235,7 +235,7 @@ def _run(args: argparse.Namespace) -> int:
 _BRIEF_HELP = "path to the lane brief file `drain` hands the lane; \"\" clears it"
 _AFTER_HELP = ("conditions `drain` waits for, space-separated: <repo>#<N> (merged or closed) "
                "and no-lane:<repo>; \"\" clears it")
-_WEIGHT_HELP = ("heavy | light: past three live lanes only light work starts (chief/admission.py); "
+_WEIGHT_HELP = ("heavy | light: heavy rows share the admission queue's heavy slots (chief/admission.py); "
                 "add defaults it from the repo and brief")
 _KIND_HELP = "why it is parked (needed with --status parked): owner | umbrella | 'blocked-by <repo>#<N>'"
 

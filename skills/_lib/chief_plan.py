@@ -73,7 +73,7 @@ TOP_FIELDS = {"version", "updated_at", "lanes", "queue", "waiting_on_roberto"}
 LANE_FIELDS = {"repo", "session", "item", "status", "model"}
 QUEUE_FIELDS = {"repo", "ref", "title", "status", "note", "model", "kind", "blocked_by", "brief", "after",
                 "trigger", "weight"}
-# A row's admission weight (`chief/admission.py`): past three live lanes only light work starts.
+# A row's admission weight (`chief/admission.py`): heavy rows share the heavy slots.
 HEAVY, LIGHT = "heavy", "light"
 WEIGHTS = (HEAVY, LIGHT)
 # The drain trigger that queued a row; the Board's plan card shows it ("by label", ...).

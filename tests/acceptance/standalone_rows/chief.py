@@ -81,10 +81,10 @@ _CHIEF_UNIT_CHECKS: Tuple[Tuple[str, str, str], ...] = (
      "with one repo-dispatch-in-flight line, so two dispatch paths never start two lanes in one repo "
      "(fleet-config#2530)"),
     ("chief_admission", "chief_ops/test_admission.py",
-     "the admission queue -- under three live lanes any lane starts; past three a heavy lane waits "
-     "and a light one starts only on a machine that is not busy, an unreadable load or threshold "
-     "counting as busy -- plus the default weight, the load cache and the weight dispatch reads "
-     "(fleet-config#2587)"),
+     "the admission queue -- a heavy lane waits at the heavy limit, counted over live heavy lanes "
+     "only, and past three live lanes any lane starts only on a machine that is not busy, an "
+     "unreadable load, threshold or limit refusing -- plus the default weight, the load cache and "
+     "the weight dispatch reads (fleet-config#2587, #2593)"),
     ("chief_folder_trust", "chief_ops/test_folder_trust.py",
      "the folder-trust preflight -- a Claude lane refused with nothing spawned for an untrusted, "
      "unlisted or unreadable-config folder, a trusted one (or one under a trusted parent) "

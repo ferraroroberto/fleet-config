@@ -250,16 +250,40 @@ def alive_worker_count(
     chief recorded at dispatch count, so a session the owner opened himself
     holds no slot. `None` is the `all` scope, every card above.
     """
-    cards = _cards(columns, WORKER_COLUMNS)
-    return sum(
-        1
-        for c in cards
+    return len(_worker_cards(columns, exclude_sid, managed_sids))
+
+
+def live_lanes(
+    columns: Dict[str, Any],
+    chief_lanes: Collection[str],
+    exclude_sid: Optional[str] = None,
+    managed_sids: Optional[Collection[str]] = None,
+) -> Dict[str, str]:
+    """Session id -> its card's folder for every lane `alive_worker_count` counts, plus each of
+    `chief_lanes` (`chief_lanes_in_flight`) the Board does not list yet, with an empty folder."""
+    lanes = {
+        str(card.get("session_id") or f"unnamed-{index}"): str(card.get("project") or "")
+        for index, card in enumerate(_worker_cards(columns, exclude_sid, managed_sids))
+    }
+    for sid in chief_lanes:
+        lanes.setdefault(sid, "")
+    return lanes
+
+
+def _worker_cards(
+    columns: Dict[str, Any],
+    exclude_sid: Optional[str],
+    managed_sids: Optional[Collection[str]],
+) -> List[Dict[str, Any]]:
+    return [
+        c
+        for c in _cards(columns, WORKER_COLUMNS)
         if _holds_a_live_pty(c)
         and not _is_channel_session(c)
         and c.get("label") != "chief"
         and not (exclude_sid and str(c.get("session_id") or "") == exclude_sid)
         and (managed_sids is None or str(c.get("session_id") or "") in managed_sids)
-    )
+    ]
 
 
 def find_chief_session(columns: Dict[str, Any]) -> Optional[str]:
