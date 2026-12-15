@@ -268,60 +268,51 @@ def reconcile_session_archive(dest_root: Path, snapshot_dir: Path,
     added = updated = unchanged = 0
     errors: List[str] = []
     archived_sizes = _listed_sizes(archive_root)
-    total = sum(len(payload.get("files") or []) for payload in (manifest.get("groups") or {}).values())
-    done = 0
+    entries = [(group, entry)
+               for group, payload in sorted((manifest.get("groups") or {}).items())
+               for entry in payload.get("files") or []]
 
-    for group, payload in sorted((manifest.get("groups") or {}).items()):
-        for entry in payload.get("files") or []:
-            done += 1
-            beat(f"{leg}: reconciling the archive", done, total)
-            rel = str(entry.get("path") or "").replace("\\", "/")
-            if not rel or rel.startswith("/") or ".." in Path(rel).parts:
-                errors.append(f"unsafe archive path: {group}/{rel}")
+    for done, (group, entry) in enumerate(entries, 1):
+        beat(f"{leg}: reconciling the archive", done, len(entries))
+        rel = str(entry.get("path") or "").replace("\\", "/")
+        if not rel or rel.startswith("/") or ".." in Path(rel).parts:
+            errors.append(f"unsafe archive path: {group}/{rel}")
+            continue
+        key = f"{group}/{rel}"
+        current_keys.add(key)
+        source = snapshot_dir / group / Path(rel)
+        target = archive_root / group / Path(rel)
+        previous = files.get(key) if isinstance(files.get(key), dict) else {}
+        expected_hash = entry.get("sha256")
+        expected_size = entry.get("size")
+        same = (
+            previous.get("sha256") == expected_hash
+            and previous.get("size") == expected_size
+            and _has_size(target, archived_sizes.get(tree_key(key)), expected_size)
+        )
+        if same:
+            unchanged += 1
+        else:
+            try:
+                _replace_hardlink(source, target)
+                if target.stat().st_size != expected_size or sha256_file(target) != expected_hash:
+                    raise OSError("archive copy did not match snapshot manifest")
+                if key in files:
+                    updated += 1
+                else:
+                    added += 1
+            except OSError as exc:
+                errors.append(f"archive {key}: {exc}")
                 continue
-            key = f"{group}/{rel}"
-            current_keys.add(key)
-            source = snapshot_dir / group / Path(rel)
-            target = archive_root / group / Path(rel)
-            previous = files.get(key) if isinstance(files.get(key), dict) else {}
-            expected_hash = entry.get("sha256")
-            expected_size = entry.get("size")
-            same = (
-                previous.get("sha256") == expected_hash
-                and previous.get("size") == expected_size
-                and _has_size(target, archived_sizes.get(tree_key(key)), expected_size)
-            )
-            if same:
-                unchanged += 1
-            else:
-                try:
-                    _replace_hardlink(source, target)
-                    if target.stat().st_size != expected_size or sha256_file(target) != expected_hash:
-                        raise OSError("archive copy did not match snapshot manifest")
-                    if key in files:
-                        updated += 1
-                    else:
-                        added += 1
-                except OSError as exc:
-                    errors.append(f"archive {key}: {exc}")
-                    continue
-            files[key] = {
-                "group": group,
-                "path": rel,
-                "sha256": expected_hash,
-                "size": expected_size,
-                "last_seen": manifest.get("date"),
-            }
+        files[key] = {
+            "group": group,
+            "path": rel,
+            "sha256": expected_hash,
+            "size": expected_size,
+            "last_seen": manifest.get("date"),
+        }
 
-        for session in payload.get("sessions") or []:
-            session_id = str(session.get("id") or "").lower()
-            if not session_id:
-                continue
-            stored = dict(session)
-            stored["group"] = group
-            stored["last_seen"] = manifest.get("date")
-            sessions[session_id] = stored
-
+    _merge_sessions(sessions, manifest)
     unresolved, vanished_sessions = _unresolved_sessions(
         sessions, files, manifest.get("date"), _vanished_keys(manifest))
     if unresolved:
@@ -342,6 +333,19 @@ def reconcile_session_archive(dest_root: Path, snapshot_dir: Path,
         "vanished_sessions": vanished_sessions,
         "errors": errors,
     }
+
+
+def _merge_sessions(sessions: Dict[str, Any], manifest: Dict[str, Any]) -> None:
+    """Record every session this run saw, with its group and date."""
+    for group, payload in sorted((manifest.get("groups") or {}).items()):
+        for session in payload.get("sessions") or []:
+            session_id = str(session.get("id") or "").lower()
+            if not session_id:
+                continue
+            stored = dict(session)
+            stored["group"] = group
+            stored["last_seen"] = manifest.get("date")
+            sessions[session_id] = stored
 
 
 def _listed_sizes(root: Path) -> Dict[str, int]:

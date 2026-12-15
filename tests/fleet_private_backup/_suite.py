@@ -52,11 +52,13 @@ def _make_junction(link: Path, target: Path) -> bool:
             return True
         except OSError:
             return False
-    result = subprocess.run(
-        ["cmd", "/c", "mklink", "/J", str(link), str(target)],
-        capture_output=True, text=True, creationflags=bp._lib.NO_WINDOW,
-    )
-    return result.returncode == 0 and link.exists()
+    import _winapi  # the OS call behind `mklink /J`, without a shell spawn
+
+    try:
+        _winapi.CreateJunction(str(target), str(link))
+    except OSError:
+        return False
+    return link.exists()
 
 
 def _cfg(tmp: Path, **overrides) -> bp.BackupConfig:
