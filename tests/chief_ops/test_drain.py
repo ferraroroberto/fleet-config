@@ -23,7 +23,7 @@ from _suite import _h, _session_card, check, co  # noqa: E402
 
 # isort: split
 import chief_plan  # noqa: E402
-from chief import brief_rules, drain, journal, repo_hold, switches  # noqa: E402
+from chief import admission, brief_rules, drain, journal, repo_hold, switches  # noqa: E402
 
 _TMP = Path(tempfile.mkdtemp(prefix="chief_drain_"))
 _TOML = _TMP / "projects.toml"
@@ -627,6 +627,31 @@ check(_idle_lines(out) == ["SLOTS_IDLE=2 reason=no-eligible-rows"] and not _last
 # Switch off: drain does nothing, so there is nothing to report.
 fake, out, doc = _hand(chief_plan.empty_plan(), settings={"auto_drain": False})
 check(not _idle_lines(out), "a drain that is switched off reports no idle slots")
+
+
+# ---- the admission queue (fleet-config#2587) --------------------------------------------
+# Past three live lanes a heavy row waits and drain goes on to the light row behind it; slots the
+# queue held back are not idle, so the Stop hook does not ask for more work.
+
+_live3 = [_session_card(project=f"live-{i}", session_id=f"live-{i}") for i in range(3)]
+_prior_load = admission.read_load
+admission.read_load = lambda: admission.Load(cpu_pct=20.0, free_gb=16.0)
+try:
+    plan = _hand_plan(("app-a#1", {"brief": _brief, "weight": "heavy"}),
+                      ("app-b#2", {"brief": _brief, "weight": "light"}),
+                      ("app-c#3", {"brief": _brief, "weight": "heavy"}))
+    fake, out, doc = _hand(plan, cards=_live3, settings={"worker_cap": 6})
+finally:
+    admission.read_load = _prior_load
+check([body["repo"] for body in fake.posted] == ["app-b"],
+      f"admission: only the light row starts past three live lanes (got {fake.posted})")
+check("DRAIN_SKIPPED=app-a#1 reason=admission (heavy slots full (3 lanes live" in out
+      and "DRAIN_SKIPPED=app-c#3 reason=admission (heavy slots full (4 lanes live" in out,
+      f"admission: each held heavy row prints why it waits (got {out!r})")
+check(_idle_lines(out) == ["SLOTS_IDLE=0 reason=admission-wait held=2"],
+      f"admission: held slots are not reported idle (got {_idle_lines(out)})")
+check([row.get("weight") for row in doc["queue"]] == ["heavy", "light", "heavy"],
+      "admission: the plan shows each row's weight")
 
 
 # ---- slots-idle: the Stop hook's read ------------------------------------------------

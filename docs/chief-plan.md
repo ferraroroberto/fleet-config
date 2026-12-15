@@ -43,6 +43,7 @@ The contract between the fleet chief, which writes the plan, and app-launcher's 
 | `queue[].status` | `queued` \| `building` \| `gate` \| `merged` \| `parked` \| `waiting-roberto`. |
 | `queue[].note` | Free text, one short line. |
 | `queue[].brief` | Path to the lane brief file for this issue (the chief writes it before queueing). `chief_ops.py drain` hands it to the lane it starts; a `queued` row without one is never drained. One line, at most 200 characters. |
+| `queue[].weight` | `heavy` or `light`, read by the admission queue (`skills/_lib/chief/admission.py`): past three live lanes only light work starts. `plan add` stores a default (heavy for a repo with a `tests/e2e` tier or a `/propagate-vendored`/`/cleanup-fleet` brief, else light; drain's `documentation` audit rows are light); `plan set --weight` overrides it. A row with none gets the same default at dispatch, where a `documentation` label also makes it light. |
 | `queue[].after` | Conditions `drain` waits for before starting the row, single-space separated, all must hold: `<repo>#<N>` (that issue is `merged` in the plan, or closed on GitHub) and `no-lane:<repo>` (no live worker session in that repo). The writer normalizes commas to spaces and refuses anything else. |
 | `queue[].kind` | Why a `parked` row is parked: `owner` (Roberto's step; the issue carries `needs-owner`, which is what lists it in the Board's "Waiting for start"), `umbrella` (kept open on purpose) or `blocked-by`. Optional so older files load; the writer sets it and drops it when the row leaves `parked`. |
 | `queue[].blocked_by` | `repo#N` the row waits on; present exactly when `kind` is `blocked-by`. |
@@ -81,6 +82,16 @@ Every decision waiting on Roberto is an answerable question, and the writer enfo
 - **Red-main issues** (kind `ci-red`): the issue carries the `ci-red-main` label, which the nightly Mac results job puts on a repo's "main's nightly gate is red" issue. No marker or findings list is needed. The row is queued ahead of the audit rows drain queued earlier, and its generic brief tells the lane to read the failing run, fix the cause in the repo, stop and comment when the cause is in project-scaffolding's workflow, and never re-run a workflow (the next nightly run is the proof).
 
 Both kinds skip an issue labelled `needs-owner`, `needs-validation` or `audit-meta`, one already in the plan or held by a lane, one drain added before, and a repo with `auto_ship = false`. Each drain-added row runs on Sonnet unless its kind says otherwise.
+
+### Admission queue
+
+`dispatch` applies it under the worker cap (`skills/_lib/chief/admission.py`), so the cap can be raised past 3 without stacking load-sensitive gates:
+
+- While fewer than 3 lanes are live (the cap's count, plus chief lanes still spawning), any lane starts.
+- Past 3, only `light` work starts, and only while the machine is not busy: one second of CPU over `admission_cpu_max_pct` (default 75) or free memory under `admission_free_mem_min_gb` (default 4), both read from the launcher's chief settings. A reading that can't be taken, or a threshold that is not a number, is busy.
+- `heavy` work waits until fewer than 3 lanes are live.
+
+The weight is `dispatch --weight`, else the row's `weight`, else the default above; dispatch prints `WEIGHT=<w> source=given|plan|default`. A wait is `REFUSED=queued: heavy slots full (...)` or `REFUSED=queued: machine busy ...`. `drain` prints `DRAIN_SKIPPED=<ref> reason=admission (...)`, still starts the lighter rows behind it, and reports the slots it held as `SLOTS_IDLE=0 reason=admission-wait held=<n>`, so the chief's idle-slot Stop hook does not ask for more work. Gates themselves are unchanged.
 
 ### Queue triggers
 
@@ -134,8 +145,8 @@ Each update is one line. Queue items are addressed as `<repo>#<N>`.
 
 ```text
 chief_ops.py plan show
-chief_ops.py plan add app-launcher#1273 "Code tab: Chat by default" [--status gate] [--note "…"] [--at 1] [--model sonnet] [--kind K] [--brief PATH] [--after "fleet-config#1911 no-lane:fleet-config"] [--children repo#N,repo#N]   # --children: also queue each child straight after this row, after no-lane:<its repo>, with this row's --brief and --model (all-or-nothing; a child already queued is refused)
-chief_ops.py plan set app-launcher#1273 --status merged [--note "4190488"] [--title "…"] [--model opus] [--kind K] [--brief PATH] [--after "…"]   # --note "" / --model "" / --brief "" / --after "" clear; --status parked needs --kind (owner | umbrella | "blocked-by <repo>#<N>")
+chief_ops.py plan add app-launcher#1273 "Code tab: Chat by default" [--status gate] [--note "…"] [--at 1] [--model sonnet] [--kind K] [--brief PATH] [--after "fleet-config#1911 no-lane:fleet-config"] [--children repo#N,repo#N] [--weight heavy|light]   # --children: also queue each child straight after this row, after no-lane:<its repo>, with this row's --brief and --model (all-or-nothing; a child already queued is refused)
+chief_ops.py plan set app-launcher#1273 --status merged [--note "4190488"] [--title "…"] [--model opus] [--kind K] [--brief PATH] [--after "…"] [--weight heavy|light]   # --note "" / --model "" / --brief "" / --after "" / --weight "" clear; --status parked needs --kind (owner | umbrella | "blocked-by <repo>#<N>")
 chief_ops.py plan move app-launcher#1273 --to 1
 chief_ops.py plan remove app-launcher#1273
 chief_ops.py plan prune [--status merged …]     # drop every queue row with a status (default merged); lanes and waiting items stay

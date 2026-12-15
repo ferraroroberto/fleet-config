@@ -55,6 +55,33 @@ def _valid() -> dict:
     return doc
 
 
+# ---- admission weight (fleet-config#2587) -------------------------------------
+
+doc = _valid()
+cp.add_item(doc, "app-launcher#1300", "weighted", weight="light")
+check(doc["queue"][-1]["weight"] == "light" and cp.validate(doc) == [], "add_item records a weight")
+cp.set_item(doc, "app-launcher#1300", weight="heavy")
+check(doc["queue"][-1]["weight"] == "heavy", "set_item --weight overrides it")
+cp.set_item(doc, "app-launcher#1300", weight="")
+check("weight" not in doc["queue"][-1], 'set_item --weight "" clears it back to the default')
+check("--weight must be one of" in _raises(cp.set_item, doc, "app-launcher#1300", weight="medium"),
+      "an unknown weight is refused")
+doc["queue"][-1]["weight"] = "medium"
+check(any(".weight: must be one of" in err for err in cp.validate(doc)), "validate refuses an unknown weight")
+
+from chief import plan_cli  # noqa: E402
+
+_parser = argparse.ArgumentParser()
+add_cli(_parser)
+doc = _valid()
+_ns = _parser.parse_args(["add", "fleet-config#9", "t", "--brief", "", "--weight", "light"])
+plan_cli._mutation("add", _ns, [], [], [])(doc)
+check(doc["queue"][-1]["weight"] == "light", "plan add --weight sets the weight it is given")
+_ns = _parser.parse_args(["set", "fleet-config#9", "--weight", "heavy"])
+plan_cli._mutation("set", _ns, [], [], [])(doc)
+check(doc["queue"][-1]["weight"] == "heavy", "plan set --weight overrides the weight")
+
+
 # ---- dispatch fields: brief and after (fleet-config#1925) ---------------------
 
 doc = _valid()
@@ -420,8 +447,10 @@ try:
     r = plan("lane", "app-launcher", "gate", "--item", "#1273")
     check(r.returncode == 0 and "lanes=1" in r.stdout, "CLI lane upserts a lane")
     r = plan("set", "app-launcher#1273", "--model", "sonnet")
-    check(r.returncode == 0 and json.loads(plan("show").stdout)["queue"][0].get("model") == "sonnet",
+    shown = json.loads(plan("show").stdout)["queue"][0]
+    check(r.returncode == 0 and shown.get("model") == "sonnet",
           f"CLI set --model writes the model ({r.stderr.strip()[:120]})")
+    check(shown.get("weight") in cp.WEIGHTS, f"CLI add stores a default weight, so show lists it (got {shown})")
     r = plan("lane", "app-launcher", "building", "--item", "#1273", "--model", "opus")
     check(r.returncode == 0 and json.loads(plan("show").stdout)["lanes"][0].get("model") == "opus",
           "CLI lane --model writes the lane's model")

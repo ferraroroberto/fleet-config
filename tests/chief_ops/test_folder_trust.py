@@ -113,7 +113,7 @@ def _dispatch(repo, model=None):
     saved = (dispatch.launcher._request, dispatch._dispatch_rail_refusal,
              dispatch.launcher.fetch_running_fleet_jobs, co.chief_managed.mark)
     dispatch.launcher._request = fake_request
-    dispatch._dispatch_rail_refusal = lambda args: (None, None)
+    dispatch._dispatch_rail_refusal = lambda args, brief=None: (None, None)
     dispatch.launcher.fetch_running_fleet_jobs = lambda base_url: ([], "")
     co.chief_managed.mark = lambda *a, **k: {}
     args = argparse.Namespace(repo=repo, number=1, mode="start", model=model, brief_file=None, yolo_confirmed=False,

@@ -38,6 +38,9 @@ judgment (verifying each merge, closing each lane) with the chief:
    this turn. A Claude row whose repo folder Claude Code has not trusted is left out
    before that, as `reason=folder-not-trusted` (`folder-trust-unknown` when the config
    cannot say), so the rows behind it still dispatch (`folder_trust.py`).
+   A row the admission queue holds back (`admission.py`: past three live lanes only light work
+   starts, and only on a machine that is not busy) prints `DRAIN_SKIPPED=<ref> reason=admission
+   (<why>)` and the rows behind it still dispatch. Each row carries its `weight` to dispatch.
 
 Drain's ledger (`chief-drain.json` in the hooks state dir) lists every ref it
 ever queued. That is how it tells its own rows from hand-queued ones (which
@@ -95,6 +98,7 @@ from fleet_core.hooks_state import state_dir
 from fleet_core.state_rows import iso_z, state_lock, utc_now, write_rows
 
 from . import (
+    admission,
     brief_rules,
     digest,
     dispatch,
@@ -144,6 +148,9 @@ KIND_MODELS = {
 DEFAULT_MODEL = "sonnet"
 
 SWITCH_KEY = "auto_drain"
+# Skip reasons of a row held back while the rows behind it still dispatch.
+ADMISSION_REASON = "admission"
+IN_FLIGHT_REASON = "repo-dispatch-in-flight"
 
 # A deferral record, not a findings list: nothing in it is for a lane to fix.
 EXCLUDED_KINDS = frozenset({"cleanup-deferred"})
@@ -231,8 +238,9 @@ def apply_adds(doc: Dict[str, Any], adds: List[Dict[str, Any]], ledger: Optional
         if add["ref"].lower() in plan_refs(doc):
             continue
         at = _first_audit_row(doc, ledger or {}) if add["kind"] in RED_KINDS else None
+        weight = admission.default_weight(chief_plan.split_ref(add["ref"])[0], None, (add["kind"],))
         chief_plan.add_item(doc, add["ref"], add["title"], model=add["model"], note=f"auto-drain {add['kind']}",
-                            at=at, brief=add.get("brief"), trigger=add.get("trigger"))
+                            at=at, brief=add.get("brief"), trigger=add.get("trigger"), weight=weight)
 
 
 def queued_rows(doc: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -356,12 +364,15 @@ def idle_line(free: Optional[int], reasons: List[str], blockers: Set[str],
     """The `SLOTS_IDLE=` line for `free` slots nothing filled; None when no slot is idle.
 
     `free` None is an unreadable cap or occupancy: its own state, never silence. `reasons` holds
-    every skipped row's `reason=` text.
+    every skipped row's `reason=` text. Slots the admission queue held a row back from are not
+    idle: the queue is working, so they read `SLOTS_IDLE=0 reason=admission-wait held=<n>`.
     """
     if free is None:
         return "SLOTS_IDLE=unknown reason=cap-unreadable"
     if free <= 0:
         return None
+    if not stopped and any(item.startswith(ADMISSION_REASON) for item in reasons):
+        return f"SLOTS_IDLE=0 reason=admission-wait held={free}"
     if stopped:
         reason = "dispatch-stopped"
     elif dispatchable:
@@ -482,7 +493,7 @@ def _dispatch_one(args: argparse.Namespace, row: Dict[str, Any], brief_file: str
     ns = argparse.Namespace(
         repo=row["repo"], number=int(row["ref"][1:]), mode="start", model=row.get("model"),
         effort=None, brief_file=brief_file, yolo_confirmed=False, owner_asked=False,
-        allow_during_fleet_job=False, base_url=args.base_url,
+        allow_during_fleet_job=False, base_url=args.base_url, weight=row.get("weight"),
     )
     buf = io.StringIO()
     try:
@@ -496,6 +507,16 @@ def _dispatch_one(args: argparse.Namespace, row: Dict[str, Any], brief_file: str
     if rc == 0 and sid is None:
         return None, buf.getvalue() + "DISPATCH=unconfirmed reason=no-session-id\n"
     return sid, buf.getvalue()
+
+
+def _held_back(output: str) -> Optional[str]:
+    """The skip reason of a dispatch that held its row back but leaves the rows behind it free to
+    start; None for a refusal that ends the drain. Another dispatch path starting a lane in the repo
+    skips only that repo; an admission wait skips only that row, so a lighter one may still start."""
+    if repo_hold.SKIP_LINE in output:
+        return IN_FLIGHT_REASON
+    wait = admission.wait_reason(output)
+    return None if wait is None else f"{ADMISSION_REASON} ({wait})"
 
 
 def _busy_repos(columns: Dict[str, Any]) -> Set[str]:
@@ -665,11 +686,12 @@ def cmd_drain(args: argparse.Namespace, fetch: Optional[Callable] = None) -> int
         print(f"DRAIN_BRIEF={brief_file} source={source}")
         sid, output = _dispatch_one(args, row, brief_file)
         print(output, end="" if output.endswith("\n") or not output else "\n")
-        if sid is None and repo_hold.SKIP_LINE in output:
-            # Another dispatch path is starting a lane in this repo: skip it, other repos still fill.
-            print(f"DRAIN_SKIPPED={ref} reason=repo-dispatch-in-flight")
-            note_skip("repo-dispatch-in-flight", row, doc, busy, reasons, blockers)
-            busy.add(row["repo"].lower())
+        held = _held_back(output) if sid is None else None
+        if held is not None:
+            print(f"DRAIN_SKIPPED={ref} reason={held}")
+            note_skip(held, row, doc, busy, reasons, blockers)
+            if held == IN_FLIGHT_REASON:
+                busy.add(row["repo"].lower())
             continue
         if sid is None:
             reason = "unconfirmed" if "DISPATCH=unconfirmed" in output else "refused"

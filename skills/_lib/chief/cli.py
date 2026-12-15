@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import argparse
 
+from chief_plan import WEIGHTS
+
 from chief import chief_sweep
 from chief.models import DISPATCH_MODELS
 from chief.steer_delivery import DEFAULT_VERIFY_POLL_INTERVAL
@@ -85,6 +87,8 @@ def _add_read_commands(sub: argparse._SubParsersAction) -> None:
                    help="lane brief, delivered in the launch command (#944)")
     d.add_argument("--plan-gate", action="store_true",
                    help="keep /issue-start's plan gate for this lane (default: the brief waives it)")
+    d.add_argument("--weight", default=None, choices=WEIGHTS,
+                   help="admission weight; default: the plan row's, else from the repo, brief and labels")
     d.add_argument("--yolo-confirmed", action="store_true")
     d.add_argument("--owner-asked", action="store_true",
                    help="the owner asked for this lane: at worker cap 0, start it if no chief lane is in flight")

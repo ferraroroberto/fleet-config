@@ -72,7 +72,10 @@ MAX_OPTIONS = 4
 TOP_FIELDS = {"version", "updated_at", "lanes", "queue", "waiting_on_roberto"}
 LANE_FIELDS = {"repo", "session", "item", "status", "model"}
 QUEUE_FIELDS = {"repo", "ref", "title", "status", "note", "model", "kind", "blocked_by", "brief", "after",
-                "trigger"}
+                "trigger", "weight"}
+# A row's admission weight (`chief/admission.py`): past three live lanes only light work starts.
+HEAVY, LIGHT = "heavy", "light"
+WEIGHTS = (HEAVY, LIGHT)
 # The drain trigger that queued a row; the Board's plan card shows it ("by label", ...).
 TRIGGERS = ("label", "ci", "schedule")
 WAITING_FIELDS = {"text", "ref", "id", "repo", "question", "detail", "recommendation",
@@ -262,7 +265,10 @@ def _check_kind(errors: List[str], where: str, row: Dict[str, Any]) -> None:
 
 
 def _check_dispatch_fields(errors: List[str], where: str, row: Dict[str, Any]) -> None:
-    """A row's optional `brief` path, `after` conditions and `trigger`, which `chief_ops.py drain` writes or reads."""
+    """A row's optional `brief` path, `after` conditions, `trigger` and `weight`, which `chief_ops.py drain`
+    writes or reads."""
+    if "weight" in row and row["weight"] not in WEIGHTS:
+        errors.append(f"{where}.weight: must be one of {', '.join(WEIGHTS)}")
     if "trigger" in row and row["trigger"] not in TRIGGERS:
         errors.append(f"{where}.trigger: must be one of {', '.join(TRIGGERS)}")
     if "brief" in row:
@@ -479,6 +485,18 @@ def parse_after(spec: str) -> str:
     return " ".join(tokens)
 
 
+def _set_weight(row: Dict[str, Any], weight: Optional[str]) -> None:
+    """`None` leaves the row's weight alone, `""` clears it (back to the default), else one of WEIGHTS."""
+    if weight is None:
+        return
+    if not weight:
+        row.pop("weight", None)
+    elif weight in WEIGHTS:
+        row["weight"] = weight
+    else:
+        raise ValueError(f"--weight must be one of {', '.join(WEIGHTS)} (\"\" clears it), got {weight!r}")
+
+
 def _set_dispatch_fields(row: Dict[str, Any], brief: Optional[str], after: Optional[str]) -> None:
     """`None` leaves a field alone, `""` clears it; `after` is normalized."""
     if brief is not None:
@@ -587,9 +605,10 @@ def add_item(doc: Dict[str, Any], ref: str, title: str, status: str = QueueStatu
              note: Optional[str] = None, at: Optional[int] = None,
              model: Optional[str] = None, kind: Optional[str] = None,
              brief: Optional[str] = None, after: Optional[str] = None,
-             children: Optional[str] = None, trigger: Optional[str] = None) -> None:
+             children: Optional[str] = None, trigger: Optional[str] = None,
+             weight: Optional[str] = None) -> None:
     """Queue `ref`; `at` is a 1-based position (default: the end). `trigger` names the drain
-    trigger that queued it (`TRIGGERS`).
+    trigger that queued it (`TRIGGERS`); `weight` is its admission weight (`WEIGHTS`).
 
     `children` (`<repo>#<N>,...`) is an umbrella or wave expansion: each child is also queued, in
     order straight after `ref`, as `queued` with `after no-lane:<its repo>` and the parent's brief
@@ -608,6 +627,7 @@ def add_item(doc: Dict[str, Any], ref: str, title: str, status: str = QueueStatu
             raise ValueError(f"trigger must be one of {', '.join(TRIGGERS)}, got {trigger!r}")
         row["trigger"] = trigger
     _set_model(row, model)
+    _set_weight(row, weight)
     _set_dispatch_fields(row, brief, after)
     position =len(doc["queue"]) if at is None else _position(at, len(doc["queue"]) + 1)
     doc["queue"].insert(position, row)
@@ -618,6 +638,7 @@ def add_item(doc: Dict[str, Any], ref: str, title: str, status: str = QueueStatu
             "status": QueueStatus.QUEUED, "note": f"child of {repo}{local}",
         }
         _set_model(entry, model)
+        _set_weight(entry, weight)
         _set_dispatch_fields(entry, brief, f"no-lane:{child_repo}")
         doc["queue"].insert(position + offset, entry)
 
@@ -625,20 +646,23 @@ def add_item(doc: Dict[str, Any], ref: str, title: str, status: str = QueueStatu
 def set_item(doc: Dict[str, Any], ref: str, status: Optional[str] = None,
              note: Optional[str] = None, title: Optional[str] = None,
              model: Optional[str] = None, kind: Optional[str] = None,
-             brief: Optional[str] = None, after: Optional[str] = None) -> None:
-    """Change an item in place; an empty `note`, `model`, `brief` or `after` clears it.
+             brief: Optional[str] = None, after: Optional[str] = None,
+             weight: Optional[str] = None) -> None:
+    """Change an item in place; an empty `note`, `model`, `brief`, `after` or `weight` clears it.
 
     Setting `status` to `parked` needs a kind; a row already parked keeps the one
     it has, which lets a pre-kind row be edited until it is migrated.
     """
-    if all(value is None for value in (status, note, title, model, kind, brief, after)):
-        raise ValueError("nothing to set: pass --status, --note, --title, --model, --kind, --brief or --after")
+    if all(value is None for value in (status, note, title, model, kind, brief, after, weight)):
+        raise ValueError("nothing to set: pass --status, --note, --title, --model, --kind, --brief, --after "
+                         "or --weight")
     row = doc["queue"][_index(doc, ref)]
     if status == QueueStatus.WAITING_ROBERTO:
         _require_question(doc, ref)
     if status == QueueStatus.PARKED or kind or (status is not None and row["status"] == QueueStatus.PARKED):
         _apply_kind(row, status or row["status"], kind)
     _set_model(row, model)
+    _set_weight(row, weight)
     _set_dispatch_fields(row, brief, after)
     if status is not None:
         row["status"] = status
