@@ -103,6 +103,7 @@ from acceptance.checks_guards import (  # noqa: E402
     _tier23_hooks_unit_checks,
     _warn_channel_unit_checks,
 )
+from acceptance.checks_ratchet_after_edit import _ratchet_after_edit_unit_checks  # noqa: E402
 from acceptance.checks_notify import (  # noqa: E402
     _notify_board_link_unit_checks,
     _notify_chief_routing_unit_checks,
@@ -357,6 +358,9 @@ def _run_guard_checks(tally: Tally) -> None:
 
     # ---- Tier 2/3 hooks: docs-guard env override + warn-hook stdout (issue #158) ----
     tally.run_unit(_tier23_hooks_unit_checks)
+
+    # ---- ratchet_after_edit: per-file ratchet nudge after each edit (#2418) ----
+    tally.run_unit(_ratchet_after_edit_unit_checks)
 
     # ---- branch_before_edit_guard: real temp git repos/worktrees x launcher env, target-path resolution (fleet-config#464) ----
     tally.run_unit(_branch_before_edit_guard_unit_checks)

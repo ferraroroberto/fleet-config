@@ -50,6 +50,10 @@
 #     A merge here publishes (a live website), so `chief_ops.py drain` never
 #     queues or dispatches this repo's audit issues unattended.
 #
+#   per_file_ratchets = false
+#     ratchet_after_edit stays silent here even though the repo carries the
+#     scaffold's per-file ratchet runner (`run_ratchets.py --files`).
+#
 #   telegram_file_guard = true
 #     A Telegram reply carrying files goes only to the private chat of the
 #     person whose message triggered the turn.

@@ -51,6 +51,8 @@ _CODEX_POLICY_COVERAGE = (
      "Edit|Write|MultiEdit", "advises"),
     ("Browser launch safety", "browser_stealth_lint", "PostToolUse",
      "Edit|Write|MultiEdit", "advises"),
+    ("Per-file ratchets after an edit", "ratchet_after_edit", "PostToolUse",
+     "Edit|Write|MultiEdit", "advises"),
     ("Chief question suppression", "block_askuserquestion_chief", None, None,
      "not applicable"),
     ("Chief turn end needs an armed waiter", "chief_waiter_stop", None, None,
