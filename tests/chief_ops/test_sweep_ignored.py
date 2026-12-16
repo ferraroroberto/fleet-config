@@ -9,7 +9,7 @@ are only caches, or copies of the primary's own files, stays `finished` and is
 removed. Driven against real throwaway worktrees with the hooks state dir
 pointed at a temp folder, so no live registry is touched.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/chief_ops/test_sweep_ignored.py`  (also invoked by tests/run_acceptance.py)
+Run from the repo root: `.venv/Scripts/python.exe tests/chief_ops/test_sweep_ignored.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations
