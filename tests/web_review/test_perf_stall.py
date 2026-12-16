@@ -90,8 +90,28 @@ check(report.filing_decision("## Fixes\n- [ ] x", 7, stall_v)["action"] == "none
 body = report.render_body(stall_v, "r1", "b1")
 check("Endpoint timing is unknown (machine busy" in body and "Nothing is filed" in body, "the issue body states the unknown state and the signal")
 
+def timed_synthetic(ms_by_path: dict) -> dict:
+    """The real endpoint timer with each GET reporting a fixed elapsed time, no socket involved.
+
+    A healthy route here must read under the 50 ms index budget, which a real socket on a busy box
+    does not guarantee: under load every route reads slow and the case turns into a stall."""
+    base = "http://fixture"
+
+    def fake_get(url: str, headers: dict | None = None) -> tuple:
+        ms = ms_by_path[url[len(base):] or "/"]
+        time.sleep(ms / 1000.0)  # paces the timer's loop as a real request would; the reported time stays fixed
+        return ms, 200, b'{"ok": true}', {}
+
+    real_get = http_probe.get
+    http_probe.get = fake_get
+    try:
+        return http_probe.time_endpoints(base, ROUTES, 1.5, stagger_s=0)
+    finally:
+        http_probe.get = real_get
+
+
 # ---- a real hot spot is still a breach ----
-one_slow_v = verdict_for(timed_under({"/api/fast": 0.4}))
+one_slow_v = verdict_for(timed_synthetic({"/": 5.0, "/api/fast": 400.0, "/api/slow": 5.0}))
 one_slow = {e["path"]: e["status"] for e in one_slow_v["endpoints"]}
 check(one_slow == {"/": "pass", "/api/fast": "fail", "/api/slow": "pass"} and one_slow_v["stall"] is None
       and one_slow_v["summary"]["overall"] == "over-budget",
