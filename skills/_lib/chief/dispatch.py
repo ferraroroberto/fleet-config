@@ -12,7 +12,7 @@ import time
 import urllib.error
 import uuid
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 import chief_managed
 import chief_plan
@@ -224,6 +224,17 @@ def _lane_weight(args: argparse.Namespace, brief: Optional[str]) -> Tuple[str, s
     return admission.default_weight(args.repo, brief, labels), "default"
 
 
+def admission_refusal(columns: Dict[str, Any], chief_lanes: List[str], managed_rows: Dict[str, Any],
+                      managed_sids: Optional[Set[str]], settings: Dict[str, Any],
+                      weight: Callable[[], Tuple[str, str]],
+                      queue: Callable[[], Optional[List[Dict[str, Any]]]]) -> Tuple[Optional[str], Optional[str]]:
+    """`admission.refusal` for one more lane beside the live ones. `dispatch` and `slots-idle` both
+    ask here, so a row one would hold back is never counted as startable by the other."""
+    lanes = rails.live_lanes(columns, chief_lanes, rails.caller_session_id(), managed_sids)
+    return admission.refusal(len(lanes), weight, settings,
+                             heavy_lanes=lambda: admission.heavy_lane_count(lanes, managed_rows, queue()))
+
+
 def _dispatch_rail_refusal(args: argparse.Namespace,
                            brief: Optional[str] = None) -> Tuple[Optional[str], Optional[Dict[str, Any]]]:
     """`(refusal, hold_columns)` from the live Board and settings. `refusal` is why the rails refuse
@@ -265,10 +276,8 @@ def _dispatch_rail_refusal(args: argparse.Namespace,
     ) or _owner_check_refusal(args.repo, args.number)
     if refusal is None and worker_cap != 0:
         # A lane still spawning is not on the Board yet, so the in-flight marks count it too.
-        lanes = rails.live_lanes(columns, chief_lanes, self_sid, managed_sids)
-        refusal, weight_line = admission.refusal(
-            len(lanes), lambda: _lane_weight(args, brief), settings,
-            heavy_lanes=lambda: admission.heavy_lane_count(lanes, managed_rows, _plan_queue()))
+        refusal, weight_line = admission_refusal(columns, chief_lanes, managed_rows, managed_sids, settings,
+                                                 lambda: _lane_weight(args, brief), _plan_queue)
         if weight_line:
             print(weight_line)
     return refusal, columns if worker_cap == 0 else None

@@ -135,6 +135,7 @@
     "chief_dispatch_repo_hold": 1,
     "chief_doctor": 2,
     "chief_drain": 1,
+    "chief_drain_intake": 1,
     "chief_drain_triggers": 1,
     "chief_fix_filed": 1,
     "chief_folder_trust": 1,

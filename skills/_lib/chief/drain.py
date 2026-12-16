@@ -67,7 +67,8 @@ summary is followed by `SLOTS_IDLE=<n> reason=<no-eligible-rows|all-after-unmet|
 dispatch-stopped>` (plus `no_lane_blocked=<repos>` for rows only a live lane holds
 back); an unreadable cap prints `SLOTS_IDLE=unknown`, and a full cap prints
 nothing. A real run records the line, and `slots-idle` (the chief's Stop hook)
-reads it back while it is under two minutes old, else counts the slots itself.
+reads it back while it is under two minutes old, else counts the slots itself,
+asking the admission queue what `dispatch` would.
 
 **Unread session list.** A Board that answers without reading the session-host shows no live card.
 That is `unknown`, never a count: drain starts nothing and prints `DRAIN=unknown
@@ -365,13 +366,17 @@ def idle_line(free: Optional[int], reasons: List[str], blockers: Set[str],
 
     `free` None is an unreadable cap or occupancy: its own state, never silence. `reasons` holds
     every skipped row's `reason=` text. Slots the admission queue held a row back from are not
-    idle: the queue is working, so they read `SLOTS_IDLE=0 reason=admission-wait held=<n>`.
+    idle: the queue is working, so they read `SLOTS_IDLE=0 reason=admission-wait held=<n>`, unless a
+    hold rests on a reading that failed, which is `unknown`. A `dispatchable` row outranks any hold.
     """
     if free is None:
         return "SLOTS_IDLE=unknown reason=cap-unreadable"
     if free <= 0:
         return None
-    if not stopped and any(item.startswith(ADMISSION_REASON) for item in reasons):
+    held = [] if stopped or dispatchable else [item for item in reasons if item.startswith(ADMISSION_REASON)]
+    if any(admission.is_unreadable(item) for item in held):
+        return "SLOTS_IDLE=unknown reason=admission-unreadable"
+    if held:
         return f"SLOTS_IDLE=0 reason=admission-wait held={free}"
     if stopped:
         reason = "dispatch-stopped"
@@ -733,9 +738,22 @@ def _switch_off_line(off: str) -> str:
     return f"SLOTS_IDLE=off reason={reason}"
 
 
+def _admission_hold(row: Dict[str, Any], doc: Dict[str, Any], columns: Dict[str, Any],
+                    settings: Dict[str, Any], managed_rows: Dict[str, Any]) -> Optional[str]:
+    """`admission (<why>)` when the admission queue would refuse to dispatch `row` now; else None."""
+    managed_sids = dispatch._worker_cap_inputs(settings)[1]
+    chief_lanes = rails.chief_lanes_in_flight(columns, managed_rows, rails.caller_session_id(), utc_now())
+    ask = argparse.Namespace(repo=row["repo"], number=int(row["ref"][1:]), weight=row.get("weight"))
+    refusal, _ = dispatch.admission_refusal(
+        columns, chief_lanes, managed_rows, managed_sids, settings,
+        lambda: dispatch._lane_weight(ask, admission.brief_text(row.get("brief"))), lambda: doc["queue"])
+    return None if refusal is None else f"{ADMISSION_REASON} ({refusal[len(admission.WAIT_PREFIX):]})"
+
+
 def live_idle_line(args: argparse.Namespace, plan_path: Path) -> str:
     """Count the idle slots now, dispatching and writing nothing. A row drain has not started yet
-    counts as idle (`dispatchable-rows`): the chief ended its turn without draining."""
+    counts as idle (`dispatchable-rows`): the chief ended its turn without draining. A row the
+    admission queue would hold back does not."""
     reply, off = switches.read_switch(args.base_url, SWITCH_KEY, "DRAIN")
     if off is not None:
         return _switch_off_line(off)
@@ -753,11 +771,17 @@ def live_idle_line(args: argparse.Namespace, plan_path: Path) -> str:
     if free is None or free <= 0:
         return idle_line(free, [], set()) or "SLOTS_IDLE=0"
     busy = _busy_repos(columns)
+    managed_rows, _ = chief_managed.read_marks()
+    if managed_rows is None:
+        return "SLOTS_IDLE=unknown reason=state-unreadable"
     reasons: List[str] = []
     blockers: Set[str] = set()
     dispatchable = False
     for row in queued_rows(doc):
         reason = row_skip(row, doc, known, busy)
+        # One row that would start settles the answer, so admission is not asked again after it.
+        if reason is None and not dispatchable:
+            reason = _admission_hold(row, doc, columns, reply.get("settings") or {}, managed_rows)
         if reason is None:
             dispatchable = True
             busy.add(row["repo"].lower())
