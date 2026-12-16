@@ -13,7 +13,7 @@ from _suite import _h, _issue, _red, check  # noqa: E402
 import chief_plan  # noqa: E402
 from chief import drain, switches  # noqa: E402
 
-# The standing perf-review ledger with no work: tables, no checkbox (parking-manager's shape).
+# The standing perf-review ledger with no work: tables, no checkbox.
 _PERF_CLEAN = ("## Phone-load budgets\n\n| Check | Budget | Measured | |\n|---|---|---|---|\n"
                "| Cold launch: ready (ms) | 3000 | 1212 | ✅ |\n\n## Fixes\n\n_Nothing over budget._\n\n"
                "## Run log\n- 2026-10-31 build `3cbaa9c`: 11 pass, 0 over budget")
