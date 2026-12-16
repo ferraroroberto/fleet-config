@@ -311,6 +311,7 @@
     "structure_census": 25,
     "structure_debt": 68,
     "structure_ratchet_gate": 18,
+    "sweep_ignored": 55,
     "test_value_ratchet": 37,
     "throwaway_dir": 8,
     "transcript_capture": 1,
