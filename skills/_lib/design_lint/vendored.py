@@ -2,22 +2,22 @@
 
 Whole-file sha256 for every component file, except `icons-sprite.html`, whose
 own README sanctions per-app symbol trimming and so gets a per-symbol compare.
+
+Each differing file also gets a `copy_state` entry saying whether the copy is
+only behind the scaffold or was changed in the app (`copy_state.py`).
 """
 from __future__ import annotations
 
 import hashlib
-import re
 from pathlib import Path
 from typing import Dict, Optional
 
+from .copy_state import DIFFERING, SPRITE_SYMBOL_RE, copy_state
 from .files import find_vendored_root, read_text
-
-_SPRITE_SYMBOL_RE = re.compile(
-    r'<symbol\b[^>]*\bid=["\']([^"\']+)["\'][^>]*>.*?</symbol>', re.S)
 
 
 def _sprite_symbols(text: str) -> Dict[str, str]:
-    return {m.group(1): m.group(0) for m in _SPRITE_SYMBOL_RE.finditer(text)}
+    return {m.group(1): m.group(0) for m in SPRITE_SYMBOL_RE.finditer(text)}
 
 
 def compare_icon_sprite(app_text: str, ref_text: str) -> Optional[str]:
@@ -116,7 +116,8 @@ def vendored(root: Path, scaffold: Path, surface: str = "web-app") -> Dict[str, 
     `error` (not confirmed) rather than an empty, clean-looking result.
     """
     app_dir = find_vendored_root(root)
-    ref_dir = scaffold / REF_DIRS.get(surface, REF_DIRS["web-app"])
+    ref_rel = REF_DIRS.get(surface, REF_DIRS["web-app"])
+    ref_dir = scaffold / ref_rel
     if not ref_dir.is_dir():
         return {"error": f"scaffold _vendored not found at {ref_dir}"}
     result: Dict[str, object] = {"components": {}, "app_has_vendored_dir": app_dir is not None}
@@ -125,9 +126,14 @@ def vendored(root: Path, scaffold: Path, surface: str = "web-app") -> Dict[str, 
     for comp in sorted(d for d in ref_dir.iterdir() if d.is_dir()):
         app_comp = (app_dir / comp.name) if app_dir else None
         if not app_comp or not app_comp.is_dir():
-            comps[comp.name] = {"status": "NOT_ADOPTED", "files": {}}
+            comps[comp.name] = {"status": "NOT_ADOPTED", "files": {}, "copy_state": {}}
             continue
-        comps[comp.name] = _compare_component(comp, app_comp, lf=surface == "web-page")
+        entry = _compare_component(comp, app_comp, lf=surface == "web-page")
+        entry["copy_state"] = {
+            name: copy_state(root, scaffold, app_comp / name, f"{ref_rel}/{comp.name}/{name}", verdict)
+            for name, verdict in entry["files"].items() if verdict in DIFFERING  # type: ignore[attr-defined]
+        }
+        comps[comp.name] = entry
     if (surface == "web-page" and app_dir is not None
             and all(c["status"] == "NOT_ADOPTED" for c in comps.values())):  # type: ignore[index]
         return {"error": f"{app_dir} shares no component with the scaffold's site set at {ref_dir}",
