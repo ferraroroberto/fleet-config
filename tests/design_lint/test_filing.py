@@ -9,6 +9,7 @@ component file, and a synthetic app beside it.
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
 import json
 import subprocess
@@ -142,18 +143,38 @@ check(filed(on) == {"behind/a.css": "behind", "crlf/a.css": "behind", "fork/a.cs
 check(on["contracts"] == off["contracts"] and on["vendored"] == off["vendored"] and raised(on),
       "the contracts and vendored sections report the same findings with the stage on")
 
+# ---- the vendored lens says which each differing copy is, gate or no gate ----
+
+
+def states(out: dict) -> dict[str, str]:
+    return {f"{comp}/{name}": copy["state"] for comp, entry in out["vendored"]["components"].items()
+            for name, copy in entry["copy_state"].items()}
+
+
+check(states(on) == states(off) == {
+    "behind/a.css": "behind", "crlf/a.css": "behind", "icons/icons-sprite.html": "behind", "never/b.css": "behind",
+    "edited/a.css": "edited", "fork/a.css": "edited", "deleted/a.css": "deleted"},
+    "every FORKED or MISSING file has a copy_state: behind, edited or deleted")
+edited = on["vendored"]["components"]["edited"]
+check(edited["files"]["a.css"] == "FORKED" and edited["copy_state"]["a.css"] == {
+    "state": "edited", "ref": f"{REF}/edited/a.css", "path": f"{REF}/edited/a.css",
+    "digest": hashlib.sha256(b".mine{}\n").hexdigest()[:16]},
+    "the verdict string stays; an edited copy carries its ref, app path and content digest")
+
 # ---- report-only rows ----
 
 synthetic = [{"id": i, "status": "WARN", "detail": "d"} for i in ("spec-contrast", "focus-ring")]
-kept = dl.filing(app, scaffold, "web-app", synthetic, {"components": {}})
+kept = dl.filing(app, "web-app", synthetic, {"components": {}})
 check([r["id"] for r in kept["contracts"]] == ["spec-contrast"], "gate blocks -> spec-contrast is still filed")
 
 # ---- a copy whose history cannot be established is filed, and says so ----
 
 _write(scaffold, {f"{REF}/unknown/a.css": ".v2{}\n"})
 _write(app, {f"{REF}/unknown/a.css": ".mine{}\n"})
-check(filed(lint_all(ENABLED)).get("unknown/a.css", "").startswith("unconfirmed: "),
+unknown = lint_all(ENABLED)
+check(filed(unknown).get("unknown/a.css", "").startswith("unconfirmed: "),
       "no scaffold history for the file -> filed as unconfirmed, never dropped")
+check(states(unknown)["unknown/a.css"] == "unconfirmed", "the lens reports it unconfirmed, never behind")
 
 # ---- a gate that blocks nothing, or cannot be established ----
 

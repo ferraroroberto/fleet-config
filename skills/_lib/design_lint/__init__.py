@@ -51,6 +51,7 @@ every time design.md gains a rule and a single file only grows one way):
   contracts/     the `contracts` lens — `_CONTRACT_CHECKS` grouped by concern
   accepted.py    a repo's declared, re-verified exceptions over `contracts` output
   vendored.py    the `vendored` lens — byte-compare against the scaffold
+  copy_state.py  whether a differing copy is only behind the scaffold or changed in the app
   filing.py      what `/design-sync` files, given the repo's design lint gate stage
   siblings.py    the `siblings` lens — duplicated top-level JS definitions
   cli.py         argparse + the JSON document assembly
