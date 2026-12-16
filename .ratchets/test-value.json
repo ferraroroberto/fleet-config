@@ -14,7 +14,7 @@
     "_clone_spawn_parity_check": 2,
     "_codex_attention_chief_unit_checks": 0,
     "_codex_attention_unit_checks": 0,
-    "_codex_hooks_config_check": 22,
+    "_codex_hooks_config_check": 23,
     "_codex_native_probe_unit_checks": 0,
     "_comment_ratchet_check": 2,
     "_config_map_check": 2,
