@@ -1,6 +1,6 @@
 """Unit tests for design_lint's `filing` section: what `/design-sync` files once a repo's gate blocks it (fleet-config#2427).
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/design_lint/test_filing.py`  (also invoked by tests/run_acceptance.py)
+Run it with this repo's `.venv` interpreter (also invoked by tests/run_acceptance.py).
 
 Every repo here is a throwaway: a synthetic scaffold with two versions of each
 component file, and a synthetic app beside it.

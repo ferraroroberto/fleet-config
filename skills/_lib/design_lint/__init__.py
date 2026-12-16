@@ -74,7 +74,6 @@ from .css import (
     parse_custom_props,
     strip_comments,
 )
-from .filing import filing, gate_state
 from .files import (
     SKIP_DIR_PARTS,
     THIRD_PARTY_DIR_PARTS,
@@ -84,6 +83,7 @@ from .files import (
     rel,
     repo_files,
 )
+from .filing import filing, gate_state
 from .markup import (
     find_emoji_sites,
     nav_nested_in_app,

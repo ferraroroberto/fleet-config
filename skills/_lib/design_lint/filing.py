@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 from .files import find_vendored_root
-from .vendored import REF_DIRS, _SPRITE_SYMBOL_RE
+from .vendored import _SPRITE_SYMBOL_RE, REF_DIRS
 
 # Sibling top-level modules in skills/_lib, reached as `files.py` reaches them.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))

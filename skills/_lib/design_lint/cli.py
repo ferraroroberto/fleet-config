@@ -22,8 +22,8 @@ from .accepted import apply_accepted
 from .adoption import adoption
 from .contracts import contracts
 from .css import parse_custom_props
-from .filing import filing
 from .files import app_files, read_text, rel
+from .filing import filing
 from .siblings import siblings
 from .spec import parse_spec
 from .tokens import map_tokens
