@@ -285,7 +285,13 @@ from `docs/`, so it is read. The rule is `design_lint/files.py`'s `app_files`.
   drift). `icons-sprite.html` is compared **per `<symbol id>`**, not
   whole-file — the icons component sanctions per-app trimming, so a subset
   whose kept symbols are byte-identical reports `IDENTICAL (trimmed)`, never
-  a false `FORKED` (#284).
+  a false `FORKED` (#284). Each component also carries **`copy_state`**, one
+  entry per differing file: `state` is `behind` (some committed scaffold
+  version, waiting for a re-vendor), `edited` (none ever was), `deleted` (the
+  app's history holds it) or `unconfirmed` (with `why`), beside the scaffold
+  `ref`, the app `path` and, when edited, the content `digest`.
+  project-scaffolding's design lint gate stage reads this instead of judging
+  for itself.
 - **`siblings`** — top-level JS definitions with the same name in ≥2 files
   (the 7×-duplicated `schedule(ms)` of home-automation#369). Detection is
   mechanical; *which variant is canonical* is step 4c.

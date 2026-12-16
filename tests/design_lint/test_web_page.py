@@ -180,7 +180,8 @@ try:
     # web apps are unchanged: still the PWA set, and a site tree is NOT_ADOPTED there
     code, out = run(["vendored", str(foreign), "--scaffold", str(scaf)])
     check(out["components"] == {"switch": {"status": "IDENTICAL",
-                                           "files": {"switch.css": "IDENTICAL"}}},
+                                           "files": {"switch.css": "IDENTICAL"},
+                                           "copy_state": {}}},
           f"web-app surface still compares the PWA set -- {out}")
     code, out = run(["vendored", str(same), "--scaffold", str(scaf)])
     check(out["components"]["switch"]["status"] == "NOT_ADOPTED", "web-app surface ignores site components")

@@ -113,7 +113,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         out["siblings"] = without_build_copies(root, dupes) if web_page else dupes
 
     if args.command == "all":
-        out["filing"] = filing(root, Path(args.scaffold), args.surface, out["contracts"], out["vendored"])
+        out["filing"] = filing(root, args.surface, out["contracts"], out["vendored"])
     else:
         out = out[args.command]  # type: ignore[assignment]
     print(json.dumps(out, indent=2, ensure_ascii=True))
