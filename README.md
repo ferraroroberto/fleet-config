@@ -82,6 +82,8 @@ Per-topic references that the intro used to carry, one file each:
   human-review gates stay mandatory when tools are absent.
 - **[`docs/quota-snapshots.md`](docs/quota-snapshots.md)** — the versioned
   Claude/Codex quota snapshot contract.
+- **[`docs/port-sampler.md`](docs/port-sampler.md)** — the always-on sampler that
+  attributes a port-exhaustion burst to a process.
 - **[`docs/stall-probe.md`](docs/stall-probe.md)** — the always-on host stall
   probe for whole-box freezes.
 - **[`docs/dead-code-beacon.md`](docs/dead-code-beacon.md)** — the reversible
