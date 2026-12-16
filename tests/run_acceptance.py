@@ -103,7 +103,6 @@ from acceptance.checks_guards import (  # noqa: E402
     _tier23_hooks_unit_checks,
     _warn_channel_unit_checks,
 )
-from acceptance.checks_ratchet_after_edit import _ratchet_after_edit_unit_checks  # noqa: E402
 from acceptance.checks_notify import (  # noqa: E402
     _notify_board_link_unit_checks,
     _notify_chief_routing_unit_checks,
@@ -146,6 +145,9 @@ from acceptance.guard_checks.attribution_scan_checks import (
 from acceptance.guard_checks.chief_waiter_checks import _chief_waiter_stop_unit_checks  # noqa: E402
 from acceptance.guard_checks.lane_background_checks import _lane_background_unit_checks  # noqa: E402
 from acceptance.guard_checks.lane_compact_checks import _lane_compact_unit_checks  # noqa: E402
+from acceptance.guard_checks.ratchet_after_edit_checks import (
+    _ratchet_after_edit_unit_checks,  # noqa: E402
+)
 from acceptance.guard_checks.restart_cmd_checks import (  # noqa: E402
     _restart_cmd_registry_check,
     _restart_cmd_unit_checks,

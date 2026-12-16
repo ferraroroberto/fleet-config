@@ -1,4 +1,4 @@
-"""Acceptance checks for `hooks/ratchet_after_edit.py` (fleet-config#2418).
+"""Acceptance checks for `hooks/edit_checks/ratchet_after_edit.py`.
 
 Each case builds a throwaway repo (a `.fleet.toml` plus a stub
 `run_ratchets.py`) and drives the real hook as a subprocess with a real
@@ -47,7 +47,7 @@ def _repo(base: Path, name: str, stub: str | None, *, files_mode: bool = True,
 
 def _drive(target: Path, extra_env: dict[str, str] | None = None) -> tuple[int, str]:
     env = {"CLAUDE_HOOKS_RATCHET_TIMEOUT_S": "3", **(extra_env or {})}
-    code, out, _err = run("ratchet_after_edit", {
+    code, out, _err = run("edit_checks/ratchet_after_edit", {
         "hook_event_name": "PostToolUse", "tool_name": "Edit",
         "tool_input": {"file_path": str(target)},
     }, extra_env=env)

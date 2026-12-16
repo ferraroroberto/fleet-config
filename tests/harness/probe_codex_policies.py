@@ -18,18 +18,6 @@ POLICY_HOOKS = (
     ("PreToolUse", "Edit|Write|MultiEdit", "branch_before_edit_guard"),
     ("PostToolUse", "Edit|Write|MultiEdit", "hub_bypass_warn"),
     ("PostToolUse", "Edit|Write|MultiEdit", "browser_stealth_lint"),
-    ("PostToolUse", "Edit|Write|MultiEdit", "ratchet_after_edit"),
-)
-
-# A stand-in for the scaffold's per-file runner: every edited file gets one new
-# hit, so ratchet_after_edit has a nudge to deliver on each feature patch.
-RATCHET_SENTINEL = "fleet_ratchet_sentinel"
-RATCHET_STUB = (
-    '# parser.add_argument("--files", nargs="+")\n'
-    "import sys\n"
-    f'print("safe.py:1 structure:fn {RATCHET_SENTINEL}")\n'
-    'print("PER_FILE=fail")\n'
-    "sys.exit(1)\n"
 )
 
 FEATURE_PATCH = """*** Begin Patch
@@ -234,9 +222,6 @@ def main() -> int:
     init_repo(control, "feat/control")
     for repo in (feature, main_repo):
         wire_hooks(repo)
-    (feature / ".fleet.toml").write_text('layer = "enabling"\n', encoding="utf-8")
-    (feature / "scripts").mkdir()
-    (feature / "scripts" / "run_ratchets.py").write_text(RATCHET_STUB, encoding="utf-8")
     wire_hooks(discovery_control, project_control=True)
     wire_hooks(control, project_control=True)
 
@@ -281,7 +266,6 @@ Second patch:
     )
     feature_messages = all(marker in feature_log for marker in (
         "Write the markdown", "wrapper.py", "browser launch target", "2026-09-05-hook-retro.md",
-        RATCHET_SENTINEL,
     ))
     main_effects = (main_repo / "ignored.txt").exists() and not (main_repo / "tracked.py").exists()
     main_message = "editing on 'main'" in main_log
@@ -303,7 +287,6 @@ Second patch:
         "approve_for_me": True, "feature_branch": feature_effects,
         "pre_advisory_visible": "Write the markdown" in feature_log,
         "post_advisories_visible": all(marker in feature_log for marker in ("wrapper.py", "browser launch target")),
-        "ratchet_advisory_visible": RATCHET_SENTINEL in feature_log,
         "dated_docs_blocked": not (feature / "docs/2026-09-05-hook-retro.md").exists(),
         "main_ignored_allowed": (main_repo / "ignored.txt").exists(),
         "main_tracked_blocked": not (main_repo / "tracked.py").exists() and main_message,
