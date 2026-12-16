@@ -49,14 +49,19 @@ def _lf(data: bytes) -> bytes:
     return data if b"\0" in data else data.replace(b"\r\n", b"\n")
 
 
-def _published_versions(scaffold: Path, path: str) -> List[bytes]:
-    """Every content the scaffold ever committed at `path`, on any ref."""
+def _published_blobs(scaffold: Path, path: str) -> List[str]:
+    """The blob id of every content the scaffold ever committed at `path`, on any ref."""
     log = _git(scaffold, "log", "--all", "--no-renames", "--raw", "--no-abbrev", "--format=", "--", path)
     blobs = {parts[3] for parts in (line.split() for line in log.decode("utf-8", "replace").splitlines())
              if len(parts) > 4 and parts[0].startswith(":") and set(parts[3]) != {"0"}}
     if not blobs:
         raise _Unconfirmed(f"{scaffold.name} has no history for {path} -- is it the scaffold checkout?")
-    return [_lf(_git(scaffold, "cat-file", "blob", blob)) for blob in sorted(blobs)]
+    return sorted(blobs)
+
+
+def _blob_id(data: bytes) -> str:
+    """The id git gives this content, so an unchanged old copy is found without reading any blob."""
+    return hashlib.sha1(b"blob %d\0" % len(data) + data, usedforsecurity=False).hexdigest()
 
 
 def was_published(app: bytes, versions: List[bytes], name: str) -> bool:
@@ -87,7 +92,9 @@ def _judge(root: Path, scaffold: Path, app_file: Path, ref: str, path: str, verd
         app = _lf(app_file.read_bytes())
     except OSError as exc:
         raise _Unconfirmed(f"cannot read {path}: {exc}") from exc
-    if was_published(app, _published_versions(scaffold, ref), PurePosixPath(ref).name):
+    blobs = _published_blobs(scaffold, ref)
+    if _blob_id(app) in blobs or was_published(
+            app, [_lf(_git(scaffold, "cat-file", "blob", blob)) for blob in blobs], PurePosixPath(ref).name):
         return {"state": BEHIND}
     if _git(scaffold, "rev-parse", "--is-shallow-repository").strip() != b"false":
         raise _Unconfirmed(f"{scaffold.name} is a shallow clone, so an older version of {path} cannot be ruled out")
