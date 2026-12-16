@@ -54,6 +54,7 @@ The hooks that protect quality, in plain terms:
 - **Environment discipline** (`hooks/venv_discipline.py`, `hooks/bash_windows_path_guard.py`, `hooks/bash_cmdexe_syntax_guard.py`): wrong-interpreter and wrong-shell mistakes that otherwise fail silently.
 - **Docs hygiene** (`hooks/docs_dated_filename_guard.py`): refuses a new date-prefixed file under `docs/`, because history belongs in git and issues.
 - **Syntax check** (`hooks/py_syntax_check.py`): compiles every edited Python file and reports all errors together; an unverifiable target is reported as unverified, not as fine.
+- **Per-file ratchets** (`hooks/edit_checks/ratchet_after_edit.py`): runs the repo's per-file ratchets on each edited file and nudges new hits while the edit is fresh; the gate still runs every stage.
 - **UI proof before merge** (`hooks/ui_proof_merge_guard.py`): refuses a merge of a pull request that touches a UX surface without the recorded proof page, or whose page the proof judge has not passed (`ui_proof judge`).
 - **Nudges** (`hooks/gh_body_file_guard.py`, `hooks/hub_bypass_warn.py`, `hooks/browser_stealth_lint.py`): non-blocking, for patterns that are usually a mistake but occasionally intended.
 

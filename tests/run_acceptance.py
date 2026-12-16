@@ -145,6 +145,9 @@ from acceptance.guard_checks.attribution_scan_checks import (
 from acceptance.guard_checks.chief_waiter_checks import _chief_waiter_stop_unit_checks  # noqa: E402
 from acceptance.guard_checks.lane_background_checks import _lane_background_unit_checks  # noqa: E402
 from acceptance.guard_checks.lane_compact_checks import _lane_compact_unit_checks  # noqa: E402
+from acceptance.guard_checks.ratchet_after_edit_checks import (
+    _ratchet_after_edit_unit_checks,  # noqa: E402
+)
 from acceptance.guard_checks.restart_cmd_checks import (  # noqa: E402
     _restart_cmd_registry_check,
     _restart_cmd_unit_checks,
@@ -357,6 +360,9 @@ def _run_guard_checks(tally: Tally) -> None:
 
     # ---- Tier 2/3 hooks: docs-guard env override + warn-hook stdout (issue #158) ----
     tally.run_unit(_tier23_hooks_unit_checks)
+
+    # ---- ratchet_after_edit: per-file ratchet nudge after each edit (#2418) ----
+    tally.run_unit(_ratchet_after_edit_unit_checks)
 
     # ---- branch_before_edit_guard: real temp git repos/worktrees x launcher env, target-path resolution (fleet-config#464) ----
     tally.run_unit(_branch_before_edit_guard_unit_checks)

@@ -165,6 +165,7 @@ fleet-config/
 │   ├── branch_before_edit_guard.py    # PreToolUse on Edit|Write|MultiEdit: block launcher-dispatched edits on the default branch, resolved from the target path (gitignored targets exempt)
 │   ├── hub_bypass_warn.py             # PostToolUse on *.py: nudge inline `claude -p` → route through the local hub
 │   ├── browser_stealth_lint.py        # PostToolUse: nudge a browser-launch file missing the anti-bot stealth kwargs
+│   ├── edit_checks/                   # ratchet_after_edit.py, PostToolUse: run the repo's per-file ratchets on the edited files, nudge new hits
 │   ├── chief_handover_sessionstart.py # SessionStart: hand the standing fleet chief its last-written run log back
 │   ├── index_lock_sessionstart.py     # SessionStart: report any fleet repo sitting on a stranded `.git/index.lock`
 │   ├── context_filter.py              # local deterministic output compressor used by the context-filter hook/eval

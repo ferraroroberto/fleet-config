@@ -63,6 +63,7 @@ The table records observed delivery semantics rather than treating a registratio
 | Branch before launcher-dispatched edits (`branch_before_edit_guard`) | blocks | blocks | blocks | not verified | unsupported | blocks |
 | Downstream inline `claude -p` (`hub_bypass_warn`) | advises | advises | not verified | not verified | unsupported | unsupported |
 | Browser launch stealth (`browser_stealth_lint`) | advises | advises | not verified | not verified | unsupported | unsupported |
+| New per-file ratchet hits after an edit (`ratchet_after_edit`) | advises | unsupported | not verified | unsupported | unsupported | unsupported |
 | Chief-managed question suppression (`block_askuserquestion_chief`) | blocks | not applicable | not applicable | unsupported | unsupported | unsupported |
 | Chief turn end needs an armed waiter (`chief_waiter_stop`) | blocks | not applicable | not applicable | unsupported | unsupported | unsupported |
 | Lane handoff then compact at a per-model threshold (`lane_compact`, via `chief_waiter_stop` + `chief_handover_sessionstart`) | blocks | unsupported | unsupported | unsupported | unsupported | unsupported |

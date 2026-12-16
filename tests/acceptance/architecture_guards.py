@@ -716,9 +716,10 @@ def _readme_layout_check() -> Tuple[int, int]:
         not missing_hooks,
     )
 
-    # "18 hooks under `hooks/` that ..." must match the table it introduces.
+    # "18 hooks under `hooks/` that ..." must match the table it introduces; a
+    # hook in a domain subpackage is a row too (`edit_checks/<module>.py`).
     m = re.search(r"^(\d+) hooks under `hooks/`", hooks_doc, re.M)
-    rows = len(re.findall(r"^\| `[a-z0-9_]+\.py` \|", hooks_doc, re.M))
+    rows = len(re.findall(r"^\| `(?:[a-z0-9_]+/)?[a-z0-9_]+\.py` \|", hooks_doc, re.M))
     claimed = int(m.group(1)) if m else -1
     check(
         f"readme_layout: docs/hooks.md's count matches its hook table "

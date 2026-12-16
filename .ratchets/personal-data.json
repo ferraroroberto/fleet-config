@@ -174,7 +174,7 @@
     {"key": "scripts/fleet_move/cutover.ps1", "counts": {"user-path": 2}},
     {"key": "scripts/fleet_move/postcheck.ps1", "counts": {"user-path": 2}},
     {"key": "scripts/fleet_move/rollback.ps1", "counts": {"user-path": 2}},
-    {"key": "settings.template.json", "counts": {"user-path": 17, "handle-default": 17, "term-handle": 17}},
+    {"key": "settings.template.json", "counts": {"user-path": 18, "handle-default": 18, "term-handle": 18}},
     {"key": "skills/_lib/cert_drift.py", "counts": {"term-app": 1}},
     {"key": "skills/_lib/chief/commands.py", "counts": {"term-name": 1}},
     {"key": "skills/_lib/chief/compact.py", "counts": {"term-name": 1}},
