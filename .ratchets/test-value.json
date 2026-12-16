@@ -72,6 +72,7 @@
     "_origin_slug_wrapper_unit_check": 0,
     "_personal_data_ratchet_check": 3,
     "_projects_toml_contract_check": 0,
+    "_ratchet_after_edit_unit_checks": 16,
     "_readme_layout_check": 1,
     "_request_budget_ratchet_check": 2,
     "_restart_cmd_registry_check": 0,
