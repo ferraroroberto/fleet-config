@@ -27,6 +27,10 @@ from . import rails
 # With fewer live lanes than this, a start does not depend on the machine's load.
 ALWAYS_ADMITTED = 3
 WAIT_PREFIX = "queued: "
+# A wait whose text holds one of these rests on a fact that could not be read, not on a measured limit.
+LIMIT_UNREADABLE = "heavy limit unreadable"
+THRESHOLDS_UNREADABLE = "thresholds unreadable"
+LOAD_UNKNOWN = "load unknown"
 
 # Launcher chief settings that tune the rule; absent keys take these defaults. Three gates with a
 # browser or process tree are what the machine runs green; one second of CPU over 75% or under 4 GB
@@ -104,9 +108,9 @@ def busy_reason(load: Load, settings: Mapping[str, Any]) -> Optional[str]:
     """Why the machine counts as busy, None when it is not. Unknown is busy."""
     cpu_max, mem_min, error = thresholds(settings)
     if error:
-        return f"machine busy (thresholds unreadable: {error})"
+        return f"machine busy ({THRESHOLDS_UNREADABLE}: {error})"
     if load.error or load.cpu_pct is None or load.free_gb is None:
-        return f"machine busy (load unknown: {load.error or 'no reading'})"
+        return f"machine busy ({LOAD_UNKNOWN}: {load.error or 'no reading'})"
     if load.cpu_pct > cpu_max or load.free_gb < mem_min:
         return (f"machine busy cpu={load.cpu_pct:.0f}% free={load.free_gb:.1f}GB "
                 f"(limits cpu<={cpu_max:g}% free>={mem_min:g}GB)")
@@ -180,7 +184,7 @@ def refusal(lanes: int, weight: Callable[[], Tuple[str, str]], settings: Mapping
     line = f"WEIGHT={value} source={source}"
     if value == HEAVY:
         if error:
-            return f"{WAIT_PREFIX}heavy limit unreadable ({error})", line
+            return f"{WAIT_PREFIX}{LIMIT_UNREADABLE} ({error})", line
         running = lanes if heavy_lanes is None else heavy_lanes()
         if running >= limit:
             counted = ("lanes live, heavy ones not counted" if heavy_lanes is None
@@ -193,6 +197,11 @@ def refusal(lanes: int, weight: Callable[[], Tuple[str, str]], settings: Mapping
 
 
 _WAIT = re.compile(rf"^REFUSED={re.escape(WAIT_PREFIX)}(.*)$", re.MULTILINE)
+
+
+def is_unreadable(reason: str) -> bool:
+    """True when a wait's text says the queue could not establish its answer."""
+    return any(mark in reason for mark in (LIMIT_UNREADABLE, THRESHOLDS_UNREADABLE, LOAD_UNKNOWN))
 
 
 def brief_text(path: Optional[str]) -> Optional[str]:

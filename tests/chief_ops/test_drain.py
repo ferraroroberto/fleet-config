@@ -731,6 +731,49 @@ check(lines == ["SLOTS_IDLE=2 reason=no-eligible-rows"], f"another open ask does
 rc, lines, _ = _slots(FakeLauncher({"auto_drain": True}, cards=[_busy_card], cap=1), plan=_ask_plan("slots-idle"))
 check(lines == ["SLOTS_IDLE=0"], "a full cap prints no cover line")
 
+# A row the admission queue would hold back is not idle work: the live count asks what dispatch asks
+# (fleet-config#2609). Three heavy lanes live under a cap of 4 leave one slot no heavy row can take.
+_heavy_row = ("app-a#1", {"brief": _brief, "weight": "heavy"})
+_light_row = ("app-b#2", {"brief": _brief, "weight": "light"})
+
+
+def _admission_slots(*rows, load=None, **settings):
+    """`slots-idle`, counted live, beside three heavy lanes."""
+    admission.read_load = lambda: load or admission.Load(cpu_pct=20.0, free_gb=16.0)
+    fake = FakeLauncher({"auto_drain": True, **settings}, cards=_live3, cap=4)
+    try:
+        _, lines, _ = _slots(fake, plan=_hand_plan(*rows))
+    finally:
+        admission.read_load = _prior_load
+    return fake, lines
+
+
+fake, lines = _admission_slots(_heavy_row, ("app-c#3", {"brief": _brief, "weight": "heavy"}))
+check(lines == ["SLOTS_IDLE=0 reason=admission-wait held=1"] and not fake.posted and not _ledger.exists(),
+      f"slots-idle: heavy rows behind full heavy slots read as waiting (got {lines})")
+fake, lines = _admission_slots(_heavy_row, _light_row)
+check(lines == ["SLOTS_IDLE=1 reason=dispatchable-rows"] and not fake.posted,
+      f"slots-idle: a light row beside full heavy slots is still dispatchable (got {lines})")
+fake, lines = _admission_slots(_light_row, load=admission.Load(cpu_pct=99.0, free_gb=16.0))
+check(lines == ["SLOTS_IDLE=0 reason=admission-wait held=1"],
+      f"slots-idle: a busy machine holds a fourth lane of either weight (got {lines})")
+
+_UNREADABLE = "SLOTS_IDLE=unknown reason=admission-unreadable"
+for _what, _rows, _kwargs in (
+        ("heavy limit", (_heavy_row,), {"admission_heavy_max": "3"}),
+        ("threshold", (_light_row,), {"admission_cpu_max_pct": "high"}),
+        ("load reading", (_light_row,), {"load": admission.Load(error="cpu unreadable (x)")})):
+    fake, lines = _admission_slots(*_rows, **_kwargs)
+    check(lines == [_UNREADABLE], f"slots-idle: an unreadable {_what} is unknown, never 0 (got {lines})")
+
+# The line drain records says the same, so the two-minute cache cannot turn unknown into 0.
+_reset()
+fake = FakeLauncher({"auto_drain": True, "admission_heavy_max": "3"}, cards=_live3, cap=4)
+rc, out, _plan_path, _ = _run(fake, [], plan=_hand_plan(_heavy_row))
+check(not fake.posted and _idle_lines(out) == [_UNREADABLE]
+      and json.loads(_last.read_text(encoding="utf-8"))["line"] == _UNREADABLE,
+      f"drain: an unreadable admission limit is recorded as unknown (got {_idle_lines(out)})")
+
 # ---- worker cap 0: ad-hoc mode -------------------------------------------------------
 
 # Drain neither queues nor dispatches, and says so with its own line instead of a SLOTS_IDLE one.
