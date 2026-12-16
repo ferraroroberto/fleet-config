@@ -22,6 +22,7 @@ from .accepted import apply_accepted
 from .adoption import adoption
 from .contracts import contracts
 from .css import parse_custom_props
+from .filing import filing
 from .files import app_files, read_text, rel
 from .siblings import siblings
 from .spec import parse_spec
@@ -111,7 +112,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         dupes = siblings(root, js_files)
         out["siblings"] = without_build_copies(root, dupes) if web_page else dupes
 
-    if args.command != "all":
+    if args.command == "all":
+        out["filing"] = filing(root, Path(args.scaffold), args.surface, out["contracts"], out["vendored"])
+    else:
         out = out[args.command]  # type: ignore[assignment]
     print(json.dumps(out, indent=2, ensure_ascii=True))
     return 0

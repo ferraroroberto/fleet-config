@@ -24,7 +24,8 @@ Subcommands (all print JSON):
                      project-scaffolding's canonical files.
   siblings  <root>   same-name top-level JS definitions across >=2 files
                      (the 7x-duplicated `schedule(ms)` case).
-  all       <root>   every section in one JSON document.
+  all       <root>   every section in one JSON document, plus `filing`: the
+                     contract rows and vendored files to file.
 
 Spec files are read from `~/.claude/design.md` + `design.dark.md` (junctioned
 there by install.ps1); override with --spec/--spec-dark for tests. The
@@ -50,6 +51,7 @@ every time design.md gains a rule and a single file only grows one way):
   contracts/     the `contracts` lens — `_CONTRACT_CHECKS` grouped by concern
   accepted.py    a repo's declared, re-verified exceptions over `contracts` output
   vendored.py    the `vendored` lens — byte-compare against the scaffold
+  filing.py      what `/design-sync` files, given the repo's design lint gate stage
   siblings.py    the `siblings` lens — duplicated top-level JS definitions
   cli.py         argparse + the JSON document assembly
 
@@ -72,6 +74,7 @@ from .css import (
     parse_custom_props,
     strip_comments,
 )
+from .filing import filing, gate_state
 from .files import (
     SKIP_DIR_PARTS,
     THIRD_PARTY_DIR_PARTS,
@@ -101,8 +104,10 @@ __all__ = [
     "adoption",
     "compare_icon_sprite",
     "contracts",
+    "filing",
     "find_emoji_sites",
     "find_vendored_root",
+    "gate_state",
     "is_third_party",
     "main",
     "map_tokens",
