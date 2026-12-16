@@ -25,8 +25,10 @@ is mechanical, so it lives here rather than being re-typed as
                 junctioned fleet root), `git worktree lock` holds it, or it is
                 younger than the grace period (a lane may not have published its
                 marker yet)
-  has-work      dirty tree, or commits whose content is neither upstream nor in
-                a merged PR -- the only class the chief asks about
+  has-work      dirty tree, ignored files nothing regenerates (not a cache, not
+                a path the primary also holds; `ignored=<count>`), or commits
+                whose content is neither upstream nor in a merged PR -- the
+                only class the chief asks about
   orphan-empty  an empty folder that is not a git worktree
   unknown       anything the sweep could not establish (unreadable git or
                 worktree list, a PR lookup that failed, an unreadable board,
@@ -81,6 +83,7 @@ import dir_holders  # noqa: E402
 import git_run  # noqa: E402
 import worktree_residue  # noqa: E402
 from fleet_core import state_rows  # noqa: E402
+from worktree.ignored import precious_ignored  # noqa: E402
 from worktree_residue import WT_SEP  # noqa: E402
 
 LOGGER = logging.getLogger(__name__)
@@ -260,6 +263,12 @@ def _git_verdict(path: Path, pr_lookup: PrLookup) -> Finding:
     facts = f"branch={branch or '(detached)'} ahead={'?' if marks is None else len(marks)} dirty={dirty}"
     if dirty:
         return Finding(name, path, HAS_WORK, facts)
+    precious = precious_ignored(path)
+    if precious is None:
+        return Finding(name, path, UNKNOWN, f"{facts} (ignored files not established)")
+    if precious:
+        more = " ..." if len(precious) > 3 else ""
+        return Finding(name, path, HAS_WORK, f"{facts} ignored={len(precious)} ({', '.join(precious[:3])}{more})")
     if marks is None:
         return Finding(name, path, UNKNOWN, f"{facts} (no default-branch ref)")
     if not marks:

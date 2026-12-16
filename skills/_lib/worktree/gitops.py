@@ -20,6 +20,7 @@ from no_window import NO_WINDOW
 from worktree_residue import WT_SEP
 
 from worktree.claim import LOCK_NAME, worktree_path
+from worktree.ignored import precious_ignored
 from worktree.worktree_config import (
     copy_env_file,
     copy_root_config,
@@ -449,7 +450,7 @@ def primary_for_worktree(wt: Path) -> Optional[Path]:
     return None
 
 
-def remove_worktree(wt: Path, *, force_nonstandard_name: bool = False) -> int:
+def remove_worktree(wt: Path, *, force_nonstandard_name: bool = False, allow_ignored: bool = False) -> int:
     """Reparse-safe teardown. Returns 0 on success, 1 if the tree survived.
 
     Refuses (returns 2, deletes nothing) before touching anything if `wt`
@@ -459,6 +460,11 @@ def remove_worktree(wt: Path, *, force_nonstandard_name: bool = False) -> int:
     unless `force_nonstandard_name` is set. This is what stops a caller that
     confuses this function's `wt` arg with every sibling subcommand's
     `repo_root` arg from `rmtree`-ing a repo's main working tree.
+
+    Also refuses (returns 2) a registered worktree holding ignored files that
+    nothing regenerates (`worktree.ignored`), or whose ignored files cannot be
+    listed, unless `allow_ignored` is set: git's forced remove deletes them,
+    and a lane may have left its only copy of an output there on purpose.
 
     Never raises on a leftover it was asked to clean: a directory that outlives
     its registration (a live process holding a file open inside it is the usual
@@ -485,6 +491,19 @@ def remove_worktree(wt: Path, *, force_nonstandard_name: bool = False) -> int:
               f"a worktree. Pass --force-nonstandard-name to override "
               f"(fleet-config#589). Nothing was touched.", file=sys.stderr)
         return 2
+
+    # A tree whose `.git` file is gone is a deregistered leftover: git can no
+    # longer say what it ignores, and the earlier remove already cleared it.
+    if not allow_ignored and (wt / ".git").exists():
+        precious = precious_ignored(wt)
+        if precious is None or precious:
+            what = ("its ignored files could not be listed" if precious is None else
+                    f"it holds {len(precious)} ignored path(s) nothing regenerates: "
+                    f"{', '.join(precious[:5])}{' ...' if len(precious) > 5 else ''}")
+            # logging-not-print-exempt: KEY=value or status line the worktree_claim CLI's caller reads from this stream
+            print(f"REFUSING: {wt} -- {what}. Save them, then pass --allow-ignored to "
+                  f"delete them with the tree. Nothing was touched.", file=sys.stderr)
+            return 2
 
     # MUST precede any recursive delete, on EVERY path through this function
     # (see _strip_junction): git's remove follows a junction into its real

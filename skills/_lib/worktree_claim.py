@@ -96,7 +96,7 @@ Subcommands:
       ref; a fetch or count that fails leaves it unknown, which takes the
       ordinary path through the service guard rather than a shortcut.
 
-  remove-worktree <worktree-path> [--force-nonstandard-name]
+  remove-worktree <worktree-path> [--force-nonstandard-name] [--allow-ignored]
       Reparse-safe teardown: strip the .venv junction, then
       `git worktree remove --force` + `git worktree prune`. Tolerates a
       worktree that git already deregistered while its directory survived:
@@ -107,6 +107,11 @@ Subcommands:
       the caller must report that as residue, never as a clean teardown.
       The usual holder is a leaked e2e browser helper -- `remove_worktree`'s
       docstring names the sweep to run before retrying.
+
+      Also refuses (exit 2, deletes nothing) a worktree holding ignored files
+      that nothing regenerates -- not a cache, not a path the primary also
+      holds -- or whose ignored files cannot be listed, naming them; save
+      them, then pass `--allow-ignored`.
 
       Refuses (exit 2, deletes nothing) unless the target actually **is** a
       linked worktree: a primary checkout (`--git-common-dir` == `--git-dir`)
@@ -530,6 +535,7 @@ def cmd_remove_worktree(args: argparse.Namespace) -> int:
     return remove_worktree(
         resolved or Path(args.worktree_path).resolve(),
         force_nonstandard_name=args.force_nonstandard_name,
+        allow_ignored=args.allow_ignored,
     )
 
 
@@ -696,6 +702,8 @@ def main(argv: Optional[list] = None) -> int:
     rw.add_argument("--force-nonstandard-name", action="store_true",
                      help="skip the <repo>-wt-<N> naming-convention guard "
                           "(fleet-config#589)")
+    rw.add_argument("--allow-ignored", action="store_true",
+                     help="delete ignored files nothing regenerates along with the tree")
     rw.set_defaults(func=cmd_remove_worktree)
 
     ao = sub.add_parser("assert-owner", help="refuse a main checkout unless it's safe for <issue>")
