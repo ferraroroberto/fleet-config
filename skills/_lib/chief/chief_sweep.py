@@ -245,7 +245,24 @@ def _commit_carrying(path: Path, ref: str, tree: str) -> str:
 
 def _git_verdict(path: Path, pr_lookup: PrLookup) -> Finding:
     """What git (and, last, the PR list) says about the tree's content, before
-    any liveness gate: `finished`, `has-work` or `unknown`."""
+    any liveness gate: `finished`, `has-work` or `unknown`. A tree whose content
+    is finished is then asked for ignored files nothing regenerates, since the
+    remover would delete them; only then, because each ask is two git calls."""
+    verdict = _content_verdict(path, pr_lookup)
+    if verdict.cls != FINISHED:
+        return verdict
+    precious = precious_ignored(path)
+    if precious is None:
+        return Finding(verdict.name, path, UNKNOWN, f"{verdict.evidence} (ignored files not established)")
+    if precious:
+        more = " ..." if len(precious) > 3 else ""
+        return Finding(verdict.name, path, HAS_WORK,
+                       f"{verdict.evidence} ignored={len(precious)} ({', '.join(precious[:3])}{more})")
+    return verdict
+
+
+def _content_verdict(path: Path, pr_lookup: PrLookup) -> Finding:
+    """`_git_verdict` before the ignored-file ask."""
     name = path.name
     try:
         branch = _git(path, "branch", "--show-current")
@@ -263,12 +280,6 @@ def _git_verdict(path: Path, pr_lookup: PrLookup) -> Finding:
     facts = f"branch={branch or '(detached)'} ahead={'?' if marks is None else len(marks)} dirty={dirty}"
     if dirty:
         return Finding(name, path, HAS_WORK, facts)
-    precious = precious_ignored(path)
-    if precious is None:
-        return Finding(name, path, UNKNOWN, f"{facts} (ignored files not established)")
-    if precious:
-        more = " ..." if len(precious) > 3 else ""
-        return Finding(name, path, HAS_WORK, f"{facts} ignored={len(precious)} ({', '.join(precious[:3])}{more})")
     if marks is None:
         return Finding(name, path, UNKNOWN, f"{facts} (no default-branch ref)")
     if not marks:
