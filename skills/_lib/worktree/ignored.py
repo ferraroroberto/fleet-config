@@ -38,6 +38,21 @@ def _regenerable(rel: str, primary: Path) -> bool:
     return (primary / rel).exists()
 
 
+def _primary(wt: Path) -> Optional[Path]:
+    """The primary checkout of linked worktree `wt`, read from its gitfile and
+    the admin folder's `commondir` (git's own layout) so a sweep over every
+    tree pays no extra git call; None when either is missing or unreadable."""
+    try:
+        pointer = (wt / ".git").read_text(encoding="utf-8", errors="replace").strip()
+        if not pointer.startswith("gitdir:"):
+            return None
+        admin = wt / pointer[len("gitdir:"):].strip()
+        common = admin / (admin / "commondir").read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        return None
+    return common.resolve().parent
+
+
 def precious_ignored(wt: Path) -> Optional[List[str]]:
     """Ignored paths in `wt`, relative and `/`-separated, that nothing regenerates.
 
@@ -47,9 +62,8 @@ def precious_ignored(wt: Path) -> Optional[List[str]]:
     """
     listed = git_run.run_git(["-C", str(wt), "ls-files", "--others", "--ignored",
                               "--exclude-standard", "--directory", "-z"])
-    common = git_run.run_git(["-C", str(wt), "rev-parse", "--path-format=absolute", "--git-common-dir"])
-    if listed.returncode != 0 or common.returncode != 0:
+    primary = _primary(wt)
+    if listed.returncode != 0 or primary is None:
         return None
-    primary = Path(common.stdout.strip()).parent
     return [rel for rel in (e.rstrip("/") for e in listed.stdout.split("\0") if e)
             if not _regenerable(rel, primary)]

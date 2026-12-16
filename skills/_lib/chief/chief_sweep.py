@@ -247,7 +247,7 @@ def _git_verdict(path: Path, pr_lookup: PrLookup) -> Finding:
     """What git (and, last, the PR list) says about the tree's content, before
     any liveness gate: `finished`, `has-work` or `unknown`. A tree whose content
     is finished is then asked for ignored files nothing regenerates, since the
-    remover would delete them; only then, because each ask is two git calls."""
+    remover would delete them; only then, because each ask is a git call."""
     verdict = _content_verdict(path, pr_lookup)
     if verdict.cls != FINISHED:
         return verdict
