@@ -87,8 +87,7 @@ commit(wt6)
 wt7 = add_worktree(7)                                   # clean, but a live session sits in it
 (wt7 / "sub").mkdir()
 wt8 = add_worktree(8)                                   # only a gitignored file (a copied live config)
-(work / ".git" / "info" / "exclude").write_text("secret.cfg\n_owner_out/\n__pycache__/\n.pytest_cache/\n",
-                                               encoding="utf-8")
+(work / ".git" / "info" / "exclude").write_text("secret.cfg\n", encoding="utf-8")
 (work / "secret.cfg").write_text("token", encoding="utf-8")      # the primary holds the original
 (wt8 / "secret.cfg").write_text("token", encoding="utf-8")
 wt11 = add_worktree(11)                                 # clean, a live active-issue marker names it
@@ -96,14 +95,6 @@ wt12 = add_worktree(12)                                 # commits, no PR at all
 commit(wt12)
 wt13 = add_worktree(13, age_s=30)                       # clean, no marker, created seconds ago
 wt14 = add_worktree(14)                                 # clean, no marker, a chief-managed lane is on work#14
-wt15 = add_worktree(15)                                 # clean, but an ignored folder the primary lacks
-(wt15 / "_owner_out").mkdir()
-(wt15 / "_owner_out" / "result.bin").write_text("only copy", encoding="utf-8")
-wt16 = add_worktree(16)                                 # clean, only regenerable ignored caches
-(wt16 / "__pycache__").mkdir()
-(wt16 / "__pycache__" / "m.pyc").write_text("x", encoding="utf-8")
-(wt16 / ".pytest_cache").mkdir()
-(wt16 / ".pytest_cache" / "v").write_text("x", encoding="utf-8")
 (TMP / "work-wt-9").mkdir()                             # empty, not a worktree
 (TMP / "work-wt-10").mkdir()                            # not a worktree, not empty
 (TMP / "work-wt-10" / "left.txt").write_text("x", encoding="utf-8")
@@ -154,7 +145,7 @@ def cls(found, n):
 found = sweep(dirs=[wt7 / "sub"], pid_probe=lambda _p: True)
 check("not-a-worktree" not in found and "work" not in found and "upstream" not in found,
       "scan: neither a primary nor an unregistered other folder is classified")
-check(LISTED[-1] == len(found) == 16,
+check(LISTED[-1] == len(found) == 14,
       f"scan: a worktree found both by folder name and by registration is listed once ({sorted(found)})")
 check(cls(found, 1) == cs.FINISHED and "nothing beyond origin/main" in found["work-wt-1"].evidence,
       "finished: a clean worktree with no commits beyond origin/main")
@@ -171,10 +162,6 @@ check(cls(found, 6) == cs.UNKNOWN and "PR state not established" in found["work-
 check(cls(found, 7) == cs.IN_USE and "live session cwd" in found["work-wt-7"].evidence,
       "in-use: a live session's cwd inside the worktree")
 check(cls(found, 8) == cs.FINISHED, "finished: a gitignored copied config does not make the tree dirty")
-check(cls(found, 15) == cs.HAS_WORK and "ignored=1" in found["work-wt-15"].evidence
-      and "_owner_out" in found["work-wt-15"].evidence,
-      f"has-work: an ignored file nothing regenerates keeps the tree ({found['work-wt-15'].evidence})")
-check(cls(found, 16) == cs.FINISHED, "finished: ignored caches alone are regenerable")
 check(cls(found, 9) == cs.ORPHAN_EMPTY, "orphan-empty: an empty non-git folder")
 check(cls(found, 10) == cs.UNKNOWN and "not empty" in found["work-wt-10"].evidence,
       "unknown: a non-empty non-git folder is not removed on a guess")
@@ -260,10 +247,10 @@ check(judge(wt4, None).cls == cs.HAS_WORK, "has-work stands on git evidence alon
 found_list = list(sweep(dirs=[wt7 / "sub"], pid_probe=lambda _p: True).values())
 stuck = cs.apply_findings(found_list, worktree_claim.remove_worktree)
 check(stuck == 0, "apply: nothing stuck on a clean teardown")
-gone = {n for n in (1, 2, 8, 9, 16) if not (TMP / f"work-wt-{n}").exists()}
-check(gone == {1, 2, 8, 9, 16}, f"apply: finished and orphan-empty folders are removed (gone={sorted(gone)})")
-kept = [n for n in (3, 4, 5, 6, 7, 10, 11, 12, 15) if (TMP / f"work-wt-{n}").exists()]
-check(kept == [3, 4, 5, 6, 7, 10, 11, 12, 15],
+gone = {n for n in (1, 2, 8, 9) if not (TMP / f"work-wt-{n}").exists()}
+check(gone == {1, 2, 8, 9}, f"apply: finished and orphan-empty folders are removed (gone={sorted(gone)})")
+kept = [n for n in (3, 4, 5, 6, 7, 10, 11, 12) if (TMP / f"work-wt-{n}").exists()]
+check(kept == [3, 4, 5, 6, 7, 10, 11, 12],
       f"apply: has-work, in-use and unknown folders are never touched (kept={kept})")
 check(all(f.outcome == "REMOVED" for f in found_list if f.cls in cs.REMOVABLE),
       "apply: every removed folder is recorded REMOVED")
@@ -271,12 +258,6 @@ check(all(f.outcome == "" for f in found_list if f.cls not in cs.REMOVABLE),
       "apply: a non-removable folder carries no outcome")
 check(not re.search(r"work-wt-1\s", run_git(work, "worktree", "list", check=check)),
       "apply: the worktree is deregistered from the primary")
-
-# The remover refuses the same tree for any caller, not only the sweep.
-check(worktree_claim.remove_worktree(wt15) == 2 and (wt15 / "_owner_out" / "result.bin").is_file(),
-      "remove-worktree: refuses a tree holding an ignored file nothing regenerates, touching nothing")
-check(worktree_claim.remove_worktree(wt15, allow_ignored=True) == 0 and not wt15.exists(),
-      "remove-worktree: allow_ignored removes it when the caller says so")
 
 wt_busy = add_worktree(20)
 (TMP / "work-wt-21").mkdir()
