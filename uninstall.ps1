@@ -19,7 +19,7 @@
         only while they still carry install.ps1's generated-file marker;
       - the Copilot CLI context-filter hook at
         ~/.copilot/hooks/fleet-context-filter.json;
-      - the Copilot CLI default model, while it is still the one install.ps1 set.
+      - the Copilot CLI default model and sub-agent pins, while still the ones install.ps1 set.
     Each mirrors its Install-* counterpart and removes only what that function
     writes -- a hook file this repo did not author is left alone.
 
@@ -154,11 +154,18 @@ function Remove-CopilotDefaultModel {
     Write-Host "UNKNOWN copilot default model not confirmed removed; check with: copilot config model" -ForegroundColor Yellow
 }
 
+function Remove-CopilotSubagentModels {
+    if (-not (Get-Command copilot -ErrorAction SilentlyContinue)) { return }
+    $py = Join-Path $RepoRoot '.venv\Scripts\python.exe'
+    & $py (Join-Path $RepoRoot 'hooks\agents\copilot\subagent_models.py') --remove | ForEach-Object { Write-Host $_ }
+}
+
 Remove-OtelProjectProfileHook
 Remove-AgyPlugins
 Remove-AgyRules
 Remove-CopilotContextFilterHook
 Remove-CopilotDefaultModel
+Remove-CopilotSubagentModels
 Write-Host ""
 
 if (-not (Test-Path $ManifestPath)) {
