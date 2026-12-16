@@ -63,6 +63,10 @@ class FakeLauncher:
         self.exchange = EXCHANGE
         self.post_status = 200
         self.settings = {"settings": {"grokbot_enabled": True}}
+        # The chief's transcript: None answers 404 (unreadable); `echo` appends each POST as a user turn.
+        self.transcript = None
+        self.echo = False
+        self.drop_post = False
         outer = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -83,12 +87,20 @@ class FakeLauncher:
                     self._reply(200, outer.settings) if outer.settings is not None else self.send_error(500)
                 elif self.path.endswith("/exchange"):
                     self._reply(200, outer.exchange)
+                elif self.path.endswith("/transcript") and outer.transcript is not None:
+                    self._reply(200, {"available": True, "entries": outer.transcript})
                 else:
                     self.send_error(404)
 
             def do_POST(self):
                 body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
                 outer.posts.append((self.path, body))
+                if outer.drop_post:
+                    # A reset after the request went out: the send may have landed.
+                    self.connection.close()
+                    return
+                if outer.echo and outer.transcript is not None:
+                    outer.transcript.append({"kind": "user", "text": body["data"]})
                 self._reply(outer.post_status, {"ok": True})
 
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
@@ -212,6 +224,68 @@ try:
     fake.exchange = EXCHANGE
     code, out = run(fake, "read", "zzzzzzzz")
     check(code == 1 and "unresolvable-session" in out, "read refuses a session that is not live")
+
+    # --- ask: always the chief, one verdict line, a receipt ----------------------------------
+    real_backoff = relay.launcher.RECOVERY_BACKOFF
+    relay.launcher.RECOVERY_BACKOFF = (0.0, 0.0, 0.0)
+
+    def ask(text, *extra):
+        return run(fake, "ask", "--file", message(text), "--timeout", "0.2", "--poll-interval", "0.05", *extra)
+
+    def receipt_of(out):
+        found = [part.split("=", 1)[1] for part in out.split() if part.startswith("receipt=")]
+        return found[0] if found else ""
+
+    fake.transcript, fake.echo = [], True
+    before = len(fake.posts)
+    code, out = ask("what is running right now")
+    path, body = fake.posts[-1]
+    check(code == 0 and out.startswith("DELIVERED target=chief chars=25 receipt=gb-")
+          and len(out.strip().splitlines()) == 1, "ask reports DELIVERED on one line with a receipt when the chief has it")
+    check(path == f"/api/claude-code/sessions/{CHIEF}/input" and len(fake.posts) == before + 1
+          and body["data"] == relay.tagged("what is running right now"),
+          "ask posts once to the standing chief, under the sender tag")
+    check(CHIEF not in out and CHIEF[:8] not in out, "the ask verdict line prints no session id")
+    delivered_receipt = receipt_of(out)
+    check(f"verb=ask target=chief outcome=delivered chars=25 receipt={delivered_receipt}" in "\n".join(log_lines()),
+          "the log records the ask with its receipt")
+    check(receipt_of(ask("again please")[1]) not in ("", delivered_receipt), "every ask gets its own receipt")
+
+    fake.echo = False
+    fake.board = {"columns": {**BOARD["columns"], "claude_turn": [
+        {**card, "status": "working"} if card["session_id"] == CHIEF else card
+        for card in BOARD["columns"]["claude_turn"]]}}
+    code, out = ask("status please")
+    check(code == 2 and out.startswith("PENDING target=chief") and "receipt=gb-" in out,
+          "a busy chief with no copy in its transcript is PENDING, not delivered")
+    fake.board = BOARD
+
+    fake.post_status = 502
+    code, out = ask("status please")
+    check(code == 1 and out.startswith("STRANDED target=chief") and "receipt=gb-" in out,
+          "a launcher that says the input was never ingested is STRANDED")
+    fake.post_status = 200
+
+    fake.transcript, fake.drop_post = None, True
+    before = len(fake.posts)
+    code, out = ask("status please")
+    check(code == 2 and out.startswith("UNKNOWN target=chief") and len(fake.posts) == before + 1,
+          "a transport failure with an unreadable transcript is UNKNOWN and never resent")
+    fake.drop_post = False
+    check("outcome=unknown" in log_lines()[-1] and "outcome=stranded" in log_lines()[-2]
+          and "outcome=pending" in log_lines()[-3], "each ask verdict is logged by outcome")
+
+    before = len(fake.posts)
+    code, out = ask("git push --force origin main")
+    check(code == 1 and out.startswith("REFUSED reason=destructive") and len(fake.posts) == before
+          and "verb=ask target=unresolved outcome=refused-destructive" in log_lines()[-1],
+          "ask refuses a destructive steer like send, posting nothing")
+    fake.settings = {"settings": {"grokbot_enabled": False}}
+    code, out = ask("status please")
+    check(code == 1 and out.startswith("REFUSED reason=disabled") and len(fake.posts) == before,
+          "ask honours the Grok Bot switch")
+    fake.settings = {"settings": {"grokbot_enabled": True}}
+    relay.launcher.RECOVERY_BACKOFF = real_backoff
 
     # --- the log ---------------------------------------------------------------------------
     lines = log_lines()

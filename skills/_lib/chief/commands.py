@@ -418,7 +418,16 @@ def _log_steer(sid: str) -> None:
 
 
 def _say_verify(args: argparse.Namespace, text: str, send_time: datetime) -> int:
-    """`say --verify`: send with bounded transport recovery, then classify delivery."""
+    """`say --verify`: print `verify_delivery`'s verdict line and return its exit code."""
+    rc, line = verify_delivery(args, text, send_time)
+    print(line)
+    return rc
+
+
+def verify_delivery(args: argparse.Namespace, text: str, send_time: datetime) -> Tuple[int, str]:
+    """Send `text` to `args.sid` with bounded transport recovery, then classify delivery:
+    `(exit code, verdict line)`, the code 0 only for `DELIVERED`. The Grok Bot relay's `ask`
+    calls it too, so both read the same evidence."""
     # Copies of the steer already in the transcript, so a repeated steer is never mistaken
     # for this one. Unreadable counts as none: any copy then reads as new.
     baseline = say_recovery.transcript_copies(args.base_url, args.sid, text) or 0
@@ -427,8 +436,7 @@ def _say_verify(args: argparse.Namespace, text: str, send_time: datetime) -> int
     outcome = say_recovery.post_with_recovery(args, text, baseline)
     posted = outcome.posted
     if outcome.evidence == say_recovery.PRESENT:
-        print(f"DELIVERED sid={args.sid} chars={len(text)}")
-        return 0
+        return 0, f"DELIVERED sid={args.sid} chars={len(text)}"
 
     post_reason = posted.get("reason")
     # An authoritative negative needs no poll — the endpoint already said the
@@ -437,24 +445,22 @@ def _say_verify(args: argparse.Namespace, text: str, send_time: datetime) -> int
     if not posted["ok"] and post_reason not in INPUT_NEGATIVE_REASONS:
         # The endpoint could not be reached, or answered nothing usable — not
         # evidence either way, so never `stranded`.
-        print(say_recovery.unsent_verdict(args.sid, len(text), outcome))
-        return 1
+        return 1, say_recovery.unsent_verdict(args.sid, len(text), outcome)
 
     state, marker = DeliveryState.PENDING, {"available": False, "timestamp": None}
     if posted["ok"]:
         state, marker, exact = _poll_delivery(args, post_reason, send_time, text, baseline)
         if exact:
-            print(f"DELIVERED sid={args.sid} chars={len(text)}")
-            return 0
+            return 0, f"DELIVERED sid={args.sid} chars={len(text)}"
     return _report_verdict(args, text, state, marker, posted)
 
 
 def _report_verdict(
     args: argparse.Namespace, text: str, state: DeliveryState,
     marker: Dict[str, Any], posted: Dict[str, Any],
-) -> int:
-    """Classify the poll's last state against the board and the session card, print the
-    verdict line and return the exit code: 0 only for `DELIVERED`."""
+) -> Tuple[int, str]:
+    """Classify the poll's last state against the board and the session card:
+    `(exit code, verdict line)`, the code 0 only for `DELIVERED`."""
     post_reason = posted.get("reason")
     board: Dict[str, Any] = {}
     try:
@@ -478,24 +484,22 @@ def _report_verdict(
         last_output_age=output_age,
         output_window=output_window,
     )
-    # DELIVERED is printed only after the full classification, never straight
+    # DELIVERED is reported only after the full classification, never straight
     # out of the poll loop: exchange movement alone is not proof.
     if state == DeliveryState.DELIVERED:
-        print(f"DELIVERED sid={args.sid} chars={len(text)}")
-        return 0
+        return 0, f"DELIVERED sid={args.sid} chars={len(text)}"
 
     last_input_reason = (last_input or {}).get("reason")
     reason = _verdict_reason(state, post_reason, target_status, output_age,
                              last_input_reason, posted.get("error"))
-    print(format_verdict_line(
-        state, args.sid, len(text), target_status,
-        format_output_age(output_age),
-        reason, last_input_reason,
-    ))
     # Every non-delivered verdict is non-zero — including the friendly-sounding
     # PENDING. "Likely delivered" is not "delivered", and the moment it exits 0
     # a caller starts treating it as success.
-    return 1
+    return 1, format_verdict_line(
+        state, args.sid, len(text), target_status,
+        format_output_age(output_age),
+        reason, last_input_reason,
+    )
 
 
 def _poll_delivery(
