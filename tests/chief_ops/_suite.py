@@ -81,6 +81,18 @@ def _session_card(**over):
     return base
 
 
+_OPEN = "## Findings\n\n- [ ] an open finding\n- [x] a fixed one"
+def _issue(repo, number, kind="design-drift", labels=(), title="findings", findings=_OPEN):
+    body = f"<!-- audit-managed: kind={kind} -->\n\n{findings}" if kind else "plain issue"
+    return {"number": number, "title": title, "body": body,
+            "labels": [{"name": name} for name in labels], "repository": {"name": repo}}
+
+
+def _red(repo, number, labels=(), body="Main's nightly gate is red.\n\nLatest failing run: 123."):
+    return {"number": number, "title": "main's nightly gate is red", "body": body,
+            "labels": [{"name": name} for name in ("ci-red-main", *labels)], "repository": {"name": repo}}
+
+
 _CHIEF_SID = "7abf17b1b8134042b628557617a5414e"
 
 
@@ -97,4 +109,4 @@ _exchange_columns = {
 }
 
 
-__all__ = ['REAL_FOLDER_TRUST_CHECK', 'REPO', '_CHIEF_SID', '_WORKER_SID', '_exchange_columns', '_h', '_session_card', 'check', 'co', 'make_upstream_and_clone', 'notify_on_idle', 'run_git', 'sd']
+__all__ = ['REAL_FOLDER_TRUST_CHECK', 'REPO', '_CHIEF_SID', '_OPEN', '_WORKER_SID', '_exchange_columns', '_h', '_issue', '_red', '_session_card', 'check', 'co', 'make_upstream_and_clone', 'notify_on_idle', 'run_git', 'sd']

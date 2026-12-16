@@ -112,9 +112,11 @@ _CHIEF_UNIT_CHECKS: Tuple[Tuple[str, str, str], ...] = (
      "send_file and the dead-code inventory lane, the stall probe job, a declared override or a "
      "Job's environment outranking the helper's default, owner never declarable, and the idle "
      "hook's chief lookup running as a lane (fleet-config#2410)"),
+    ("chief_drain_intake", "chief_ops/test_drain_intake.py",
+     "chief_ops drain intake -- the auto_drain switch (off, missing and unreadable "
+     "do nothing) and every intake exclusion (fleet-config#1881)"),
     ("chief_drain", "chief_ops/test_drain.py",
-     "chief_ops drain -- the auto_drain switch (off, missing and unreadable "
-     "do nothing), every intake exclusion, dry-run writing nothing, and "
+     "chief_ops drain -- dry-run writing nothing, and "
      "dispatch filling free slots from the top of its own rows, skipping "
      "busy repos and stopping on a refusal or unconfirmed dispatch, against "
      "a fake launcher (fleet-config#1881), and the SLOTS_IDLE line and the slots-idle read behind the chief's Stop-hook hold (fleet-config#1941)"),
