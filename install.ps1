@@ -309,8 +309,8 @@ $Items = @(
     # Pi (~/.pi/agent) and Copilot (~/.copilot): link the one global context file into each
     # agent's user-scope path so a single edit reaches them too. Pi also auto-discovers global
     # extensions from ~/.pi/agent/extensions, so its Claude-style footer/statusline is junctioned
-    # from this repo. Pi/Copilot settings files are tool-managed -- documented non-goals (the one Copilot
-    # setting written, its default model, goes through the CLI's own `config` command).
+    # from this repo. Pi/Copilot settings files are tool-managed -- documented non-goals (Copilot's
+    # model settings are the exception, written further down).
     # Skills, however, ARE wired: Pi reads ~/.agents/skills (junctioned above); Copilot scans its
     # own ~/.copilot/skills/<name>/SKILL.md (auto-discovered, no enable step), junctioned below.
     @{ kind = 'symlink';  source = 'global-CLAUDE.md';       target = 'AGENTS.md';              base = 'pi' },
@@ -447,6 +447,15 @@ function Install-CopilotDefaultModel {
     }
     Write-Host "UNKNOWN copilot default model not confirmed; check with: copilot config model" -ForegroundColor Yellow
     $script:blocked++
+}
+
+# `--model` and the setting above do not reach a sub-agent that names its own model. The helper
+# merges those keys into settings.json, which `copilot config` refuses to write.
+function Install-CopilotSubagentModels {
+    if (-not (Get-Command copilot -ErrorAction SilentlyContinue)) { return }
+    $py = Join-Path $RepoRoot '.venv\Scripts\python.exe'
+    & $py (Join-Path $RepoRoot 'hooks\agents\copilot\subagent_models.py') | ForEach-Object { Write-Host $_ }
+    if ($LASTEXITCODE -ne 0) { $script:blocked++ }
 }
 
 # Self-elevation pre-pass: file symlinks require admin (or Developer Mode) on Windows.
@@ -597,6 +606,7 @@ Install-AgyPlugins
 Install-AgyRules
 Install-CopilotContextFilterHook
 Install-CopilotDefaultModel
+Install-CopilotSubagentModels
 
 # The fleet registry is machine-local and gitignored; a fresh clone starts from
 # the tracked template. An existing file is never overwritten.

@@ -16,6 +16,7 @@ Run: `.venv/Scripts/python.exe tests/harness/test_copilot_pin.py`  (also invoked
 from __future__ import annotations
 
 import ast
+import json
 import re
 import subprocess
 import sys
@@ -27,6 +28,9 @@ sys.path.insert(0, str(REPO / "tests" / "_lib"))
 sys.path.insert(0, str(REPO / "skills" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
 from git_run import run_git  # noqa: E402
+
+sys.path.insert(0, str(REPO / "hooks" / "agents" / "copilot"))
+import subagent_models  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -224,6 +228,36 @@ else:
     check(state is None and writes == ["--rm"], f"uninstall unsets the model install set: {out!r} writes={writes}")
     out, writes, state = ran["remove-chosen"]
     check(state == other and writes == [], f"uninstall leaves a model chosen since: {out!r} writes={writes}")
+
+# ---- the sub-agent pins ----
+pinned = {name: {"model": model} for name in ("explore", "research", "rubber-duck")}
+with tempfile.TemporaryDirectory(prefix="copilot-subagents-") as tmp:
+    settings = Path(tmp) / "settings.json"
+    status = subagent_models.apply(settings, model)
+    check(status == "INSTALL" and json.loads(settings.read_text(encoding="utf-8")) == {"subagents": {"agents": pinned}},
+          f"the sub-agents are pinned where there are no settings yet: {status}")
+    check(subagent_models.apply(settings, model) == "OK", "a second run writes nothing")
+    mine = {"footer": {"a": 1}, "subagents": {"maxDepth": 2, "agents": {"explore": {"model": "x", "effortLevel": "low"}}}}
+    settings.write_text(json.dumps(mine), encoding="utf-8")
+    subagent_models.apply(settings, model)
+    after = json.loads(settings.read_text(encoding="utf-8"))
+    check(after["footer"] == {"a": 1} and after["subagents"]["maxDepth"] == 2
+          and after["subagents"]["agents"]["explore"] == {"model": model, "effortLevel": "low"},
+          f"other settings survive the pin: {after}")
+    after["subagents"]["agents"]["research"] = {"model": "chosen-since"}
+    settings.write_text(json.dumps(after), encoding="utf-8")
+    subagent_models.remove(settings, model)
+    after = json.loads(settings.read_text(encoding="utf-8"))
+    check(after["subagents"] == {"maxDepth": 2, "agents": {"explore": {"effortLevel": "low"},
+                                                          "research": {"model": "chosen-since"}}},
+          f"uninstall removes only the pins it set: {after}")
+    for broken in ("// a comment\n{}", '{"subagents": []}'):
+        settings.write_text(broken, encoding="utf-8")
+        check(subagent_models.apply(settings, model) == "UNKNOWN" and settings.read_text(encoding="utf-8") == broken,
+              f"settings it cannot read are left alone and not reported as pinned: {broken!r}")
+for script, call in (("install.ps1", "Install-CopilotSubagentModels"), ("uninstall.ps1", "Remove-CopilotSubagentModels")):
+    lines = (REPO / script).read_text(encoding="utf-8-sig").splitlines()
+    check(call in lines, f"{script} runs {call}")
 
 # ---- the scan ----
 for source, label in (
