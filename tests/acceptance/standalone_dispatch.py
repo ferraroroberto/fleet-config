@@ -563,6 +563,11 @@ _STANDALONE_UNIT_CHECKS: Tuple[Tuple[str, str, str], ...] = (
      "a landed branch on the owner keep-list is owner-keep and survives `--delete --remote`; an unreadable list deletes nothing, on real git (#2224)"),
     ("branch_residue_contained", "repo/test_branch_residue_contained.py",
      "a no-issue branch lands only when contained in main, else keep or unknown, on real git (#1958)"),
+    ("port_sampler", "port_sampler/test_port_sampler.py",
+     "the port burst sampler -- TIME_WAIT grouped by the owner remembered "
+     "while live, unknown never guessed, 24 h retention, NO_DATA apart from "
+     "no burst -- is testable on synthetic rows, with one real loopback "
+     "connection proving the table layout (fleet-config#2574)"),
     ("stall_probe", "claude_progress/test_stall_probe.py",
      "the host stall probe -- a late sleep, a slow loopback GET and a slow "
      "per-volume disk read logged as UTC stall records, evidence captured "

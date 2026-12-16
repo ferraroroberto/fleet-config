@@ -16,6 +16,7 @@ A field the publisher could not fill reads `-`. The event is a host, not a worke
 
 1. **Dedupe by incident.** The incident key is `<host>/<metric>/<first_seen>`. Run `chief_ops.py note "machine-critical <host> <metric> incident <first_seen>: handling" --kind note` when you start, and read your recent journal before acting: an event for a key you already journaled and have not seen clear is the same incident, so ack it with no new work. A new `first_seen` on the same metric is a new incident.
 2. **Read the verdict yourself.** `curl -s <verdict url>` (the hub's own page, plain `http://127.0.0.1:8000`), then confirm the top offender against it. The event's `owner` is the publisher's classification: trust it only when the verdict agrees. A verdict you cannot read is **not confirmed**: say so, never treat it as cleared and never as still critical.
+   For an ephemeral-port metric also run `.venv/Scripts/python.exe skills/_lib/port_sampler/cli.py report --at <first_seen>` now: the verdict is sampled after the burst, and these samples are gone after 24 h.
 3. **Classify the top offender** by `owner`, then act only as the matching case below allows.
 
 ## Fleet offender (`owner=fleet`, `repo=<repo>`)

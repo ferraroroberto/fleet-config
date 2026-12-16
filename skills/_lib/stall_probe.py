@@ -62,11 +62,11 @@ import time
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from chief import launcher_scheme  # noqa: E402
-from fleet_core import runtime_files  # noqa: E402
+from fleet_core import logon_process, runtime_files  # noqa: E402
 from fleet_core.hooks_state import atomic_write_text, state_dir  # noqa: E402
 from no_window import NO_WINDOW  # noqa: E402
 
@@ -607,82 +607,30 @@ class Probe:
 
 
 def single_instance(folder: Path):
-    """An exclusive byte lock held for the process's life, or None when another probe holds it."""
-    import msvcrt  # Windows-only; imported here so the module still loads elsewhere
-    handle = runtime_files.open_for_write(folder / "probe.lock", "a+b")
-    try:
-        msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
-    except OSError:
-        handle.close()
-        return None
-    return handle
+    """An exclusive lock held for the probe's life, or None when another probe holds it."""
+    return logon_process.single_instance(folder)
 
 
 # ---- logon start -------------------------------------------------------------
 
 STARTUP_BAT_NAME = "FleetStallProbe.bat"
-REPO_ROOT = Path(__file__).resolve().parents[2]
-VENV_PYTHON = REPO_ROOT / ".venv" / "Scripts" / "python.exe"
+REPO_ROOT = logon_process.REPO_ROOT
 
 
-def startup_dir() -> Path:
-    """The per-user Startup folder: a plain file write, no admin, no Task Scheduler."""
-    appdata = os.environ.get("APPDATA")
-    if not appdata:
-        raise RuntimeError("APPDATA environment variable is not set")
-    return Path(appdata) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup"
+def _say(outcome: Tuple[int, str]) -> int:
+    code, line = outcome
+    print(line, file=sys.stderr if code else sys.stdout)
+    return code
 
 
-def _logon_bat_content(python: Path, log: Path) -> bytes:
-    """`start` is idempotent (ALREADY_RUNNING when a probe holds the lock), so a logon that
-    races a probe started by hand is safe. Its output lands in `startup.log`: a logon
-    launch that dies silently is otherwise undiagnosable."""
-    script = Path(__file__).resolve()
-    return (
-        "@echo off\r\n"
-        f'cd /d "{REPO_ROOT}"\r\n'
-        f'>>"{log}" echo [%date% %time%] logon start\r\n'
-        f'"{python}" "{script}" start >>"{log}" 2>&1\r\n'
-        f'>>"{log}" echo [%date% %time%] start returned errorlevel %ERRORLEVEL%\r\n'
-    ).encode("utf-8")
-
-
-def install_logon(folder: Path, target_dir: Optional[Path] = None, python: Path = VENV_PYTHON) -> int:
-    """Write the Startup wrapper and read it back. Distinct outcomes: INSTALLED, UPDATED,
-    ALREADY_INSTALLED (exit 0) and WRITE_FAILED (exit 1)."""
-    path = (target_dir if target_dir is not None else startup_dir()) / STARTUP_BAT_NAME
-    if not python.is_file():
-        print(f"WRITE_FAILED: the venv interpreter is missing at {python} (create the repo .venv first)", file=sys.stderr)
-        return 1
-    data = _logon_bat_content(python, folder / "startup.log")
-    try:
-        existing = path.read_bytes() if path.is_file() else None
-        if existing == data:
-            print(f"ALREADY_INSTALLED {path}")
-            return 0
-        runtime_files.make_dirs(path.parent, parents=True, exist_ok=True)
-        runtime_files.save_bytes(path, data)  # bytes: text mode would turn our CRLF into CRCRLF
-        if path.read_bytes() != data:
-            raise OSError("read-back differs from what was written")
-    except OSError as exc:
-        print(f"WRITE_FAILED: {path}: {exc}", file=sys.stderr)
-        return 1
-    print(f"{'UPDATED' if existing is not None else 'INSTALLED'} {path}")
-    return 0
+def install_logon(folder: Path, target_dir: Optional[Path] = None,
+                  python: Path = logon_process.VENV_PYTHON) -> int:
+    return _say(logon_process.install_logon(STARTUP_BAT_NAME, Path(__file__).resolve(), folder / "startup.log",
+                                            target_dir, python))
 
 
 def uninstall_logon(target_dir: Optional[Path] = None) -> int:
-    path = (target_dir if target_dir is not None else startup_dir()) / STARTUP_BAT_NAME
-    try:
-        path.unlink()
-    except FileNotFoundError:
-        print(f"NOT_INSTALLED {path}")
-        return 0
-    except OSError as exc:
-        print(f"REMOVE_FAILED: {path}: {exc}", file=sys.stderr)
-        return 1
-    print(f"UNINSTALLED {path}")
-    return 0
+    return _say(logon_process.uninstall_logon(STARTUP_BAT_NAME, target_dir))
 
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -712,20 +660,14 @@ def main(argv: Optional[List[str]] = None) -> int:
             print("ALREADY_RUNNING")
             return 0
         held.close()
-        pythonw = Path(sys.executable).with_name("pythonw.exe")
-        cmd = [str(pythonw if pythonw.exists() else sys.executable), str(Path(__file__).resolve()), "run",
-               "--threshold", str(args.threshold)] + (["--state-dir", args.state_dir] if args.state_dir else [])
-        # Outlive the starting session's job when it allows breakaway (CREATE_BREAKAWAY_FROM_JOB), else plain.
-        for extra in (subprocess.CREATE_NEW_PROCESS_GROUP | 0x01000000, subprocess.CREATE_NEW_PROCESS_GROUP):
-            try:
-                proc = subprocess.Popen(cmd, creationflags=NO_WINDOW | extra, close_fds=True, stdin=subprocess.DEVNULL,
-                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            except OSError:
-                continue
-            print(f"STARTED pid={proc.pid} breakaway={bool(extra & 0x01000000)} log={folder / 'stalls.jsonl'}")
-            return 0
-        print("ERROR: the probe could not be started", file=sys.stderr)
-        return 1
+        started = logon_process.start_detached(
+            [str(Path(__file__).resolve()), "run", "--threshold", str(args.threshold)]
+            + (["--state-dir", args.state_dir] if args.state_dir else []))
+        if started is None:
+            print("ERROR: the probe could not be started", file=sys.stderr)
+            return 1
+        print(f"STARTED pid={started[0]} breakaway={started[1]} log={folder / 'stalls.jsonl'}")
+        return 0
     lock = single_instance(folder)
     if lock is None:
         print("ALREADY_RUNNING")

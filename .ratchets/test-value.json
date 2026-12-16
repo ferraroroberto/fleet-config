@@ -270,6 +270,7 @@
     "perf_sweep": 1,
     "personal_data_ratchet_gate": 15,
     "pi_policy_coverage": 32,
+    "port_sampler": 6,
     "pr_body": 1,
     "prompt_audit_evals": 1,
     "prompt_audit_lint": 1,

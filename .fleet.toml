@@ -317,6 +317,12 @@ browser_paths = ["hooks/**", "skills/**", ".claude/**"]
 # printed on every run so the declaration can be removed.
 
 [[request_budget.loops]]
+path       = "skills/_lib/port_sampler/cli.py"
+function   = "run"
+interval_s = 0.5
+why        = "reads the local TCP table so a connection's owner is known before it turns TIME_WAIT, which Windows reports with no owner; nothing is sent and no viewer exists"
+
+[[request_budget.loops]]
 path       = "hooks/restart_and_verify_webapp.py"
 function   = "_wait_port_free"
 interval_s = 0.5
