@@ -20,6 +20,7 @@ from no_window import NO_WINDOW
 from worktree_residue import WT_SEP
 
 from worktree.claim import LOCK_NAME, worktree_path
+from worktree.ignored import precious_ignored, primary_of
 from worktree.worktree_config import (
     copy_env_file,
     copy_root_config,
@@ -427,8 +428,8 @@ def setup_worktree(repo: Path, issue: str, branch: str) -> Path:
 def primary_for_worktree(wt: Path) -> Optional[Path]:
     """The primary checkout owning `wt`, or None if it can't be determined.
 
-    Normally `git rev-parse --git-common-dir` from inside the worktree. That
-    fails once the worktree has been **deregistered** but its directory still
+    First the worktree's own gitfile (`ignored.primary_of`, no git call), then
+    `git rev-parse --git-common-dir` from inside the worktree. Both fail once the worktree has been **deregistered** but its directory still
     exists (its `.git` file is gone, so git exits 128) -- precisely the leftover
     a teardown is called to clean, and the state that used to crash
     `remove_worktree` with an unhandled CalledProcessError.
@@ -437,6 +438,9 @@ def primary_for_worktree(wt: Path) -> Optional[Path]:
     hand-rolled guess. Returns None when neither route resolves, leaving the
     caller to degrade honestly rather than pretend.
     """
+    from_gitfile = primary_of(wt)
+    if from_gitfile is not None:
+        return from_gitfile
     try:
         return common_dir(wt).parent  # common dir is <primary>/.git
     except (subprocess.CalledProcessError, OSError):
@@ -449,7 +453,7 @@ def primary_for_worktree(wt: Path) -> Optional[Path]:
     return None
 
 
-def remove_worktree(wt: Path, *, force_nonstandard_name: bool = False) -> int:
+def remove_worktree(wt: Path, *, force_nonstandard_name: bool = False, allow_ignored: bool = False) -> int:
     """Reparse-safe teardown. Returns 0 on success, 1 if the tree survived.
 
     Refuses (returns 2, deletes nothing) before touching anything if `wt`
@@ -459,6 +463,11 @@ def remove_worktree(wt: Path, *, force_nonstandard_name: bool = False) -> int:
     unless `force_nonstandard_name` is set. This is what stops a caller that
     confuses this function's `wt` arg with every sibling subcommand's
     `repo_root` arg from `rmtree`-ing a repo's main working tree.
+
+    Also refuses (returns 2) a registered worktree holding ignored files that
+    nothing regenerates (`worktree.ignored`), or whose ignored files cannot be
+    listed, unless `allow_ignored` is set: git's forced remove deletes them,
+    and a lane may have left its only copy of an output there on purpose.
 
     Never raises on a leftover it was asked to clean: a directory that outlives
     its registration (a live process holding a file open inside it is the usual
@@ -486,6 +495,20 @@ def remove_worktree(wt: Path, *, force_nonstandard_name: bool = False) -> int:
               f"(fleet-config#589). Nothing was touched.", file=sys.stderr)
         return 2
 
+    primary = primary_for_worktree(wt)
+    # A tree whose `.git` file is gone is a deregistered leftover: git can no
+    # longer say what it ignores, and the earlier remove already cleared it.
+    if not allow_ignored and (wt / ".git").exists():
+        precious = precious_ignored(wt, primary)
+        if precious is None or precious:
+            what = ("its ignored files could not be listed" if precious is None else
+                    f"it holds {len(precious)} ignored path(s) nothing regenerates: "
+                    f"{', '.join(precious[:5])}{' ...' if len(precious) > 5 else ''}")
+            # logging-not-print-exempt: KEY=value or status line the worktree_claim CLI's caller reads from this stream
+            print(f"REFUSING: {wt} -- {what}. Save them, then pass --allow-ignored to "
+                  f"delete them with the tree. Nothing was touched.", file=sys.stderr)
+            return 2
+
     # MUST precede any recursive delete, on EVERY path through this function
     # (see _strip_junction): git's remove follows a junction into its real
     # target and destroys it. `.fleet.toml` is a tracked file, so it was
@@ -495,7 +518,6 @@ def remove_worktree(wt: Path, *, force_nonstandard_name: bool = False) -> int:
     for rel in worktree_junction_targets(wt):
         _strip_junction(wt / rel)
 
-    primary = primary_for_worktree(wt)
     if primary is not None:
         _git(primary, "worktree", "remove", "--force", str(wt), check=False)
         _git(primary, "worktree", "prune", check=False)

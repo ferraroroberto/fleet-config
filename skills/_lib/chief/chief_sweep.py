@@ -25,8 +25,10 @@ is mechanical, so it lives here rather than being re-typed as
                 junctioned fleet root), `git worktree lock` holds it, or it is
                 younger than the grace period (a lane may not have published its
                 marker yet)
-  has-work      dirty tree, or commits whose content is neither upstream nor in
-                a merged PR -- the only class the chief asks about
+  has-work      dirty tree, ignored files nothing regenerates (not a cache, not
+                a path the primary also holds; `ignored=<count>`), or commits
+                whose content is neither upstream nor in a merged PR -- the
+                only class the chief asks about
   orphan-empty  an empty folder that is not a git worktree
   unknown       anything the sweep could not establish (unreadable git or
                 worktree list, a PR lookup that failed, an unreadable board,
@@ -81,6 +83,7 @@ import dir_holders  # noqa: E402
 import git_run  # noqa: E402
 import worktree_residue  # noqa: E402
 from fleet_core import state_rows  # noqa: E402
+from worktree import ignored  # noqa: E402
 from worktree_residue import WT_SEP  # noqa: E402
 
 LOGGER = logging.getLogger(__name__)
@@ -242,11 +245,32 @@ def _commit_carrying(path: Path, ref: str, tree: str) -> str:
 
 def _git_verdict(path: Path, pr_lookup: PrLookup) -> Finding:
     """What git (and, last, the PR list) says about the tree's content, before
-    any liveness gate: `finished`, `has-work` or `unknown`."""
+    any liveness gate: `finished`, `has-work` or `unknown`. A tree whose content
+    is finished is then judged on its ignored files nothing regenerates, since
+    the remover would delete them; they come from the same status call that
+    counts dirt, so the judgment costs no git call."""
+    ignored_paths: List[str] = []
+    verdict = _content_verdict(path, pr_lookup, ignored_paths)
+    if verdict.cls != FINISHED:
+        return verdict
+    precious = ignored.precious(ignored_paths, ignored.primary_of(path))
+    if precious is None:
+        return Finding(verdict.name, path, UNKNOWN, f"{verdict.evidence} (ignored files not established)")
+    if precious:
+        more = " ..." if len(precious) > 3 else ""
+        return Finding(verdict.name, path, HAS_WORK,
+                       f"{verdict.evidence} ignored={len(precious)} ({', '.join(precious[:3])}{more})")
+    return verdict
+
+
+def _content_verdict(path: Path, pr_lookup: PrLookup, ignored_out: List[str]) -> Finding:
+    """`_git_verdict` before the ignored-file judgment. The status call's
+    ignored paths go into `ignored_out`, so the many returns stay Findings."""
     name = path.name
     try:
         branch = _git(path, "branch", "--show-current")
-        dirty = len([line for line in _git(path, "status", "--porcelain").splitlines() if line.strip()])
+        dirty, found = ignored.split_status(_git(path, *ignored.STATUS_ARGS))
+        ignored_out.extend(found)
         ref = git_run.resolve_default_branch_ref(path, candidates=DEFAULT_REF_CANDIDATES, final_fallback="")
         # One line per commit beyond `ref`, `=` when its patch is already there.
         # A merge or empty commit is never marked `=`, so neither reads as landed.

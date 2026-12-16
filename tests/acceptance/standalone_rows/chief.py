@@ -158,6 +158,12 @@ _CHIEF_UNIT_CHECKS: Tuple[Tuple[str, str, str], ...] = (
      "--apply removing only finished and orphan-empty and reporting a folder that stays, an "
      "unreadable board degrading removable verdicts to unknown, and the "
      "idle-finished session list (fleet-config#1496)"),
+    ("sweep_ignored", "chief_ops/test_sweep_ignored.py",
+     "ignored files a worktree teardown would destroy -- the sweep's one "
+     "status call split into dirt and ignored entries, a tree holding an "
+     "ignored file nothing regenerates reading has-work and surviving --apply, "
+     "a cache-only tree finished and removed, and remove-worktree refusing "
+     "the kept tree unless allow_ignored (fleet-config#2615)"),
     ("audit_quote", "audit/test_audit_quote.py",
      "/codebase-audit's quote check -- a finding's verbatim quote matched "
      "whitespace- and CRLF-tolerantly against the named file, MISMATCH, "

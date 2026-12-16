@@ -88,6 +88,7 @@ wt7 = add_worktree(7)                                   # clean, but a live sess
 (wt7 / "sub").mkdir()
 wt8 = add_worktree(8)                                   # only a gitignored file (a copied live config)
 (work / ".git" / "info" / "exclude").write_text("secret.cfg\n", encoding="utf-8")
+(work / "secret.cfg").write_text("token", encoding="utf-8")      # the primary holds the original
 (wt8 / "secret.cfg").write_text("token", encoding="utf-8")
 wt11 = add_worktree(11)                                 # clean, a live active-issue marker names it
 wt12 = add_worktree(12)                                 # commits, no PR at all
