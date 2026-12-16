@@ -20,7 +20,7 @@ from no_window import NO_WINDOW
 from worktree_residue import WT_SEP
 
 from worktree.claim import LOCK_NAME, worktree_path
-from worktree.ignored import precious_ignored
+from worktree.ignored import precious_ignored, primary_of
 from worktree.worktree_config import (
     copy_env_file,
     copy_root_config,
@@ -428,8 +428,8 @@ def setup_worktree(repo: Path, issue: str, branch: str) -> Path:
 def primary_for_worktree(wt: Path) -> Optional[Path]:
     """The primary checkout owning `wt`, or None if it can't be determined.
 
-    Normally `git rev-parse --git-common-dir` from inside the worktree. That
-    fails once the worktree has been **deregistered** but its directory still
+    First the worktree's own gitfile (`ignored.primary_of`, no git call), then
+    `git rev-parse --git-common-dir` from inside the worktree. Both fail once the worktree has been **deregistered** but its directory still
     exists (its `.git` file is gone, so git exits 128) -- precisely the leftover
     a teardown is called to clean, and the state that used to crash
     `remove_worktree` with an unhandled CalledProcessError.
@@ -438,6 +438,9 @@ def primary_for_worktree(wt: Path) -> Optional[Path]:
     hand-rolled guess. Returns None when neither route resolves, leaving the
     caller to degrade honestly rather than pretend.
     """
+    from_gitfile = primary_of(wt)
+    if from_gitfile is not None:
+        return from_gitfile
     try:
         return common_dir(wt).parent  # common dir is <primary>/.git
     except (subprocess.CalledProcessError, OSError):
@@ -492,10 +495,11 @@ def remove_worktree(wt: Path, *, force_nonstandard_name: bool = False, allow_ign
               f"(fleet-config#589). Nothing was touched.", file=sys.stderr)
         return 2
 
+    primary = primary_for_worktree(wt)
     # A tree whose `.git` file is gone is a deregistered leftover: git can no
     # longer say what it ignores, and the earlier remove already cleared it.
     if not allow_ignored and (wt / ".git").exists():
-        precious = precious_ignored(wt)
+        precious = precious_ignored(wt, primary)
         if precious is None or precious:
             what = ("its ignored files could not be listed" if precious is None else
                     f"it holds {len(precious)} ignored path(s) nothing regenerates: "
@@ -514,7 +518,6 @@ def remove_worktree(wt: Path, *, force_nonstandard_name: bool = False, allow_ign
     for rel in worktree_junction_targets(wt):
         _strip_junction(wt / rel)
 
-    primary = primary_for_worktree(wt)
     if primary is not None:
         _git(primary, "worktree", "remove", "--force", str(wt), check=False)
         _git(primary, "worktree", "prune", check=False)

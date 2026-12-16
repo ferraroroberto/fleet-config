@@ -161,7 +161,7 @@
     "chief_proposals": 1,
     "chief_reminders": 1,
     "chief_stop_mark": 11,
-    "chief_sweep": 686,
+    "chief_sweep": 584,
     "chief_timings": 1,
     "claude_progress_delivery": 14,
     "claude_progress_retry": 16,
@@ -343,10 +343,10 @@
     "weekly_burst_bounds": 17,
     "workflow_capabilities": 39,
     "worktree_claim_decisions": 3,
-    "worktree_claim_git_cli": 266,
+    "worktree_claim_git_cli": 264,
     "worktree_claim_runtime_copy": 5,
     "worktree_residue": 151,
-    "worktree_side_instance": 58
+    "worktree_side_instance": 57
   },
   "flake_count": 0,
   "flake_max_age_days": 14,
