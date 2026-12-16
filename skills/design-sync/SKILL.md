@@ -125,7 +125,7 @@ web-page `tokens` and `contracts` lenses. A spec file that is not there prints
 `spec_status: not_found` and exits 3: report the run as **not confirmed**,
 naming the missing path, and file nothing. It is never a clean result.
 
-The lint returns five sections: `tokens`, `adoption`, `contracts`, `vendored` and `siblings`. **Read [lint-sections.md](lint-sections.md) before interpreting the JSON.** It defines every section, each contract's PASS/WARN/FAIL/NA/ACCEPTED rule, the `FORKED`/`IDENTICAL`/`NOT_ADOPTED` vendored verdicts and the third-party `vendor/` vs `_vendored/` scoping rule (#940). What follows from it: every `tokens` drift (`value-drift`, `missing-theme-value`) and `missing` role is a candidate finding and `unmapped` goes to step 4a; contract WARN/FAIL rows are candidates that step 4b's materiality bar judges (an `ACCEPTED` row is excluded from the findings); a `FORKED` vendored file is a finding; `siblings` detection is mechanical and which variant is canonical is step 4c.
+The lint returns five sections, `tokens`, `adoption`, `contracts`, `vendored` and `siblings`, plus `filing`. **Read [lint-sections.md](lint-sections.md) before interpreting the JSON.** It defines every section, each contract's PASS/WARN/FAIL/NA/ACCEPTED rule, the `FORKED`/`IDENTICAL`/`NOT_ADOPTED` vendored verdicts and the third-party `vendor/` vs `_vendored/` scoping rule (#940). What follows from it: every `tokens` drift (`value-drift`, `missing-theme-value`) and `missing` role is a candidate finding and `unmapped` goes to step 4a; **contract and vendored findings come only from `filing`**: its `contracts` rows are candidates that step 4b's materiality bar judges and each of its `vendored` files is a finding, while the `contracts` and `vendored` sections are the report (a repo whose own gate blocks a finding shows it there and files nothing for it); `siblings` detection is mechanical and which variant is canonical is step 4c.
 
 **Static PASS is not rendered conformance.** The lint proves *authored*
 facts — tokens, markup shape, component CSS, vendored bytes. Effective hit
@@ -153,7 +153,8 @@ its selectors or APIs into checks.
 - **(b) Materiality bar** over everything the lint surfaced: a 1-unit
   radius/spacing nitpick or a shadow's `#000` is not a finding; a wrong canvas
   color, a missing dark theme, a `FORKED` vendored file, an accent-colored
-  switch, or a FAILed contract is. An `ACCEPTED` contract is **never** a
+  switch, or a FAILed contract is (contract and vendored ones only where `filing`
+  lists them; judgment never re-files what it leaves out). An `ACCEPTED` contract is **never** a
   finding and is never re-judged back into one. Its reasoning was recorded
   where the lint re-checks it. The reverse holds too: judgment never marks a
   finding accepted, because only the repo's own declaration can. Spacing adoption is expected to score low
@@ -215,6 +216,7 @@ these parameters differ:
   → the template below; existing → preserve every ticked `- [x]` verbatim,
   match findings by `file` + token role (update the moved line, keep the
   checkbox), keep items not re-surfaced (flag them in the run log). An
+  item `filing` no longer lists stays as it is. An
   unticked item the lint now reports `ACCEPTED` moves to the Contracts section
   and the run log says so. It is not a finding to keep. Never tick
   or close anything yourself, never add `Closes #`. Append a dated bullet to
@@ -297,6 +299,7 @@ Print one summary and stop:
 
   adoption: color <0.xx> · font-size <0.xx> · radius <0.xx> · spacing <0.xx>
   contracts: <n> PASS · <n> WARN · <n> FAIL · <n> ACCEPTED   (<failing ids>; accepted: <ids>)
+  gate: <blocks|off|unknown> — <filing.reason>
   rendered leg: <ran (harness results) | unmeasured — no rendered-geometry harness (project-scaffolding#157)>
   vendored: <n> identical · <n> forked · <n> not adopted
   siblings: <n> duplicate names (<top names>)
@@ -306,9 +309,9 @@ Print one summary and stop:
   applied: <n files changed | not applied (report-only)>
 ```
 
-The `cert:` line always appears (the step-1b check runs on every target). If the
-lint reports zero drift, zero contract FAILs (`ACCEPTED` rows don't count; they
-still print on the `contracts:` line), and no forked vendored files, say
+The `cert:` line always appears (the step-1b check runs on every target). If there
+is no drift and `filing` lists no FAIL row and no vendored file (what it leaves
+out, and `ACCEPTED` rows, still print on the `contracts:` line), say
 `In sync with design.md — no drift.` and still no-op the design-drift issue
 (don't file an empty one; if a prior issue exists with all boxes now
 satisfiable, leave it for the user to close) — the cert verdict and the

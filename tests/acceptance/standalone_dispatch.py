@@ -366,6 +366,11 @@ _STANDALONE_UNIT_CHECKS: Tuple[Tuple[str, str, str], ...] = (
      "design_lint's vendored byte-compare, sibling duplicate detection, "
      "shipped-spec smoke, accepted exceptions and the retired range-tab "
      "are testable on their own (fleet-config#836, #1407)"),
+    ("design_lint_filing", "design_lint/test_filing.py",
+     "design_lint's filing section -- a repo whose gate blocks a finding "
+     "files neither it nor an edited vendored copy, behind copies and "
+     "report-only rows stay filed, an unestablished gate files all "
+     "(fleet-config#2427)"),
     ("design_lint_page_foot", "design_lint/test_page_foot_contract.py",
      "design_lint's page-foot contract -- a conforming app, a missing "
      "vendored footer, a hand-rolled second build line and an unmounted "

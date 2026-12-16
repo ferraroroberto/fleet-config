@@ -2,7 +2,7 @@
 
 Loaded on demand from the `/design-sync` skill (`SKILL.md`, step 3), which keeps the `design_lint all` command and the actions that follow from each section. Step numbers refer to that file.
 
-The five sections it returns, and what each means:
+The five lens sections it returns, plus `filing`, and what each means:
 
 - **`tokens`** — spec-role → app-var mapping via the built-in alias table
   (`--bg`→`colors.canvas`, `--ink`→`colors.fg`, `--on`→`colors.success`, …),
@@ -289,6 +289,17 @@ from `docs/`, so it is read. The rule is `design_lint/files.py`'s `app_files`.
 - **`siblings`** — top-level JS definitions with the same name in ≥2 files
   (the 7×-duplicated `schedule(ms)` of home-automation#369). Detection is
   mechanical; *which variant is canonical* is step 4c.
+- **`filing`** (`all` only) — what to file from `contracts` and `vendored`:
+  `gate` (`blocks` / `off` / `unknown`) with its `reason`, the `contracts` rows,
+  and `vendored` rows of `component`, `file` and `why`. `gate` is `blocks` when
+  the repo enables `[design_lint_ratchet]`, a design spec applies to it on this
+  surface and its baseline exists. Then only what that stage lets through is
+  listed: `spec-contrast` and `accepted-exception` rows, copies only `behind` the
+  scaffold and `declared-fork` copies; `unconfirmed: …` is a copy whose history
+  could not be read. Findings already in the repo's baseline are not listed
+  either; the lens sections and the baseline file show them. With `off` or
+  `unknown` it lists every WARN/FAIL row and every `FORKED` or `MISSING` file.
+  `vendored_error` means the copies were not compared.
 
 ## Web-page surface (`--surface web-page`)
 
