@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "entries": [
+    {"key": "ruff:S104:hooks/restart_and_verify_webapp.py:2c07b852f7f5", "file": "hooks/restart_and_verify_webapp.py"},
+    {"key": "ruff:S104:skills/_lib/worktree/service_probe.py:cc004efd436b", "file": "skills/_lib/worktree/service_probe.py"},
+    {"key": "ruff:S323:hooks/restart_and_verify_webapp.py:d6373c1342a6", "file": "hooks/restart_and_verify_webapp.py"},
+    {"key": "ruff:S323:skills/_lib/browser_verify.py:cf094842d643", "file": "skills/_lib/browser_verify.py"},
+    {"key": "ruff:S323:skills/_lib/worktree/service_probe.py:d6373c1342a6", "file": "skills/_lib/worktree/service_probe.py"},
+    {"key": "semgrep:python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args:skills/_lib/scoped_discovery.py:f4eb24bc9dd1", "file": "skills/_lib/scoped_discovery.py"},
+    {"key": "semgrep:python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1:.claude/skills/memory-review/memory_review.py:1911247b05ed", "file": ".claude/skills/memory-review/memory_review.py"},
+    {"key": "semgrep:python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1:hooks/main_commit_guard.py:d8d0622793e5", "file": "hooks/main_commit_guard.py"},
+    {"key": "semgrep:python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1:skills/_lib/commit_guard/marker.py:d8d0622793e5", "file": "skills/_lib/commit_guard/marker.py"},
+    {"key": "semgrep:python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1:skills/_lib/design_review/capture.py:142373807e7f", "file": "skills/_lib/design_review/capture.py"},
+    {"key": "semgrep:python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1:skills/_lib/e2e_route.py:26c55e5fa1bb", "file": "skills/_lib/e2e_route.py"},
+    {"key": "semgrep:python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1:skills/_lib/e2e_test_audit.py:28a150be6fcf", "file": "skills/_lib/e2e_test_audit.py"},
+    {"key": "semgrep:python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1:skills/_lib/proposal_report/asks.py:616a660c26eb", "file": "skills/_lib/proposal_report/asks.py"},
+    {"key": "semgrep:python.lang.security.unverified-ssl-context.unverified-ssl-context:hooks/restart_and_verify_webapp.py:d6373c1342a6", "file": "hooks/restart_and_verify_webapp.py"},
+    {"key": "semgrep:python.lang.security.unverified-ssl-context.unverified-ssl-context:skills/_lib/browser_verify.py:cf094842d643", "file": "skills/_lib/browser_verify.py"},
+    {"key": "semgrep:python.lang.security.unverified-ssl-context.unverified-ssl-context:skills/_lib/worktree/service_probe.py:d6373c1342a6", "file": "skills/_lib/worktree/service_probe.py"},
+    {"key": "semgrep:python.lang.security.use-defused-xml-parse.use-defused-xml-parse:skills/_lib/e2e_value/sources.py:ba201de75d93", "file": "skills/_lib/e2e_value/sources.py"},
+    {"key": "semgrep:sql-built-from-values:hooks/conversation_search.py:52ec7f36e512", "file": "hooks/conversation_search.py"},
+    {"key": "semgrep:sql-built-from-values:hooks/conversation_search.py:dace16f7e3f7", "file": "hooks/conversation_search.py"}
+  ]
+}

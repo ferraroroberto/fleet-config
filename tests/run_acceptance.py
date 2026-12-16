@@ -27,7 +27,8 @@ lint ratchet (`instruction_ratchet_gate`), the stale-doc-reference ratchet
 (`conventions_ratchet_gate`), the request-budget ratchet
 (`request_budget_ratchet_gate`), the glossary ratchet
 (`glossary/glossary_ratchet_gate`), the personal-data ratchet
-(`personal_data/personal_data_ratchet_gate`), the start-here ratchet
+(`personal_data/personal_data_ratchet_gate`), the security ratchet
+(`security/security_ratchet_gate`), the start-here ratchet
 (`start_here/start_here_ratchet_gate`), the runtime-write ratchet and the snapshot/probe
 bracket around the whole run (`runtime_write/runtime_write_ratchet_gate`), the
 fleet-scope enumeration guard (`fleet_scope_guard`), the ratchet and skills
@@ -201,6 +202,7 @@ from acceptance.runtime_write.runtime_write_ratchet_gate import (  # noqa: E402
     _runtime_write_snapshot_check,
     state_dir_redirected,
 )
+from acceptance.security.security_ratchet_gate import _security_ratchet_check  # noqa: E402
 from acceptance.shared import seed_fleet_list_env  # noqa: E402
 from acceptance.single_home_gate import _single_home_unit_check  # noqa: E402
 from acceptance.spawn_scanner import (  # noqa: E402
@@ -224,6 +226,7 @@ _RATCHET_CHECKS = (
     _instruction_ratchet_check, _instruction_delta_check, _doc_refs_ratchet_check, _dead_code_ratchet_check,
     _conventions_ratchet_check, _runtime_write_ratchet_check, _request_budget_ratchet_check,
     _glossary_ratchet_check, _personal_data_ratchet_check, _start_here_ratchet_check,
+    _security_ratchet_check,
 )
 # One named home per shared behaviour, no private copies: the single-home scan and
 # the git global-option walk it points at. The dead-function scan keeps the home
