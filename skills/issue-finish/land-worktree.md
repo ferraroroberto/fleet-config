@@ -31,6 +31,7 @@ Loaded on demand from `/issue-finish` step 5 when pre-flight's `worktree_claim.p
        ```
        E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/skills/_lib/worktree_claim.py remove-worktree <repo>-wt-<N>
        ```
+       `REFUSING: ... ignored path(s) nothing regenerates` (exit 2) → leave the tree, name the paths in the summary; `--allow-ignored` only once their owner says they are saved.
     2. **Land the primary, or say plainly that you didn't.** A merged PR is not
        a deployed fix: until the primary tree fast-forwards, the merged change
        is not live for anyone working there — and in `fleet-config`
