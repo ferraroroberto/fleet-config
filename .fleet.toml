@@ -70,6 +70,9 @@ glossary_ratchet = { src = "scripts/ratchets/glossary_ratchet.py", sha = "ba5188
 personal_data_ratchet = { src = "scripts/ratchets/personal_data_ratchet.py", sha = "ba5188e179daeb5032a0141cad6375731ed4fd5a", dest = "scripts/personal_data_ratchet.py" }
 start_here_ratchet = { src = "scripts/ratchets/start_here_ratchet.py", sha = "849acbe6f263a59799079863d6d5d6d1f4b78ba1", dest = "scripts/start_here_ratchet.py" }
 start_here_ratchet_doc = { src = "docs/start-here-ratchet.md", sha = "849acbe6f263a59799079863d6d5d6d1f4b78ba1", dest = "docs/start-here-ratchet.md" }
+security_ratchet = { src = "scripts/ratchets/security_ratchet.py", sha = "b7faf613f8203f45b02579aa2250c144dbd4e936", dest = "scripts/security_ratchet.py" }
+security_rules = { src = "scripts/ratchets/security_rules.yaml", sha = "81ade06563e026395e1b9d9e6e590fd80320f1fd", dest = "scripts/security_rules.yaml" }
+security_ratchet_doc = { src = "docs/security-ratchet.md", sha = "81ade06563e026395e1b9d9e6e590fd80320f1fd", dest = "docs/security-ratchet.md" }
 conventions_hub = { src = "scripts/ratchets/conventions_hub.py", sha = "ba5188e179daeb5032a0141cad6375731ed4fd5a", dest = "scripts/conventions_hub.py" }
 doc_refs_trees = { src = "scripts/ratchets/doc_refs/doc_refs_trees.py", sha = "ba5188e179daeb5032a0141cad6375731ed4fd5a", dest = "scripts/doc_refs/doc_refs_trees.py" }
 
@@ -126,6 +129,7 @@ repeated_text_exclude = [
   "docs/personal-data-ratchet.md",
   "docs/request-budget-ratchet.md",
   "docs/runtime-write-ratchet.md",
+  "docs/security-ratchet.md",
   "docs/start-here-ratchet.md",
   "docs/static-ratchet.md",
   "docs/structure-ratchet.md",
@@ -172,6 +176,15 @@ exclude  = ["LICENSE"]
 [start_here_ratchet]
 enabled  = true
 baseline = ".ratchets/start-here.json"
+
+# [security_ratchet] -- scripts/security_ratchet.py runs ruff's bandit codes, Semgrep (registry packs plus
+# scripts/security_rules.yaml) and pip-audit, and fails on a new High finding, or a new finding in a file
+# the change touches, beyond .ratchets/security.json. semgrep and pip-audit are isolated tools on PATH, not
+# in this venv; a listed tool that does not run is exit 3 (not confirmed), failing the gate.
+[security_ratchet]
+enabled  = true
+baseline = ".ratchets/security.json"
+tools    = ["ruff", "semgrep", "pip-audit"]
 
 [dead_code_ratchet]
 enabled  = true

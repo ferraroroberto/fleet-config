@@ -34,7 +34,7 @@ work in this repo doesn't cost the whole catalogue:
   explanation of how code quality is guaranteed: the principles, the life of
   a check, the hook / gate / audit layers, one section per ratchet, how to
   add a check and how to port the system to another codebase.
-- **[`docs/ratchets.md`](docs/ratchets.md)** — the fourteen ratchets that gate
+- **[`docs/ratchets.md`](docs/ratchets.md)** — the fifteen ratchets that gate
   the acceptance run: what each fails on, its gate, `.fleet.toml` options,
   baseline size and scaffold doc, and how to fix a hit or burn a baseline
   down.
