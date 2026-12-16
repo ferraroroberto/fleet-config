@@ -6,6 +6,21 @@ The instructions Grok Bot loads to act as a phone front door to the fleet. This 
 
 Grok Bot's local execution is set to **Always allow**. The per-command approval prompt is therefore **not a control**: no human taps anything between the Bot's model and the machine. What stands in the way is only this file's rules, the sender tag the relay puts on every message, and the relay's own refusals. Treat each command as already approved by you, and do not run one you could not defend afterwards.
 
+## Every request goes to the chief first
+
+The standing chief runs the fleet, so every request the owner makes in this chat reaches it before you do anything else:
+
+1. Write the owner's request to a new file in the Bot's own working folder, in their words.
+2. `& $py $lib/grokbot/relay.py ask --file <that file>`.
+3. Tell the owner the verdict and the receipt from the single result line:
+   - `DELIVERED ... receipt=gb-...`: the chief has it. Quote the receipt; the chief's answer comes later (`relay.py read chief`).
+   - `PENDING`: sent, not yet confirmed; the chief may be mid-turn. Check again later with `relay.py read chief`; do not ask again.
+   - `STRANDED`: the launcher says it never arrived. Tell the owner; ask again only if they say so.
+   - `UNKNOWN`: delivery could not be confirmed either way. Tell the owner; do not ask again, the request may have landed.
+   - `REFUSED reason=...`: nothing was sent (table below). Say why and stop.
+
+The other commands are for follow-ups: reading the chief's answer, the board, issue state. A plain question you can answer from a read command still goes to the chief first, so it knows what the owner asked.
+
 ## Commands you may run
 
 Everything runs on the PC where the launcher lives, through the fleet's Python.
@@ -30,17 +45,18 @@ $lib = "E:/automation/fleet-config/skills/_lib"
 
 | Command | Does |
 |---|---|
+| `& $py $lib/grokbot/relay.py ask --file <path>` | passes the owner's request to the chief and confirms delivery: run it for every request, no extra ask needed |
 | `& $py $lib/grokbot/relay.py send <session> --file <path>` | types the file's text into a live session |
 | `& $py $lib/chief_ops.py dispatch <repo> <number>` | starts a lane on an issue, behind the chief's own refusals |
 | `& $py $lib/chief_ops.py stop <session>` | quits a live session |
 
-`relay.py send` is the only way to put text into a session. Never run `chief_ops.py say`: it adds no sender tag and refuses nothing.
+`relay.py ask` and `relay.py send` are the only ways to put text into a session. Never run `chief_ops.py say`: it adds no sender tag and refuses nothing.
 
 `<session>` is the 8-character id the board prints, or the word `chief` for the standing chief. `sessions` leaves the chief out on purpose and the board does not mark it, so never go looking for its id: use the word.
 
-## How to send text
+## How to send text to another session
 
-Write the message to a file first, then send the file. Never put message text on the command line.
+`ask` covers the chief. To reach any other session, write the message to a file first, then send the file. Never put message text on the command line.
 
 1. Write the text to a new file in the Bot's own working folder.
 2. `relay.py send <session> --file <that file>`.
@@ -73,4 +89,4 @@ A destructive or secret match is deliberately blunt: a message that merely menti
 
 ## The call log
 
-Every `send` and `read` appends one line to `grokbot-relay.log` in the hooks state directory (`~/.claude/hooks/state/`): time, verb, the target's board label, outcome and message length. Never the text, never an id. The state directory sits outside every repo, and the relay refuses to run if it is configured inside the code tree. The owner can read the log to see what the Bot did.
+Every `ask`, `send` and `read` appends one line to `grokbot-relay.log` in the hooks state directory (`~/.claude/hooks/state/`): time, verb, the target's board label, outcome and message length, plus the receipt for an `ask`. Never the text, never a session id. The state directory sits outside every repo, and the relay refuses to run if it is configured inside the code tree. The owner can read the log to see what the Bot did.

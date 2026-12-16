@@ -37,7 +37,7 @@ App Launcher's Settings > Chief has a Grok Bot switch (`settings.grokbot_enabled
 | --- | --- | --- |
 | `status.py ensure` | prints `ENSURE=disabled` and `GROKBOT=disabled`, exit 0; starts and pings nothing, outage counter untouched | prints `ENSURE=switch-unknown` and `GROKBOT=unknown`, exit 0 |
 | digest `grokbot=` | `grokbot=disabled` | `grokbot=unknown (reason)` |
-| `relay.py send` | `REFUSED reason=disabled`, nothing sent | `REFUSED reason=unknown`, nothing sent |
+| `relay.py send`, `relay.py ask` | `REFUSED reason=disabled`, nothing sent | `REFUSED reason=unknown`, nothing sent |
 | `attention.py` | quiet (the owner's choice) | an `UNKNOWN grokbot` line, exit 3 |
 
 `relay.py read` and `status.py status` ignore the switch. `tests/grokbot/test_switch.py` covers every case against a fake launcher response.
@@ -58,7 +58,7 @@ The check only counts when something runs `ensure` regularly. App Launcher runs 
 
 ## Talking to sessions
 
-`skills/_lib/grokbot/relay.py` is how the Bot sends text into a launcher session and reads one back. It tags every message with its sender, refuses credential-shaped and destructive text, and logs each call outside the code tree. The commands the Bot may run, and why they matter with approval off, are in [grok-bot-skill-pack.md](grok-bot-skill-pack.md).
+`skills/_lib/grokbot/relay.py` is how the Bot sends text into a launcher session and reads one back; its `ask` verb passes every owner request to the standing chief and reports whether it arrived, with the same delivery check as the chief's `say --verify`. It tags every message with its sender, refuses credential-shaped and destructive text, and logs each call outside the code tree. The commands the Bot may run, and why they matter with approval off, are in [grok-bot-skill-pack.md](grok-bot-skill-pack.md).
 
 ## Test seams
 

@@ -1,10 +1,15 @@
 """Let Grok Bot talk to launcher sessions: send text in, read recent output back.
 
 Grok Bot is the owner's phone front door. Its local commands run on "Always allow",
-so no human tap guards a call and everything below is the guard. Two verbs:
+so no human tap guards a call and everything below is the guard. Three verbs:
 
+    relay.py ask --file <path>              pass the file's text to the standing chief and confirm delivery
     relay.py send <session> --file <path>   deliver the file's text to a live session
     relay.py read <session> [--tail N]      print the session's last reply, credentials redacted
+
+`ask` is the default for an owner request. It applies every `send` refusal, then judges delivery with
+the chief's own `say --verify` check and prints one verdict line, `DELIVERED`, `PENDING`, `STRANDED` or
+`UNKNOWN`, with a receipt id the log also records. Only `DELIVERED` exits 0.
 
 `<session>` is the 8-character id the board prints, a full id, or the word `chief` for the standing chief
 (whose id `sessions` hides). Every live PTY session is a valid target, the `telegram:*` channel sessions
@@ -18,7 +23,7 @@ call log that cannot be written. Text that passes goes in under a one-line sende
 session knows it did not come from the owner's keyboard.
 
 Every call appends one line to `grokbot-relay.log` in the hooks state directory: time, verb, the target's
-board label, the outcome and a length. Never the message body, never an id.
+board label, the outcome, a length and, for `ask`, the receipt id. Never the message body, never a session id.
 """
 
 from __future__ import annotations
@@ -26,6 +31,7 @@ from __future__ import annotations
 import argparse
 import logging
 import re
+import secrets
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -33,7 +39,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 # A direct run starts without `skills/_lib` on the path.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from chief import launcher, rails  # noqa: E402
+from chief import commands, launcher, rails, steer_delivery  # noqa: E402
 from fleet_core import hooks_state  # noqa: E402
 from git_run import run_git  # noqa: E402
 
@@ -47,6 +53,9 @@ SENDER_TAG = "[from Grok Bot: relayed from the owner's phone app, not typed at t
 DEFAULT_TAIL_CHARS = 4000
 BOARD_BUCKETS = ("claude_turn", "your_turn", "other")
 CHIEF_ALIAS = "chief"
+# The verdicts `say --verify` gives for a request that did not demonstrably arrive; anything else it
+# prints with a non-zero code is reported as UNKNOWN, never as delivered.
+NOT_DELIVERED = ("PENDING", "STRANDED", "UNKNOWN")
 
 
 def log_path() -> Path:
@@ -88,10 +97,11 @@ def log_problem() -> str:
     return ""
 
 
-def write_log(verb: str, target: str, outcome: str, chars: int) -> None:
+def write_log(verb: str, target: str, outcome: str, chars: int, receipt: str = "") -> None:
     safe_target = re.sub(r"[^\w:.-]", "_", target) or "unknown"
     stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    line = f"{stamp} verb={verb} target={safe_target} outcome={outcome} chars={chars}\n"
+    tail = f" receipt={receipt}" if receipt else ""
+    line = f"{stamp} verb={verb} target={safe_target} outcome={outcome} chars={chars}{tail}\n"
     try:
         with log_path().open("a", encoding="utf-8") as handle:
             handle.write(line)
@@ -164,27 +174,36 @@ def refuse(verb: str, target: str, line: str, chars: int = 0) -> int:
     return 1
 
 
-def cmd_send(args: argparse.Namespace) -> int:
+def prepare_send(verb: str, args: argparse.Namespace, session: str) -> Tuple[Optional[int], str, str, str]:
+    """Every refusal a text-carrying verb applies, in order, before anything is sent:
+    `(None, text, full id, target name)` when the text may go, else `(exit code, "", "", "")`
+    with the refusal already printed and logged."""
     state, _reason = switch.read_switch(args.base_url)
     if state != switch.ON:
         reason = "disabled" if state == switch.OFF else "unknown"
-        return refuse("send", "unresolved",
-                      f"REFUSED reason={reason} -- nothing sent; the Grok Bot switch is not confirmed on")
+        return refuse(verb, "unresolved",
+                      f"REFUSED reason={reason} -- nothing sent; the Grok Bot switch is not confirmed on"), "", "", ""
     problem = log_problem()
     if problem:
         print(f"REFUSED reason=log-unwritable -- nothing sent ({problem})")
-        return 1
+        return 1, "", "", ""
     try:
         text = Path(args.file).read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
-        return refuse("send", "unresolved", f"REFUSED reason=unreadable-file -- {type(exc).__name__}")
+        return refuse(verb, "unresolved", f"REFUSED reason=unreadable-file -- {type(exc).__name__}"), "", "", ""
     refusal = check_text(text)
     if refusal:
-        return refuse("send", "unresolved", refusal, len(text))
-    sid, card, why = resolve_target(args.base_url, args.session)
+        return refuse(verb, "unresolved", refusal, len(text)), "", "", ""
+    sid, card, why = resolve_target(args.base_url, session)
     if sid is None:
-        return refuse("send", "unresolved", f"REFUSED reason={why} -- nothing sent", len(text))
-    name = target_name(card)
+        return refuse(verb, "unresolved", f"REFUSED reason={why} -- nothing sent", len(text)), "", "", ""
+    return None, text, sid, target_name(card)
+
+
+def cmd_send(args: argparse.Namespace) -> int:
+    rc, text, sid, name = prepare_send("send", args, args.session)
+    if rc is not None:
+        return rc
     # The one and only POST: a resent steer can double-execute whatever it asked for.
     posted = launcher.post_session_input(args.base_url, sid, tagged(text))
     if posted["ok"]:
@@ -200,6 +219,33 @@ def cmd_send(args: argparse.Namespace) -> int:
     write_log("send", name, "failed", len(text))
     print(f"FAILED target={name} chars={len(text)} reason={posted['error']}")
     return 1
+
+
+def cmd_ask(args: argparse.Namespace) -> int:
+    """Pass the owner's request to the standing chief and say whether it arrived.
+
+    Delivery is judged by `chief_ops.py say --verify`'s own check, so `ask` never prints DELIVERED on
+    less evidence than the chief would accept; that check resends only after a transport failure whose
+    steer the transcript proves absent, so a request is never typed twice.
+    """
+    rc, text, sid, name = prepare_send("ask", args, CHIEF_ALIAS)
+    if rc is not None:
+        return rc
+    receipt = f"gb-{secrets.token_hex(4)}"
+    verify_args = argparse.Namespace(base_url=args.base_url, sid=sid, timeout=args.timeout,
+                                     poll_interval=args.poll_interval)
+    code, line = commands.verify_delivery(verify_args, tagged(text), datetime.now(timezone.utc))
+    verdict, _, rest = line.partition(" ")
+    if code == 0:
+        verdict = "DELIVERED" if verdict == "DELIVERED" else "UNKNOWN"
+    elif verdict not in NOT_DELIVERED:
+        verdict = "UNKNOWN"
+    # The chief's line names the session id and counts the tagged text; the Bot sees neither.
+    detail = " ".join(part for part in rest.split(" ") if not part.startswith(("sid=", "chars=")))
+    write_log("ask", name, verdict.lower(), len(text), receipt)
+    logger.info("ℹ️ grokbot relay ask %s to %s receipt=%s", verdict, name, receipt)
+    print(f"{verdict} target={name} chars={len(text)} receipt={receipt} {detail}".rstrip())
+    return 0 if verdict == "DELIVERED" else (1 if verdict == "STRANDED" else 2)
 
 
 def cmd_read(args: argparse.Namespace) -> int:
@@ -234,11 +280,15 @@ def main(argv: Optional[List[str]] = None) -> int:
     send = sub.add_parser("send", help="deliver a file's text to a live session")
     send.add_argument("session")
     send.add_argument("--file", required=True)
+    ask = sub.add_parser("ask", help="pass a file's text to the standing chief and confirm delivery")
+    ask.add_argument("--file", required=True)
+    ask.add_argument("--timeout", type=float, default=commands.DEFAULT_VERIFY_TIMEOUT)
+    ask.add_argument("--poll-interval", type=float, default=steer_delivery.DEFAULT_VERIFY_POLL_INTERVAL)
     read = sub.add_parser("read", help="print a session's last reply")
     read.add_argument("session")
     read.add_argument("--tail", type=int, default=DEFAULT_TAIL_CHARS)
     args = parser.parse_args(argv)
-    return cmd_send(args) if args.command == "send" else cmd_read(args)
+    return {"send": cmd_send, "ask": cmd_ask, "read": cmd_read}[args.command](args)
 
 
 if __name__ == "__main__":

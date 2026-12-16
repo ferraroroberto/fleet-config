@@ -107,7 +107,7 @@ Per-topic references that the intro used to carry, one file each:
   running as a phone front door: status, ensure, the board token and the single
   outage ping.
 - **[`docs/grok-bot-skill-pack.md`](docs/grok-bot-skill-pack.md)** — the Grok Bot
-  instruction pack and the `relay.py` send/read helper behind it: the commands
+  instruction pack and the `relay.py` ask/send/read helper behind it: the commands
   it may run, why Always allow makes the rules the only guard, and what the relay
   refuses.
 - **[`docs/fleet-password.md`](docs/fleet-password.md)** — the owner-run script
