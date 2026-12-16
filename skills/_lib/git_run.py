@@ -140,6 +140,7 @@ def run_gh(
 
 def run_git_bytes(
     args: Sequence[str], *, check: bool = False, timeout: Optional[float] = None,
+    stdin_data: Optional[bytes] = None,
 ) -> subprocess.CompletedProcess:
     """`run_git` for the callers that need **raw bytes**, not decoded text.
 
@@ -151,10 +152,14 @@ def run_git_bytes(
     hand-roll their own `subprocess.run(["git", …])` to get bytes, which also
     opted them out of `git_env()` — the wrapper is the *only* thing that had to
     be given up, so now it isn't.
+
+    `stdin_data` feeds a batch command (`cat-file --batch`); without it git gets
+    no stdin, for the reason `run_git` gives.
     """
+    feed = {"stdin": subprocess.DEVNULL} if stdin_data is None else {"input": stdin_data}
     return subprocess.run(
         ["git", *args], capture_output=True, check=check, timeout=timeout,
-        creationflags=NO_WINDOW, env=git_env(), stdin=subprocess.DEVNULL,
+        creationflags=NO_WINDOW, env=git_env(), **feed,
     )
 
 

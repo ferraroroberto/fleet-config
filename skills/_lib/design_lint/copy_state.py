@@ -16,7 +16,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path, PurePosixPath
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 # Sibling top-level module in skills/_lib, reached as `files.py` reaches it.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -35,9 +35,10 @@ class _Unconfirmed(RuntimeError):
     """Git or the filesystem could not say whether a copy is behind or edited."""
 
 
-def _git(repo: Path, *args: str) -> bytes:
+def _git(repo: Path, *args: str, stdin_data: Optional[bytes] = None) -> bytes:
     try:
-        out = git_run.run_git_bytes(["-C", str(repo), "-c", "core.quotepath=off", *args], timeout=_GIT_TIMEOUT_S)
+        out = git_run.run_git_bytes(["-C", str(repo), "-c", "core.quotepath=off", *args], timeout=_GIT_TIMEOUT_S,
+                                    stdin_data=stdin_data)
     except (OSError, subprocess.SubprocessError) as exc:
         raise _Unconfirmed(f"git {args[0]} in {repo.name} could not run: {exc}") from exc
     if out.returncode != 0:
@@ -51,12 +52,30 @@ def _lf(data: bytes) -> bytes:
 
 def _published_versions(scaffold: Path, path: str) -> List[bytes]:
     """Every content the scaffold ever committed at `path`, on any ref."""
+    if not (scaffold / ".git").exists():
+        raise _Unconfirmed(f"{scaffold.name} is not a git checkout -- is it the scaffold checkout?")
     log = _git(scaffold, "log", "--all", "--no-renames", "--raw", "--no-abbrev", "--format=", "--", path)
     blobs = {parts[3] for parts in (line.split() for line in log.decode("utf-8", "replace").splitlines())
              if len(parts) > 4 and parts[0].startswith(":") and set(parts[3]) != {"0"}}
     if not blobs:
         raise _Unconfirmed(f"{scaffold.name} has no history for {path} -- is it the scaffold checkout?")
-    return [_lf(_git(scaffold, "cat-file", "blob", blob)) for blob in sorted(blobs)]
+    return _contents(scaffold, sorted(blobs))
+
+
+def _contents(repo: Path, blobs: List[str]) -> List[bytes]:
+    """The blobs' contents, CRLF folded, from one `cat-file` however long the file's history is."""
+    out = _git(repo, "cat-file", "--batch", stdin_data="".join(f"{blob}\n" for blob in blobs).encode("ascii"))
+    contents: List[bytes] = []
+    at = 0
+    for blob in blobs:
+        end = out.find(b"\n", at)
+        header = out[at:end].split() if end >= 0 else []
+        if len(header) != 3:  # `<id> missing`, or cut-off output
+            raise _Unconfirmed(f"{repo.name} could not read blob {blob}")
+        size = int(header[2])
+        contents.append(_lf(out[end + 1:end + 1 + size]))
+        at = end + size + 2
+    return contents
 
 
 def was_published(app: bytes, versions: List[bytes], name: str) -> bool:

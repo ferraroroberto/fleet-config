@@ -94,18 +94,29 @@ spec_dir = Path(throwaway_dir("dlf-spec-"))
 (spec_dir / "design.md").write_text(SPEC, encoding="utf-8")
 
 
-def lint_all(fleet_toml: str | None, claude_md: str | None = UX_APP, baseline: bool = True) -> dict:
-    """The real `design_lint all` CLI on the app under one gate configuration."""
+def configure(fleet_toml: str | None, claude_md: str | None = UX_APP, baseline: bool = True) -> None:
+    """Put the app under one gate configuration."""
     for name, body in ((".fleet.toml", fleet_toml), ("CLAUDE.md", claude_md), (BASELINE, "{}" if baseline else None)):
         if body is not None:
             _write(app, {name: body})
         elif (app / name).exists():
             (app / name).unlink()
+
+
+def lint_all(fleet_toml: str | None, claude_md: str | None = UX_APP, baseline: bool = True) -> dict:
+    """The real `design_lint all` CLI on the app under one gate configuration."""
+    configure(fleet_toml, claude_md, baseline)
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
         dl.main(["all", str(app), "--scaffold", str(scaffold), "--spec", str(spec_dir / "design.md"),
                  "--spec-dark", str(spec_dir / "design.md")])
     return json.loads(buf.getvalue())
+
+
+def refiled(fleet_toml: str | None, claude_md: str | None = UX_APP, baseline: bool = True) -> dict:
+    """`filing` alone under another gate configuration: the lens sections do not depend on it."""
+    configure(fleet_toml, claude_md, baseline)
+    return {**off, "filing": dl.filing(app, "web-app", off["contracts"], off["vendored"])}
 
 
 def filed(out: dict) -> dict[str, str]:
@@ -179,16 +190,16 @@ check(states(unknown)["unknown/a.css"] == "unconfirmed", "the lens reports it un
 # ---- a gate that blocks nothing, or cannot be established ----
 
 for label, out, gate in (
-    ("enabled = false", lint_all("[design_lint_ratchet]\nenabled = false\n"), "off"),
-    ("no UX surface block (the stage passes unlinted)", lint_all(ENABLED, claude_md=None), "off"),
-    ("no baseline file", lint_all(ENABLED, baseline=False), "unknown"),
-    ("unreadable .fleet.toml", lint_all("[design_lint_ratchet\n"), "unknown"),
-    ("the stage lints another surface", lint_all(ENABLED, claude_md=UX_PAGE), "unknown"),
+    ("enabled = false", refiled("[design_lint_ratchet]\nenabled = false\n"), "off"),
+    ("no UX surface block (the stage passes unlinted)", refiled(ENABLED, claude_md=None), "off"),
+    ("no baseline file", refiled(ENABLED, baseline=False), "unknown"),
+    ("unreadable .fleet.toml", refiled("[design_lint_ratchet\n"), "unknown"),
+    ("the stage lints another surface", refiled(ENABLED, claude_md=UX_PAGE), "unknown"),
 ):
     check(out["filing"]["gate"] == gate and rows(out) == raised(out),
           f"{label} -> gate {gate}, every contract finding filed")
 
-lint_all(ENABLED, baseline=False)
+configure(ENABLED, baseline=False)
 _write(app, {".design-lint-ratchet-baseline.json": "{}"})
 check(dl.gate_state(app, "web-app")[0] == "blocks", "a baseline still at the old root path counts")
 
