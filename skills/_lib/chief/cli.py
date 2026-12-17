@@ -82,7 +82,7 @@ def _add_read_commands(sub: argparse._SubParsersAction) -> None:
     d.add_argument("number", type=int)
     d.add_argument("--mode", choices=("start", "yolo"), default="start")
     d.add_argument("--model", default=None,
-                   help=f"{'|'.join(DISPATCH_MODELS)} (luna = Codex, neon = Antigravity at xhigh, both from the launcher's catalog; grok: easy lanes only)")
+                   help=f"{'|'.join(DISPATCH_MODELS)} (luna = Codex, neon = Antigravity at xhigh, both from the launcher's catalog; grok: easy lanes only); omitted = the launcher's saved Board default, else the launcher's own")
     d.add_argument("--effort", default=None, choices=("low", "medium", "high", "xhigh"),
                    help="lane effort per docs/model-tiers.md; reported applied only when the launcher echoes it")
     d.add_argument("--brief-file", default=None,

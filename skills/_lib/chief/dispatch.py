@@ -31,6 +31,7 @@ from . import (
 from .models import (
     AGY_DEFAULT_EFFORT,
     AGY_FAMILIES,
+    CLAUDE_MODELS,
     CODEX_FAMILIES,
     DISPATCH_MODEL_ALIASES,
 )
@@ -105,6 +106,32 @@ def resolve_dispatch_model(model: str, catalog: Optional[List[dict]], catalog_er
                 return f"codex:{entry['value']}"
     names = ", ".join(str(e.get("label")) for e in offered) or "none"
     raise ValueError(f"--model {model} matches no available {name} model in the launcher catalog (offered: {names})")
+
+
+def board_default_model(saved: Any) -> Tuple[Optional[str], str]:
+    """`(model, reason)` for the launcher's saved Board default (`board_dispatch_model`): the model a
+    dispatch that names none posts, or `(None, why)` when the saved value cannot be used. The Board
+    saves a provider-qualified value; a Claude tier is posted bare, as the chief types it, and every
+    other provider is posted as saved, since the launcher validates it against its own catalog."""
+    if saved in (None, ""):
+        return None, "board-default-unset"
+    provider, sep, name = saved.partition(":") if isinstance(saved, str) else ("", "", "")
+    if sep and provider == "claude" and name in CLAUDE_MODELS:
+        return name, ""
+    if sep and provider in _PROVIDER_AGENTS and name:
+        return saved, ""
+    return None, f"board-default-unknown value={str(saved)[:40]!r}"
+
+
+def _saved_board_default(base_url: str) -> Tuple[Optional[str], str]:
+    """`board_default_model` of the value read from the launcher, or `(None, why)` when it is unreadable."""
+    try:
+        settings = launcher._request(base_url, "/api/board/chief/settings").get("settings")
+    except (OSError, ValueError) as exc:
+        return None, f"launcher-unreachable error={type(exc).__name__}"
+    if not isinstance(settings, dict):
+        return None, "launcher-settings-unreadable"
+    return board_default_model(settings.get("board_dispatch_model"))
 
 
 def default_effort(model: Optional[str], resolved: Optional[str], catalog: Optional[List[dict]]) -> Optional[str]:
@@ -295,17 +322,26 @@ def _dispatch_inputs(args: argparse.Namespace) -> Tuple[Optional[str], Optional[
             return None, None, None, str(exc)
 
     model, effort = None, args.effort
-    if args.model:
-        agent = catalog_agent(args.model)
+    asked = args.model
+    if asked:
+        agent = catalog_agent(asked)
         catalog, catalog_error = launcher.fetch_model_catalog(args.base_url, agent) if agent else (None, "")
         try:
-            model = resolve_dispatch_model(args.model, catalog, catalog_error)
+            model = resolve_dispatch_model(asked, catalog, catalog_error)
         except ValueError as exc:
             return None, None, None, str(exc)
-        effort = effort or default_effort(args.model, model, catalog)
+        effort = effort or default_effort(asked, model, catalog)
+    else:
+        # `model` stays None on every fallback: the launcher then starts the lane on its own default.
+        model, why = _saved_board_default(args.base_url)
+        if model:
+            print(f"MODEL_DEFAULT=board model={model}")
+        else:
+            print(f"MODEL_DEFAULT=launcher reason={why}")
+        asked = model
 
     # A lane in an untrusted folder idles at a prompt nobody can answer.
-    return brief, model, effort, folder_trust.dispatch_refusal(args.repo, args.model)
+    return brief, model, effort, folder_trust.dispatch_refusal(args.repo, asked)
 
 
 def cmd_dispatch(args: argparse.Namespace) -> int:

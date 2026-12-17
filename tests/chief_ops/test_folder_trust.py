@@ -1,4 +1,5 @@
-"""chief_ops folder-trust preflight: a Claude lane never spawns into a folder Claude Code has not trusted.
+"""chief_ops folder-trust preflight: a Claude lane never spawns into a folder Claude Code has not trusted,
+and the model-default fallback that decides whether a dispatch with no `--model` is a Claude lane.
 
 A fake Claude config lives in a throwaway directory; no live launcher, no real config, no `gh`.
 The real `folder_trust.check` is restored here (the shared suite stubs it for every other file).
@@ -99,13 +100,18 @@ _WRITE_BASE = {
 }
 
 
-def _dispatch(repo, model=None):
+def _dispatch(repo, model=None, settings=None):
+    """`settings`: the launcher's chief settings (an Exception is raised as the read failing)."""
     calls = []
 
     def fake_request(base_url, path, method="GET", body=None, timeout=10.0):
         if path == "/api/board":  # the post-start read that waits for the lane to be listed
             return {"columns": {"claude_turn": [{"session_id": "spawned-1", "alive": True, "kind": "pty"}]}}
-        calls.append((method, path))
+        if path == "/api/board/chief/settings":  # the saved Board default, read before the trust check
+            if isinstance(settings, Exception):
+                raise settings
+            return {"settings": settings or {}}
+        calls.append((method, path, body))
         if path == "/api/board/issues/start":
             return {"session": {"session_id": "spawned-1"}}
         raise AssertionError(f"unexpected path {path}")
@@ -131,7 +137,7 @@ def _dispatch(repo, model=None):
 _write(_WRITE_BASE)
 rc, out, calls = _dispatch("denied-repo")
 check(rc == 1 and "REFUSED=folder not trusted repo=denied-repo" in out and not calls,
-      "dispatch to an untrusted folder is refused, no launcher call at all")
+      "dispatch to an untrusted folder is refused, no start call")
 rc, out, calls = _dispatch("fresh-repo")
 check(rc == 1 and "REFUSED=folder not trusted repo=fresh-repo" in out and not calls,
       "dispatch to a folder Claude has no entry for is refused")
@@ -139,10 +145,10 @@ rc, out, calls = _dispatch("keyless-repo")
 check(rc == 1 and "REFUSED=folder trust unknown repo=keyless-repo reason=trust key missing" in out and not calls,
       "a missing trust key refuses as unknown")
 rc, out, calls = _dispatch("trusted-repo")
-check(rc == 0 and "DISPATCHED session=spawned-1" in out and calls == [("POST", "/api/board/issues/start")],
+check(rc == 0 and "DISPATCHED session=spawned-1" in out and calls == [("POST", "/api/board/issues/start", {"repo": "trusted-repo", "number": 1, "mode": "start"})],
       "a trusted folder dispatches as before")
 rc, out, calls = _dispatch("denied-repo", "grok")
-check(rc == 0 and calls == [("POST", "/api/board/issues/start")],
+check(rc == 0 and [c[:2] for c in calls] == [("POST", "/api/board/issues/start")],
       "a lane of another agent is not refused for Claude's trust")
 _CONFIG.write_text("{broken", encoding="utf-8")
 rc, out, calls = _dispatch("trusted-repo")
@@ -160,5 +166,35 @@ check(drain.row_skip({"repo": "keyless-repo", "ref": "#2"}, {"plan": []}, set(),
 check(drain.row_skip({"repo": "denied-repo", "ref": "#2", "model": "luna"}, {"plan": []}, set(), set())
       != "folder-not-trusted", "drain checks only Claude rows")
 
+# ---- no --model: the launcher's saved Board default stands in, and decides whose trust applies ----
+
+_write(_WRITE_BASE)
+for _saved, _sent in (("claude:opus", "opus"), ("codex:gpt-9", "codex:gpt-9"),
+                      ("agy:gemini-9-neon", "agy:gemini-9-neon"), ("grok:grok-4.7", "grok:grok-4.7")):
+    rc, out, calls = _dispatch("trusted-repo", settings={"board_dispatch_model": _saved})
+    check(rc == 0 and calls[0][2].get("model") == _sent and f"MODEL_DEFAULT=board model={_sent}" in out,
+          f"no --model posts the saved Board default {_saved!r} and names it")
+rc, out, calls = _dispatch("trusted-repo", "sonnet", settings={"board_dispatch_model": "codex:gpt-9"})
+check(rc == 0 and calls[0][2].get("model") == "sonnet" and "MODEL_DEFAULT" not in out,
+      "--model given wins over the saved default")
+for _label, _settings, _reason in (
+        ("unset", {"board_dispatch_model": ""}, "board-default-unset"),
+        ("absent", {}, "board-default-unset"),
+        ("unknown", {"board_dispatch_model": "claude:haiku-9"}, "board-default-unknown value='claude:haiku-9'"),
+        ("unqualified", {"board_dispatch_model": "opus"}, "board-default-unknown value='opus'"),
+        ("not a string", {"board_dispatch_model": 7}, "board-default-unknown value='7'"),
+        ("unreachable", ConnectionRefusedError("down"), "launcher-unreachable error=ConnectionRefusedError"),
+        ("null", {"board_dispatch_model": None}, "board-default-unset")):
+    rc, out, calls = _dispatch("trusted-repo", settings=_settings)
+    check(rc == 0 and "model" not in calls[0][2] and f"MODEL_DEFAULT=launcher reason={_reason}" in out,
+          f"a {_label} Board default posts no model and names why")
+rc, out, calls = _dispatch("denied-repo", settings={"board_dispatch_model": "codex:gpt-9"})
+check(rc == 0 and calls[0][2].get("model") == "codex:gpt-9",
+      "a saved non-Claude default is not refused for Claude's trust, like --model luna")
+rc, out, calls = _dispatch("denied-repo", settings={"board_dispatch_model": "claude:opus"})
+check(rc == 1 and "REFUSED=folder not trusted repo=denied-repo" in out and not calls,
+      "a saved Claude default is still refused for an untrusted folder")
+
 shutil.rmtree(_TMP, ignore_errors=True)
+
 _h.report_and_exit("test_folder_trust")
