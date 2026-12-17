@@ -65,7 +65,7 @@ test_value_ratchet_doc = { src = "docs/test-value-ratchet.md", sha = "30480d27e8
 # conventions rules that stay off and why: docs/ratchets.md, which
 # tests/acceptance/docs_index/ holds to these tables.
 ratchet_baseline = { src = "scripts/ratchets/ratchet_baseline.py", sha = "ba5188e179daeb5032a0141cad6375731ed4fd5a", dest = "scripts/ratchet_baseline.py" }
-fleet_glossary = { src = "docs/fleet-glossary.md", sha = "a43dfb7c90ac6b2d30b70f925bc6d5545a364e34", dest = "docs/fleet-glossary.md" }
+fleet_glossary = { src = "docs/fleet-glossary.md", sha = "c1db5cbeafae0131e5fd1b8cc5288eaaf8f7af4a", dest = "docs/fleet-glossary.md" }
 glossary_ratchet = { src = "scripts/ratchets/glossary_ratchet.py", sha = "ba5188e179daeb5032a0141cad6375731ed4fd5a", dest = "scripts/glossary_ratchet.py" }
 personal_data_ratchet = { src = "scripts/ratchets/personal_data_ratchet.py", sha = "ba5188e179daeb5032a0141cad6375731ed4fd5a", dest = "scripts/personal_data_ratchet.py" }
 start_here_ratchet = { src = "scripts/ratchets/start_here_ratchet.py", sha = "849acbe6f263a59799079863d6d5d6d1f4b78ba1", dest = "scripts/start_here_ratchet.py" }
