@@ -67,7 +67,7 @@ Two dot-prefixed marker files keep one session's end from waking the chief twice
 |---|---|
 | `v` | Schema version, `2`. Absent on v1 events. |
 | `id` | Equals the file name's id. The dedupe key: a re-offered event keeps its `id`. |
-| `kind` | `turn-end`, `session-end`, `needs-input`, `job-failed`, `ci-failed`, `machine-critical`, `cap-raised`, `proposals`, `reminder` or `fix-filed`. A `needs-input` is a worker blocked on a permission gate (Claude `permission_prompt`, Codex `PermissionRequest`), written only while a chief is live. A `job-failed` is an app-launcher Job run that failed, see [Job events](#job-events-kind-job-failed). A `ci-failed` is a red GitHub Actions run on a fleet repo's default branch, see [CI events](#ci-events-kind-ci-failed). A `machine-critical` is the local-llm-hub health watch reaching `act` on a critical machine metric, see [Machine events](#machine-events-kind-machine-critical). A `cap-raised` is the Settings worker cap saved higher, see [Cap events](#cap-events-kind-cap-raised). A `proposals` is the weekly learning-log run offering candidate issues, see [Proposal events](#proposal-events-kind-proposals). A `reminder` is a follow-up the chief set for itself falling due, see [Reminder events](#reminder-events-kind-reminder). A `fix-filed` is a fix the owner filed from a Done card on the Board, see [Fix events](#fix-events-kind-fix-filed). |
+| `kind` | `turn-end`, `session-end`, `needs-input`, `job-failed`, `ci-failed`, `machine-critical`, `part-down`, `cap-raised`, `proposals`, `reminder` or `fix-filed`. A `needs-input` is a worker blocked on a permission gate (Claude `permission_prompt`, Codex `PermissionRequest`), written only while a chief is live. A `job-failed` is an app-launcher Job run that failed, see [Job events](#job-events-kind-job-failed). A `ci-failed` is a red GitHub Actions run on a fleet repo's default branch, see [CI events](#ci-events-kind-ci-failed). A `machine-critical` is the local-llm-hub health watch reaching `act` on a critical machine metric, see [Machine events](#machine-events-kind-machine-critical). A `part-down` is a moving part of the launcher (the session host, a channel bot's plugin server) that stayed down after its grace, see [Part events](#part-events-kind-part-down). A `cap-raised` is the Settings worker cap saved higher, see [Cap events](#cap-events-kind-cap-raised). A `proposals` is the weekly learning-log run offering candidate issues, see [Proposal events](#proposal-events-kind-proposals). A `reminder` is a follow-up the chief set for itself falling due, see [Reminder events](#reminder-events-kind-reminder). A `fix-filed` is a fix the owner filed from a Done card on the Board, see [Fix events](#fix-events-kind-fix-filed). |
 | `event` | v1 compatibility: `Stop` or `SessionEnd`. Kept so a v1 reader would still name the event. A `needs-input` event carries its harness's own event name (`Notification` or `PermissionRequest`); readers name it by `kind`. |
 | `launcher_sid`, `repo`, `number`, `agent`, `ts` | Unchanged from v1. `ts` is UTC, second precision, `Z` suffix. |
 | `dispatch_id` | The per-dispatch handle `chief_ops.py dispatch` prints as `DISPATCH_ID=` and stores in the `chief-managed.json` row. `null` for a worker dispatched without one (for example straight from the launcher). |
@@ -224,6 +224,40 @@ When the local-llm-hub health watch reaches its `act` verdict on a critical metr
 **Dedupe: one event per host + metric per incident.** An incident is a host + metric from the moment the verdict reaches `act` until it clears; `first_seen` is its start, and the publisher writes **one** event for it and a new one only after the verdict has cleared and reached `act` again (a new `first_seen`). A reader still collapses what slips through: within one `inbox` batch, events with the same `host`, `metric` and `first_seen` render as one (the oldest file), `repeats=<n>` on its head line, and its `ACK=` line names every folded id so one ack retires them all. An event missing any of the three key fields is never folded: an incident that cannot be identified must not hide another. Nothing is deleted at fold time, so a chief that dies mid-batch is re-offered every file. Across batches the chief dedupes by the incident key it journaled with `note`.
 
 Readers render the event as `machine <host> critical metric=<m> value=<v> threshold=<t>` (`-` for a missing field; ` repeats=<n>` when events were folded), then a `first_seen=… verdict=…` line, then up to five `offender <name> pid=… owner=… repo=… value=…` lines (`offenders: <n> more at the verdict` past five, `offenders: none listed` when empty). How the chief handles one: `.claude/skills/chief/machine-critical.md`.
+
+### Part events (`kind: "part-down"`)
+
+When the launcher's session supervisor flags a moving part (the session host, a channel bot's plugin server) that stayed down after its grace and, where it has a recipe, its one automatic restart, it publishes one `part-down` event per incident, so the chief learns of it when it starts, not when the owner asks. A part is not a worker: `launcher_sid`, `repo`, `number`, `agent` and `dispatch_id` are always `null`, and `excerpt` is omitted. The launcher writes the file and never imports from `hooks/`.
+
+```json
+{
+  "v": 2,
+  "id": "1a2b3c4d5e6f47586978a9b0c1d2e3f4",
+  "kind": "part-down",
+  "event": "PartDown",
+  "part": "session-host",
+  "label": "Session host",
+  "reason": "no heartbeat for 120s, automatic restart did not bring it back",
+  "recover": "<the command the owner runs>",
+  "first_seen": "2026-12-17T08:00:00Z",
+  "launcher_sid": null,
+  "repo": null,
+  "number": null,
+  "agent": null,
+  "dispatch_id": null,
+  "ts": "2026-12-17T08:02:00Z"
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `part` | A stable id of the part: `session-host`, or `channel-plugin:<profile>` for a channel bot's plugin server. |
+| `label` | The part's name for a person. |
+| `reason` | Why the supervisor flagged it, one line. |
+| `recover` | The command the owner runs to bring the part back, or `null` when the part has no recipe. |
+| `first_seen` | When the incident began, UTC. One incident is one event. |
+
+Readers render the event as `part-down <part> since=<first_seen>` (`-` for a missing field), then a `reason: …` line, then an `owner runs: <recover>` line only when `recover` is set. The event `id` is the dedupe key, as for every event. How the chief handles one: `.claude/skills/chief/part-down.md`.
 
 ### Cap events (`kind: "cap-raised"`)
 
@@ -437,6 +471,7 @@ Everything the chief acts on comes from `inbox`, never from the ring.
 - `tests/chief_ops/test_chief_job_failed.py`: a synthetic `job-failed` event through the real `inbox` (the head line, the detail line, the excerpt, a null `exit_code` and `repo`, `not-confirmed`), the event counted as pending by file name, claimed and acked like any kind, and v1, v2 and `needs-input` events rendering unchanged beside it.
 - `tests/chief_ops/test_chief_ci_failed.py`: a synthetic `ci-failed` event through the real `inbox` (the head line with the 7-character sha, the detail line, the excerpt, missing fields reading `-`), the event counted as pending by file name, claimed and acked like any kind, and v1, v2, `job-failed` and `needs-input` events rendering unchanged beside it.
 - `tests/chief_ops/test_chief_machine_critical.py`: a synthetic `machine-critical` event through the real `inbox` (head line, detail line, offender rows, missing fields reading `-`, the offender cap), the event counted as pending by file name, claimed and acked like any kind, two events of one incident collapsing to one with a single `ACK=` line that retires both, events of different incidents or without a full key staying separate, and v2 worker lines rendering unchanged beside it.
+- `tests/chief_ops/test_chief_part_down.py`: a synthetic `part-down` event through the real `inbox` (the head line, the reason line, the `owner runs:` line present only with a `recover` command, missing fields reading `-`), the event counted as pending by file name, claimed and acked like any kind, and v2 worker lines rendering unchanged beside it.
 - `tests/chief_ops/test_chief_cap_raised.py`: a synthetic `cap-raised` event through the real `inbox` (the one-line render, a non-integer bound reading `-`), the event counted as pending by file name, claimed and acked like any kind, and worker lines rendering unchanged beside it.
 - `tests/chief_ops/test_chief_reminders.py`: `plan remind` and `plan fire-reminders` over a temp plan (malformed input writing nothing, one event per due reminder however often or concurrently it is evaluated, unreadable facts reported `unknown`), and the resulting `reminder` events through the real `inbox` (ref, note, `when`, the run line, missing fields reading `-`), counted as pending by file name, claimed and acked like any kind, with v1, v2 and `cap-raised` events rendering unchanged beside them.
 - `tests/chief_ops/test_chief_fix_filed.py`: a synthetic `fix-filed` event through the real `inbox` (head line with the filed issue and its source card, the title from the excerpt or an own `title` field, the url line, missing fields reading `-`), the event counted as pending by file name, claimed and acked like any kind, and v1 and v2 worker lines rendering unchanged beside it.

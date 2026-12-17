@@ -155,6 +155,7 @@
     "chief_ops_sessions": 1,
     "chief_ops_transport": 1,
     "chief_ops_verify": 33,
+    "chief_part_down": 1,
     "chief_plan": 33,
     "chief_plan_parked_kind": 7,
     "chief_plan_prune": 5,
