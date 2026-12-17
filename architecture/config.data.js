@@ -211,6 +211,11 @@ window.CONFIG = {
       "scope": "repo"
     },
     {
+      "nm": "slides",
+      "ds": "Two-phase HTML presentation builder that replaces PowerPoint.",
+      "scope": "repo"
+    },
+    {
       "nm": "upstream-sync",
       "ds": "Port an outside source repo's merged work into the local copy built from it — survey items since the `.fleet.toml` `[upstream]` w…",
       "scope": "repo"
@@ -285,6 +290,11 @@ window.CONFIG = {
     {
       "nm": "learning-log",
       "ds": "Weekly learning log + forward horizon + productivity stats distilled from the fleet's GitHub work stream (merged PRs and closed i…",
+      "sched": true
+    },
+    {
+      "nm": "memory-review",
+      "ds": "Monthly review of every agent memory store — classify each memory (keep, stale, superseded, duplicate, contradiction, promote, ju…",
       "sched": true
     },
     {
@@ -548,6 +558,13 @@ window.CONFIG = {
       "ds": "Nudge when a browser-launch file is missing the anti-bot stealth kwargs."
     },
     {
+      "nm": "edit_checks",
+      "ev": "PostToolUse · Edit·Write·MultiEdit",
+      "block": false,
+      "reach": "Claude only",
+      "ds": ""
+    },
+    {
       "nm": "notify_on_idle",
       "ev": "Notification",
       "block": false,
@@ -580,7 +597,7 @@ window.CONFIG = {
       "ev": "Stop (opt-in per project)",
       "block": false,
       "reach": "Claude + Codex",
-      "ds": "Opt-in Stop capture for native Claude/Codex/Copilot stored transcripts."
+      "ds": "Opt-in Stop capture for native Claude/Codex/Copilot/agy stored transcripts."
     },
     {
       "nm": "session_index",
