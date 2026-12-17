@@ -4,6 +4,8 @@
 
 The digest also carries a by-model table of the window's merged lanes (minutes, gate reds, steers), built by Python from the machine-local [lane log](../lane-log.md) over the public repos `gather.py` listed.
 
+The stats table ends with one `PARITY_LAG=` line: how many Lite/normal PRs fixed the same thing separately in the window, their median merge lag and the one-sided changes with no counterpart named ([`parity.md`](parity.md)). A read that failed shows as `unknown`, never as zero.
+
 ## Shipped and used
 
 Output is not outcome, so `usage_outcome.py` asks whether each shipped UI feature was opened. It takes the window's feature PRs (`features.json` from `gather.py`), reads each PR's patches inside the UI paths the app's `.fleet.toml` declares, keeps the `data-track` / `data-track-view` ids the PR adds, and counts them in the app's usage log (opened read-only) since the merge.
