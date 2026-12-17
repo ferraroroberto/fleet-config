@@ -46,6 +46,7 @@ import git_run  # noqa: E402
 from audit_ledger.audit_issue_client import run_audit_issue  # noqa: E402
 from fleet_core import runtime_files  # noqa: E402
 from fleet_core.utf8_stdio import ensure_utf8_stdio  # noqa: E402
+from parity import lag as parity_lag  # noqa: E402
 
 ensure_utf8_stdio()
 
@@ -435,6 +436,10 @@ def cmd_gather(args) -> int:
     if failed_repos:
         stats_md += (f"\n_Incomplete: {len(failed_repos)} of {len(repos)} repos could not be read "
                      f"and are not counted: {', '.join(failed_repos)}._\n")
+    if {parity_lag.NORMAL_REPO, parity_lag.LITE_REPO} <= set(repos):
+        window_start = _dt.datetime.fromisoformat(since).replace(tzinfo=_dt.timezone.utc)
+        stats_md += ("\n**Lite/normal parity** (same change merged separately in both repos): "
+                     f"`{parity_lag.digest_line(window_start)}`\n")
     stats_file = out_dir / "stats.md"
     runtime_files.save_text(stats_file, stats_md, encoding="utf-8")
 
