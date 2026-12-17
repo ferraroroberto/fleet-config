@@ -48,6 +48,24 @@ Every other byte of the file is kept, line endings included. A row the user alre
 
 What the row shows, and why it never shows a Grok limit: [`docs/cross-agent-parity.md`](cross-agent-parity.md).
 
+## Antigravity status line opt-in
+
+`agy` shows no status line of the fleet's until `~/.gemini/antigravity-cli/settings.json` sets a command-type `statusLine`. Every `.\install.ps1` run prints what `agy_statusline.py --check` finds (`AGY_STATUSLINE status=...`); to add the row, run this from the primary checkout:
+
+```powershell
+.\install.ps1 -ConfigureAgyStatusline
+```
+
+The switch runs `agy_statusline.py --apply`, which adds this key when the file has no `statusLine`:
+
+```json
+"statusLine": { "type": "command", "command": "<repo>/.venv/Scripts/python.exe <repo>/agy_statusline.py" }
+```
+
+Every other key is kept, line endings included (the file is re-indented by two spaces, which is how `agy` writes it). A row the user already set, of any type, is left alone and reported as `status=kept-user-row`; re-running after a successful add reports `status=unchanged`; a machine that has never run `agy` reports `status=agy-not-installed` and gets no folder. A malformed file fails the switch without replacing it (a plain install only reports it), and the switch is refused in scoped/worktree install mode. `agy` runs the command through `cmd /c`, so the interpreter and script paths must not contain a space. `agy` reads the row at startup, so start a new `agy` session to see it.
+
+Besides the row, the script writes the per-session context snapshot the lane compaction hold reads; the payload fields it uses and why `agy`'s percentage differs from Claude's: [`docs/cross-agent-parity.md`](cross-agent-parity.md#antigravity-statusline).
+
 ## Codex model policy opt-in
 
 Run this from the primary checkout to apply the fleet's managed Codex defaults:

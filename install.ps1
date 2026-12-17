@@ -29,6 +29,7 @@
 param(
     [switch]$ConfigureCodexStatusline,
     [switch]$ConfigureGrokStatusline,
+    [switch]$ConfigureAgyStatusline,
     [switch]$ConfigureCodexModelPolicy,
     [switch]$ConfigureSessionRetention,
     [switch]$VerifyCodexSandbox,
@@ -43,7 +44,7 @@ $RepoRoot       = Split-Path -Parent $MyInvocation.MyCommand.Path
 # A named checkout (including a linked worktree) installs only its local links.
 # Never redirect machine-wide homes to a transient worktree.
 if ($ProjectRoot -or (Test-Path -LiteralPath (Join-Path $RepoRoot '.git') -PathType Leaf)) {
-    if ($ConfigureCodexStatusline -or $ConfigureGrokStatusline -or $ConfigureCodexModelPolicy -or $ConfigureSessionRetention -or $VerifyCodexSandbox -or $VerifyGrokCompat) {
+    if ($ConfigureCodexStatusline -or $ConfigureGrokStatusline -or $ConfigureAgyStatusline -or $ConfigureCodexModelPolicy -or $ConfigureSessionRetention -or $VerifyCodexSandbox -or $VerifyGrokCompat) {
         throw 'Scoped installation cannot change or verify user-home configuration; run the requested switch from the primary checkout.'
     }
     if (-not $ProjectRoot) { $ProjectRoot = $RepoRoot }
@@ -494,6 +495,7 @@ if ($needsElevation -and -not (Test-IsElevated)) {
     # verification that never ran.
     if ($ConfigureCodexStatusline) { $psArgs += '-ConfigureCodexStatusline' }
     if ($ConfigureGrokStatusline) { $psArgs += '-ConfigureGrokStatusline' }
+    if ($ConfigureAgyStatusline) { $psArgs += '-ConfigureAgyStatusline' }
     if ($ConfigureCodexModelPolicy) { $psArgs += '-ConfigureCodexModelPolicy' }
     if ($ConfigureSessionRetention) { $psArgs += '-ConfigureSessionRetention' }
     if ($VerifyCodexSandbox) { $psArgs += '-VerifyCodexSandbox' }
@@ -629,6 +631,16 @@ if ($ConfigureGrokStatusline) {
     & (Join-Path $RepoRoot '.venv/Scripts/python.exe') (Join-Path $RepoRoot 'grok_statusline.py') --apply
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
+# agy_statusline.py --check always reports whether agy's statusLine row (which also
+# writes the per-session context snapshot) is set; the switch is what applies it.
+if ($ConfigureAgyStatusline) {
+    # Adds a command-type statusLine only when agy's settings.json has none.
+    & (Join-Path $RepoRoot '.venv/Scripts/python.exe') (Join-Path $RepoRoot 'agy_statusline.py') --apply
+} else {
+    & (Join-Path $RepoRoot '.venv/Scripts/python.exe') (Join-Path $RepoRoot 'agy_statusline.py') --check
+}
+# A broken settings.json only fails the install when the switch asked to change it.
+if ($ConfigureAgyStatusline -and $LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if ($ConfigureCodexModelPolicy) {
     & (Join-Path $RepoRoot '.venv/Scripts/python.exe') (Join-Path $RepoRoot 'codex_model_policy.py') --apply `
         --config (Join-Path $CodexHome 'config.toml') `
@@ -659,6 +671,9 @@ if ($ConfigureCodexStatusline) {
 }
 if ($ConfigureGrokStatusline) {
     Write-Host "Start a new Grok session to load the status line; Grok reads it at startup."
+}
+if ($ConfigureAgyStatusline) {
+    Write-Host "Start a new agy session to load the status line; agy reads it at startup."
 }
 if ($ConfigureCodexModelPolicy) {
     Write-Host "Open a fresh Codex terminal to load the managed model policy."

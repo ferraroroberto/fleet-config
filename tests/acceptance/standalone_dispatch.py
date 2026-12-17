@@ -830,6 +830,9 @@ _STANDALONE_UNIT_CHECKS: Tuple[Tuple[str, str, str], ...] = (
     ("grok_statusline", "statusline/test_grok_statusline.py",
      "the Grok status row labels Claude's limits as Claude's, never shows a Grok limit or a zero for "
      "an unknown, and the opt-in config merge only adds a row where none is set"),
+    ("agy_statusline", "statusline/test_agy_statusline.py",
+     "the agy status row omits an unknown context instead of showing zero, its session-context snapshot is the "
+     "shape lane_compact reads, keyed by the conversation id, and the opt-in config merge only adds a row where none is set"),
     ("codex_model_policy", "harness/test_codex_model_policy.py",
      "the opt-in Codex model-policy merger preserves unrelated settings, validates the generated four-model catalog, "
      "and leaves config untouched on a failed native preflight (#793); the opt-in Codex footer merger preserves "

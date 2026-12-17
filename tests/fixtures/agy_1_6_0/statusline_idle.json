@@ -1,0 +1,45 @@
+{
+ "cwd": "<root>\\work\\demo\\src",
+ "session_id": "9b2f6c1e-0a4d-4c55-8e21-7d3a5b8c9f10",
+ "conversation_id": "9b2f6c1e-0a4d-4c55-8e21-7d3a5b8c9f10",
+ "conversation_title": "Replying With Ok",
+ "transcript_path": "<root>\\agy-home\\brain\\9b2f6c1e-0a4d-4c55-8e21-7d3a5b8c9f10\\.system_generated\\logs\\transcript.jsonl",
+ "model": {
+  "id": "Orchestrator (Neon)",
+  "display_name": "Orchestrator (Neon)"
+ },
+ "workspace": {
+  "current_dir": "<root>\\work\\demo\\src",
+  "project_dir": "<root>\\work\\demo"
+ },
+ "version": "1.6.0",
+ "context_window": {
+  "total_input_tokens": 29911,
+  "total_output_tokens": 69,
+  "context_window_size": 1048576,
+  "used_percentage": 5.841992187500001,
+  "remaining_percentage": 94.1580078125,
+  "current_usage": {
+   "input_tokens": 21749,
+   "output_tokens": 69,
+   "cache_creation_input_tokens": 0,
+   "cache_read_input_tokens": 0
+  }
+ },
+ "exceeds_200k_tokens": false,
+ "product": "antigravity",
+ "quota": {
+  "gemini-5h": {
+   "remaining_fraction": 0.98,
+   "reset_time": "2026-01-01T00:00:00Z",
+   "reset_in_seconds": 15000
+  }
+ },
+ "agent_state": "idle",
+ "cycle_mode": "auto",
+ "sandbox": {
+  "enabled": false
+ },
+ "plan_tier": "Google AI Pro",
+ "terminal_width": 140
+}
