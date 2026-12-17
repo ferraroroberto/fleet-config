@@ -4,7 +4,7 @@ Drives the real CLI (`co.main`) against a temp `CLAUDE_HOOKS_STATE_DIR`, never t
 log's earlier bytes must survive every call, because the distill's offset and the SessionStart
 hook's hash both trust them.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/chief_ops/test_handover_append.py`  (also invoked by tests/run_acceptance.py)
+Run: this repo's `.venv` Python on `tests/chief_ops/test_handover_append.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations
