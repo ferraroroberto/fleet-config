@@ -170,6 +170,7 @@ Route downstream LLM access — Anthropic- or OpenAI-shape, subscription or open
 
 - LLM call → `Anthropic(api_key="local-dummy", base_url="http://127.0.0.1:8000")` or `OpenAI(api_key="local-dummy", base_url="http://127.0.0.1:8000/v1")`.
 - Audio → POST `http://127.0.0.1:8000/v1/audio/transcriptions` (or `/translations`); the hub owns which machine runs whisper, so never hard-code a whisper port.
+- Every hub call sends `X-Client-Id: <repo>/<feature>` and never hard-codes a model the hub may not serve (config value or `GET /v1/models`): `docs/local-llm-hub-usage.md`.
 - Hub lacks a feature → write a plan for `local-llm-hub` to add it; don't bypass the hub.
 
 ### Prefer scripts over session-injected MCP connectors for automation
