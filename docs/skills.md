@@ -32,6 +32,7 @@ The trio and `/handoff-commit` are specified by their own `SKILL.md`, whose alwa
 - [`/design-review`](skills/design-review.md) — rendered-design review: live measurement, rubric score, judge, ledger, report
 - [`/perf-review`](skills/perf-review.md) — phone-profile load timing against versioned budgets
 - [`/e2e`](skills/e2e.md) — e2e decisioning, execution and inline suite maintenance
+- [`/slides`](skills/slides.md) — two-phase HTML deck builder on a versioned component catalog, with a deck CSS lint, component requests and re-basing; the page moves older decks onto the catalog
 - [`/quick`](skills/quick.md) — trunk-commit lane below the issue threshold
 - [`/restart-webapp`](hooks.md) — restart the current project's webapp and confirm the new build is serving (wraps `hooks/restart_and_verify_webapp.py`)
 - [`/retro`](skills/retro.md) — one session's mistakes sorted into mechanical (file a check) or judgement (file a rule), filed via `/issue-add` on approval
