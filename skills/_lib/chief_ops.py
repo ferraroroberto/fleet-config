@@ -130,6 +130,17 @@ Subcommands
       and hash still hold. It is what clears `self-compact`'s stale-log refusal;
       `/handover-distill` never writes the log.
 
+  email inbox [--limit N] | open <id> [--out DIR] | done <id> [--keep-copy --folder-path P]
+      The owner's Outlook Inbox (never the archive) through folder-explorer's service
+      API, read-only except `done`. Each verb first reads the launcher's
+      `/api/email/status` and prints `EMAIL=off reason=...` (exit 1) unless it says
+      available. `inbox`: `EMAIL=ok count=N`, then one `date | sender | subject |
+      attachments | id` line per mail. `open`: writes `mail.txt` and each attachment
+      into a scratch folder and prints their paths, never the text. `done` archives one
+      mail on the owner's explicit ask: `EMAIL_DONE=<id>` only when folder-explorer
+      confirms that mail, `EMAIL_DONE=unknown` when it can't tell (list the Inbox
+      again before retrying). A failing route prints `EMAIL=failed state=...`.
+
   lane-compact [--focus TEXT] [--fresh-within S] [--base-url URL]
       A chief-dispatched lane compacts its own session, run when
       `hooks/lane_compact` held its turn end at its context threshold. Refuses

@@ -262,6 +262,7 @@
     "load_run_check": 1,
     "loopback": 1,
     "mac_premerge_check": 1,
+    "mail_inbox": 1,
     "main_commit_guard": 222,
     "memory_review": 1,
     "near_limit": 122,
