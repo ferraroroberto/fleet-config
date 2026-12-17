@@ -248,6 +248,7 @@
     "grokbot_relay": 8,
     "grokbot_status": 1,
     "grokbot_switch": 1,
+    "handover_append": 1,
     "handover_distill": 1,
     "hook_dispatch": 1,
     "html_shot": 1,

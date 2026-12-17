@@ -17,6 +17,10 @@ _CHIEF_UNIT_CHECKS: Tuple[Tuple[str, str, str], ...] = (
      "the chief handover distill -- a byte-identical archive, an unchanged live "
      "log, atomic publish, each busy and unknown skip, and what the real "
      "SessionStart hook hands back from a good, missing or bad pair"),
+    ("handover_append", "chief_ops/test_handover_append.py",
+     "the chief's handover append verb -- earlier log bytes unchanged, one "
+     "timestamped block per call, each refusal, and the self-compact "
+     "stale-log refusal naming the verb"),
     ("chief_needs_input", "chief_ops/test_chief_needs_input.py",
      "a chief-managed worker's needs-input through the mailbox -- Claude's "
      "permission_prompt and Codex's PermissionRequest each write one "

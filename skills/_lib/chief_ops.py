@@ -122,6 +122,14 @@ Subcommands
       the same line, but only when due or unknown and only to the live chief;
       `hooks/chief_waiter_stop.py` holds the chief's turn end on it.
 
+  handover append "<text>" | --file F
+      Add one timestamped `### <UTC time>` block to the end of the live handover
+      log (`HANDOVER_APPENDED=<bytes>`, or `HANDOVER_APPEND=failed reason=...`,
+      exit 1, for an empty text, an unreadable file or a state folder under a code
+      folder). Append mode only: earlier bytes never change, so the distill's offset
+      and hash still hold. It is what clears `self-compact`'s stale-log refusal;
+      `/handover-distill` never writes the log.
+
   lane-compact [--focus TEXT] [--fresh-within S] [--base-url URL]
       A chief-dispatched lane compacts its own session, run when
       `hooks/lane_compact` held its turn end at its context threshold. Refuses
