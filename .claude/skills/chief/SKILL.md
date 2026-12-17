@@ -23,7 +23,7 @@ could hit by hand.
   shipped, what's parked and why, decisions and their reasoning, what each
   in-flight worker was last told, what's waiting on Roberto. Update it at
   natural checkpoints (finishing a batch, a significant decision, whenever you
-  sense you're context-heavy). **Append only**: add each checkpoint at the end; never rewrite, reorder or delete earlier text.
+  sense you're context-heavy). **Append only**: write each checkpoint with `chief_ops.py handover append "<text>"` (or `--file <path>` for a longer block), which adds one timestamped block and prints `HANDOVER_APPENDED=<bytes>`; never rewrite, reorder or delete earlier text, and on a harness without a file-edit tool this verb is the only way to write the log.
 - **Two files.** The weekly `/handover-distill` Job folds the log into `chief-handover-current.md` (in-flight lanes, parked items, waiting on the owner, standing decisions) and archives its bytes under `chief-handover-archive/`; never write those or the sidecar by hand. For anything older than what you were handed, read the archive it names ([docs](E:/automation/fleet-config/docs/skills/handover-distill.md)).
 - A `SessionStart` hook (`hooks/chief_handover_sessionstart.py`) hands the current state plus the log's newer text (its `Source:` line names the source) back on every session start — a fresh boot, a resume, or a compaction — so you never have to go read it yourself.
   **Live Board/GitHub state always wins on facts**; the log is the only thing
@@ -178,11 +178,11 @@ One chief session runs indefinitely; compact yourself early, on your own terms. 
 
 On either, and **only at a quiet tick** (no steer awaiting verification, no half-made decision, no merge mid-flight):
 
-1. Refresh the handover log and the plan (`plan …`).
+1. Refresh the handover log (`handover append "<text>"`) and the plan (`plan …`).
 2. `chief_ops.py wake`. Arm the waiter the line names (the full one on `WAKE=waiter`, the long fallback on `WAKE=doorbell … fallback=waiter`, none on `fallback=launcher`; one armed before a compaction still wakes you after it, #1052).
 3. `chief_ops.py self-compact`. On `COMPACT_QUEUED` end the turn at once: the `/compact` runs then, SessionStart re-injects the handover, and the doorbell, the launcher's fallback ring or the waiter's exit gives you your next turn.
 
-`self-compact` reads the threshold from app-launcher Settings (0 = off; unreadable, 30, reason printed) and refuses, each with its own `REFUSED=` line, below it, on an unknown percentage, on a handover log or plan older than 10 minutes, and when the caller isn't the live chief. Treat a refusal as information: fix the stale refresh or wait for the next tick; never retry past it.
+`self-compact` reads the threshold from app-launcher Settings (0 = off; unreadable, 30, reason printed) and refuses, each with its own `REFUSED=` line, below it, on an unknown percentage, on a handover log or plan older than 10 minutes, and when the caller isn't the live chief. A stale-log refusal names `handover append` and only that clears it (`/handover-distill` never writes the log). Treat a refusal as information: fix the stale refresh or wait for the next tick; never retry past it.
 
 **Those refusals gate only this automatic trigger.** A `/compact` Roberto types in your terminal or sends from the Board chat goes straight through at any percentage; never refuse, delay or second-guess it.
 

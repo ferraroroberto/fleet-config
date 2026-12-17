@@ -19,6 +19,8 @@ COMPACT_FRESH_SECONDS = 600
 # same window: the compaction runs when the turn ends, while the percentage is
 # still over the threshold.
 COMPACT_QUEUED_MARKER = "chief-compact-queued"
+# `handover-distill` never writes the log, so only this verb clears a stale-log refusal.
+HANDOVER_REFRESH = 'run `chief_ops.py handover append "<text>"`'
 DEFAULT_COMPACT_FOCUS = (
     "Keep the in-flight lanes (sid, repo#N, state), steers still awaiting "
     "verification, the waiting-on-Roberto items, and anything parked with its "
@@ -91,10 +93,11 @@ def self_compact_refusal(
     if percent < threshold:
         return f"below threshold ({percent}% < {threshold}%)"
     for name, age in (("handover log", handover_age), ("plan", plan_age)):
+        hint = f"; {HANDOVER_REFRESH}" if name == "handover log" else ""
         if age is None:
-            return f"{name} missing; refresh it before compacting"
+            return f"{name} missing; refresh it before compacting{hint}"
         if age > fresh_seconds:
-            return f"{name} is stale (written {int(age // 60)}m ago, limit {int(fresh_seconds // 60)}m); refresh it first"
+            return f"{name} is stale (written {int(age // 60)}m ago, limit {int(fresh_seconds // 60)}m); refresh it first{hint}"
     return None
 
 

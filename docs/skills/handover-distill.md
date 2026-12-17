@@ -4,7 +4,7 @@
 
 | File | What it is |
 |---|---|
-| `chief-handover.md` | The live log. The chief appends to it; the pass reads it and never writes it. |
+| `chief-handover.md` | The live log. The chief appends to it with `chief_ops.py handover append` (append mode, one timestamped block per call); the pass reads it and never writes it, so it never refreshes the log either. |
 | `chief-handover-archive/<date>.md` | The log's bytes at each pass (`-2`, `-3` on the same day), read back and compared by size and hash. Never overwritten or deleted. |
 | `chief-handover-current.md` | Four sections: in-flight lanes, parked items with reasons, waiting on the owner, standing decisions with dates. Its top line says live data wins on facts. |
 | `chief-handover-current.json` | The snapshot's byte length and hash, the archive's name and the time. |

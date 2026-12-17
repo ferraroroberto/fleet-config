@@ -250,8 +250,9 @@ def compact_refusal(now: Optional[float] = None) -> Optional[str]:
         return None
     percent, threshold = match.groups()
     return (f"Context is at {percent}% (compact threshold {threshold}%). At this quiet point refresh the "
-            "handover log and the plan, then run `chief_ops.py wake` and `chief_ops.py self-compact`, and end "
-            "the turn on COMPACT_QUEUED. If a steer or decision is mid-flight, finish it first.")
+            "handover log (`chief_ops.py handover append`) and the plan, then run `chief_ops.py wake` and "
+            "`chief_ops.py self-compact`, and end the turn on COMPACT_QUEUED. If a steer or decision is "
+            "mid-flight, finish it first.")
 
 
 def slots_refusal(now: Optional[float] = None) -> Optional[str]:
