@@ -97,8 +97,10 @@ On grok 1.0.70 the Claude-compat reach (`install.ps1 -VerifyGrokCompat`'s checks
 `agy` has a skills surface: it discovers user-global skills in
 `~/.agents/skills` (`agy changelog` 1.5.16), the junction Codex and Pi share, so
 the fleet skills are visible to it with no extra wiring (see
-`cross-agent-parity.md`'s capability matrix). That a fleet skill runs to
-completion under `agy` has not been driven, so skill execution stays unknown.
+`cross-agent-parity.md`'s capability matrix). A fleet skill also runs to
+completion under `agy`: a Neon lane drove `/issue-start` through `/issue-finish`
+to a merged PR on agy 1.5.32 (`cross-agent-parity.md`, "A Neon lane end to
+end"). A repo agy has never trusted stalls the lane at a trust picker first.
 
 No tier-to-model mapping is decided yet. What the CLI exposes, per `agy --help`
 and `agy models`:
