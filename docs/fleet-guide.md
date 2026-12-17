@@ -70,7 +70,7 @@ Each repo describes itself in a `.fleet.toml` file at its root: its layer, an ic
 | 🚀 | `app-launcher-lite` | Copilot/GitLab app-launcher: Coding · Apps · Jobs · Team OS · Board. | :8465 |
 | 🧰 | `fleet-config-lite` | Lite fleet-config: shared skills and global instructions for agents. | — |
 | 🧠 | `local-llm-hub-lite` | Single-machine lite fork of local-llm-hub: local models and whisper on :8020. | :8020 |
-| 🖍️ | `overmark` | Screen annotation for live facilitation, with the controls hidden from capture. | :8467 |
+| 🖍️ | `overmark` | Screens, screenshots, annotation and recording. | :8467 |
 | 🎛️ | `stream-deck` | Elgato Stream Deck plugin: one-key tray launchers and app actions for the fleet. | — |
 
 ### Working apps: web (`layer = "working-web"`, 15 repos)
