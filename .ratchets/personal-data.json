@@ -256,7 +256,6 @@
     {"key": "skills/restart-webapp/SKILL.md", "counts": {"user-path": 1, "term-handle": 1, "term-app": 1}},
     {"key": "skills/retro/SKILL.md", "counts": {"user-path": 1}},
     {"key": "skills/retro/digest-fields.md", "counts": {"term-app": 1}},
-    {"key": "skills/slides/SKILL.md", "counts": {"user-path": 6}},
     {"key": "skills/upstream-sync/SKILL.md", "counts": {"user-path": 5, "term-handle": 2}},
     {"key": "statusline-command.ps1", "counts": {"user-path": 1}},
     {"key": "tests/_lib/cpu_burn.py", "counts": {"term-app": 1}},
