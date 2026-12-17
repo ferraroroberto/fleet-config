@@ -232,6 +232,105 @@ def _sessionstart_checks(check: _Checker, tmp: Path, work: Path) -> None:
     check("lane_compact resume: a handoff from before this compaction is not re-injected", not context(payload))
 
 
+AGY_FIXTURES = REPO / "tests" / "fixtures" / "agy_1_6_0"
+
+
+def _agy_stop(tmp: Path, work: Path, **changes: object) -> Tuple[int, Optional[dict]]:
+    """The recorded agy 1.6.0 Stop through the real hook subprocess; `(exit code, stdout decision)`."""
+    body = json.loads((AGY_FIXTURES / "Stop_after_compact.json").read_text(encoding="utf-8"))
+    body.update({"cwd": str(work), "transcriptPath": str(tmp / "agy-transcript.jsonl"), **changes})
+    code, out, _err = run("chief_waiter_stop", body,
+                          extra_env={"CLAUDE_HOOKS_STATE_DIR": str(tmp), "APP_LAUNCHER_SESSION_ID": LANE_SID})
+    try:
+        return code, json.loads(out) if out.strip() else None
+    except ValueError:
+        return code, {"unparsed": out}
+
+
+def _agy_transcript(tmp: Path, checkpoint_at: float, *, with_checkpoint: bool = True) -> None:
+    """The recorded compaction transcript, its steps re-dated so the checkpoint lands at `checkpoint_at`."""
+    steps = [json.loads(l) for l in (AGY_FIXTURES / "transcript_compacted.jsonl").read_text(encoding="utf-8").splitlines()]
+    stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(checkpoint_at))
+    for step in steps:
+        step["created_at"] = stamp
+    kept = [s for s in steps if with_checkpoint or s["type"] != "CHECKPOINT"]
+    (tmp / "agy-transcript.jsonl").write_text("".join(json.dumps(s) + "\n" for s in kept), encoding="utf-8")
+
+
+def _agy_hold_checks(check: _Checker, tmp: Path, work: Path) -> None:
+    """The hold decision on agy, from a snapshot `agy_statusline.py` writes off a recorded payload."""
+    plugin = json.loads((HOOKS / "agents" / "agy" / "fleet-session-state" / "hooks.json").read_text(encoding="utf-8"))
+    stops = [entry.get("command", "") for entry in plugin["fleet-session-state"]["Stop"]]
+    check("lane_compact agy: the fleet-session-state plugin runs chief_waiter_stop on Stop, after session_state",
+          len(stops) == 2 and stops[0].endswith("/session_state.py") and stops[1].endswith("/chief_waiter_stop.py"),
+          str(stops))
+    recorded = json.loads((AGY_FIXTURES / "statusline_idle.json").read_text(encoding="utf-8"))
+    sid = recorded["session_id"]
+    _seed(tmp)
+    for percent, expect_hold in ((72.4, True), (40.0, False)):
+        shutil.rmtree(tmp / "lane-compact-nudge", ignore_errors=True)
+        payload = {**recorded, "context_window": {**recorded["context_window"], "used_percentage": percent}}
+        subprocess.run([sys.executable, str(REPO / "agy_statusline.py")], input=json.dumps(payload),
+                       capture_output=True, text=True, encoding="utf-8", timeout=60,
+                       env={**os.environ, "CLAUDE_HOOKS_STATE_DIR": str(tmp)})
+        snapshot = tmp / "session-context" / f"{sid}.json"
+        code, decision = _agy_stop(tmp, work)
+        held = (decision or {}).get("decision") == "continue" and "lane-compact" in str(decision.get("reason"))
+        check(f"lane_compact agy: recorded snapshot at {percent}% (window 1,048,576 -> default 70) -> "
+              f"{'held with continue' if expect_hold else 'allowed'}",
+              snapshot.is_file() and code == 0 and held == expect_hold and (expect_hold or decision is None),
+              str(decision)[:300])
+    shutil.rmtree(tmp / "lane-compact-nudge", ignore_errors=True)
+    code, decision = _agy_stop(tmp, work, continuationActive=True)
+    check("lane_compact agy: a turn end already continuing after a hold -> allowed", code == 0 and decision is None)
+
+
+def _agy_resume_checks(check: _Checker, tmp: Path, work: Path) -> None:
+    """agy fires no SessionStart after /compact: the handoff rides the next Stop, once, only after a checkpoint."""
+    now = time.time()
+    queued = tmp / "lane-compact-queued" / LANE_SID
+    resumed = tmp / "lane-compact-resumed" / LANE_SID
+
+    def arm(queued_at: float) -> None:
+        _seed(tmp, percent=10)
+        shutil.rmtree(tmp / "lane-compact-resumed", ignore_errors=True)
+        (tmp / "lane-handoffs").mkdir(exist_ok=True)
+        (tmp / "lane-handoffs" / f"{LANE_SID}.md").write_text("## lane\nnext: rerun the gate\n", encoding="utf-8")
+        queued.parent.mkdir(exist_ok=True)
+        queued.write_text("1", encoding="utf-8")
+        os.utime(queued, (queued_at, queued_at))
+
+    arm(now - 120)
+    _agy_transcript(tmp, now - 60)
+    code, decision = _agy_stop(tmp, work)
+    check("lane_compact agy resume: checkpoint after the queued compaction -> handoff held back with continue",
+          code == 0 and (decision or {}).get("decision") == "continue"
+          and "next: rerun the gate" in str(decision.get("reason")) and resumed.is_file(), str(decision)[:300])
+    code, decision = _agy_stop(tmp, work)
+    check("lane_compact agy resume: handed back once -- the next turn end is allowed", code == 0 and decision is None)
+
+    arm(now - 120)
+    _agy_transcript(tmp, now - 60, with_checkpoint=False)
+    code, decision = _agy_stop(tmp, work)
+    check("lane_compact agy resume: no checkpoint in the transcript (the /compact never ran) -> allowed",
+          code == 0 and decision is None and not resumed.exists())
+    arm(now - 30)
+    _agy_transcript(tmp, now - 300)
+    code, decision = _agy_stop(tmp, work)
+    check("lane_compact agy resume: only a checkpoint older than the queued marker -> allowed",
+          code == 0 and decision is None)
+    arm(now - 7200)
+    _agy_transcript(tmp, now - 60)
+    code, decision = _agy_stop(tmp, work)
+    check("lane_compact agy resume: a queued marker older than an hour -> allowed", code == 0 and decision is None)
+
+    arm(now - 120)
+    _agy_transcript(tmp, now - 60)
+    code, err = _stop(tmp, work, {"transcript_path": str(tmp / "agy-transcript.jsonl")})
+    check("lane_compact agy resume: a Claude lane never takes the agy path (its handoff rides SessionStart)",
+          code == 0 and not resumed.exists(), err[:200])
+
+
 def _writer_checks(check: _Checker, tmp: Path, work: Path, lane) -> None:
     skills = REPO / "skills" / "_lib"
     gate_evidence = _import("gate_evidence", skills)
@@ -311,6 +410,8 @@ def _lane_compact_unit_checks() -> Tuple[int, int]:
         _stop_checks(check, tmp, work, lane)
         _stop_edge_checks(check, tmp, work, lane)
         _sessionstart_checks(check, tmp, work)
+        _agy_hold_checks(check, tmp, work)
+        _agy_resume_checks(check, tmp, work)
         _writer_checks(check, tmp, work, lane)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

@@ -292,11 +292,16 @@ def lane_hold(payload: Dict[str, Any]) -> None:
     (`lane_background`), else for its handoff-then-compact (`lane_compact`).
 
     Background work goes first: a lane must read its gate before it compacts.
-    Any failure in either path allows the turn end: this hook runs at every
-    session's turn end fleet-wide.
+    On Antigravity the background hold is not needed (agy wakes the lane when
+    its task finishes) and the handoff comes back through a hold of its own,
+    because agy fires no `SessionStart` after `/compact`. Any failure in any
+    path allows the turn end: this hook runs at every session's turn end fleet-wide.
     """
-    for name, check in (("background task", lane_background.stop_refusal),
-                        ("lane compact", lane_compact.stop_refusal)):
+    if _lib.payload_agent(payload) == "antigravity":
+        checks = (("lane resume", lane_compact.resume_refusal), ("lane compact", lane_compact.stop_refusal))
+    else:
+        checks = (("background task", lane_background.stop_refusal), ("lane compact", lane_compact.stop_refusal))
+    for name, check in checks:
         try:
             message = check(payload)
         except Exception as exc:  # noqa: BLE001 -- fail open, never break a turn end

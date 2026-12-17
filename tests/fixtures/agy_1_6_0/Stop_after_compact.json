@@ -1,0 +1,18 @@
+{
+ "artifactDirectoryPath": "<root>\\agy-home\\brain\\9b2f6c1e-0a4d-4c55-8e21-7d3a5b8c9f10",
+ "continuationActive": false,
+ "conversationId": "9b2f6c1e-0a4d-4c55-8e21-7d3a5b8c9f10",
+ "cwd": "<root>\\work\\demo",
+ "error": "",
+ "executionNum": 0,
+ "fullyIdle": true,
+ "hookEventName": "Stop",
+ "lastUserInput": "/compact keep the secret word",
+ "modelName": "gemini-4-neon-high",
+ "rootConversationId": "9b2f6c1e-0a4d-4c55-8e21-7d3a5b8c9f10",
+ "terminationReason": "NO_TOOL_CALL",
+ "transcriptPath": "<root>\\agy-home\\brain\\9b2f6c1e-0a4d-4c55-8e21-7d3a5b8c9f10\\.system_generated\\logs\\transcript_full.jsonl",
+ "workspacePaths": [
+  "<root>\\work\\demo"
+ ]
+}

@@ -14,6 +14,10 @@ those existing hook entries carry it, so no new settings wiring is needed:
   `chief_ops.py lane-compact`, which queues `/compact` behind its own refusals.
 - :func:`resume_context` (called by `chief_handover_sessionstart`) hands the
   handoff back when the lane's session restarts after a compaction.
+- :func:`resume_refusal` does the same on Antigravity, which fires no
+  `SessionStart` after `/compact`: it holds the first turn end after the
+  compaction once, with the handoff as the reason, when the lane's transcript
+  shows agy's `CHECKPOINT` step newer than the queued marker.
 
 The context reading is the per-session snapshot `statusline-command.ps1`
 writes from the statusline payload (`session-context/<session_id>.json`:
@@ -54,6 +58,12 @@ NUDGE_DIRNAME = "lane-compact-nudge"
 # tree boundary forbids importing the name, so the acceptance suite holds the
 # two spellings together.
 QUEUED_DIRNAME = "lane-compact-queued"
+# The queued marker's mtime once its handoff has been handed back on agy, so a
+# compaction resumes once however many turn ends follow it.
+RESUMED_DIRNAME = "lane-compact-resumed"
+# agy's transcript step for a compaction ("Resuming from a compaction"),
+# recorded live on agy 1.6.0 (tests/fixtures/agy_1_6_0/).
+AGY_CHECKPOINT_TYPE = "CHECKPOINT"
 # One hold per window, and silence for a window after a queued compaction: the
 # compaction runs when the turn ends, while the percentage still reads high.
 DEBOUNCE_S = 600
@@ -243,7 +253,7 @@ def stop_refusal(payload: Dict[str, Any], now: Optional[float] = None) -> Option
     return (
         f"Context is at {snapshot['percent']}% ({model}; lane compact threshold {threshold}%). "
         "Hand off and compact now, at this turn end:\n"
-        f"1. Write the handoff to {handoff_path(sid).as_posix()} with the Write tool, under 6,000 characters: "
+        f"1. Write the handoff to {handoff_path(sid).as_posix()} with your file-write tool, under 6,000 characters: "
         "the issue and its branch/worktree; what is done (commits, PRs, gate results); what is in flight; "
         "the next concrete steps; decisions taken and why; open questions; the brief's constraints that still apply.\n"
         f"2. Run `{_command(notify_on_idle)}` and end the turn on COMPACT_QUEUED.\n"
@@ -251,17 +261,11 @@ def stop_refusal(payload: Dict[str, Any], now: Optional[float] = None) -> Option
     )
 
 
-def resume_context(payload: Dict[str, Any], now: Optional[float] = None) -> Optional[str]:
-    """The lane's handoff, after a compaction of its own session, or None."""
-    if str(payload.get("source") or "") != "compact":
-        return None
-    sid = _safe_name(_lib.launcher_session_id())
-    if sid is None:
-        return None
+def handoff_message(sid: str, now: float) -> Optional[str]:
+    """The lane's handoff as the text handed back after its compaction, or None when there is none fresh."""
     path = handoff_path(sid)
-    clock = time.time() if now is None else now
     try:
-        if clock - path.stat().st_mtime > RESUME_MAX_AGE_S:
+        if now - path.stat().st_mtime > RESUME_MAX_AGE_S:
             return None
         content = path.read_text(encoding="utf-8").strip()
     except OSError:
@@ -273,3 +277,84 @@ def resume_context(payload: Dict[str, Any], now: Optional[float] = None) -> Opti
                    f"read the rest at {path.as_posix()})")
     return ("Lane handoff written before this compaction -- continue from it. Live repo and GitHub "
             f"state win on facts; this wins on intent and next steps.\n\n{content}")
+
+
+def resume_context(payload: Dict[str, Any], now: Optional[float] = None) -> Optional[str]:
+    """The lane's handoff, after a compaction of its own session, or None."""
+    if str(payload.get("source") or "") != "compact":
+        return None
+    sid = _safe_name(_lib.launcher_session_id())
+    if sid is None:
+        return None
+    return handoff_message(sid, time.time() if now is None else now)
+
+
+def compacted_since(transcript: Path, since: float) -> bool:
+    """Does agy's transcript hold a compaction checkpoint created at or after `since`?
+
+    Raises OSError when the transcript cannot be read. Only lines naming the
+    checkpoint type are parsed, so a long transcript costs one streamed read.
+    """
+    floor = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(int(since)))
+    with transcript.open(encoding="utf-8", errors="replace") as handle:
+        for line in handle:
+            if AGY_CHECKPOINT_TYPE not in line:
+                continue
+            try:
+                step = json.loads(line)
+            except ValueError:
+                continue
+            if (isinstance(step, dict) and step.get("type") == AGY_CHECKPOINT_TYPE
+                    and str(step.get("created_at") or "") >= floor):
+                return True
+    return False
+
+
+def resume_refusal(payload: Dict[str, Any], now: Optional[float] = None) -> Optional[str]:
+    """agy only: hold the first turn end after this lane's queued compaction once, with its handoff.
+
+    agy runs `/compact` inside the running conversation and fires no
+    `SessionStart` for it, so the handoff rides a `Stop` hold instead of
+    `resume_context`. It fires only when a compaction checkpoint newer than the
+    queued marker is in the transcript: a `/compact` that never ran hands nothing back.
+    """
+    clock = time.time() if now is None else now
+    sid = _safe_name(_lib.launcher_session_id())
+    if sid is None:
+        return None
+    state = _lib.state_dir()
+    try:
+        queued = (state / QUEUED_DIRNAME / sid).stat().st_mtime
+    except OSError:
+        return None
+    if clock - queued > RESUME_MAX_AGE_S:
+        return None
+    resumed = state / RESUMED_DIRNAME / sid
+    try:
+        if float(resumed.read_text(encoding="utf-8").strip()) >= queued:
+            return None
+    except (OSError, ValueError):
+        pass
+    transcript = payload.get("transcript_path")
+    if not isinstance(transcript, str) or not transcript:
+        logger.info("lane_compact: lane %s compaction state unknown (no transcript path) -- allowing", sid[:8])
+        return None
+    try:
+        if not compacted_since(Path(transcript), queued):
+            return None
+    except OSError as exc:
+        logger.info("lane_compact: lane %s transcript unreadable (%s) -- allowing", sid[:8], type(exc).__name__)
+        return None
+    message = handoff_message(sid, clock)
+    if message is None:
+        logger.info("lane_compact: lane %s compacted but has no fresh handoff -- allowing", sid[:8])
+        return None
+    try:
+        resumed.parent.mkdir(parents=True, exist_ok=True)
+        resumed.write_text(repr(queued), encoding="utf-8")
+    except OSError as exc:
+        # Without the marker every turn end would hand it back again: skip rather than risk a loop.
+        logger.warning("lane_compact: cannot write the resumed marker (%s) -- allowing the turn end", exc)
+        return None
+    logger.info("lane_compact: lane %s handoff handed back after its compaction", sid[:8])
+    return message
