@@ -39,7 +39,7 @@ CLAIMED_DIRNAME = ".claimed"
 CLAIM_STALE_SECONDS = 900.0
 EVENT_KIND_TEXT = {"turn-end": "turn ended", "session-end": "session ended", "needs-input": "needs input",
                    "job-failed": "job failed", "ci-failed": "ci failed",
-                   "machine-critical": "machine critical"}
+                   "machine-critical": "machine critical", "part-down": "part down"}
 # Offender rows past this many are left out of the rendered batch: the hub verdict
 # the event links to carries the full list, and the chief reads it there.
 MACHINE_OFFENDERS_SHOWN = 5
@@ -405,6 +405,23 @@ def collapse_incidents(events: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return kept
 
 
+def _part_down_lines(event: Dict[str, Any]) -> List[str]:
+    """A `part-down` event's head line, its reason and, when the producer has one, the owner's recover command.
+
+    The launcher's session supervisor writes it for a moving part (the session host, a channel
+    bot's plugin server) that stayed down, so there is no worker. A missing field reads `-`
+    rather than rejecting the event; a null `recover` leaves the `owner runs:` line out.
+    """
+    def field(name: str) -> str:
+        value = event.get(name)
+        return "-" if value in (None, "") else str(value)
+
+    lines = [f"- part-down {field('part')} since={field('first_seen')}", f"  reason: {field('reason')}"]
+    if event.get("recover") not in (None, ""):
+        lines.append(f"  owner runs: {field('recover')}")
+    return lines
+
+
 def _cap_raised_lines(event: Dict[str, Any]) -> List[str]:
     """A `cap-raised` event's one line: the Settings worker cap went up, so the chief fills the new slots.
 
@@ -495,6 +512,8 @@ def _kind_lines(event: Dict[str, Any]) -> Optional[List[str]]:
         return _ci_failed_lines(event)
     if kind == "machine-critical":
         return _machine_critical_lines(event)
+    if kind == "part-down":
+        return _part_down_lines(event)
     if kind == "cap-raised":
         return _cap_raised_lines(event)
     if kind == "proposals":

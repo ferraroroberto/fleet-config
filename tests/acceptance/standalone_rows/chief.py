@@ -45,6 +45,11 @@ _CHIEF_UNIT_CHECKS: Tuple[Tuple[str, str, str], ...] = (
      "two events of one incident into one with a single ACK line, keeps "
      "other incidents apart, and leaves v2 worker lines unchanged "
      "(fleet-config#2083)"),
+    ("chief_part_down", "chief_ops/test_chief_part_down.py",
+     "a launcher part that stayed down through the mailbox -- the real inbox "
+     "renders a part-down event (head, reason, the owner's recover line only "
+     "when set, missing fields as -), counts and acks it like every kind, and "
+     "leaves v2 worker lines unchanged (fleet-config#2469)"),
     ("chief_cap_raised", "chief_ops/test_chief_cap_raised.py",
      "a raised Settings worker cap through the mailbox -- the real inbox "
      "renders a cap-raised event (old/new, a non-integer bound as -), "
