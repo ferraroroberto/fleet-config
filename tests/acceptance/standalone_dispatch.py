@@ -121,6 +121,16 @@ _STANDALONE_UNIT_CHECKS: Tuple[Tuple[str, str, str], ...] = (
     ("worktree_claim_git_cli", "worktree_claim/test_git_backed_cli.py",
      "the git-backed CLI -- reparse-safe teardown, land-primary, root-config "
      "mirroring and mode -- runs against real temp repos"),
+    ("slides_build_catalog", "slides/test_build_catalog.py",
+     "the slides component ledger parses to catalog.json with no drift, and propagate keeps the anchored blocks"),
+    ("slides_lint_deck", "slides/test_lint_deck.py",
+     "a deck's CSS classed as catalog, deck-local or ad-hoc with exit 0/1/2/3, the session-start guard, and the "
+     "inventory refused inside a tracked folder"),
+    ("slides_component_request", "slides/test_component_request.py",
+     "one request per deck-local block from the slide's structure, refusing deck wording, literal values and "
+     "unfilled lines, and never overwriting a request"),
+    ("slides_rebase_deck", "slides/test_rebase_deck.py",
+     "local blocks swapped for catalog blocks by name, all or nothing, and version-only blocks re-stamped"),
     ("runtime_files", "repo/test_runtime_files.py", "the guarded writers refuse a path under a code folder (fleet-config#1949)"),
     ("untrack_guard", "repo/test_untrack_guard.py",
      "a fast-forward keeps every live file the merged range untracks -- "

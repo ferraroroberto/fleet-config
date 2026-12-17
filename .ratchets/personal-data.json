@@ -336,7 +336,7 @@
     {"key": "tests/chief_ops/test_chief_timings.py", "counts": {"user-path": 1}},
     {"key": "tests/chief_ops/test_dispatch.py", "counts": {"user-path": 2, "term-app": 22}},
     {"key": "tests/chief_ops/test_doctor.py", "counts": {"user-path": 4}},
-    {"key": "tests/chief_ops/test_drain.py", "counts": {"user-path": 3, "term-name": 2, "term-app": 1}},
+    {"key": "tests/chief_ops/test_drain.py", "counts": {"user-path": 3, "term-name": 2}},
     {"key": "tests/chief_ops/test_grok_assistant.py", "counts": {"user-path": 2}},
     {"key": "tests/chief_ops/test_handover_distill.py", "counts": {"user-path": 1}},
     {"key": "tests/chief_ops/test_heal.py", "counts": {"user-path": 1}},
