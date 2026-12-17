@@ -94,7 +94,7 @@ On grok 1.0.70 the Claude-compat reach (`install.ps1 -VerifyGrokCompat`'s checks
 
 ### Antigravity
 
-`agy` (1.5.26) has a skills surface: it discovers user-global skills in
+`agy` has a skills surface: it discovers user-global skills in
 `~/.agents/skills` (`agy changelog` 1.5.16), the junction Codex and Pi share, so
 the fleet skills are visible to it with no extra wiring (see
 `cross-agent-parity.md`'s capability matrix). That a fleet skill runs to
@@ -128,9 +128,13 @@ Choosing per task, for projects that allow it:
 - **Opus** for `hard` and `extreme` work (architecture, ambiguous scope, security or privacy changes, anything
   the owner will review as a design) and for any lane that must be steered mid-run: steering, compaction holds
   and the `Stop`-hook waiter are proven on Claude only.
-- Never Neon where the lane's safety rests on a `PreToolUse` guard (destructive git, secrets, process kills):
-  those guards are not wired for `agy` lanes. Neon is not offered to
-  app-launcher-lite, which is Copilot-only.
+- Neon lanes are guarded only where the Antigravity column of the policy table in
+  [cross-agent-parity.md](cross-agent-parity.md#command-and-edit-policy-coverage) says `blocks`: secret scan,
+  dated `docs/` filenames, branch before edit, `git commit` on the default branch and the AI-attribution trailer
+  (observed on `agy` 1.5.27). Every other fleet guard is `unsupported` there, so a lane whose safety rests on one
+  of those (GitHub-body quoting, the UI-proof merge gate) goes to Sonnet or Opus. The five guards cover
+  `run_command`, `write_file`, `edit_file` and `read_file` only: `run_workflow` scripts and `manage_task` input
+  are unmatched, and a hook error fails open. Neon is not offered to app-launcher-lite, which is Copilot-only.
 
 ## Concurrency cap, restated in tier terms
 
