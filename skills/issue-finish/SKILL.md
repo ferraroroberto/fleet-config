@@ -220,7 +220,9 @@ background and wait for it inside this turn. Act on its last line:
 - `LOAD_RUN=skipped reason=…` → nothing ran under load (no background code, no
   touched test, or another lane gating); carry on.
 - `LOAD_RUN=unknown` (exit 3) → carry on; never report it as a pass.
-  `reason=timeout` is not a red: no override is needed.
+  `reason=timeout` is not a red: no override is needed. `reason=no tests ran
+  files=…` names a script-style test file with no `__main__` guard: it runs
+  nothing, so add the guard (or run it another way) rather than trusting it.
 
 The line goes verbatim into the step-4 PR body's Validation and the step-7 summary.
 

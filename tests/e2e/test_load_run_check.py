@@ -56,7 +56,7 @@ with tempfile.TemporaryDirectory() as td:
     (repo / "tests" / "e2e").mkdir(parents=True)
     files = {
         "app/board.py": "import threading\n",
-        "tests/unit/test_board.py": "def test_x():\n    pass\n",
+        "tests/unit/test_board.py": "def test_x():\n    pass\n\n\nif __name__ == \"__main__\":\n    test_x()\n",
         "tests/unit/test_answers.py": "from app.board import answer\n",
         "tests/unit/test_other.py": "import json\n",
         "tests/e2e/test_board_page.py": "from app import board\n",
@@ -172,6 +172,49 @@ with tempfile.TemporaryDirectory() as td:
                                             ("tests/unit/test_board.py", 1, "assert False")])
     check(code == 1 and line == "LOAD_RUN=fail tests=2 failed=tests/unit/test_board.py",
           f"a real failure beside a timeout still fails, naming only the red: {line}")
+
+# ---- a script-style test file that defines tests but never starts them runs zero tests: unknown, not pass ----
+with tempfile.TemporaryDirectory() as td:
+    repo = Path(td).resolve()
+    (repo / "app").mkdir()
+    (repo / "tests").mkdir()
+    bodies = {
+        "app/board.py": "import threading\n",
+        "tests/test_silent_case.py": "import unittest\nfrom app.board import x\n\n\nclass T(unittest.TestCase):\n    def test_a(self):\n        self.fail()\n",
+        "tests/test_silent_func.py": "from app.board import x\n\n\ndef test_a():\n    assert False\n",
+        "tests/test_guarded.py": "import unittest\nfrom app.board import x\n\n\nclass T(unittest.TestCase):\n    def test_a(self):\n        pass\n\n\nif __name__ == '__main__':\n    unittest.main()\n",
+        "tests/test_toplevel.py": "from app.board import x\nassert True\n",
+    }
+    for rel, body in bodies.items():
+        (repo / rel).write_text(body, encoding="utf-8")
+    check(lr.silent_script_tests(repo, sorted(b for b in bodies if b.startswith("tests/")))
+          == ["tests/test_silent_case.py", "tests/test_silent_func.py"],
+          "only a file that defines tests without a __main__ guard runs nothing as a script")
+
+    def run_silent(tests, results=None):
+        calls: list = []
+
+        def run(argvs, where):
+            calls.append(argvs)
+            return results if results is not None else [(label, 0, "") for label, _a in argvs]
+
+        (repo / "burn.marker").write_text("", encoding="utf-8")
+        code, line = lr.check(repo, "origin/main", diff=lambda _r, _b: (["app/board.py"], WORKER),
+                              tracked=lambda _r: tests, python=lambda _r: repo / ".venv" / "python.exe",
+                              acquire=lambda _n: (repo / "burn.marker", None), run=run, report=lambda _l: None)
+        return code, line, calls
+
+    code, line, calls = run_silent(["tests/test_silent_case.py", "tests/test_guarded.py"])
+    check(code == 3 and line == "LOAD_RUN=unknown reason=no tests ran files=tests/test_silent_case.py",
+          f"a zero-test file reads unknown, never pass: {line}")
+    check([label for label, _a in calls[0]] == ["tests/test_guarded.py"],
+          f"the silent file is not run as a script: {calls}")
+    code, line, _calls = run_silent(["tests/test_guarded.py", "tests/test_toplevel.py"])
+    check(code == 0 and line.startswith("LOAD_RUN=pass tests=2"), f"guarded and top-level scripts still pass: {line}")
+    code, line, _calls = run_silent(["tests/test_silent_func.py", "tests/test_guarded.py"],
+                                    results=[("tests/test_guarded.py", 1, "boom")])
+    check(code == 1 and line == "LOAD_RUN=fail tests=2 failed=tests/test_guarded.py",
+          f"a real red beats unknown: {line}")
 
 # ---- the real runner: a script-style test imports a repo-root package, as the repo's own suite does ----
 # The interpreter is stood in for in-process (no spawn): it runs the file with the path a
