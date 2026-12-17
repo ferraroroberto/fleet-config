@@ -22,6 +22,8 @@ The last stdout line is the verdict:
 * ``LOAD_RUN=unknown reason=timeout tests=N finished=M`` (exit 3): a command ran
   out of time and none that ended was red. ``M`` counts the test files of the
   commands that ended; a pytest repo runs them all in one, so it reads 0 there.
+* ``LOAD_RUN=unknown reason=no tests ran files=<paths>`` (exit 3): a script-style
+  test file defines tests but has no ``__main__`` guard, so running it executes none.
 * ``LOAD_RUN=skipped reason=<why>`` (exit 0): nothing ran under load.
 * ``LOAD_RUN=unknown reason=<why>`` (exit 3): the diff, interpreter or lock
   state could not be read. Never a pass.
@@ -32,6 +34,7 @@ stdlib only.
 from __future__ import annotations
 
 import argparse
+import ast
 import os
 import re
 import subprocess
@@ -210,6 +213,32 @@ def commands(python: Path, tests: Sequence[str], pytest: bool) -> List[Tuple[str
     return [(test, [str(python), test]) for test in tests]
 
 
+def silent_script_tests(repo: Path, tests: Sequence[str]) -> List[str]:
+    """The test files that define tests but never start them, so a script run executes none.
+
+    ``python tests/test_x.py`` on a unittest file with no ``__main__`` guard exits 0
+    having run nothing; only a file that defines tests is named, since a top-level
+    script of assertions runs its checks on import.
+    """
+    silent: List[str] = []
+    for path in tests:
+        try:
+            tree = ast.parse((repo / path).read_text(encoding="utf-8", errors="replace"))
+        except (OSError, SyntaxError, ValueError):
+            continue  # an unreadable or broken file fails loudly when it is run
+        defines = guarded = False
+        for node in tree.body:
+            if isinstance(node, ast.FunctionDef):
+                defines = defines or node.name.startswith("test")
+            elif isinstance(node, ast.ClassDef):
+                defines = defines or any(ast.unparse(base).endswith("TestCase") for base in node.bases)
+            elif isinstance(node, ast.If):
+                guarded = guarded or "__main__" in ast.unparse(node.test)
+        if defines and not guarded:
+            silent.append(path)
+    return silent
+
+
 def _try_lock(repo_name: str) -> Tuple[Optional[Path], Optional[list]]:
     return box_lock.try_acquire(box_lock.EXCLUSIVE, repo_name)
 
@@ -278,8 +307,10 @@ def check(repo: Path, base: Optional[str] = None, *, diff: Diff = _git_diff,
            f"triggered by {', '.join(triggers)}")
     started = time.monotonic()
     try:
-        argvs = commands(interpreter, tests, uses_pytest(repo))
-        results = run(argvs, repo)
+        pytest = uses_pytest(repo)
+        silent = [] if pytest else silent_script_tests(repo, tests)
+        argvs = commands(interpreter, [t for t in tests if t not in silent], pytest)
+        results = run(argvs, repo) if argvs else []
     finally:
         box_lock.release(marker)
     seconds = time.monotonic() - started
@@ -289,12 +320,16 @@ def check(repo: Path, base: Optional[str] = None, *, diff: Diff = _git_diff,
         report(f"❌ load run: {label} exited {code}\n{tail}")
     for label, tail in hung:
         report(f"⚠️ load run: {label} ran out of time\n{tail}")
+    for path in silent:
+        report(f"⚠️ load run: {path} defines tests but has no __main__ guard, so running it as a script runs none")
     if failed:
         return verdict("fail", f"tests={len(tests)} failed={','.join(label for label, _c, _t in failed)}")
     if hung:
         finished = sum(len(set(argv) & set(tests))
                        for (_l, argv), (_label, code, _t) in zip(argvs, results) if code is not None)
         return verdict("unknown", f"reason=timeout tests={len(tests)} finished={finished}")
+    if silent:
+        return verdict("unknown", f"reason=no tests ran files={','.join(silent)}")
     return verdict("pass", f"tests={len(tests)} seconds={seconds:.0f}")
 
 
