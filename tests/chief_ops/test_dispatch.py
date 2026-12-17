@@ -174,7 +174,7 @@ rc, posted = _run_dispatch([_chief_card, *_lanes], _CHIEF_SID, worker_cap=3, sco
 check(rc == 0 and len(posted) == 1, "cmd_dispatch: 2 lanes under a cap of 3 dispatches")
 rc, posted = _run_dispatch([_chief_card, *_lanes], _CHIEF_SID, worker_cap=2, scope="all")
 check(rc == 1 and posted == [] and "REFUSED=at/over worker cap: 2/2 alive" in _run_dispatch.last_output
-      and _run_dispatch.last_requested == ["/api/board", "/api/board/chief/settings"],
+      and _run_dispatch.last_requested == ["/api/board/chief/settings", "/api/board", "/api/board/chief/settings"],
       "cmd_dispatch: lowering the cap to the live count refuses the next dispatch and stops nothing")
 rc, posted = _run_dispatch([_chief_card, _lanes[0], _plan_gated], _CHIEF_SID, worker_cap=2, scope="all")
 check(rc == 1 and posted == [] and "at/over worker cap: 2/2 alive" in _run_dispatch.last_output,
