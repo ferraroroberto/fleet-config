@@ -268,6 +268,7 @@
     "near_limit": 122,
     "owner_check": 1,
     "parity": 1,
+    "parity_lag": 1,
     "payload_normalization": 12,
     "perf_idle": 1,
     "perf_review": 31,
