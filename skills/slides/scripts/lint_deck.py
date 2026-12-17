@@ -46,8 +46,8 @@ from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "_lib"))
-from git_run import run_git  # noqa: E402
 from fleet_core.runtime_files import save_text  # noqa: E402
+from git_run import run_git  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_catalog import COMPONENT_BLOCK, block_hash, component_blocks  # noqa: E402

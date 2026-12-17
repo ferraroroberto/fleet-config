@@ -29,8 +29,8 @@ from pathlib import Path
 from typing import List, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "_lib"))
-from no_window import NO_WINDOW  # noqa: E402
 from fleet_core.runtime_files import save_text  # noqa: E402
+from no_window import NO_WINDOW  # noqa: E402
 
 if sys.platform == "win32":  # emoji-safe output under piped/redirected capture
     sys.stdout.reconfigure(encoding="utf-8")
