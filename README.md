@@ -132,6 +132,7 @@ fleet-config/
 ├── statusline-command.ps1          # exposed as ~/.claude/statusline-command.ps1 (symlink) — custom statusline (Claude only)
 ├── codex_statusline.py             # opt-in, comment-preserving merge of native Codex footer fields into ~/.codex/config.toml
 ├── grok_statusline.py              # Grok Build status line (command row, Claude's limits labelled as Claude's) + its opt-in ~/.grok/config.toml merge
+├── agy_statusline.py               # Antigravity (agy) status line + per-session context snapshot for the lane compaction hold, and its opt-in agy settings.json merge
 ├── codex_model_policy.py           # opt-in, atomic merge of the versioned Codex model policy (codex/) into ~/.codex/config.toml
 ├── session_retention.py            # opt-in, atomic ten-year Claude/Codex native-session retention config
 ├── config_edit.py                  # atomic_write, line-level TOML regexes and the quote/comment-aware TOML scanner shared by the three root config writers above
