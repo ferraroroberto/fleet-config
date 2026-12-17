@@ -109,7 +109,16 @@ try:
     port = server.getsockname()[1]
     client = socket.create_connection(("127.0.0.1", port))
     accepted, _ = server.accept()
-    live.observe(windows.tcp_rows())
+    # A table read on a busy box can lag the connect, so the live pair is awaited, never assumed.
+    loopback = socket.inet_aton("127.0.0.1")
+    live_key = (loopback, client.getsockname()[1], loopback, port)
+    deadline = time.monotonic() + 5.0
+    while True:
+        live.observe(windows.tcp_rows())
+        if live_key in live.owners or time.monotonic() > deadline:
+            break
+        time.sleep(0.05)
+    check(live_key in live.owners, f"the live loopback pair is read from the table within 5 s -- port {live_key[1]}")
     client.close()
     time.sleep(0.2)
     accepted.close()
@@ -121,7 +130,8 @@ try:
     server.close()
     mine = [g for g in real["groups"] if g["side"] == "client" and g["port"] == port]
     me = labels(os.getpid())
-    check([g["owner"] for g in mine] == [me] and mine[0]["local"] and mine[0]["target"] == me
+    # Another TIME_WAIT pair on a reused port is a separate, unowned group; only this connection's must name us.
+    check(any(g["owner"] == me and g["local"] and g["target"] == me for g in mine)
           and "test_port_sampler.py" in me,
           f"the closed connection is attributed to this process by port {port} -- {mine} me={me!r}")
     check(real["udp"].get("total", 0) > 0 and real["states"].get("listen", 0) > 0, f"UDP and listener rows read -- {real['states']}")
