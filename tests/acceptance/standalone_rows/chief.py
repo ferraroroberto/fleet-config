@@ -21,7 +21,11 @@ _CHIEF_UNIT_CHECKS: Tuple[Tuple[str, str, str], ...] = (
      "the chief's handover append verb -- earlier log bytes unchanged, one "
      "timestamped block per call, each refusal, and the self-compact "
      "stale-log refusal naming the verb"),
-    ("chief_needs_input", "chief_ops/test_chief_needs_input.py",
+    ("mail_inbox", "chief_ops/test_mail_inbox.py",
+     "the chief's Inbox verbs against a faked launcher and folder-explorer -- "
+     "list, open into a scratch folder, archive with its confirmation, EMAIL=off "
+     "for each gate state, and no mail text in any log line"),
+    ("chief_needs_input","chief_ops/test_chief_needs_input.py",
      "a chief-managed worker's needs-input through the mailbox -- Claude's "
      "permission_prompt and Codex's PermissionRequest each write one "
      "needs-input event and type nothing into the chief; no live chief or a "

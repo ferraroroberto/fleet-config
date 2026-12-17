@@ -385,9 +385,9 @@ A chief-dispatched worker's real "blocked, needs input" moment, a worker's turn 
 
 **Read [proposals.md](proposals.md) whenever a batch carries a `kind=proposals` event**: one `plan ask --multi`, record each answer with `chief_ops.py proposals answer`, file the picked ones with `/issue-add`, public-safe text only.
 
-## Ideas from the Board (fleet-config#1971)
+## Ideas from the Board (fleet-config#1971); the owner's Inbox (fleet-config#2622)
 
-**Read [ideas.md](ideas.md) whenever your terminal receives a message starting `Idea from the Board:`**: file it with `/issue-add` (the owner's prompt as grounding, no attachment posted) or drop it, and record either outcome only through `scan.py ideas apply|filter`.
+**Read [inbox.md](inbox.md) whenever the owner asks about his email**: `chief_ops.py email inbox | open | done`, Inbox only, archive only on his say, mail text never on GitHub. **Read [ideas.md](ideas.md) whenever your terminal receives a message starting `Idea from the Board:`**: file it with `/issue-add` (the owner's prompt as grounding, no attachment posted) or drop it, and record either outcome only through `scan.py ideas apply|filter`.
 
 ## Propose systemic fixes (fleet-config#2107)
 **Read [diagnostics.md](diagnostics.md) whenever the owner asks for a diagnostics run**: `chief_ops.py doctor` (read-only `CHECK`/`DOCTOR=` lines), a throwaway-lane round trip only on the owner's OK, and one redacted Markdown report.
