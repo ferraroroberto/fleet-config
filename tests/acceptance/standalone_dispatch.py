@@ -546,6 +546,11 @@ _STANDALONE_UNIT_CHECKS: Tuple[Tuple[str, str, str], ...] = (
      "link carried only by the sibling found, no link as none, and an "
      "unreadable issue, sibling or timeline as unknown, never done -- with gh "
      "replaced (fleet-config#2411)"),
+    ("parity_lag", "repo/parity/test_parity_lag.py",
+     "the Lite/normal duplicate-PR detector -- the two known same-week pairs found with their merge lag, a "
+     "same-files-different-title and a similar-title-different-files near miss left unpaired, an empty week a "
+     "real zero, a counterpart named on the PR, its closing issue or a sibling issue covering a one-sided PR, "
+     "and a capped or unreadable list unknown, never zero -- with gh replaced (fleet-config#2551)"),
     ("glossary_check", "repo/test_glossary_check.py",
      "an avoided glossary word in a text is flagged with its term in any "
      "casing, from the repo or fleet glossary, and an unreadable text or "

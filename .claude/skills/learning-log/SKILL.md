@@ -41,7 +41,7 @@ E:/automation/fleet-config/.venv/Scripts/python.exe .claude/skills/learning-log/
 Lists every fleet repo (`gh repo list`), reads each repo's merged PRs + closed issues **per repo** (`gh pr list` / `gh issue list` — REST, so no search rate-limit; each list is capped at `PER_REPO_LIST_LIMIT` items per repo and the repo list at `REPO_LIST_LIMIT`, so a very busy repo can under-count a long `--since` backfill; a list that comes back full prints one stderr line naming the repo, the list and the cap), buckets each item by work type, computes exact stats, writes into `<OUT_DIR>`: `stats.md` (the productivity tables), `prior-horizon.md`, and one `bucket-<slug>.md` per non-empty bucket. Prints a **manifest** — capture every line:
 
 - `SINCE=` / `TOTALS=` — window start and grand totals. `FAILED_REPOS=<names>` (with `failed_repos=N` in `TOTALS=`) lists repos whose `gh` reads failed: they are not counted as zero, and `stats.md` carries an "Incomplete" note — say so in the digest. A failed repo *enumeration* exits non-zero with nothing published.
-- `STATS_FILE=` — the productivity tables (paste verbatim into the digest).
+- `STATS_FILE=` — the productivity tables (paste verbatim into the digest), ending in the `PARITY_LAG=` line from `skills/_lib/parity/lag.py`: pairs of Lite/normal PRs that fixed the same thing separately, their median merge lag, and one-sided changes with no counterpart named. `unknown reason=...` means a read failed, which is not zero (`docs/skills/parity.md`).
 - `FEATURES_FILE=` — the window's feature PRs, step 4b's input.
 - `PUBLIC_REPOS_FILE=` — the public repo names, for the lane speed table (step 3).
 - `PRIOR_HORIZON_FILE=` — last week's horizon (grade against it).

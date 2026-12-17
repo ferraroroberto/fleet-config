@@ -1,0 +1,133 @@
+{
+ "app-launcher": [
+  {
+   "number": 3023,
+   "title": "fix: queue a steer to a busy agent session",
+   "mergedAt": "2026-12-09T04:06:29Z",
+   "createdAt": "2026-12-09T04:06:29Z",
+   "body": "",
+   "files": [
+    {
+     "path": "docs/board.md"
+    },
+    {
+     "path": "docs/session-view.md"
+    },
+    {
+     "path": "src/agents.py"
+    },
+    {
+     "path": "src/session_hosting/deferred_submit.py"
+    },
+    {
+     "path": "src/session_hosting/pending_discard.py"
+    },
+    {
+     "path": "src/vt_snapshot.py"
+    },
+    {
+     "path": "tests/unit/session_host/test_enqueue_submit.py"
+    }
+   ],
+   "closingIssuesReferences": []
+  },
+  {
+   "number": 2925,
+   "title": "fix: re-fit the terminal size when it opens on another device",
+   "mergedAt": "2026-12-04T18:15:35Z",
+   "createdAt": "2026-12-04T18:15:35Z",
+   "body": "",
+   "files": [
+    {
+     "path": "app/webapp/static/terminal.js"
+    },
+    {
+     "path": "app/webapp/static/terminal/terminal-size.js"
+    },
+    {
+     "path": "docs/interactive-terminal.md"
+    },
+    {
+     "path": "docs/ux-surface-map.md"
+    },
+    {
+     "path": "docs/ux-surfaces.yaml"
+    },
+    {
+     "path": "tests/e2e/fixtures/ui.py"
+    },
+    {
+     "path": "tests/e2e/terminal/_two_sizers_leg.py"
+    },
+    {
+     "path": "tests/e2e/terminal/test_overlay_phone_composer.py"
+    }
+   ],
+   "closingIssuesReferences": []
+  }
+ ],
+ "app-launcher-lite": [
+  {
+   "number": 1092,
+   "title": "fix: queue a steer to a busy agent session",
+   "mergedAt": "2026-12-06T14:09:20Z",
+   "createdAt": "2026-12-06T14:09:20Z",
+   "body": "",
+   "files": [
+    {
+     "path": "copilot/scripts/copilot_probe.py"
+    },
+    {
+     "path": "docs/board.md"
+    },
+    {
+     "path": "docs/session-view.md"
+    },
+    {
+     "path": "src/agents.py"
+    },
+    {
+     "path": "src/session_hosting/deferred_submit.py"
+    },
+    {
+     "path": "src/session_hosting/pending_discard.py"
+    },
+    {
+     "path": "tests/unit/session_host/test_enqueue_submit.py"
+    }
+   ],
+   "closingIssuesReferences": []
+  },
+  {
+   "number": 1034,
+   "title": "fix: re-fit the terminal size when it opens on another device",
+   "mergedAt": "2026-12-04T19:31:16Z",
+   "createdAt": "2026-12-04T19:31:16Z",
+   "body": "",
+   "files": [
+    {
+     "path": "app/webapp/static/terminal.js"
+    },
+    {
+     "path": "docs/interactive-terminal.md"
+    },
+    {
+     "path": "docs/ux-surface-map.md"
+    },
+    {
+     "path": "docs/ux-surfaces.yaml"
+    },
+    {
+     "path": "tests/e2e/fixtures/ui.py"
+    },
+    {
+     "path": "tests/e2e/terminal/_two_sizers_leg.py"
+    },
+    {
+     "path": "tests/e2e/terminal/test_overlay_phone_composer.py"
+    }
+   ],
+   "closingIssuesReferences": []
+  }
+ ]
+}
