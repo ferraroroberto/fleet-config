@@ -116,6 +116,7 @@
     "acceptance_audit": 1,
     "active_issue": 5,
     "agy_guards": 60,
+    "agy_plugin_install": 2,
     "agy_rules": 1,
     "agy_statusline": 7,
     "atomic_state_temps": 1,
@@ -356,7 +357,7 @@
     "worktree_claim_git_cli": 264,
     "worktree_claim_runtime_copy": 5,
     "worktree_residue": 151,
-    "worktree_side_instance": 57
+    "worktree_side_instance": 52
   },
   "flake_count": 0,
   "flake_max_age_days": 14,

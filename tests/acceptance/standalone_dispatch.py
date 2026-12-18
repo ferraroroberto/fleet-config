@@ -23,6 +23,9 @@ _STANDALONE_UNIT_CHECKS: Tuple[Tuple[str, str, str], ...] = (
     ("copilot_pin", "harness/test_copilot_pin.py",
      "install.ps1 saves the one configured model as the Copilot CLI default, and no runtime file "
      "starts a Copilot run without passing a model"),
+    ("agy_plugin_install", "harness/test_agy_plugin_install.py",
+     "install.ps1 resolves directory junctions before calling agy plugin install, reports non-zero "
+     "exits as UNKNOWN with blocked incremented, and never overwrites or reports INSTALL on failure"),
     ("usage_outcome", "learning_log/test_usage_outcome.py",
      "learning-log's private 'Shipped and used': used, not used yet and each unknown from seeded logs, new ids "
      "only, the owner-only count, and no usage fact on stdout or in the public inputs"),
