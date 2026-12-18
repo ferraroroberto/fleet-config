@@ -288,9 +288,12 @@ AGY_PLUGIN = json.loads((REPO / "hooks" / "agents" / "agy" / "fleet-session-stat
                         .read_text(encoding="utf-8"))
 wired = {event: [h.get("command", "") for h in handlers]
          for spec in AGY_PLUGIN.values() for event, handlers in spec.items()}
+# Stop also runs chief_waiter_stop after it: the lane compact hold.
 check(sorted(wired) == ["PreInvocation", "Stop"]
-      and all(len(cmds) == 1 and cmds[0].endswith("/hooks/session_state.py") for cmds in wired.values()),
-      f"agy plugin: PreInvocation and Stop, and only those, run session_state.py ({wired})")
+      and all(cmds[0].endswith("/hooks/session_state.py") for cmds in wired.values())
+      and len(wired["PreInvocation"]) == 1
+      and [c.rsplit("/", 1)[-1] for c in wired["Stop"][1:]] == ["chief_waiter_stop.py"],
+      f"agy plugin: PreInvocation and Stop, and only those, run session_state.py first ({wired})")
 
 import contextlib  # noqa: E402
 import io  # noqa: E402
