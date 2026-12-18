@@ -336,7 +336,7 @@ def digest_window(text: str) -> str:
 
 def digest(text: str) -> "str | None":
     """Distil a capture's markdown into a 2-line body, or ``None`` if hub down."""
-    out = hub_client.complete(DIGEST_PROMPT + digest_window(text), max_tokens=300)
+    out = hub_client.complete(DIGEST_PROMPT + digest_window(text), feature="conversation-index", max_tokens=300)
     if not out:
         return None
     topic = summary = ""

@@ -41,6 +41,7 @@ DEFAULT_MODEL = os.environ.get("HUB_CHAT_MODEL", "claude_haiku")
 def complete(
     prompt: str,
     *,
+    feature: str,
     model: "str | None" = None,
     max_tokens: int = 400,
     timeout: float = 30.0,
@@ -50,7 +51,9 @@ def complete(
 
     Single-turn only — exactly what digesting/summarising needs. ``model``
     routes host-side (claude ids → the local ``claude -p`` subscription;
-    qwen/glm/gemma → llama-server); the caller picks the tier.
+    qwen/glm/gemma → llama-server); the caller picks the tier. ``feature``
+    names the caller in ``X-Client-Id: fleet-config/<feature>`` so the hub can
+    attribute every request.
     """
     body = json.dumps(
         {
@@ -63,7 +66,11 @@ def complete(
     req = urllib.request.Request(
         f"{HUB_URL}/chat/completions",
         data=body,
-        headers={"Content-Type": "application/json", "Authorization": "Bearer local-dummy"},
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": "Bearer local-dummy",
+            "X-Client-Id": f"fleet-config/{feature}",
+        },
         method="POST",
     )
     try:

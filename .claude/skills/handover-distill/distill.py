@@ -167,7 +167,8 @@ def ask_hub(prompt: str, model: str) -> str:
                        "messages": [{"role": "user", "content": prompt}]}).encode("utf-8")
     request = urllib.request.Request(
         f"{HUB_URL}/chat/completions", data=body, method="POST",
-        headers={"Content-Type": "application/json", "Authorization": "Bearer local-dummy"})
+        headers={"Content-Type": "application/json", "Authorization": "Bearer local-dummy",
+                 "X-Client-Id": "fleet-config/handover-distill"})
     try:
         with urllib.request.urlopen(request, timeout=HUB_TIMEOUT_S) as response:  # noqa: S310 -- loopback hub URL
             choice = json.load(response)["choices"][0]

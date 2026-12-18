@@ -53,6 +53,8 @@ RUN_TIMEOUT_S = 3600                # one plugin-eval invocation (all cases of o
 SKIP_COPY = shutil.ignore_patterns("evals", "__pycache__", "conversations")
 ROTATE_BASE, ROTATE_EXTRA = 3, 3    # skills a week, plus at most this many whose SKILL.md changed
 ROTATE_CONCURRENCY = 2
+# Names this skill to the hub, on its own model probe and on the eval runs pointed at it.
+HUB_CLIENT_ID = "fleet-config/prompt-audit"
 
 
 def out_root() -> Path:
@@ -139,7 +141,8 @@ def eval_argv(claude: str, wrapper: Path, model: str, judge: str, out_dir: Path,
 
 def hub_models(base_url: str) -> Dict[str, str]:
     """Tier -> the gateway's own model id (first `claude-<tier>-…` id it lists); a tier it lacks is absent."""
-    with urllib.request.urlopen(f"{base_url.rstrip('/')}/v1/models", timeout=10) as resp:
+    request = urllib.request.Request(f"{base_url.rstrip('/')}/v1/models", headers={"X-Client-Id": HUB_CLIENT_ID})
+    with urllib.request.urlopen(request, timeout=10) as resp:
         ids = [m.get("id", "") for m in json.loads(resp.read()).get("data", [])]
     return {t: next(i for i in ids if i.startswith(f"claude-{t}-")) for t in TIERS
             if any(i.startswith(f"claude-{t}-") for i in ids)}
@@ -147,7 +150,8 @@ def hub_models(base_url: str) -> Dict[str, str]:
 
 def hub_env(base_url: str) -> Dict[str, str]:
     env = dict(os.environ)
-    env.update(ANTHROPIC_BASE_URL=base_url, ANTHROPIC_API_KEY="local-dummy", MAX_THINKING_TOKENS="0")
+    env.update(ANTHROPIC_BASE_URL=base_url, ANTHROPIC_API_KEY="local-dummy", MAX_THINKING_TOKENS="0",
+               ANTHROPIC_CUSTOM_HEADERS=f"X-Client-Id: {HUB_CLIENT_ID}")
     return env
 
 
