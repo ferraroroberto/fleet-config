@@ -236,15 +236,29 @@ AGY_FIXTURES = REPO / "tests" / "fixtures" / "agy_1_6_0"
 
 
 def _agy_stop(tmp: Path, work: Path, **changes: object) -> Tuple[int, Optional[dict]]:
-    """The recorded agy 1.6.0 Stop through the real hook subprocess; `(exit code, stdout decision)`."""
+    """The recorded agy 1.6.0 Stop through `chief_waiter_stop.main()` in-process; `(exit code, stdout decision)`.
+
+    In-process because the unit's spawn budget is fixed; the payload still goes through
+    `read_stdin_json()`'s agy normalization and `_lib.block()`'s agy answer, as in a real hook process.
+    """
+    hook = _import("chief_waiter_stop", HOOKS)
     body = json.loads((AGY_FIXTURES / "Stop_after_compact.json").read_text(encoding="utf-8"))
     body.update({"cwd": str(work), "transcriptPath": str(tmp / "agy-transcript.jsonl"), **changes})
-    code, out, _err = run("chief_waiter_stop", body,
-                          extra_env={"CLAUDE_HOOKS_STATE_DIR": str(tmp), "APP_LAUNCHER_SESSION_ID": LANE_SID})
+    env = {"CLAUDE_HOOKS_STATE_DIR": str(tmp), "APP_LAUNCHER_SESSION_ID": LANE_SID,
+           "CLAUDE_CODE_ENTRYPOINT": "", "FLEET_SCHEDULED_RUN": ""}
+    out, code = io.StringIO(), 0
+    with mock.patch.dict(os.environ, env), \
+            mock.patch.object(hook, "_chief_ops", lambda *a: None), \
+            mock.patch.object(sys, "stdin", io.StringIO(json.dumps(body))), \
+            mock.patch.object(sys, "stdout", out), mock.patch.object(sys, "stderr", io.StringIO()):
+        try:
+            hook.main()
+        except SystemExit as exc:
+            code = int(exc.code or 0)
     try:
-        return code, json.loads(out) if out.strip() else None
+        return code, json.loads(out.getvalue()) if out.getvalue().strip() else None
     except ValueError:
-        return code, {"unparsed": out}
+        return code, {"unparsed": out.getvalue()}
 
 
 def _agy_transcript(tmp: Path, checkpoint_at: float, *, with_checkpoint: bool = True) -> None:
@@ -264,15 +278,14 @@ def _agy_hold_checks(check: _Checker, tmp: Path, work: Path) -> None:
     check("lane_compact agy: the fleet-session-state plugin runs chief_waiter_stop on Stop, after session_state",
           len(stops) == 2 and stops[0].endswith("/session_state.py") and stops[1].endswith("/chief_waiter_stop.py"),
           str(stops))
+    statusline = _import("agy_statusline", REPO)
     recorded = json.loads((AGY_FIXTURES / "statusline_idle.json").read_text(encoding="utf-8"))
     sid = recorded["session_id"]
     _seed(tmp)
     for percent, expect_hold in ((72.4, True), (40.0, False)):
         shutil.rmtree(tmp / "lane-compact-nudge", ignore_errors=True)
         payload = {**recorded, "context_window": {**recorded["context_window"], "used_percentage": percent}}
-        subprocess.run([sys.executable, str(REPO / "agy_statusline.py")], input=json.dumps(payload),
-                       capture_output=True, text=True, encoding="utf-8", timeout=60,
-                       env={**os.environ, "CLAUDE_HOOKS_STATE_DIR": str(tmp)})
+        statusline.write_snapshot(payload, tmp / "session-context")
         snapshot = tmp / "session-context" / f"{sid}.json"
         code, decision = _agy_stop(tmp, work)
         held = (decision or {}).get("decision") == "continue" and "lane-compact" in str(decision.get("reason"))
