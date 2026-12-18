@@ -193,7 +193,7 @@ baseline = ".ratchets/dead-code.json"
 [conventions_ratchet]
 enabled      = true
 baseline     = ".ratchets/conventions.json"
-rules        = ["no-window", "logging-not-print", "no-drive-path", "git-wrapper", "subprocess-timeout", "must-use", "state-literal", "state-set-repeat", "state-write", "browser-per-iteration", "path-sep", "host-identity", "launcher-tmp-ignored"]
+rules        = ["no-window", "logging-not-print", "no-drive-path", "git-wrapper", "subprocess-timeout", "must-use", "state-literal", "state-set-repeat", "state-write", "browser-per-iteration", "path-sep", "host-identity", "launcher-tmp-ignored", "hub-client-id"]
 # tests/ is exempt from the NO_WINDOW rule (CLAUDE.md). The exemption is scoped to that one
 # rule, so `host-identity`, which reads test modules only, still scans tests/.
 exclude_by_rule = { no-window = ["tests/**"] }

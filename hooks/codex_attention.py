@@ -70,6 +70,7 @@ def classify_stop(message: object) -> tuple[str, float, Optional[str]]:
         return "uncertain", 0.0, None
     raw = hub_client.complete(
         _CLASSIFIER_PROMPT + excerpt,
+        feature="codex-attention",
         model=CLASSIFIER_MODEL,
         max_tokens=100,
         timeout=CLASSIFIER_TIMEOUT_S,

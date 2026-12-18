@@ -71,7 +71,8 @@ def call_hub(messages: list[dict]) -> str:
                           "temperature": 0.3}).encode("utf-8")
     req = urllib.request.Request(
         f"{HUB_URL}/chat/completions", data=payload,
-        headers={"Content-Type": "application/json", "Authorization": "Bearer local-dummy"},
+        headers={"Content-Type": "application/json", "Authorization": "Bearer local-dummy",
+                 "X-Client-Id": "fleet-config/insights-weekly"},
         method="POST",
     )
     with urllib.request.urlopen(req, timeout=HUB_TIMEOUT_S) as resp:
