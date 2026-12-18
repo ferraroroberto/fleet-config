@@ -72,8 +72,35 @@ def bash(command: str, **extra: Any) -> Dict[str, Any]:
             "session_id": "dispatch-acceptance", "tool_input": {"command": command}, **extra}
 
 
+def _check_rewrite_preserves_input(check: _Checker) -> None:
+    for tool, hooks in (("Bash", BASH_HOOKS), ("PowerShell", POWERSHELL_HOOKS)):
+        payload = {
+            "hook_event_name": "PreToolUse",
+            "tool_name": tool,
+            "cwd": str(REPO),
+            "session_id": "dispatch-acceptance",
+            "tool_input": {
+                "command": "git log --oneline | head -5",
+                "timeout": 300000,
+                "description": "recent commits",
+            },
+        }
+        code, out, _err = dispatch(hooks, payload, "rewrite")
+        want = standalone("context_filter_hook", payload, "rewrite")
+        updated = json.loads(out)["hookSpecificOutput"]["updatedInput"] if code == 0 and out else {}
+        check(
+            f"hook_dispatch: {tool} rewrite preserves timeout and description in updatedInput",
+            (code, out) == want[:2]
+            and updated.get("timeout") == 300000
+            and updated.get("description") == "recent commits"
+            and "context_filter_cli.py" in str(updated.get("command") or ""),
+            f"{code} {updated!r}",
+        )
+
+
 def _hook_dispatch_checks() -> Tuple[int, int]:
     check = _Checker()
+    _check_rewrite_preserves_input(check)
 
     cases, tmp = matrix_cases()
     try:

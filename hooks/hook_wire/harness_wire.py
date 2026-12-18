@@ -714,8 +714,11 @@ def rewrite_command(payload: Dict[str, Any], new_command: str, *, reason: str = 
       - Claude Code (and any harness :func:`normalize_payload` doesn't name
         above — Codex and Grok are both fail-open before reaching a rewrite
         call site, per ``context_filter_hook``'s own early ``allow()``s) —
-        ``hookSpecificOutput.updatedInput.command``, Claude's documented
-        ``PreToolUse`` rewrite field.
+        ``hookSpecificOutput.updatedInput``, Claude's documented
+        ``PreToolUse`` rewrite field. Claude Code replaces the whole
+        ``tool_input`` with ``updatedInput`` rather than merging it, so
+        ``payload``'s other ``tool_input`` keys (``timeout``, ``description``,
+        ...) are echoed back with only ``command`` rewritten, same as Copilot.
 
     Keyed off the module-global :data:`_ACTIVE_AGENT` `normalize_payload()`
     set, same as `block()`/`warn()` — no payload/agent threading through call
@@ -730,17 +733,17 @@ def rewrite_command(payload: Dict[str, Any], new_command: str, *, reason: str = 
 def _rewrite_output(payload: Dict[str, Any], new_command: str, reason: str) -> Dict[str, Any]:
     if _ACTIVE_AGENT == "antigravity":
         return {"decision": "allow", "overwrite": {"CommandLine": new_command}}
+    raw_tool_input = payload.get("tool_input")
+    args_out = dict(raw_tool_input) if isinstance(raw_tool_input, dict) else {}
+    args_out["command"] = new_command
     if _ACTIVE_AGENT == "copilot":
-        raw_tool_input = payload.get("tool_input")
-        args_out = dict(raw_tool_input) if isinstance(raw_tool_input, dict) else {}
-        args_out["command"] = new_command
         return {"permissionDecision": "allow", "modifiedArgs": json.dumps(args_out)}
     return {
         "hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": "allow",
             "permissionDecisionReason": reason,
-            "updatedInput": {"command": new_command},
+            "updatedInput": args_out,
         }
     }
 
