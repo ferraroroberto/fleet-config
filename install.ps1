@@ -100,6 +100,46 @@ function Get-LinkSource($info) {
     $target
 }
 
+# Resolve every directory junction or symlink along a path to its real target so
+# tools whose walker refuses junctions (such as `agy plugin install`) receive a
+# junction-free source path.
+function Get-RealPath([string]$Path) {
+    $current = [System.IO.Path]::GetFullPath($Path)
+    for ($hop = 0; $hop -lt 32; $hop++) {
+        $root = [System.IO.Path]::GetPathRoot($current)
+        if (-not $root) { break }
+        $tail = $current.Substring($root.Length).TrimEnd('\', '/')
+        if (-not $tail) { break }
+        $parts = $tail -split '[\\/]+'
+        $walk = $root
+        $rewritten = $false
+        for ($i = 0; $i -lt $parts.Length; $i++) {
+            $walk = Join-Path $walk $parts[$i]
+            $item = Get-Item -LiteralPath $walk -Force -ErrorAction SilentlyContinue
+            if (-not $item) { break }
+            if ($item.LinkType -in @('Junction', 'SymbolicLink')) {
+                $target = Get-LinkSource $item
+                if (-not $target) { break }
+                if ($target.StartsWith('\\?\UNC\') -or $target.StartsWith('\??\UNC\')) {
+                    $target = '\\' + $target.Substring(8)
+                } elseif (($target.StartsWith('\\?\') -or $target.StartsWith('\??\')) -and $target.Length -gt 5 -and $target[5] -eq ':') {
+                    $target = $target.Substring(4)
+                }
+                if ($i -lt ($parts.Length - 1)) {
+                    $rest = ($parts[($i + 1)..($parts.Length - 1)]) -join '\'
+                    $current = [System.IO.Path]::GetFullPath((Join-Path $target $rest))
+                } else {
+                    $current = [System.IO.Path]::GetFullPath($target)
+                }
+                $rewritten = $true
+                break
+            }
+        }
+        if (-not $rewritten) { break }
+    }
+    return $current
+}
+
 # True when the manifest records this installer creating the link with its current
 # target: only then is re-pointing or removing it this script's call to make.
 function Test-OwnedLink([string]$manifestKey, $info) {
@@ -377,9 +417,29 @@ function Install-AgyPlugins {
             Write-Host "OK      agy plugin $($plugin.Name) (installed copy matches repo)" -ForegroundColor Green
             continue
         }
-        & $agy.Source plugin install $source | Out-Null
+        # agy's copy walker fails on source paths that traverse a directory junction;
+        # hand it the real target while keeping $RepoRoot for rendered {{REPO}} paths.
+        $installSource = Get-RealPath $source
+        # Windows PowerShell turns redirected native stderr into a terminating error under 'Stop',
+        # so switch to 'Continue' for this invocation only and judge success by $LASTEXITCODE.
+        $prevEap = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        $global:LASTEXITCODE = 0
+        try {
+            $installOut = & $agy.Source plugin install $installSource 2>&1
+            $installExit = $LASTEXITCODE
+        } finally {
+            $ErrorActionPreference = $prevEap
+        }
+        if ($installExit -ne 0) {
+            $detail = ($installOut | ForEach-Object { $_.ToString().Trim() } | Where-Object { $_ }) -join '; '
+            $suffix = if ($detail) { ": $detail" } else { '' }
+            Write-Host "UNKNOWN agy plugin $($plugin.Name) install failed (exit $installExit)$suffix" -ForegroundColor Yellow
+            $script:blocked++
+            continue
+        }
         # agy copied the tracked bytes, placeholder included: overwrite them rendered.
-        if (-not (Test-Path $installed)) {
+        if (-not (Test-Path -LiteralPath $installed)) {
             Write-Host "UNKNOWN agy plugin $($plugin.Name) not found at $installed after agy plugin install" -ForegroundColor Yellow
             $script:blocked++
             continue
