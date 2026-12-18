@@ -18,6 +18,7 @@ import json
 import os
 import sys
 from pathlib import Path
+from typing import Dict, List, Tuple
 
 REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "skills" / "_lib"))
@@ -26,53 +27,42 @@ sys.path.insert(0, str(REPO / "tests"))
 
 from acceptance.shared import SKIP_EXIT  # noqa: E402
 from check_harness import CheckHarness  # noqa: E402
+from design_review.web import page_walk  # noqa: E402
 from throwaway_dir import throwaway_dir  # noqa: E402
 
-os.environ["CLAUDE_HOOKS_STATE_DIR"] = str(throwaway_dir("design-review-web-state-"))
-
-from design_review import capture, plan  # noqa: E402
-from design_review import rubric as rubric_mod
-from design_review.web import measure_web  # noqa: E402
-
-_h = CheckHarness()
-check = _h.check
 SITE_REPO = REPO / "tests" / "fixtures" / "design_review_web" / "site_repo"
 FLEET = REPO.parent
 
-interp = None
-for sibling in ("project-scaffolding", "app-launcher"):
-    cand = capture.resolve_interpreter(plan.Target(name=sibling, root=FLEET / sibling, base_url="file:///"))
-    if cand["status"] == "ok":
-        interp = cand["python"]
-        break
 
-if interp is None:
-    _h.skip("web-page browser leg: no sibling .venv with Playwright (project-scaffolding, app-launcher) -- NOT verified")
-else:
-    rb = rubric_mod.load_rubric(measure_web.WEB_RUBRIC)
-    tokens = measure_web.load_tokens(measure_web.WEB_SPEC)
-    target = plan.Target(name="web-fixture", root=SITE_REPO, base_url="static-preview:pending")
-    run_dir = throwaway_dir("design-review-web-run-")
-    pages = ["/", "/squeeze", "/menu", "/carousel"]
-    doc = measure_web.measure_web(target, rb, tokens, list(measure_web.DEVICES), run_dir, pages=pages, python_override=interp)
-    screens = {s["id"]: s for s in doc["screens"]}
+def _metric(screens: Dict[str, dict], sid: str, path: str) -> object:
+    node: object = (screens.get(sid) or {}).get("metrics") or {}
+    for part in path.split("."):
+        node = node.get(part) if isinstance(node, dict) else None
+    return node
+
+
+def walk_load_errors(doc: dict) -> Tuple[List[Tuple[str, str]], List[Tuple[str, str]]]:
+    """Partition screen and cold-load errors into `(socket_buffer_errors, other_errors)`."""
+    socket_errs: List[Tuple[str, str]] = []
+    other_errs: List[Tuple[str, str]] = []
+    for s in doc.get("screens") or []:
+        sid = str(s.get("id"))
+        if s.get("status") != "ok":
+            reason = str(s.get("reason") or "")
+            (socket_errs if page_walk.is_socket_buffer_error(reason) else other_errs).append((sid, reason))
+            continue
+        lcp = ((s.get("metrics") or {}).get("perf") or {}).get("lcp_ms")
+        if isinstance(lcp, dict) and "error" in lcp:
+            err = str(lcp["error"])
+            (socket_errs if page_walk.is_socket_buffer_error(err) else other_errs).append((f"{sid}.perf", err))
+    return socket_errs, other_errs
+
+
+def _check_layout_and_seo(h: CheckHarness, screens: Dict[str, dict]) -> None:
+    check = h.check
 
     def metric(sid: str, path: str) -> object:
-        s = screens.get(sid) or {}
-        node: object = s.get("metrics") or {}
-        for part in path.split("."):
-            node = node.get(part) if isinstance(node, dict) else None
-        return node
-
-    check(doc["unmeasured"] is None, f"the fixture site is measured: {doc['unmeasured']}")
-    check(doc["preview"]["source"] == "scripts/serve.py", f"the repo's own preview script is found: {doc.get('preview')}")
-    check(len(screens) == 12 and all(s["status"] == "ok" for s in screens.values()),
-          f"4 pages x 3 viewports measured: {[(k, s.get('reason')) for k, s in screens.items() if s['status'] != 'ok']}")
-    walk_contexts = json.loads((run_dir / "raw.json").read_text(encoding="utf-8")).get("walk_contexts")
-    check(walk_contexts == len(measure_web.DEVICES),
-          f"the walk reuses one context per viewport for all {len(pages)} pages, not one per page ({walk_contexts})")
-    check(capture.probe_listening(str(doc["base_url"]), timeout=3)["status"] != "listening", "the preview it started is stopped afterwards")
-    check(all(Path(str(s.get("screenshot"))).is_file() for s in screens.values()), "a full-page screenshot per page and viewport")
+        return _metric(screens, sid, path)
 
     # The 152px text column at 800px.
     squeezed = metric("tablet-light-squeeze", "page.text_column_squeezed") or []
@@ -104,4 +94,61 @@ else:
     check(metric("phone-light-home", "perf.budget_over") == [], f"the home page is inside its budget: {metric('phone-light-home', 'perf.load')}")
     check(metric("desktop-light-home", "a11y.focus_ring_missing_count") == 0, "every focused element draws the browser's ring")
 
-_h.report_and_exit("test_design_review_web_browser", skip_code=SKIP_EXIT)
+
+def check_walk_doc(h: CheckHarness, doc: dict, pages: List[str], device_count: int,
+                   walk_contexts: object, preview_stopped: bool) -> None:
+    """Assert the web-page review result; skip (not verified) only if `ERR_NO_BUFFER_SPACE` persisted alone."""
+    check = h.check
+    screens = {s["id"]: s for s in doc.get("screens") or []}
+    check(doc.get("unmeasured") is None, f"the fixture site is measured: {doc.get('unmeasured')}")
+    check((doc.get("preview") or {}).get("source") == "scripts/serve.py",
+          f"the repo's own preview script is found: {doc.get('preview')}")
+    check(preview_stopped, "the preview it started is stopped afterwards")
+
+    socket_errs, other_errs = walk_load_errors(doc)
+    if socket_errs and not other_errs:
+        h.skip(f"web-page browser leg: OS socket error ({page_walk.SOCKET_BUFFER_ERROR}) persisted after retries -- NOT verified: {socket_errs}")
+        return
+
+    check(len(screens) == len(pages) * device_count and all(s["status"] == "ok" for s in screens.values()),
+          f"{len(pages)} pages x {device_count} viewports measured: {[(k, s.get('reason')) for k, s in screens.items() if s['status'] != 'ok']}")
+    check(walk_contexts == device_count,
+          f"the walk reuses one context per viewport for all {len(pages)} pages, not one per page ({walk_contexts})")
+    check(all(Path(str(s.get("screenshot"))).is_file() for s in screens.values()), "a full-page screenshot per page and viewport")
+    _check_layout_and_seo(h, screens)
+
+
+def main() -> None:
+    os.environ["CLAUDE_HOOKS_STATE_DIR"] = str(throwaway_dir("design-review-web-state-"))
+
+    from design_review import capture, plan
+    from design_review import rubric as rubric_mod
+    from design_review.web import measure_web
+
+    h = CheckHarness()
+    interp = None
+    for sibling in ("project-scaffolding", "app-launcher"):
+        cand = capture.resolve_interpreter(plan.Target(name=sibling, root=FLEET / sibling, base_url="file:///"))
+        if cand["status"] == "ok":
+            interp = cand["python"]
+            break
+
+    if interp is None:
+        h.skip("web-page browser leg: no sibling .venv with Playwright (project-scaffolding, app-launcher) -- NOT verified")
+    else:
+        rb = rubric_mod.load_rubric(measure_web.WEB_RUBRIC)
+        tokens = measure_web.load_tokens(measure_web.WEB_SPEC)
+        target = plan.Target(name="web-fixture", root=SITE_REPO, base_url="static-preview:pending")
+        run_dir = throwaway_dir("design-review-web-run-")
+        pages = ["/", "/squeeze", "/menu", "/carousel"]
+        doc = measure_web.measure_web(target, rb, tokens, list(measure_web.DEVICES), run_dir, pages=pages, python_override=interp)
+        raw_path = run_dir / "raw.json"
+        walk_contexts = json.loads(raw_path.read_text(encoding="utf-8")).get("walk_contexts") if raw_path.is_file() else None
+        preview_stopped = capture.probe_listening(str(doc["base_url"]), timeout=3)["status"] != "listening"
+        check_walk_doc(h, doc, pages, len(measure_web.DEVICES), walk_contexts, preview_stopped)
+
+    h.report_and_exit("test_design_review_web_browser", skip_code=SKIP_EXIT)
+
+
+if __name__ == "__main__":
+    main()
