@@ -31,6 +31,8 @@ $py = "E:/automation/fleet-config/.venv/Scripts/python.exe"
 
 ## The app-launcher switch
 
+The voice connector superseded the Bot, so the switch is off: everything here is dormant, not removed, and the owner can switch it back on in Settings.
+
 App Launcher's Settings > Chief has a Grok Bot switch (`settings.grokbot_enabled` on `GET /api/board/chief/settings`, default on). `skills/_lib/grokbot/switch.py` reads it fresh on every call and returns `on`, `off` or `unknown`; an unreachable launcher, a non-2xx, or a missing or non-boolean field is `unknown`, never `on`.
 
 | Reader | Off | Unknown |
