@@ -19,6 +19,17 @@ A failed app-launcher Job reaches you as a `kind=job-failed` event in the same m
 - **Never re-run a Job yourself.** A Job may send mail, touch live stores or drive real devices. A re-run is Roberto's "Run now"; verify a fix by reading the next scheduled run. The one exception is `chief_ops.py heal rerun` under self-heal, below: never `POST /api/jobs/<id>/run` by any other route, and never edit a job definition (`jobs.json` is Roberto's; `rerun_safe` is his to set).
 - **Private data stays out of issues, comments and briefs.** Job output can hold private data (Life OS above all) and this repo is public. Name the job, the exit code and the mechanism; never quote the output.
 
+## A Job went silent
+
+A `kind=job-silent` event is an early warning, not a failure: the run is still going and has been quiet for half the watchdog's no-output bound.
+
+```
+- job <job_name> silent quiet=<n>s bound=<n>s run=<run_id> repo=<repo|-> kind=job-silent id=<id> dispatch=-
+  job_id=<id> trigger=<schedule|manual|chain|webhook|…> script=<path>
+```
+
+Put one drawer line naming the job and how long it has been quiet, then ack. File no issue, kill nothing and re-run nothing: if the run stays quiet to the bound, the watchdog ends it and a `job-failed` event follows "A Job failed".
+
 ## Self-heal (Settings > Chief `chief_job_self_heal`)
 
 `chief_ops.py heal` reads the switch on every call. When it prints `HEAL=off reason=...` (off, missing or unreadable), the rules above are the whole story: record nothing, re-run nothing. When the switch is on:

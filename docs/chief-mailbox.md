@@ -67,7 +67,7 @@ Two dot-prefixed marker files keep one session's end from waking the chief twice
 |---|---|
 | `v` | Schema version, `2`. Absent on v1 events. |
 | `id` | Equals the file name's id. The dedupe key: a re-offered event keeps its `id`. |
-| `kind` | `turn-end`, `session-end`, `needs-input`, `job-failed`, `ci-failed`, `machine-critical`, `part-down`, `cap-raised`, `proposals`, `reminder` or `fix-filed`. A `needs-input` is a worker blocked on a permission gate (Claude `permission_prompt`, Codex `PermissionRequest`), written only while a chief is live. A `job-failed` is an app-launcher Job run that failed, see [Job events](#job-events-kind-job-failed). A `ci-failed` is a red GitHub Actions run on a fleet repo's default branch, see [CI events](#ci-events-kind-ci-failed). A `machine-critical` is the local-llm-hub health watch reaching `act` on a critical machine metric, see [Machine events](#machine-events-kind-machine-critical). A `part-down` is a moving part of the launcher (the session host, a channel bot's plugin server) that stayed down after its grace, see [Part events](#part-events-kind-part-down). A `cap-raised` is the Settings worker cap saved higher, see [Cap events](#cap-events-kind-cap-raised). A `proposals` is the weekly learning-log run offering candidate issues, see [Proposal events](#proposal-events-kind-proposals). A `reminder` is a follow-up the chief set for itself falling due, see [Reminder events](#reminder-events-kind-reminder). A `fix-filed` is a fix the owner filed from a Done card on the Board, see [Fix events](#fix-events-kind-fix-filed). |
+| `kind` | `turn-end`, `session-end`, `needs-input`, `job-failed`, `job-silent`, `ci-failed`, `machine-critical`, `part-down`, `cap-raised`, `proposals`, `reminder` or `fix-filed`. A `needs-input` is a worker blocked on a permission gate (Claude `permission_prompt`, Codex `PermissionRequest`), written only while a chief is live. A `job-failed` is an app-launcher Job run that failed, see [Job events](#job-events-kind-job-failed). A `job-silent` is an early warning that a still-running Job run has been quiet for half the watchdog's no-output bound, see [Job silence events](#job-silence-events-kind-job-silent). A `ci-failed` is a red GitHub Actions run on a fleet repo's default branch, see [CI events](#ci-events-kind-ci-failed). A `machine-critical` is the local-llm-hub health watch reaching `act` on a critical machine metric, see [Machine events](#machine-events-kind-machine-critical). A `part-down` is a moving part of the launcher (the session host, a channel bot's plugin server) that stayed down after its grace, see [Part events](#part-events-kind-part-down). A `cap-raised` is the Settings worker cap saved higher, see [Cap events](#cap-events-kind-cap-raised). A `proposals` is the weekly learning-log run offering candidate issues, see [Proposal events](#proposal-events-kind-proposals). A `reminder` is a follow-up the chief set for itself falling due, see [Reminder events](#reminder-events-kind-reminder). A `fix-filed` is a fix the owner filed from a Done card on the Board, see [Fix events](#fix-events-kind-fix-filed). |
 | `event` | v1 compatibility: `Stop` or `SessionEnd`. Kept so a v1 reader would still name the event. A `needs-input` event carries its harness's own event name (`Notification` or `PermissionRequest`); readers name it by `kind`. |
 | `launcher_sid`, `repo`, `number`, `agent`, `ts` | Unchanged from v1. `ts` is UTC, second precision, `Z` suffix. |
 | `dispatch_id` | The per-dispatch handle `chief_ops.py dispatch` prints as `DISPATCH_ID=` and stores in the `chief-managed.json` row. `null` for a worker dispatched without one (for example straight from the launcher). |
@@ -124,6 +124,40 @@ An app-launcher Job run that failed is published as one `job-failed` event, so a
 | `excerpt`, `excerpt_source` | The last 1,500 characters of the run's `output.log`, with `excerpt_source: "job-output"`. `excerpt` and `excerpt_source` are `null`, with `excerpt_unavailable`, when the log is missing or empty. Job output can hold private data: it is for the chief's eyes only and never copied into an issue. |
 
 The event `id` is the dedupe key, as for every event. Readers render the event as `job <job_name> failed exit=<n> run=<run_id> repo=<repo>` (`-` for a null `exit_code` or `repo`; ` outcome=not-confirmed` appended when `outcome` is not `failed`), then a `job_id=… trigger=… script=…` line, then the excerpt lines.
+
+### Job silence events (`kind: "job-silent"`)
+
+The launcher's watchdog ends a run that has produced no output for its bound. While a run is still going and has been quiet for half that bound, the launcher publishes one `job-silent` event for it, so the owner hears about a stuck Job before the kill. It is a warning, not a result: the run has no exit code and no `outcome`, and a run that resumes output or finishes first raises none. The kill, if it comes, is still its own `job-failed` event. A Job is not a Lane: `launcher_sid`, `number` and `dispatch_id` are always `null`, and `excerpt` is omitted. The launcher writes the file and never imports from `hooks/`.
+
+```json
+{
+  "v": 2,
+  "id": "7c2a1d3f0e4b4a69b8d5f2e3c4b5a697",
+  "kind": "job-silent",
+  "event": "JobSilent",
+  "job_id": "<the Job's id>",
+  "job_name": "<the Job's display name>",
+  "run_id": "<the quiet run's id>",
+  "quiet_seconds": 1800,
+  "bound_seconds": 3600,
+  "trigger": "schedule",
+  "script_path": "<the Job's script_path>",
+  "repo": "example-repo",
+  "launcher_sid": null,
+  "number": null,
+  "agent": null,
+  "dispatch_id": null,
+  "ts": "2026-12-18T05:30:00Z"
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `job_id`, `job_name`, `run_id` | Which Job and which run. One event per quiet run. |
+| `quiet_seconds`, `bound_seconds` | How long the run had been quiet when the warning fired, and the watchdog's no-output bound for it. |
+| `trigger`, `script_path`, `repo` | As for `job-failed`. |
+
+The event `id` is the dedupe key, as for every event. Readers render the event as `job <job_name> silent quiet=<n>s bound=<n>s run=<run_id> repo=<repo>` (`-` for any missing field or a non-numeric duration), then a `job_id=… trigger=… script=…` line. How the chief handles one: "A Job went silent" in `.claude/skills/chief/job-failed.md`.
 
 ### CI events (`kind: "ci-failed"`)
 
@@ -468,7 +502,7 @@ Everything the chief acts on comes from `inbox`, never from the ring.
 - `tests/harness/probe_claim_race.py` (opt-in, not in the gate): the real two-reader race, 60 events × 400 iterations. It fails if any event is lost, which is what a reader deleting a file after a failed read would cause on Windows.
 - `tests/chief_ops/test_chief_inbox.py`: the v2 writer through the real Claude, Codex and Pi adapter hooks, including every excerpt source and the `null`-with-reason case.
 - `tests/chief_ops/test_chief_needs_input.py`: the `needs-input` writer through Claude's and Codex's attention hooks (one event, the pending-call excerpt over synthetic transcripts, no typed message, Telegram on no chief or a failed write), and the real `inbox` batch line for it.
-- `tests/chief_ops/test_chief_job_failed.py`: a synthetic `job-failed` event through the real `inbox` (the head line, the detail line, the excerpt, a null `exit_code` and `repo`, `not-confirmed`), the event counted as pending by file name, claimed and acked like any kind, and v1, v2 and `needs-input` events rendering unchanged beside it.
+- `tests/chief_ops/test_chief_job_failed.py`: synthetic `job-failed` and `job-silent` events through the real `inbox` (the head line, the detail line, the excerpt of a failure, a null `exit_code` and `repo`, `not-confirmed`; for a silence the quiet time against the bound, missing fields and a non-numeric duration reading `-`, no excerpt lines), the events counted as pending by file name, claimed and acked like any kind, and v1, v2 and `needs-input` events rendering unchanged beside them.
 - `tests/chief_ops/test_chief_ci_failed.py`: a synthetic `ci-failed` event through the real `inbox` (the head line with the 7-character sha, the detail line, the excerpt, missing fields reading `-`), the event counted as pending by file name, claimed and acked like any kind, and v1, v2, `job-failed` and `needs-input` events rendering unchanged beside it.
 - `tests/chief_ops/test_chief_machine_critical.py`: a synthetic `machine-critical` event through the real `inbox` (head line, detail line, offender rows, missing fields reading `-`, the offender cap), the event counted as pending by file name, claimed and acked like any kind, two events of one incident collapsing to one with a single `ACK=` line that retires both, events of different incidents or without a full key staying separate, and v2 worker lines rendering unchanged beside it.
 - `tests/chief_ops/test_chief_part_down.py`: a synthetic `part-down` event through the real `inbox` (the head line, the reason line, the `owner runs:` line present only with a `recover` command, missing fields reading `-`), the event counted as pending by file name, claimed and acked like any kind, and v2 worker lines rendering unchanged beside it.

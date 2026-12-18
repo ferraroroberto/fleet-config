@@ -327,6 +327,27 @@ def _job_failed_lines(event: Dict[str, Any]) -> List[str]:
     return [head, f"  job_id={field('job_id')} trigger={field('trigger')} script={field('script_path')}"]
 
 
+def _job_silent_lines(event: Dict[str, Any]) -> List[str]:
+    """A `job-silent` event's head line and one detail line.
+
+    The launcher warns while the run is still going and quiet, so there is no exit code
+    and no outcome yet; the bound is the watchdog's, so the reader sees how long the run
+    was quiet against how long it may be. A field the producer left out reads `-` rather
+    than rejecting the event: it still wakes the chief.
+    """
+    def field(name: str) -> str:
+        value = event.get(name)
+        return "-" if value in (None, "") else str(value)
+
+    def seconds(name: str) -> str:
+        value = event.get(name)
+        return f"{value}s" if isinstance(value, (int, float)) and not isinstance(value, bool) else "-"
+
+    head = (f"- job {field('job_name')} silent quiet={seconds('quiet_seconds')} "
+            f"bound={seconds('bound_seconds')} run={field('run_id')} repo={field('repo')}")
+    return [head, f"  job_id={field('job_id')} trigger={field('trigger')} script={field('script_path')}"]
+
+
 def _ci_failed_lines(event: Dict[str, Any]) -> List[str]:
     """A `ci-failed` event's head line and one detail line, ahead of its excerpt.
 
@@ -508,6 +529,8 @@ def _kind_lines(event: Dict[str, Any]) -> Optional[List[str]]:
     kind = event.get("kind")
     if kind == "job-failed":
         return _job_failed_lines(event)
+    if kind == "job-silent":
+        return _job_silent_lines(event)
     if kind == "ci-failed":
         return _ci_failed_lines(event)
     if kind == "machine-critical":

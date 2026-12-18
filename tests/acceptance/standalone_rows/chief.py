@@ -34,8 +34,9 @@ _CHIEF_UNIT_CHECKS: Tuple[Tuple[str, str, str], ...] = (
     ("chief_job_failed", "chief_ops/test_chief_job_failed.py",
      "a failed app-launcher Job through the mailbox -- the real inbox "
      "renders a job-failed event (head line, detail line, excerpt, "
-     "null exit_code/repo, not-confirmed, any trigger as-is), count and ack it "
-     "like every kind, and leave v1, v2 and needs-input lines unchanged "
+     "null exit_code/repo, not-confirmed, any trigger as-is) and a job-silent "
+     "warning (quiet time against the bound, missing fields as -), count and "
+     "ack them like every kind, and leave v1, v2 and needs-input lines unchanged "
      "(fleet-config#1539)"),
     ("chief_ci_failed", "chief_ops/test_chief_ci_failed.py",
      "a red GitHub CI run through the mailbox -- the real inbox renders a "
