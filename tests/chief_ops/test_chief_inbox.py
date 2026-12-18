@@ -479,6 +479,12 @@ NESTED = {
                                                             6: (5, "agy"), HOOK: (6, "python")},
     "Pi probe from a pipeline, its Git Bash parent gone": {4: (GONE, "bash"), 5: (4, "node"),
                                                            HOOK: (5, "python")},
+    # A probe started detached (Start-Process, a script whose parent returned):
+    # live-captured chain python <- python <- cmd <- agy <- gone, no shell left to see.
+    "agy probe started detached, its parent gone": {4: (GONE, "agy"), 5: (4, "cmd"), 6: (5, "python"),
+                                                    HOOK: (6, "python")},
+    "Codex probe started detached, its parent gone": {4: (GONE, "codex"), 5: (4, "powershell"),
+                                                      HOOK: (5, "python")},
 }
 NOT_NESTED = {
     "the Claude lane itself": {**LANE, HOOK: (4, "python")},
@@ -487,6 +493,8 @@ NOT_NESTED = {
     "an agy lane whose session host's own parent is gone": {1: (GONE, "pythonw"), 2: (1, "cmd"), 3: (2, "agy"),
                                                             4: (3, "powershell"), HOOK: (4, "python")},
     "a lane agent under an unrecognised live parent": {1: (GONE, "wezterm"), 2: (1, "codex"), HOOK: (2, "python")},
+    # A chain that ends at pid 0 is an unreadable table, not a vanished parent: write.
+    "an agent whose ancestry ends at pid 0": {1: (0, "agy"), 2: (1, "cmd"), HOOK: (2, "python")},
 }
 
 

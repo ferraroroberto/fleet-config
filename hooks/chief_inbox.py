@@ -404,15 +404,18 @@ def outer_agent(table: Dict[int, Tuple[int, str]], start_pid: int) -> Optional[T
     or -- when the walk above the hook's agent passes only shells and launch
     utilities (``LAUNCH_SHELL_NAMES``) before its parent is gone -- the last of
     them: a Git Bash intermediate exited under a probe, and a lane's session
-    host never is. Anything else above the agent counts as the host, so an
+    host never is. An agent whose own parent is gone (a probe started detached,
+    e.g. ``Start-Process``) is that agent; a chain ending at pid 0 is not
+    evidence. Anything else above the agent counts as the host, so an
     unrecognised parent still publishes. This assumes the session host itself
     is not running under an agent session.
     """
     pid, chain, groups, previous_was_agent = start_pid, {start_pid}, 0, False
-    host_seen, last = False, None
+    host_seen, last, orphaned = False, None, False
     for _ in range(PROCESS_CHAIN_MAX):
         parent = table.get(pid, (0, ""))[0]
         if not parent or parent in chain or parent not in table:
+            orphaned = bool(parent) and parent not in chain
             break
         chain.add(parent)
         name = table[parent][1]
@@ -428,8 +431,11 @@ def outer_agent(table: Dict[int, Tuple[int, str]], start_pid: int) -> Optional[T
         pid = parent
     else:
         return None
-    if groups == 1 and not host_seen and last is not None:
-        return last
+    if groups == 1 and not host_seen:
+        if last is not None:
+            return last
+        if orphaned and previous_was_agent:
+            return pid, table[pid][1]
     return None
 
 
