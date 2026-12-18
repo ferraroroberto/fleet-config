@@ -16,7 +16,11 @@ def rewrite_output_shape(check: _Checker) -> None:
     payload = {
         "tool_name": "PowerShell",
         "cwd": str(REPO),
-        "tool_input": {"command": "git status --short"},
+        "tool_input": {
+            "command": "git status --short",
+            "timeout": 300000,
+            "description": "short git status",
+        },
     }
     code, stdout, stderr = run("context_filter_hook", payload, {"FLEET_CONTEXT_FILTER_MODE": "rewrite"})
     check(
@@ -25,9 +29,10 @@ def rewrite_output_shape(check: _Checker) -> None:
         stdout + stderr,
     )
 
-    rewritten_command = ""
+    rewritten_input: dict = {}
     if code == 0 and stdout.strip():
-        rewritten_command = json.loads(stdout)["hookSpecificOutput"]["updatedInput"]["command"]
+        rewritten_input = json.loads(stdout)["hookSpecificOutput"]["updatedInput"]
+    rewritten_command = str(rewritten_input.get("command") or "")
     check(
         "context_filter_hook: rewritten command has no raw backslash paths (fleet-config#405)",
         code == 0 and "\\" not in rewritten_command,
@@ -38,20 +43,37 @@ def rewrite_output_shape(check: _Checker) -> None:
         rewritten_command.startswith("& "),
         rewritten_command,
     )
+    check(
+        "context_filter_hook: PowerShell rewrite preserves timeout and description",
+        rewritten_input.get("timeout") == 300000
+        and rewritten_input.get("description") == "short git status",
+        repr(rewritten_input),
+    )
 
     bash_payload = {
         "tool_name": "Bash",
         "cwd": str(REPO),
-        "tool_input": {"command": "git status --short"},
+        "tool_input": {
+            "command": "git status --short",
+            "timeout": 450000,
+            "description": "short bash status",
+        },
     }
     code, stdout, stderr = run("context_filter_hook", bash_payload, {"FLEET_CONTEXT_FILTER_MODE": "rewrite"})
-    bash_rewritten = ""
+    bash_input: dict = {}
     if code == 0 and stdout.strip():
-        bash_rewritten = json.loads(stdout)["hookSpecificOutput"]["updatedInput"]["command"]
+        bash_input = json.loads(stdout)["hookSpecificOutput"]["updatedInput"]
+    bash_rewritten = str(bash_input.get("command") or "")
     check(
         "context_filter_hook: Bash rewrite has no raw backslashes and no call operator (fleet-config#405)",
         code == 0 and "\\" not in bash_rewritten and not bash_rewritten.startswith("&"),
         bash_rewritten,
+    )
+    check(
+        "context_filter_hook: Bash rewrite preserves timeout and description",
+        bash_input.get("timeout") == 450000
+        and bash_input.get("description") == "short bash status",
+        repr(bash_input),
     )
 
     streaming = {

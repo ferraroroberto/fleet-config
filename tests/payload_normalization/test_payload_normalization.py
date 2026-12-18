@@ -696,4 +696,63 @@ _decision = json.loads(_out.getvalue().strip() or "{}")
 check(_decision.get("decision") == "deny" and "Blocked:" in str(_decision.get("reason", "")),
       "agy: a real guard's block is a deny decision with its reason")
 
+
+# ---- Claude rewrite_command preserves non-command tool_input keys ----
+# Claude Code replaces the whole tool_input with hookSpecificOutput.updatedInput
+# rather than merging it, so echoing only {"command": ...} drops timeout,
+# description, and any other parameter.
+
+
+def _claude_rewrite(payload: dict, new_command: str, reason: str = "rewrite") -> tuple:
+    out, err = io.StringIO(), io.StringIO()
+    with (
+        patch.object(sys, "argv", ["context_filter_hook.py"]),
+        patch.object(sys, "stdin", io.StringIO(json.dumps(payload))),
+        redirect_stdout(out),
+        redirect_stderr(err),
+    ):
+        normalized = _lib.read_stdin_json()
+        try:
+            _lib.rewrite_command(normalized, new_command, reason=reason)
+        except SystemExit as exc:
+            return exc.code, out.getvalue(), err.getvalue(), normalized
+    return None, out.getvalue(), err.getvalue(), {}
+
+
+for _tool in ("Bash", "PowerShell"):
+    _sample_input = {
+        "command": "git status",
+        "timeout": 300000,
+        "description": "check working tree",
+        "dangerouslyDisableSandbox": True,
+    }
+    _payload = {
+        "hook_event_name": "PreToolUse",
+        "tool_name": _tool,
+        "tool_input": dict(_sample_input),
+        "cwd": "E:/x",
+    }
+    _code, _stdout, _, _normalized = _claude_rewrite(_payload, "wrapped-cmd", reason="filter")
+    _reply = json.loads(_stdout or "{}")
+    _updated = _reply.get("hookSpecificOutput", {}).get("updatedInput", {})
+    check(
+        _code == 0 and _updated == {**_sample_input, "command": "wrapped-cmd"},
+        f"claude {_tool}: updatedInput keeps timeout, description and extra keys (got {_updated!r})",
+    )
+    check(
+        _normalized["tool_input"]["command"] == "git status",
+        f"claude {_tool}: rewrite_command does not mutate caller tool_input",
+    )
+
+for _bad_label, _bad_payload in (
+    ("missing tool_input", {"hook_event_name": "PreToolUse", "tool_name": "Bash"}),
+    ("non-dict tool_input", {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": "bad"}),
+):
+    _code, _stdout, _, _ = _claude_rewrite(_bad_payload, "wrapped-cmd")
+    _updated = json.loads(_stdout or "{}").get("hookSpecificOutput", {}).get("updatedInput")
+    check(
+        _code == 0 and _updated == {"command": "wrapped-cmd"},
+        f"claude {_bad_label}: degrades cleanly to command-only updatedInput (got {_updated!r})",
+    )
+
 _h.report_and_exit("test_payload_normalization")
