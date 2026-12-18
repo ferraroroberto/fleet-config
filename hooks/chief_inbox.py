@@ -34,8 +34,9 @@ Cheap and fail-open by construction: a session without
 ``APP_LAUNCHER_SESSION_ID`` (every human-started one), or a print-mode child
 that only inherited it, returns before any I/O. A headless probe of any
 other agent CLI also inherits it, so a managed session's event is published
-only when no second agent runs above the hook's own (``outer_agent``; one
-process snapshot, shared with the busy check);
+only when no second agent runs above the hook's own and its agent is not
+started from a shell whose parent is gone (``outer_agent``; one process
+snapshot, shared with the busy check);
 the worker path is one small file write -- no subprocess, no network -- plus,
 only when the payload carries no reply text, one bounded transcript tail read
 (``TRANSCRIPT_TAIL_BYTES``). An
@@ -109,6 +110,14 @@ AGENT_NAMES = frozenset({"claude", "codex", "grok", "pi", "agy"})
 # Gemini) run as `node`, which in a hook's ancestry is always an agent host.
 NESTING_AGENT_NAMES = AGENT_NAMES | {"gemini", "node"}
 PROCESS_CHAIN_MAX = 64
+# Shells and launch utilities a tool call starts a probe through. Git Bash runs
+# a pipeline or an `env`/`timeout` prefix through intermediates that exit while
+# the probe runs, so a probe's walk can end in these with its lane out of sight;
+# a lane's own walk always reaches the live session host above them.
+LAUNCH_SHELL_NAMES = frozenset({
+    "bash", "sh", "zsh", "dash", "fish", "env", "timeout", "nohup", "nice", "time",
+    "xargs", "winpty", "script", "cmd", "powershell", "pwsh",
+})
 # agy's model-reply step in transcript_full.jsonl (agy 1.5).
 AGY_REPLY_TYPE = "PLANNER_RESPONSE"
 PROCESS_SNAPSHOT_MAX = 20000
@@ -384,29 +393,43 @@ def worker_is_busy(table: Optional[Dict[int, Tuple[int, str]]] = None, start_pid
 
 
 def outer_agent(table: Dict[int, Tuple[int, str]], start_pid: int) -> Optional[Tuple[int, str]]:
-    """``(pid, name)`` of an agent running above this hook's own agent, else ``None``.
+    """``(pid, name)`` of what shows this hook's agent is a probe, else ``None``.
 
-    A headless probe a lane runs (``pi -p``, ``codex exec``, ``claude -p``)
+    A headless probe a lane runs (``pi -p``, ``codex exec``, ``agy -p``)
     inherits the lane's ``APP_LAUNCHER_SESSION_ID``, and only Claude marks its
     print mode in the environment, so the ancestry is what tells the probe from
-    the lane: a lane's agent sits straight under the session host, a probe's
-    agent sits under the lane's. Adjacent agent processes are one agent (a node
-    or shim wrapper starting the native binary). This assumes the session host
-    itself is not running under an agent session.
+    the lane: a lane's agent sits under the live session host, a probe's agent
+    sits under the lane's. Adjacent agent processes are one agent (a node or
+    shim wrapper starting the native binary). The answer is that second agent,
+    or -- when the walk above the hook's agent passes only shells and launch
+    utilities (``LAUNCH_SHELL_NAMES``) before its parent is gone -- the last of
+    them: a Git Bash intermediate exited under a probe, and a lane's session
+    host never is. Anything else above the agent counts as the host, so an
+    unrecognised parent still publishes. This assumes the session host itself
+    is not running under an agent session.
     """
     pid, chain, groups, previous_was_agent = start_pid, {start_pid}, 0, False
+    host_seen, last = False, None
     for _ in range(PROCESS_CHAIN_MAX):
         parent = table.get(pid, (0, ""))[0]
         if not parent or parent in chain or parent not in table:
-            return None
+            break
         chain.add(parent)
-        is_agent = table[parent][1] in NESTING_AGENT_NAMES
+        name = table[parent][1]
+        is_agent = name in NESTING_AGENT_NAMES
         if is_agent and not previous_was_agent:
             groups += 1
             if groups == 2:
-                return parent, table[parent][1]
+                return parent, name
+        elif not is_agent and groups:
+            last = (parent, name)
+            host_seen = host_seen or name not in LAUNCH_SHELL_NAMES
         previous_was_agent = is_agent
         pid = parent
+    else:
+        return None
+    if groups == 1 and not host_seen and last is not None:
+        return last
     return None
 
 
@@ -503,7 +526,8 @@ def record(payload: Dict[str, Any], event: str, default_agent: str = "claude", *
     outer = outer_agent(table, os.getpid())
     if outer is not None:
         logger.info("ℹ️ chief_inbox: %s for %s skipped -- nested child: this hook's agent runs under "
-                    "another agent (%s, pid %d), not the lane itself", event, sid, outer[1], outer[0])
+                    "another agent or a shell whose lane is gone from view (%s, pid %d), not the lane "
+                    "itself", event, sid, outer[1], outer[0])
         return None
     directory = inbox_dir()
     worker_end = kind is None and event in KINDS

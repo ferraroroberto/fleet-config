@@ -465,16 +465,28 @@ finally:
 # --- nested headless probes (fleet-config#2545): a CLI a lane runs inherits its sid ---
 # pid -> (ppid, name) chains above this test process, which stands in for the hook.
 HOOK = os.getpid()
+GONE = 999_999_999  # a parent pid no longer in the process table
 LANE = {1: (0, "pythonw"), 2: (1, "cmd"), 3: (2, "claude"), 4: (3, "bash")}
 NESTED = {
     "Pi probe (node) under a Claude lane": {**LANE, 5: (4, "node"), HOOK: (5, "python")},
     "Codex probe under a Claude lane": {**LANE, 5: (4, "codex"), 6: (5, "powershell"), HOOK: (6, "python")},
     "claude -p probe run from a lane's script": {**LANE, 5: (4, "python"), 6: (5, "claude"), HOOK: (6, "bash")},
+    # Git Bash runs an `env`/`timeout` prefix or a pipeline through intermediates
+    # that exit while the probe runs (fleet-config#2640): the lane is out of sight.
+    "agy probe through env, its Git Bash parent gone": {5: (GONE, "env"), 6: (5, "agy"),
+                                                         7: (6, "powershell"), HOOK: (7, "python")},
+    "agy probe through timeout, its Git Bash parent gone": {4: (GONE, "timeout"), 5: (4, "timeout"),
+                                                            6: (5, "agy"), HOOK: (6, "python")},
+    "Pi probe from a pipeline, its Git Bash parent gone": {4: (GONE, "bash"), 5: (4, "node"),
+                                                           HOOK: (5, "python")},
 }
 NOT_NESTED = {
     "the Claude lane itself": {**LANE, HOOK: (4, "python")},
     "a Pi lane (node under the session host)": {1: (0, "pythonw"), 2: (1, "cmd"), 3: (2, "node"), HOOK: (3, "python")},
     "a lane agent behind its own wrapper": {1: (0, "pythonw"), 2: (1, "node"), 3: (2, "codex"), HOOK: (3, "python")},
+    "an agy lane whose session host's own parent is gone": {1: (GONE, "pythonw"), 2: (1, "cmd"), 3: (2, "agy"),
+                                                            4: (3, "powershell"), HOOK: (4, "python")},
+    "a lane agent under an unrecognised live parent": {1: (GONE, "wezterm"), 2: (1, "codex"), HOOK: (2, "python")},
 }
 
 
