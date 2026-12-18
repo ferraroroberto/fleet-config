@@ -7,15 +7,21 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/design_review/te
 """
 from __future__ import annotations
 
+import contextlib
+import io
 import json
+import logging
 import re
 import struct
 
 from _suite import REPO, _h, check  # noqa: E402
+from acceptance.shared import SKIP_EXIT  # noqa: E402
+from check_harness import CheckHarness  # noqa: E402
 from design_lint.spec import parse_spec  # noqa: E402
 from design_review import evaluate, report  # noqa: E402
 from design_review import rubric as rubric_mod
-from design_review.web import checks, measure_web, preview, seo  # noqa: E402
+from design_review.web import checks, measure_web, page_walk, preview, seo  # noqa: E402
+from design_review_web_browser import test_design_review_web_browser as web_browser_test  # noqa: E402
 from throwaway_dir import throwaway_dir  # noqa: E402
 
 WEB_RUBRIC = REPO / "design.web.rubric.toml"
@@ -352,5 +358,197 @@ check(re.search(r"source\s*=\s*'design\.web\.md';\s*target\s*=\s*'design\.web\.m
       "install.ps1 links design.web.md into ~/.claude")
 check("~/.claude/design.web.md" in (REPO / "global-CLAUDE.md").read_text(encoding="utf-8"),
       "global-CLAUDE.md points web-page UI work at ~/.claude/design.web.md")
+
+# ---- page_walk: bounded retry on ERR_NO_BUFFER_SPACE only, and browser-suite verdict ----
+
+_NO_BUF = "Error: Page.goto: net::ERR_NO_BUFFER_SPACE at http://127.0.0.1:50757/"
+_REFUSED = "Error: Page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:50757/"
+check(page_walk.is_socket_buffer_error(_NO_BUF), "ERR_NO_BUFFER_SPACE is recognised as the momentary socket error")
+check(not page_walk.is_socket_buffer_error(_REFUSED), "ERR_CONNECTION_REFUSED is not a socket-buffer error")
+check(not page_walk.is_socket_buffer_error("Timeout 60000ms exceeded"), "a navigation timeout is not a socket-buffer error")
+
+
+class _GotoStub:
+    """Fake Playwright Page/Browser supporting measure_page and cold_load without Playwright."""
+
+    def __init__(self, outcomes: list) -> None:
+        self._outcomes = list(outcomes)
+        self.calls = 0
+        self.url = "http://127.0.0.1:50757/"
+        self.closed = False
+
+    def goto(self, url: str, **_kwargs: object) -> object:
+        self.calls += 1
+        self.url = url
+        outcome = self._outcomes.pop(0)
+        if isinstance(outcome, BaseException):
+            raise outcome
+        return outcome
+
+    def evaluate(self, js: object, *_args: object) -> object:
+        if js == "document.documentElement.scrollHeight":
+            return 0
+        if js == page_walk.page_js.MEASURE_JS:
+            return {"page": {"carousels": []}}
+        if js == page_walk.page_js.PERF_READ_JS:
+            return {"lcp_ms": 900, "cls": 0.0, "tbt_ms": 10, "font_faces": [], "render_blocking_third_party": []}
+        if js == page_walk.page_js.STICKY_JS:
+            return {"sticky": 0, "blank": 0}
+        return None
+
+    def screenshot(self, **_kwargs: object) -> None: pass
+    def add_init_script(self, _js: str) -> None: pass
+    def wait_for_load_state(self, *_args: object, **_kwargs: object) -> None: pass
+    def new_context(self, **_kwargs: object) -> "_GotoStub": return self
+    def new_page(self) -> "_GotoStub": return self
+    def new_cdp_session(self, _page: object) -> "_GotoStub": return self
+    def on(self, _event: str, _handler: object) -> None: pass
+    def send(self, _method: str, _params: object = None) -> None: pass
+
+    def close(self) -> None:
+        self.closed = True
+
+    @property
+    def keyboard(self) -> object:
+        return type("K", (), {"press": lambda _self, _key: None})()
+
+
+class _InfoTap(logging.Handler):
+    def __init__(self) -> None:
+        super().__init__()
+        self.lines: list[str] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.lines.append(record.getMessage())
+
+
+_ok_resp = type("Resp", (), {"status": 200})()
+_sleeps: list[float] = []
+_tap = _InfoTap()
+_pwlog = logging.getLogger("design_review.web.page_walk")
+_pwlevel = _pwlog.level
+_pwlog.addHandler(_tap)
+_pwlog.setLevel(logging.INFO)
+try:
+    _pg = _GotoStub([RuntimeError(_NO_BUF), _ok_resp])
+    _res = page_walk.goto_with_retry(_pg, "http://127.0.0.1:50757/", backoff_s=(0.25, 0.5), sleep=_sleeps.append)
+    check(_res is _ok_resp and _pg.calls == 2 and _sleeps == [0.25],
+          f"goto_with_retry recovers after one ERR_NO_BUFFER_SPACE (calls={_pg.calls}, sleeps={_sleeps})")
+    check(any("ERR_NO_BUFFER_SPACE" in line and "1/3" in line for line in _tap.lines),
+          f"goto_with_retry logs an info breadcrumb naming the error and attempt: {_tap.lines}")
+
+    _sleeps.clear()
+    _pg_exhaust = _GotoStub([RuntimeError(_NO_BUF)] * 4)
+    try:
+        page_walk.goto_with_retry(_pg_exhaust, "http://127.0.0.1:50757/", backoff_s=(0.25, 0.5), sleep=_sleeps.append)
+        check(False, "goto_with_retry must raise once bounded retries are exhausted")
+    except RuntimeError as exc:
+        check(page_walk.is_socket_buffer_error(exc) and _pg_exhaust.calls == 3 and _sleeps == [0.25, 0.5],
+              f"goto_with_retry stops after len(backoff)+1 attempts (calls={_pg_exhaust.calls}, sleeps={_sleeps})")
+
+    _sleeps.clear()
+    _pg_other = _GotoStub([RuntimeError(_REFUSED), _ok_resp])
+    try:
+        page_walk.goto_with_retry(_pg_other, "http://127.0.0.1:50757/", backoff_s=(0.25, 0.5), sleep=_sleeps.append)
+        check(False, "goto_with_retry must not swallow or retry a non-ERR_NO_BUFFER_SPACE error")
+    except RuntimeError as exc:
+        check(_REFUSED in str(exc) and _pg_other.calls == 1 and _sleeps == [],
+              f"any other page error fails on attempt 1 with no sleep (calls={_pg_other.calls}, sleeps={_sleeps})")
+finally:
+    _pwlog.removeHandler(_tap)
+    _pwlog.setLevel(_pwlevel)
+
+# Both measure_page and cold_load route through goto_with_retry.
+_real_sleep = page_walk.time.sleep
+page_walk.time.sleep = lambda _s: None
+try:
+    _shot = throwaway_dir("web-page-walk-") / "desktop-home.png"
+    _mp_retry = _GotoStub([RuntimeError(_NO_BUF), _ok_resp])
+    _mp_rec = page_walk.measure_page(_mp_retry, "http://127.0.0.1:50757/", "desktop", {}, _shot)
+    check(_mp_rec["status"] == 200 and _mp_retry.calls == 2,
+          f"measure_page recovers from ERR_NO_BUFFER_SPACE on the first load (calls={_mp_retry.calls})")
+
+    _mp_fail = _GotoStub([RuntimeError(_REFUSED), _ok_resp])
+    try:
+        page_walk.measure_page(_mp_fail, "http://127.0.0.1:50757/", "desktop", {}, _shot)
+        check(False, "measure_page must still fail on ERR_CONNECTION_REFUSED")
+    except RuntimeError:
+        check(_mp_fail.calls == 1, f"measure_page fails immediately on any other error (calls={_mp_fail.calls})")
+
+    _cl_retry = _GotoStub([RuntimeError(_NO_BUF), _ok_resp])
+    _cl_rec = page_walk.cold_load(_cl_retry, "http://127.0.0.1:50757/")
+    check(_cl_rec["lcp_ms"] == 900 and _cl_retry.calls == 2 and _cl_retry.closed,
+          f"cold_load recovers from ERR_NO_BUFFER_SPACE on the first load (calls={_cl_retry.calls})")
+
+    _cl_fail = _GotoStub([RuntimeError(_REFUSED), _ok_resp])
+    try:
+        page_walk.cold_load(_cl_fail, "http://127.0.0.1:50757/")
+        check(False, "cold_load must still fail on ERR_CONNECTION_REFUSED")
+    except RuntimeError:
+        check(_cl_fail.calls == 1 and _cl_fail.closed,
+              f"cold_load fails immediately on any other error and closes its context (calls={_cl_fail.calls})")
+finally:
+    page_walk.time.sleep = _real_sleep
+
+
+def _browser_verdict(doc: dict, preview_stopped: bool = True) -> tuple[int, list[str], list[str]]:
+    h = CheckHarness()
+    web_browser_test.check_walk_doc(h, doc, ["/"], 3, 3, preview_stopped)
+    code = 0
+    with contextlib.redirect_stdout(io.StringIO()):
+        try:
+            h.report_and_exit("probe", skip_code=SKIP_EXIT)
+        except SystemExit as exc:
+            code = int(exc.code or 0)
+    return code, h.fails, h.skips
+
+
+_base_doc = {"unmeasured": None, "preview": {"source": "scripts/serve.py"}}
+_code_nb, _fails_nb, _skips_nb = _browser_verdict({
+    **_base_doc,
+    "screens": [
+        {"id": "phone-light-home", "status": "ok", "metrics": {}},
+        {"id": "desktop-light-home", "status": "error", "reason": _NO_BUF},
+    ],
+})
+check(_code_nb == SKIP_EXIT and not _fails_nb and len(_skips_nb) == 1 and "ERR_NO_BUFFER_SPACE" in _skips_nb[0],
+      f"persisted ERR_NO_BUFFER_SPACE reports SKIP_EXIT (not verified), never a product fail: {(_code_nb, _fails_nb, _skips_nb)}")
+
+_code_perf_nb, _fails_perf_nb, _skips_perf_nb = _browser_verdict({
+    **_base_doc,
+    "screens": [
+        {"id": "phone-light-home", "status": "ok", "metrics": {"perf": {"lcp_ms": {"error": f"cold load: {_NO_BUF}"}}}},
+    ],
+})
+check(_code_perf_nb == SKIP_EXIT and not _fails_perf_nb and len(_skips_perf_nb) == 1,
+      f"persisted cold-load ERR_NO_BUFFER_SPACE reports SKIP_EXIT: {(_code_perf_nb, _fails_perf_nb, _skips_perf_nb)}")
+
+_code_other, _fails_other, _skips_other = _browser_verdict({
+    **_base_doc,
+    "screens": [
+        {"id": "desktop-light-home", "status": "error", "reason": _REFUSED},
+    ],
+})
+check(_code_other == 1 and bool(_fails_other) and not _skips_other,
+      f"any other page error still fails the browser unit: {(_code_other, _fails_other, _skips_other)}")
+
+_code_mixed, _fails_mixed, _skips_mixed = _browser_verdict({
+    **_base_doc,
+    "screens": [
+        {"id": "desktop-light-home", "status": "error", "reason": _NO_BUF},
+        {"id": "tablet-light-home", "status": "error", "reason": _REFUSED},
+    ],
+})
+check(_code_mixed == 1 and bool(_fails_mixed) and not _skips_mixed,
+      f"ERR_NO_BUFFER_SPACE alongside another error still fails the browser unit: {(_code_mixed, _fails_mixed, _skips_mixed)}")
+
+_code_leak, _fails_leak, _skips_leak = _browser_verdict({
+    **_base_doc,
+    "screens": [
+        {"id": "desktop-light-home", "status": "error", "reason": _NO_BUF},
+    ],
+}, preview_stopped=False)
+check(_code_leak == 1 and bool(_fails_leak),
+      f"a preview left running still fails even when ERR_NO_BUFFER_SPACE occurred: {(_code_leak, _fails_leak)}")
 
 _h.report_and_exit("test_web_page")

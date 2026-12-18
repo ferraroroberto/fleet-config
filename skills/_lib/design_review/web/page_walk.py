@@ -22,19 +22,24 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import re
 import sys
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Sequence
 from urllib.parse import urlsplit
+
+if TYPE_CHECKING:
+    from playwright.sync_api import Page
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import page_js  # noqa: E402
-from playwright.sync_api import Page, sync_playwright  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from fleet_core import runtime_files  # noqa: E402
+
+log = logging.getLogger("design_review.web.page_walk")
 
 DEVICES: Dict[str, Dict[str, Any]] = {
     "phone": {"viewport": {"width": 390, "height": 844}, "device_scale_factor": 2, "is_mobile": True, "has_touch": True},
@@ -48,6 +53,42 @@ CPU_SLOWDOWN = 4
 NAV_TIMEOUT_MS = 60000
 FOCUS_STEPS = 60
 STICKY_SAMPLES = 150
+SOCKET_BUFFER_ERROR = "ERR_NO_BUFFER_SPACE"
+# Bounded backoff (seconds) when the OS momentarily refuses a loopback socket buffer.
+GOTO_RETRY_BACKOFF_S = (0.5, 1.0, 2.0)
+
+
+def is_socket_buffer_error(exc_or_text: object) -> bool:
+    """Whether a load failure is the OS momentary socket-buffer error, never another error."""
+    return SOCKET_BUFFER_ERROR in str(exc_or_text)
+
+
+def goto_with_retry(
+    page: Page,
+    url: str,
+    *,
+    wait_until: str = "load",
+    timeout: int = NAV_TIMEOUT_MS,
+    backoff_s: Sequence[float] = GOTO_RETRY_BACKOFF_S,
+    sleep: Optional[Callable[[float], None]] = None,
+) -> Any:
+    """Navigate to `url`, retrying with bounded backoff on `ERR_NO_BUFFER_SPACE` only.
+
+    Any other page error propagates immediately on the first failure.
+    """
+    wait = time.sleep if sleep is None else sleep
+    total = len(backoff_s) + 1
+    for attempt, delay in enumerate((*backoff_s, None), 1):
+        try:
+            return page.goto(url, wait_until=wait_until, timeout=timeout)
+        except Exception as exc:  # noqa: BLE001 - Playwright Error is matched by its net:: error code
+            if not is_socket_buffer_error(exc) or delay is None:
+                raise
+            log.info(
+                "retrying page.goto for %s after %s (attempt %d/%d, sleeping %.2fs)",
+                url, SOCKET_BUFFER_ERROR, attempt, total, delay,
+            )
+            wait(delay)
 
 
 def slug(path: str) -> str:
@@ -156,7 +197,7 @@ def focus_walk(page: Page) -> Dict[str, Any]:
 
 
 def measure_page(page: Page, url: str, device: str, params: Dict[str, Any], shot: Path) -> Dict[str, Any]:
-    response = page.goto(url, wait_until="load", timeout=NAV_TIMEOUT_MS)
+    response = goto_with_retry(page, url, wait_until="load", timeout=NAV_TIMEOUT_MS)
     time.sleep(0.5)
     rec: Dict[str, Any] = {"status": response.status if response else None, "final_url": page.url}
     rec["fold_eager"] = guarded(page.evaluate, page_js.FOLD_JS)
@@ -193,7 +234,7 @@ def cold_load(browser: Any, url: str) -> Dict[str, Any]:
         cdp.send("Network.emulateNetworkConditions", THROTTLE)
         cdp.send("Emulation.setCPUThrottlingRate", {"rate": CPU_SLOWDOWN})
         page.add_init_script(page_js.PERF_INIT_JS)
-        page.goto(url, wait_until="load", timeout=NAV_TIMEOUT_MS * 2)
+        goto_with_retry(page, url, wait_until="load", timeout=NAV_TIMEOUT_MS * 2)
         try:
             page.wait_for_load_state("networkidle", timeout=NAV_TIMEOUT_MS)
         except Exception:  # noqa: BLE001 - a page that never idles is still measured as it stands
@@ -221,12 +262,15 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--out", required=True)
     ap.add_argument("--no-perf", action="store_true")
     args = ap.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stderr)
     params = json.loads(Path(args.params).read_text(encoding="utf-8"))
     out = Path(args.out)
     base = args.url.rstrip("/")
     pages = [p for p in args.pages.split(",") if p]
     devices = [d for d in args.devices.split(",") if d in DEVICES]
     raw: Dict[str, Any] = {"base_url": base, "devices": devices, "pages": {}, "walk_contexts": 0}
+    from playwright.sync_api import sync_playwright  # noqa: E402 - target venv only
+
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         # One context and one page per device for the whole walk, walked one page at a time. A context per
