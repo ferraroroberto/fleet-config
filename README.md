@@ -194,7 +194,7 @@ fleet-config/
 │   ├── run-backup-daily.bat        # its scheduled launcher (app-launcher Job → Task Scheduler)
 │   ├── agents/agy/fleet-conversation-capture/  # Antigravity `agy` Stop plugin → conversation_capture.py (opt-in per project) — installed the same way
 │   ├── agents/agy/fleet-context-filter/   # Antigravity `agy` PreToolUse plugin: safety guards + context filter (plugin.json + hooks.json) — installed by copy, not junction, with the `{{HOME}}` and `{{REPO}}` placeholders rendered to real paths; drift-guarded by tests/run_acceptance.py
-│   ├── agents/agy/fleet-session-state/    # Antigravity `agy` Board-state plugin (PreInvocation + Stop → session_state.py) — installed, rendered and drift-guarded the same way
+│   ├── agents/agy/fleet-session-state/    # Antigravity `agy` Board-state plugin (PreInvocation + Stop → session_state.py; Stop → chief_waiter_stop.py for the lane compact hold) — installed, rendered and drift-guarded the same way
 │   ├── agents/copilot/fleet-context-filter.json   # Copilot CLI hook wiring (fleet-context-filter.json: preToolUse + modifiedArgs) — copied into ~/.copilot/hooks/ with `{{HOME}}` and `{{REPO}}` rendered, drift-guarded
 │   ├── agents/copilot/default-model.txt           # the one Copilot model id: install.ps1 saves it as the CLI's default
 │   ├── agents/copilot/subagent_models.py          # pins the Copilot sub-agents that leave the session's model to that id

@@ -12,6 +12,11 @@
         "type": "command",
         "command": "{{REPO}}/.venv/Scripts/python.exe {{HOME}}/.claude/hooks/session_state.py",
         "timeout": 10
+      },
+      {
+        "type": "command",
+        "command": "{{REPO}}/.venv/Scripts/python.exe {{HOME}}/.claude/hooks/chief_waiter_stop.py",
+        "timeout": 60
       }
     ]
   }
