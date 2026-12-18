@@ -10,6 +10,8 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 REPO = Path(__file__).resolve().parent.parents[1]
 sys.path.insert(0, str(REPO / "skills/_lib"))
@@ -416,6 +418,8 @@ class RecordedSourceSpellingTests(unittest.TestCase):
         self.base = Path(self.temp.name)
         self.repo = self.base / "repo"
         (self.repo / ".git").mkdir(parents=True)
+        self.home = self.base / "home"
+        self.home.mkdir()
         self.source = self.repo / ".claude/skills/check"
         self.source.mkdir(parents=True)
         (self.source / "SKILL.md").write_text("---\nname: check\ndescription: Synthetic.\n---\n", encoding="utf-8")
@@ -435,6 +439,10 @@ class RecordedSourceSpellingTests(unittest.TestCase):
     def manifest(self, source: str) -> dict:
         return {"owner": sd.OWNER, "links": {".agents/skills/check": source}}
 
+    def _fake_exclude_git(self, argv, **_kwargs):
+        self.assertIn("info/exclude", argv)
+        return SimpleNamespace(stdout=f"{self.repo / '.git/info/exclude'}\n")
+
     def test_alias_spelling_of_the_same_source_is_not_a_collision(self):
         rows = sd._Rows()
         sd._reconcile_removed_sources(self.repo, "diagnose", self.manifest(self.recorded), rows)
@@ -444,13 +452,37 @@ class RecordedSourceSpellingTests(unittest.TestCase):
         self.assertFalse(sd.present(self.link))
         self.assertTrue((self.source / "SKILL.md").is_file())
 
+    def test_install_rewrites_alias_record_to_resolved_spelling(self):
+        path = sd.manifest_path(self.repo)
+        path.write_text(json.dumps(self.manifest(self.recorded)), encoding="utf-8")
+        self.assertEqual(sd.reconcile(self.repo, "diagnose", self.home)["state"], "ok")
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["links"][".agents/skills/check"], self.recorded)
+        with mock.patch.object(sd, "run_git", side_effect=self._fake_exclude_git):
+            self.assertEqual(sd.reconcile(self.repo, "install", self.home)["state"], "ok")
+            rewritten = json.loads(path.read_text(encoding="utf-8"))["links"][".agents/skills/check"]
+            self.assertEqual(rewritten, str(self.source.resolve()))
+            self.assertNotEqual(rewritten, self.recorded)
+            first_bytes = path.read_bytes()
+            self.assertEqual(sd.reconcile(self.repo, "install", self.home)["state"], "ok")
+            self.assertEqual(path.read_bytes(), first_bytes)
+            self.assertEqual(sd.reconcile(self.repo, "uninstall", self.home)["state"], "ok")
+        self.assertFalse(sd.present(self.link))
+        self.assertFalse(path.exists())
+        self.assertTrue((self.source / "SKILL.md").is_file())
+
     def test_a_different_source_is_still_a_collision(self):
         other = self.repo / ".claude/skills/other"
         other.mkdir()
+        other_alias = str(self.alias / other.relative_to(self.base))
         rows = sd._Rows()
-        sd._reconcile_removed_sources(self.repo, "diagnose", self.manifest(str(other)), rows)
+        manifest = self.manifest(other_alias)
+        sd._reconcile_removed_sources(self.repo, "diagnose", manifest, rows)
         self.assertTrue(rows.blocked)
-        self.assertFalse(sd._still_owned(self.link, str(other)))
+        self.assertFalse(sd._still_owned(self.link, other_alias))
+        install_rows = sd._Rows()
+        sd._reconcile_removed_sources(self.repo, "install", manifest, install_rows)
+        self.assertTrue(install_rows.blocked)
+        self.assertEqual(manifest["links"][".agents/skills/check"], other_alias)
 
 
 if __name__ == "__main__":

@@ -299,7 +299,7 @@ def _uninstall(repo: Path, manifest: dict, report: _Rows) -> dict:
 
 
 def _reconcile_removed_sources(repo: Path, action: str, manifest: dict, report: _Rows) -> None:
-    """Source removal/move is reconciled only for unchanged, manifest-owned links."""
+    """Reconcile manifest-owned links: drop packs, clean removed sources, rewrite alias spellings."""
     for key, source in list(manifest["links"].items()):
         target = repo / key
         if _safe_parent(repo, target) and pack_of(repo, target):
@@ -316,6 +316,10 @@ def _reconcile_removed_sources(repo: Path, action: str, manifest: dict, report: 
                 report("removed", target, "maintained source was removed")
             else:
                 report("missing-source", target, source)
+        elif action == "install":
+            resolved = str(Path(source).resolve())
+            if resolved != source:
+                manifest["links"][key] = resolved
 
 
 def _report_pack_routes(repo: Path, routes: list[Skill], pack: Path, report: _Rows) -> None:
