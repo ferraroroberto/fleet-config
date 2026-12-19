@@ -1,15 +1,18 @@
 """Let Grok Bot talk to launcher sessions: send text in, read recent output back.
 
 Grok Bot is the owner's phone front door. Its local commands run on "Always allow",
-so no human tap guards a call and everything below is the guard. Three verbs:
+so no human tap guards a call and everything below is the guard. Four verbs:
 
     relay.py ask --file <path>              pass the file's text to the standing chief and confirm delivery
     relay.py send <session> --file <path>   deliver the file's text to a live session
     relay.py read <session> [--tail N]      print the session's last reply, credentials redacted
+    relay.py skip                           record that the owner's last turn held no request (small talk)
 
 `ask` is the default for an owner request. It applies every `send` refusal, then judges delivery with
 the chief's own `say --verify` check and prints one verdict line, `DELIVERED`, `PENDING`, `STRANDED` or
 `UNKNOWN`, with a receipt id the log also records. Only `DELIVERED` exits 0.
+
+`skip` sends nothing: it only logs a `skip` line, which `audit.py` counts as `no_relay` instead of a miss.
 
 `<session>` is the 8-character id the board prints, a full id, or the word `chief` for the standing chief
 (whose id `sessions` hides). Every live PTY session is a valid target, the `telegram:*` channel sessions
@@ -22,7 +25,7 @@ terminal), a session that is not live or a prefix that names several, a board th
 call log that cannot be written. Text that passes goes in under a one-line sender tag, so the receiving
 session knows it did not come from the owner's keyboard.
 
-Every call appends one line to `grokbot-relay.log` in the hooks state directory: time, verb, the target's
+Every call appends one line to `grokbot-relay.log` in the hooks state directory (`audit.py` reads it): time, verb, the target's
 board label, the outcome, a length and, for `ask`, the receipt id. Never the message body, never a session id.
 """
 
@@ -248,6 +251,16 @@ def cmd_ask(args: argparse.Namespace) -> int:
     return 0 if verdict == "DELIVERED" else (1 if verdict == "STRANDED" else 2)
 
 
+def cmd_skip(args: argparse.Namespace) -> int:
+    problem = log_problem()
+    if problem:
+        print(f"REFUSED reason=log-unwritable -- nothing recorded ({problem})")
+        return 1
+    write_log("skip", "none", "no-relay", 0)
+    print("SKIPPED recorded=no-relay")
+    return 0
+
+
 def cmd_read(args: argparse.Namespace) -> int:
     sid, card, why = resolve_target(args.base_url, args.session)
     if sid is None:
@@ -287,8 +300,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     read = sub.add_parser("read", help="print a session's last reply")
     read.add_argument("session")
     read.add_argument("--tail", type=int, default=DEFAULT_TAIL_CHARS)
+    sub.add_parser("skip", help="record that the owner's last turn held no request")
     args = parser.parse_args(argv)
-    return {"send": cmd_send, "ask": cmd_ask, "read": cmd_read}[args.command](args)
+    return {"send": cmd_send, "ask": cmd_ask, "read": cmd_read, "skip": cmd_skip}[args.command](args)
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@ iPhone app drives commands that run on this PC through the desktop app, so the
 desktop app being down means the front door is shut. Two commands:
 
     status.py status    one read-only reading; never starts or changes anything
-    status.py ensure    start the app minimized when it is down, then record the check
+    status.py ensure    start the app minimized when it is down, record the check, then run the relay audit
 
 `status` prints `GROKBOT=<state>` and exits 0 for `up`, 1 for `down` and
 `signed-out`, 3 for `unknown` (not confirmed, never a pass). The states:
@@ -25,6 +25,10 @@ entries; those are the owner's. It records each finished check in an outage
 episode: the first check that ends `down` or `signed-out` starts one, a second
 consecutive one sends a single attention ping, and an `up` reading closes it. An
 `unknown` check leaves the episode as it was.
+
+After the check, `ensure` runs `audit.py`'s relay audit with publishing, so the same 10-minute Job tells the
+chief about a request that never reached it. The audit's lines print after the outage line and never change
+the exit code.
 """
 
 from __future__ import annotations
@@ -336,6 +340,26 @@ def _print_status(status: Status) -> int:
     return {UP: 0, DOWN: 1, SIGNED_OUT: 1}.get(status.state, 3)
 
 
+def _audit_and_publish() -> None:
+    """The relay audit rides the `ensure` Job: its lines print here, and its verdict never changes this exit code.
+
+    A miss or unknown reaches the chief through its own mailbox event, so failing the Job as well would
+    raise the same incident twice. `ensure` already confirmed the switch on, so it is not read again.
+    """
+    # Imported here: the audit pulls in the relay and the chief's command layer, which the board
+    # digest's import of this module must not.
+    from grokbot import audit
+
+    try:
+        reading = audit.run(switch=lambda: (grok_switch.ON, ""))
+        for line in audit.lines(reading):
+            print(line)
+        print(audit.publish(reading))
+    except Exception as exc:  # noqa: BLE001 - the audit must never take the outage check down with it
+        logger.warning("⚠️ grokbot audit crashed: %s", exc)
+        print(f"AUDIT=unknown reason=crashed ({type(exc).__name__})")
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("command", choices=("status", "ensure"))
@@ -348,6 +372,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     if result.action in ("disabled", "switch-unknown"):
         return 0  # the Job must not alarm over the owner's switch
     print(f"OUTAGE bad_checks={result.bad_checks} pinged={'yes' if result.pinged else 'no'}")
+    _audit_and_publish()
     if result.state_error:
         print(f"OUTAGE_STATE=unwritable reason={result.state_error}")
         return code or 1
