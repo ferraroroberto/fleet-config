@@ -549,6 +549,10 @@ _STANDALONE_UNIT_CHECKS: Tuple[Tuple[str, str, str], ...] = (
      "link carried only by the sibling found, no link as none, and an "
      "unreadable issue, sibling or timeline as unknown, never done -- with gh "
      "replaced (fleet-config#2411)"),
+    ("merge_state_wait", "repo/merge_state/test_merge_wait.py",
+     "/issue-finish's wait on a transient merge state -- UNKNOWN polled until it settles, a conflict, closed or "
+     "draft PR reported blocked without waiting, a still-transient state at the deadline and an unreadable gh "
+     "answer each their own state, never ready -- with gh and the clock replaced (fleet-config#2659)"),
     ("parity_lag", "repo/parity/test_parity_lag.py",
      "the Lite/normal duplicate-PR detector -- the two known same-week pairs found with their merge lag, a "
      "same-files-different-title and a similar-title-different-files near miss left unpaired, an empty week a "

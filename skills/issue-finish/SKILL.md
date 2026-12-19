@@ -320,6 +320,16 @@ Decision below is driven by the project's `## CI expectations` block
   - **Linked worktree** → [`land-worktree.md`](E:/automation/fleet-config/skills/issue-finish/land-worktree.md)
     (squash merge without `--delete-branch`, landed-check ref deletes, remove
     the worktree, `land-primary`, its `PRIMARY=` line).
+- **A refused `gh pr merge` is not yet a blocker — never end a turn on a transient merge state.**
+  GitHub computes mergeability after the fact, so right after a push, a base move or the PR's creation
+  `gh pr merge` can exit 1 (`GraphQL: Pull Request has merge conflicts`) for a PR that settles to
+  mergeable; the error text cannot tell that from a real conflict. On any non-zero exit run, with the
+  same interpreter, `$HOME/.claude/skills/_lib/merge_state/wait.py <PR>`. It polls `gh pr view` every
+  15 s for up to 10 min **inside this turn** (a long shell wait still ends inside it) and prints one line:
+  `MERGE_STATE=ready` → run `gh pr merge` again (once; a second refusal with a ready state is reported with
+  the error verbatim); `merged` → carry on; `blocked` (conflict, closed, draft, behind, failing or missing
+  required check) → stop and report its `reason=`; `transient` (still unsettled after the whole wait) or
+  `unknown` → stop and report that state **by name** — never as a conflict or a pass.
 - Confirm the issue closed (`gh issue view <N>` → `CLOSED`). If it didn't
   auto-close, close it manually with a comment referencing the merge commit.
 - **Sibling counterpart** (fleet-config's docs/skills/parity.md), after the close, with the same interpreter:

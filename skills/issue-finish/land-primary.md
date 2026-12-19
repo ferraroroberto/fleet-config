@@ -5,6 +5,7 @@ Loaded on demand from `/issue-finish` step 5 when pre-flight's `worktree_claim.p
 - **Merge — the flag depends on the checkout mode** (from pre-flight):
   - **Primary checkout:** `gh pr merge <PR> --squash --delete-branch` — squash
     merge (the fleet pipeline's rule); branch deleted on both remote and local.
+    A non-zero exit runs step 5's `merge_state/wait.py` before anything is called blocked.
 - **Land + clean up, by checkout mode** (from pre-flight):
   - **Primary checkout:** before switching, guard against landing this merge on
     a tree that isn't this session's to touch — the claim system routes a

@@ -21,6 +21,7 @@ Loaded on demand from `/issue-finish` step 5 when pre-flight's `worktree_claim.p
     (fleet-config#567). The same rewrite is why it's `-D`, not `-d`. The landed
     check is what makes `-D` safe — never skip it, never `-D` a tip you haven't
     confirmed landed.
+    A non-zero exit runs step 5's `merge_state/wait.py` before anything is called blocked.
 - **Land + clean up, by checkout mode** (from pre-flight):
   - **Linked worktree:** do **not** `git checkout <main>` — the primary checkout
     may belong to another live session. That does **not** mean leaving it
