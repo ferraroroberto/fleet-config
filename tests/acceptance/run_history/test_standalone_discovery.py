@@ -6,7 +6,7 @@ skipped folder are left out, two files wanting one unit name and a list entry na
 errors; over this repo it proves the two chief suites that once had no row run, every unit name the baseline
 held still exists, no file under tests/ is silently dropped, and each skip carries its reason.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/acceptance/test_standalone_discovery.py`  (also invoked by tests/run_acceptance.py)
+Run: `.venv/Scripts/python.exe tests/acceptance/run_history/test_standalone_discovery.py` from the repo root (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations
@@ -17,11 +17,12 @@ import sys
 import tempfile
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parent.parent.parent
+REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tests"))
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
-from acceptance import standalone_dispatch as sd  # noqa: E402
 from check_harness import CheckHarness  # noqa: E402
+
+from acceptance import standalone_dispatch as sd  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check

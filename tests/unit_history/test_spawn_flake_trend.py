@@ -7,7 +7,7 @@ is `unknown` with its reason rather than "no rise", a unit that both passed and 
 flake with its age (and a later `Flake-Fixed` closes it only through the ratchet's own rule), the previous
 burst's count rides along, and the printed lines name every part.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit_history/test_spawn_flake_trend.py`  (also invoked by tests/run_acceptance.py)
+Run: `.venv/Scripts/python.exe tests/unit_history/test_spawn_flake_trend.py` from the repo root (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations
