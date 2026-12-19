@@ -46,6 +46,10 @@
 /skills/_lib/unit_history/spawn_probe
 /skills/_lib/unit_history/unit_ledger.py
 /skills/_lib/unit_history/weekly_burst.py
+/src/safe_outbound.py
+/src/webhook_replay.py
 /tests/e2e/_paced_browser.py
 /tests/host/_synthetic_host.py
+/tests/security/_security_contract.py
+/tests/security/test_security_contract.py.template
 # END vendored-copies

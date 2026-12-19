@@ -21,10 +21,14 @@ depends_on = ["project-scaffolding", "local-llm-hub", "app-launcher"]
 # [vendored] -- components copied byte-for-byte from project-scaffolding, with the
 # scaffold commit each came from. Re-vendor through /propagate-vendored, never by hand.
 [vendored]
+webhook_replay = { src = "src/webhook_replay.py", sha = "d62181f28cf36ca676f8a3b424271c5c3a728487", dest = "src/webhook_replay.py" }
+security_contract_template = { src = "tests/security/test_security_contract.py.template", sha = "d62181f28cf36ca676f8a3b424271c5c3a728487", dest = "tests/security/test_security_contract.py.template" }
+security_contract = { src = "tests/security/_security_contract.py", sha = "d62181f28cf36ca676f8a3b424271c5c3a728487", dest = "tests/security/_security_contract.py" }
+safe_outbound = { src = "src/safe_outbound.py", sha = "d62181f28cf36ca676f8a3b424271c5c3a728487", dest = "src/safe_outbound.py" }
 static_ratchet = { src = "scripts/ratchets/static_ratchet.py", sha = "6573b1b06ac219ba66ced2717c878cf1c342cbb3", dest = "scripts/static_ratchet.py" }
 docs_ratchet   = { src = "scripts/ratchets/docs_ratchet.py", sha = "30480d27e8e49ddd1af407c4526c76a01e3976c0", dest = "scripts/docs_ratchet.py" }
 structure_ratchet = { src = "scripts/ratchets/structure_ratchet.py", sha = "30480d27e8e49ddd1af407c4526c76a01e3976c0", dest = "scripts/structure_ratchet.py" }
-structure_layout = { src = "scripts/ratchets/structure_layout.py", sha = "ba5188e179daeb5032a0141cad6375731ed4fd5a", dest = "scripts/structure_layout.py" }
+structure_layout = { src = "scripts/ratchets/structure_layout.py", sha = "d62181f28cf36ca676f8a3b424271c5c3a728487", dest = "scripts/structure_layout.py" }
 structure_band = { src = "scripts/ratchets/structure_band.py", sha = "ba5188e179daeb5032a0141cad6375731ed4fd5a", dest = "scripts/structure_band.py" }
 comment_ratchet = { src = "scripts/ratchets/comment_ratchet.py", sha = "30480d27e8e49ddd1af407c4526c76a01e3976c0", dest = "scripts/comment_ratchet.py" }
 instruction_ratchet = { src = "scripts/ratchets/instruction_ratchet.py", sha = "ba5188e179daeb5032a0141cad6375731ed4fd5a", dest = "scripts/instruction_ratchet.py" }
@@ -57,7 +61,7 @@ personal_data_ratchet_doc = { src = "docs/personal-data-ratchet.md", sha = "3048
 request_budget_ratchet_doc = { src = "docs/request-budget-ratchet.md", sha = "30480d27e8e49ddd1af407c4526c76a01e3976c0", dest = "docs/request-budget-ratchet.md" }
 runtime_write_ratchet_doc = { src = "docs/runtime-write-ratchet.md", sha = "30480d27e8e49ddd1af407c4526c76a01e3976c0", dest = "docs/runtime-write-ratchet.md" }
 static_ratchet_doc = { src = "docs/static-ratchet.md", sha = "6573b1b06ac219ba66ced2717c878cf1c342cbb3", dest = "docs/static-ratchet.md" }
-structure_ratchet_doc = { src = "docs/structure-ratchet.md", sha = "30480d27e8e49ddd1af407c4526c76a01e3976c0", dest = "docs/structure-ratchet.md" }
+structure_ratchet_doc = { src = "docs/structure-ratchet.md", sha = "d62181f28cf36ca676f8a3b424271c5c3a728487", dest = "docs/structure-ratchet.md" }
 test_value_ratchet_doc = { src = "docs/test-value-ratchet.md", sha = "30480d27e8e49ddd1af407c4526c76a01e3976c0", dest = "docs/test-value-ratchet.md" }
 
 # Ratchets -- the baseline-and-ratchet stages tests/run_acceptance.py gates on.
@@ -72,7 +76,7 @@ start_here_ratchet = { src = "scripts/ratchets/start_here_ratchet.py", sha = "84
 start_here_ratchet_doc = { src = "docs/start-here-ratchet.md", sha = "849acbe6f263a59799079863d6d5d6d1f4b78ba1", dest = "docs/start-here-ratchet.md" }
 security_ratchet = { src = "scripts/ratchets/security_ratchet.py", sha = "b7faf613f8203f45b02579aa2250c144dbd4e936", dest = "scripts/security_ratchet.py" }
 security_rules = { src = "scripts/ratchets/security_rules.yaml", sha = "e57295be17e9dc717f7844c338fb2caff84b65e9", dest = "scripts/security_rules.yaml" }
-security_ratchet_doc = { src = "docs/security-ratchet.md", sha = "e57295be17e9dc717f7844c338fb2caff84b65e9", dest = "docs/security-ratchet.md" }
+security_ratchet_doc = { src = "docs/security-ratchet.md", sha = "d62181f28cf36ca676f8a3b424271c5c3a728487", dest = "docs/security-ratchet.md" }
 conventions_hub = { src = "scripts/ratchets/conventions_hub.py", sha = "ba5188e179daeb5032a0141cad6375731ed4fd5a", dest = "scripts/conventions_hub.py" }
 doc_refs_trees = { src = "scripts/ratchets/doc_refs/doc_refs_trees.py", sha = "ba5188e179daeb5032a0141cad6375731ed4fd5a", dest = "scripts/doc_refs/doc_refs_trees.py" }
 
