@@ -705,7 +705,8 @@ def _tree_state(root: Path) -> "tuple[Optional[Path], Dict[str, tuple], str]":
         if xy[0] in "RC":
             next(entries, None)  # a rename or copy carries its source as the next field
         file = toplevel / path
-        state[path] = (xy, hashlib.sha1(file.read_bytes()).hexdigest() if file.is_file() else "")
+        # security-exempt: a change-detection fingerprint of a local capture, not a signature
+        state[path] = (xy, hashlib.sha1(file.read_bytes(), usedforsecurity=False).hexdigest() if file.is_file() else "")
     return toplevel, state, ""
 
 

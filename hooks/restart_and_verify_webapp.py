@@ -76,6 +76,7 @@ RESTART_CMD_TIMEOUT_S = 180
 PER_ATTEMPT_WAIT_S   = 4
 # The app binds a wildcard or loopback address. A proxy publishing the same port
 # number on another address (Tailscale serve) is not the app.
+# security-exempt: addresses matched against netstat listener rows; nothing binds here
 APP_ADDRESSES        = ("0.0.0.0", "127.0.0.1", "::", "::1")
 
 
@@ -178,7 +179,8 @@ def sha_matches(expected: str, got: str) -> bool:
     return got.startswith(expected[:7]) or expected.startswith(got[:7])
 
 
-_INSECURE_CTX = ssl._create_unverified_context()  # self-signed certs are normal in our fleet
+# security-exempt: used only for https://127.0.0.1 probes; fleet apps serve loopback with a self-signed certificate
+_INSECURE_CTX = ssl._create_unverified_context()
 
 
 def _fetch_version(port: int, path: str, timeout: float = 2.0) -> Optional[dict]:

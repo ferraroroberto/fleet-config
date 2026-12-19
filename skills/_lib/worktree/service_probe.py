@@ -108,6 +108,7 @@ SERVICE_PROBE_TIMEOUT = 5.0
 SERVICE_HTTP_TIMEOUT = 1.5
 # netstat spellings of a wildcard or loopback bind. A proxy publishing the same
 # port number on another address (Tailscale serve) is not the app.
+# security-exempt: addresses matched against netstat listener rows; nothing binds here
 APP_ADDRESSES = ("0.0.0.0", "127.0.0.1", "[::]", "[::1]")
 
 
@@ -249,7 +250,8 @@ def probe_service(port: Optional[int], api_path: Optional[str]) -> Tuple[str, Op
     return SERVICE_LIVE, running_sha(port, api_path), ""
 
 
-_INSECURE_CTX = ssl._create_unverified_context()  # self-signed certs are normal in our fleet
+# security-exempt: used only for https://127.0.0.1 probes; fleet apps serve loopback with a self-signed certificate
+_INSECURE_CTX = ssl._create_unverified_context()
 
 
 def running_sha(port: int, api_path: Optional[str]) -> Optional[str]:
