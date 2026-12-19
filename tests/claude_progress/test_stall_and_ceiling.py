@@ -5,7 +5,6 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/claude_progress/
 from __future__ import annotations
 
 import os
-import shutil
 import sys
 import tempfile
 import threading
@@ -14,6 +13,7 @@ from pathlib import Path
 from typing import Optional
 
 from _suite import INIT_LINE, RESULT_LINE, TOOL_LINE, ReadinessClock, _h, check, cp  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 # ---- stall watchdog: a silent run is killed, not left wedged (fleet-config#411) ----
 
@@ -152,7 +152,7 @@ check(blocked_elapsed < 60,
 check(any("⏱ stalled" in line for line in blocked_lines),
       "finish() still reports the stall after the watchdog's emit blocked")
 check_grandchild_reaped(stall_dir / "blocked.pid", "blocked-emit stall")
-shutil.rmtree(stall_dir, ignore_errors=True)
+remove_dir(stall_dir)
 
 # A child that keeps talking must never be killed, however long it runs.
 chatty_script = (

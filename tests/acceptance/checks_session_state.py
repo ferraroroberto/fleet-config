@@ -16,7 +16,6 @@ import hashlib
 import json
 import os
 import re
-import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -27,6 +26,7 @@ from acceptance.shared import (
     NO_SETTINGS_JSON,
     REPO,
     _Checker,
+    remove_dir,
     run,
 )
 
@@ -136,7 +136,7 @@ def _junction_detect_checks(check: _Checker) -> None:
     finally:
         if link.exists() or link.is_symlink():
             os.rmdir(link)  # removes the link only, never the target's contents
-        shutil.rmtree(tmp, ignore_errors=True)
+        remove_dir(tmp)
 
 
 def _repo_chief_registry(dest: Path) -> Dict[str, str]:
@@ -209,7 +209,7 @@ def _chief_handover_sessionstart_unit_checks() -> Tuple[int, int]:
         check("chief_handover_sessionstart e2e: additionalContext carries the log content",
               "#445 shipped, #443 in review" in stdout)
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        remove_dir(tmp)
 
     _chief_skill_refresh_cases(check, chs)
 
@@ -238,7 +238,7 @@ def _chief_handover_sessionstart_unit_checks() -> Tuple[int, int]:
         check("chief_handover_sessionstart gate: a project without the key is a silent no-op",
               "gate-check log line" not in out_b)
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        remove_dir(tmp)
 
     return check.failures, check.total
 
@@ -276,7 +276,7 @@ def _chief_skill_refresh_cases(check: _Checker, chs: Any) -> None:
         check("chief skill refresh: an unreadable sessions state sends the conditional pointer, not silence",
               "If you are the standing chief: re-read" in refresh_out("sid-chief", "compact"))
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        remove_dir(tmp)
 
 
 def _chief_steer_convention_unit_checks() -> Tuple[int, int]:
@@ -446,8 +446,8 @@ def _session_state_unit_checks() -> Tuple[int, int]:
             os.environ.pop("CLAUDE_SESSIONS_DIR", None)
         else:
             os.environ["CLAUDE_SESSIONS_DIR"] = saved_sessions_env
-        shutil.rmtree(tmp, ignore_errors=True)
-        shutil.rmtree(sessions_dir, ignore_errors=True)
+        remove_dir(tmp)
+        remove_dir(sessions_dir)
 
     return check.failures, check.total
 
@@ -703,7 +703,7 @@ def _index_lock_sessionstart_unit_checks() -> Tuple[int, int]:
 
         _index_lock_fleet_sweep_cases(check, ils, tmp, plain, wt, lock)
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        remove_dir(tmp)
 
     return check.failures, check.total
 

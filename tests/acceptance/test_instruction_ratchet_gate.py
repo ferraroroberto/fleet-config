@@ -27,7 +27,6 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/acceptance/test_
 from __future__ import annotations
 
 import importlib.util
-import shutil
 import sys
 import tempfile
 import tomllib
@@ -46,6 +45,7 @@ from ratchet_gate_fixtures import (  # noqa: E402
     assert_exit_mapping,
     run_ratchet,
 )
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -100,7 +100,7 @@ try:
     check(code == 3 and "CLAUDE.md" in out,
           f"an unclosed fence exits 3 (NOT CONFIRMED) naming the file, got {code}: {out}")
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 
 # ---- 4. this repo's S-04 config, in-process with the git listing stubbed ----
@@ -138,6 +138,6 @@ try:
     check(len(found) == 1 and found[0].rule == "S-04" and "docs/authored.md" in found[0].text,
           f"a repeat between two authored files still fails S-04, got {found}")
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 _h.report_and_exit("test_instruction_ratchet_gate")

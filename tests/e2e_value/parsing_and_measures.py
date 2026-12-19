@@ -1,7 +1,7 @@
-import tempfile
 from pathlib import Path
 
 from _suite import RUN1, RUN2, RUN3, _log, check, v
+from throwaway_dir import throwaway_dir  # noqa: E402
 
 # ---- parsing ------------------------------------------------------------------
 
@@ -58,7 +58,7 @@ check(v.load_state({"started": None, "finished": None}, [])["state"] == "unknown
 
 # ---- the subcommands against a repo on disk ---------------------------------------------------
 
-tmp = Path(tempfile.mkdtemp(prefix="e2e-value-"))
+tmp = throwaway_dir("e2e-value-")
 (tmp / "tests" / "e2e").mkdir(parents=True)
 (tmp / "tests" / "e2e" / "test_board.py").write_text("def test_load(page):\n    page.goto('/')\n", encoding="utf-8")
 none = v.timing(tmp, ["tests/e2e"])

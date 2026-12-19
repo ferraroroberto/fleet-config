@@ -13,7 +13,6 @@ import contextlib
 import io
 import json
 import os
-import shutil
 import subprocess
 import tempfile
 import urllib.error
@@ -24,6 +23,7 @@ from _suite import _h, check, co  # noqa: E402
 from chief import heal, switches  # noqa: E402
 from fleet_core.state_rows import iso_z, utc_now  # noqa: E402
 from git_fixtures import init_repo  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _TMP = Path(tempfile.mkdtemp(prefix="chief_heal_"))
 _REPO = init_repo()
@@ -144,7 +144,7 @@ def _run(fake, *argv):
 
 
 def _reset():
-    shutil.rmtree(_TMP / "state", ignore_errors=True)
+    remove_dir(_TMP / "state")
 
 
 def _ledger():
@@ -271,6 +271,6 @@ check(fake.runs == [{"path": "/api/jobs/job-a/run", "body": {}}], "the only POST
 check(co.cli.build_parser("x").parse_args(["heal", "show"]).func is heal.cmd_show,
       "`chief_ops.py heal` is wired into chief_ops")
 
-shutil.rmtree(_TMP, ignore_errors=True)
-shutil.rmtree(_REPO, ignore_errors=True)
+remove_dir(_TMP)
+remove_dir(_REPO)
 _h.report_and_exit("test_heal")

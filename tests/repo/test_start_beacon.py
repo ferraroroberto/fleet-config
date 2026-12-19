@@ -11,7 +11,6 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/repo/test_start_
 from __future__ import annotations
 
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -24,6 +23,7 @@ from no_window import NO_WINDOW  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -110,6 +110,6 @@ try:
         refused = True
     check(refused and not (tmp / "no_venv_here").exists(), "install refuses a missing venv and never creates one")
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 _h.report_and_exit("test_start_beacon")

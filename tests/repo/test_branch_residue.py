@@ -45,6 +45,7 @@ from residue import gh_lookups as brg  # noqa: E402
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
 from residue_fixtures import make_origin_and_primary  # noqa: E402
+from throwaway_dir import throwaway_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -481,7 +482,7 @@ class Fx:
 
 def make_fixture(tag: str) -> Fx:
     f = Fx()
-    f.root = Path(tempfile.mkdtemp(prefix=f"br-del-{tag}-")).resolve()
+    f.root = throwaway_dir(f"br-del-{tag}-").resolve()
     f.origin = f.root / "origin.git"
     git(f.root, "init", "-q", "--bare", "-b", "main", str(f.origin))
     f.primary = f.root / "gamma"

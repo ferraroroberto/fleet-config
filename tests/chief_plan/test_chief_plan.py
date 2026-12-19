@@ -16,7 +16,6 @@ import contextlib
 import io
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -30,6 +29,7 @@ from chief.plan_cli import add_cli  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -554,7 +554,7 @@ try:
     r = plan("clear")
     check(r.returncode == 0 and "queue=0" in r.stdout, "CLI clear resets to an empty plan")
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 
 # state-machine-proof: chief-queue-row

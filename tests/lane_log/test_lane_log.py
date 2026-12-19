@@ -23,6 +23,7 @@ REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "skills" / "_lib"))
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -186,6 +187,6 @@ try:
     rc, out = run_quiet(["summary", "--since", "yesterday", "--public-repos-file", str(repos_file)], cli.main)
     check(rc == 2 and "LANE_SUMMARY=unknown" in out, "a bad --since is unknown, never a guess")
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 _h.report_and_exit("test_lane_log")

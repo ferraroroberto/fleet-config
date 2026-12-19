@@ -11,11 +11,11 @@ from __future__ import annotations
 import argparse
 import contextlib
 import io
-import shutil
 import tempfile
 from pathlib import Path
 
 from _suite import _h, check, co  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 # isort: split
 import chief_managed  # noqa: E402
@@ -127,8 +127,8 @@ def _unknown_repo(_repo):
 
 check(admission.default_weight("x", None, (), resolve=_unknown_repo) == "heavy",
       "a repo that cannot be resolved counts as heavy")
-shutil.rmtree(_e2e_repo, ignore_errors=True)
-shutil.rmtree(_bare_repo, ignore_errors=True)
+remove_dir(_e2e_repo)
+remove_dir(_bare_repo)
 
 # ---- the load cache -------------------------------------------------------------------
 

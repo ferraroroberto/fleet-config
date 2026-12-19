@@ -9,7 +9,6 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/repo/test_debug_
 
 from __future__ import annotations
 
-import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -21,6 +20,7 @@ from debug_tags import check as dt  # noqa: E402
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
 from git_fixtures import make_upstream_and_clone, run_git  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -70,6 +70,6 @@ try:
     check(dt.main([str(work), "--base", "origin/main"]) == 0, "a clean tree exits 0")
     check(dt.main([str(work), "--base", "origin/nope"]) == 2, "not confirmed exits 2, distinct from a hit")
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 _h.report_and_exit("test_debug_tags")

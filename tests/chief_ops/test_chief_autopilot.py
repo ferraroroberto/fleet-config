@@ -13,12 +13,12 @@ import contextlib
 import io
 import json
 import os
-import shutil
 import tempfile
 from datetime import timedelta
 from pathlib import Path
 
 from _suite import _h, _session_card, check, co  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 # isort: split
 import chief_managed  # noqa: E402
@@ -461,5 +461,5 @@ check(mailbox.claim_one(_TMP, _TMP / "missing-1.json") is None, "claiming a file
 check(co.cli.build_parser("x").parse_args(["autopilot", "--dry-run"]).func is autopilot.cmd_autopilot,
       "`chief_ops.py autopilot` reaches cmd_autopilot")
 
-shutil.rmtree(_TMP, ignore_errors=True)
+remove_dir(_TMP)
 _h.report_and_exit("test_chief_autopilot")

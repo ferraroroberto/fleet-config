@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import contextlib
 import json
-import shutil
 import sqlite3
 import sys
 import tempfile
@@ -28,6 +27,7 @@ from conversation import backfill as cb  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -345,6 +345,6 @@ finally:
         _lib.os.environ.pop("CODEX_SESSIONS_DIR", None)
     else:
         _lib.os.environ["CODEX_SESSIONS_DIR"] = saved_codex_env
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 _h.report_and_exit("test_conversation_backfill")

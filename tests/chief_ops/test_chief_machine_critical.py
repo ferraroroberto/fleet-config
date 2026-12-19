@@ -15,12 +15,12 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/chief_ops/test_c
 
 from __future__ import annotations
 
-import shutil
 import tempfile
 from pathlib import Path
 
 from _mailbox_support import publish, run_cli, stamp  # noqa: E402
 from _suite import _h, check, co  # noqa: E402,F401
+from throwaway_dir import remove_dir  # noqa: E402
 
 FIRST_ID = "5e6f708192a3b4c5d6e7f80910213243"
 REPEAT_ID = "6f708192a3b4c5d6e7f8091021324354"
@@ -133,6 +133,6 @@ try:
           "ack: nothing is left pending or claimed")
 
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 _h.report_and_exit("test_chief_machine_critical")

@@ -13,13 +13,14 @@ import contextlib
 import io
 import json
 import os
-import shutil
 import sys
 import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent.parent
 sys.path[:0] = [str(REPO / "tests" / "_lib"), str(REPO / "skills" / "_lib")]
+from throwaway_dir import remove_dir  # noqa: E402
+
 STATE = Path(tempfile.mkdtemp(prefix="clone_baseline_skip_state_"))
 os.environ["CLAUDE_HOOKS_STATE_DIR"] = str(STATE)
 from check_harness import CheckHarness  # noqa: E402
@@ -89,7 +90,7 @@ try:
     check(code == 0 and entry == 298 and "raised routed: 3 -> 298" in out,
           f"--allow-additions gives a skipped suite the count it ran at here ({code}: {entry} {out})")
 finally:
-    shutil.rmtree(repo, ignore_errors=True)
-    shutil.rmtree(STATE, ignore_errors=True)
+    remove_dir(repo)
+    remove_dir(STATE)
 
 _h.report_and_exit("test_clone_baseline_skipped")

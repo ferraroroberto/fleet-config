@@ -14,7 +14,6 @@ import contextlib
 import io
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -29,6 +28,7 @@ from acceptance.run_history import unit_report  # noqa: E402
 from check_harness import CheckHarness  # noqa: E402
 from git_fixtures import init_repo  # noqa: E402
 from no_window import NO_WINDOW  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 from unit_history import ledger  # noqa: E402
 
 _h = CheckHarness()
@@ -236,8 +236,8 @@ try:
         o["result"] = (0, 1, 0)
     check(True, "with no report env var a unit reports nothing and does not raise")
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
-    shutil.rmtree(repo, ignore_errors=True)
-    shutil.rmtree(STATE, ignore_errors=True)
+    remove_dir(tmp)
+    remove_dir(repo)
+    remove_dir(STATE)
 
 _h.report_and_exit("test_unit_history")

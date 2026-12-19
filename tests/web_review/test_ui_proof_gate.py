@@ -26,6 +26,7 @@ from ui_proof import judge, merge_gate  # noqa: E402
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
 from git_fixtures import init_repo  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -149,7 +150,7 @@ try:
     check(code == 3 and "GitHub origin" in out["REASON"], f"no GitHub origin is unknown — got {code} {out}")
 finally:
     for path in (plain, ux):
-        shutil.rmtree(path, ignore_errors=True)
+        remove_dir(path)
 
 
 _h.report_and_exit("ui_proof_gate")

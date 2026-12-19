@@ -7,7 +7,6 @@ runs the whole hook against the tracked registry template.
 """
 from __future__ import annotations
 
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -15,7 +14,7 @@ from pathlib import Path
 from typing import Any, Tuple
 
 from acceptance.hook_cases.inproc import run_in_process
-from acceptance.shared import HOOKS, REPO, _Checker
+from acceptance.shared import HOOKS, REPO, _Checker, remove_dir
 
 
 def _safe_kill_template_port_checks() -> Tuple[int, int]:
@@ -244,11 +243,11 @@ def _safe_kill_refspecless_push_cases(check: _Checker, skg: Any, push: str) -> N
                 check("force-push: refspec-less Git Bash -C /<drive>/... path resolves to the repo -> blocked",
                       skg.forced_push_hits_protected(f"git -C {msys} " + "push --force", other))
         finally:
-            shutil.rmtree(other, ignore_errors=True)
+            remove_dir(other)
         check("_current_branch: unresolvable cwd reports '' (fails open, never guesses)",
               skg._current_branch(tmp / "not-a-repo-here") == "")
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        remove_dir(tmp)
 
 
 def _safe_kill_git_bypass_unit_checks() -> Tuple[int, int]:

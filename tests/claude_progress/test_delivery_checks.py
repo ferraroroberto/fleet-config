@@ -5,12 +5,12 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/claude_progress/
 from __future__ import annotations
 
 import re
-import shutil
 import sys
 import tempfile
 from pathlib import Path
 
 from _suite import INIT_LINE, ROOT, TOOL_LINE, _h, check, cp, zero_work_script  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 # ---- self-reported zero-work run: ends normally, delivers nothing (fleet-config#519) ----
 
@@ -457,7 +457,7 @@ try:
                                 cp.ProgressFormatter(emit=_lines.append)) is False,
           "run_delivery_check: a check that cannot run is unconfirmed, never confirmed")
 finally:
-    shutil.rmtree(_dc_tmp, ignore_errors=True)
+    remove_dir(_dc_tmp)
 
 # ---- a run that invoked nothing is not a success (fleet-config#689) ----
 

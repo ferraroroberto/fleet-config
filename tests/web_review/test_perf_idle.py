@@ -10,7 +10,6 @@ import argparse
 import io
 import os
 import sys
-import tempfile
 from contextlib import redirect_stdout
 from pathlib import Path
 
@@ -18,7 +17,9 @@ REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "skills" / "_lib"))
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 
-_STATE = tempfile.mkdtemp(prefix="perf-idle-state-")
+from throwaway_dir import throwaway_dir  # noqa: E402
+
+_STATE = str(throwaway_dir("perf-idle-state-"))
 os.environ["CLAUDE_HOOKS_STATE_DIR"] = _STATE
 
 from check_harness import CheckHarness  # noqa: E402

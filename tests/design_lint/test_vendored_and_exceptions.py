@@ -9,7 +9,6 @@ import contextlib
 import io
 import json
 import re
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -51,8 +50,8 @@ try:
     check(comps["switch"]["files"]["switch.js"] == "FORKED", "diverged file flagged FORKED")
     check(comps["card"]["status"] == "NOT_ADOPTED", "component absent from app -> NOT_ADOPTED")
 finally:
-    shutil.rmtree(scaffold, ignore_errors=True)
-    shutil.rmtree(approot, ignore_errors=True)
+    remove_dir(scaffold)
+    remove_dir(approot)
 
 
 # ---- vendored icons-sprite: per-symbol compare, not whole-file (#284 finding 4) ----
@@ -119,8 +118,8 @@ try:
     check(_sres5["components"]["icons"]["files"]["icons-sprite.html"] == "FORKED",
           "a genuinely-diverged shared symbol still forks, even alongside an app-only extra (#389)")
 finally:
-    shutil.rmtree(_spr_scaf, ignore_errors=True)
-    shutil.rmtree(_spr_app, ignore_errors=True)
+    remove_dir(_spr_scaf)
+    remove_dir(_spr_app)
 
 
 # ---- vendored-root discovery: non-scaffold static layouts (fleet-config#291, #292) ----
@@ -144,8 +143,8 @@ for _layout_name, _static_prefix in (("app_web/static", "app_web/static"),  # lo
         check(_res["components"]["switch"]["status"] == "IDENTICAL",
               f"{_layout_name}: byte-identical vendored copy reports IDENTICAL, not NOT_ADOPTED")
     finally:
-        shutil.rmtree(_scaf, ignore_errors=True)
-        shutil.rmtree(_app, ignore_errors=True)
+        remove_dir(_scaf)
+        remove_dir(_app)
 
 # a second `_vendored` copy elsewhere is not the app's: the scaffold layout wins over an
 # alphabetically earlier `app/player/static`, and else the static dir holding the app shell (#1087)
@@ -162,7 +161,7 @@ for _case, _dirs, _want in (
         check(_found is not None and _found.relative_to(_app).as_posix() == f"{_want}/_vendored",
               f"vendored root: {_case} -> {_want} -- {_found}")
     finally:
-        shutil.rmtree(_app, ignore_errors=True)
+        remove_dir(_app)
 
 # nav-contract provenance follows the same discovery, not just the vendored lens (#291)
 _t = Path(throwaway_dir("dl-nav2-"))
@@ -176,7 +175,7 @@ try:
     check("vendored" in _out["nav-contract"]["detail"],
           "app_web/static layout: nav-contract provenance reads vendored, not hand-carried (#291)")
 finally:
-    shutil.rmtree(_t, ignore_errors=True)
+    remove_dir(_t)
 
 
 # ---- sibling duplicate detection ----
@@ -198,7 +197,7 @@ try:
     sched = next(d for d in dupes if d["name"] == "schedule")
     check(len(sched["sites"]) == 2, "commented-out definition not counted")
 finally:
-    shutil.rmtree(sib, ignore_errors=True)
+    remove_dir(sib)
 
 
 # ---- real-spec smoke: the shipped design.md parses and carries v2 groups ----
@@ -456,7 +455,7 @@ def _contracts_range_tab(files: dict[str, str]) -> dict:
             t, sorted(t.rglob("*.css")), sorted(t.rglob("*.html")),
             sorted(t.rglob("*.js")), HIT_SPEC_940)}
     finally:
-        shutil.rmtree(t, ignore_errors=True)
+        remove_dir(t)
 
 
 _RT_HTML = '<div class="range-tabs"><button class="range-tab active">Day</button></div>\n'

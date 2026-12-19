@@ -13,12 +13,12 @@ Run: this repo's `.venv` Python on `tests/chief_ops/test_chief_part_down.py` (al
 
 from __future__ import annotations
 
-import shutil
 import tempfile
 from pathlib import Path
 
 from _mailbox_support import publish, run_cli, stamp  # noqa: E402
 from _suite import _h, check, co  # noqa: E402,F401
+from throwaway_dir import remove_dir  # noqa: E402
 
 HOST_ID = "1a2b3c4d5e6f47586978a9b0c1d2e3f4"
 PLUGIN_ID = "2b3c4d5e6f7058697a89b0c1d2e3f405"
@@ -82,6 +82,6 @@ try:
     check(code == 0 and f"ACKED={len(ids)}" in out, f"ack: a part-down id retires like any other (exit {code}, {out.strip()!r})")
     check(co.count_pending(inbox) == 0, "count_pending: nothing pending once everything is acked")
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 _h.report_and_exit("test_chief_part_down")

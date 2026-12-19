@@ -12,12 +12,12 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/chief_ops/test_c
 
 from __future__ import annotations
 
-import shutil
 import tempfile
 from pathlib import Path
 
 from _mailbox_support import publish, run_cli, stamp  # noqa: E402
 from _suite import _h, check, co  # noqa: E402,F401
+from throwaway_dir import remove_dir  # noqa: E402
 
 CI_ID = "3e4f5a6b7c8d49e0a1b2c3d4e5f60718"
 BARE_ID = "4f5a6b7c8d9e40f1b2c3d4e5f6071829"
@@ -113,6 +113,6 @@ try:
     check(co.count_pending(inbox) == 0, "count_pending: nothing pending once everything is acked")
 
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 _h.report_and_exit("test_chief_ci_failed")

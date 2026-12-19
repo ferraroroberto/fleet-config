@@ -20,6 +20,7 @@ from retro import digest as rd  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import throwaway_dir  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests"))
 from acceptance.hook_cases.inproc import run_in_process  # noqa: E402
@@ -46,7 +47,7 @@ def result(tid, text, error=False):
 
 
 def write(records, name="s.jsonl"):
-    folder = Path(tempfile.mkdtemp())
+    folder = throwaway_dir()
     path = folder / name
     path.write_text("\n".join(json.dumps(r) for r in records) + "\nnot json\n", encoding="utf-8")
     return path
@@ -152,7 +153,7 @@ for path, why in ((write([{"type": "summary"}]), "no messages"), (Path(tempfile.
     except rd.NotConfirmed:
         check(True, f"{why}: raises NotConfirmed")
 
-home = Path(tempfile.mkdtemp())
+home = throwaway_dir()
 (home / ".claude" / "projects" / "p").mkdir(parents=True)
 (home / ".claude" / "projects" / "p" / "sid1.jsonl").write_text("{}", encoding="utf-8")
 check(rd.current_transcript(home, "sid1").name == "sid1.jsonl", "current session found by id")

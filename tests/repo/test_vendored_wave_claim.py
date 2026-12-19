@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import io
 import json
-import shutil
 import sys
 import tempfile
 import time
@@ -27,6 +26,7 @@ from vendored_wave import wave_claim as wc  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -124,7 +124,7 @@ try:
     check(code == 0 and lock.exists() and wc.status(lock).holder["holder"] == "mine",
           f"plan --claim: a free claim is taken for the wave ({code}, {out.getvalue()!r})")
 finally:
-    shutil.rmtree(root, ignore_errors=True)
+    remove_dir(root)
 
 
 _h.report_and_exit("test_vendored_wave_claim")

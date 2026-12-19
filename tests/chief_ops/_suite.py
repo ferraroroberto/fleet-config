@@ -5,12 +5,12 @@ network, no `gh`, no live launcher: every part drives synthetic board payloads.
 """
 from __future__ import annotations
 
-import atexit
 import os
-import shutil
 import sys
-import tempfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "_lib"))
+from throwaway_dir import throwaway_dir  # noqa: E402
 
 # `inbox` asks the launcher about the chief only when it runs inside a launcher session; a suite
 # started from one must not reach the live launcher.
@@ -20,8 +20,7 @@ os.environ["GROKBOT_EXE"] = os.devnull
 os.environ["GROKBOT_STATUS_FILE"] = os.devnull
 # Every dispatch writes its repo hold to the hooks-state dir: each suite starts on a throwaway one,
 # never an inherited one (the live chief's, or the gate's own leak-checked folder).
-_DEFAULT_STATE_DIR = tempfile.mkdtemp(prefix="chief_ops_suite_state_")
-atexit.register(shutil.rmtree, _DEFAULT_STATE_DIR, True)
+_DEFAULT_STATE_DIR = str(throwaway_dir("chief_ops_suite_state_"))
 os.environ["CLAUDE_HOOKS_STATE_DIR"] = _DEFAULT_STATE_DIR
 
 REPO = Path(__file__).resolve().parent.parent.parent

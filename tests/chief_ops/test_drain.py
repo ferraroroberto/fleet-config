@@ -13,13 +13,13 @@ import contextlib
 import io
 import json
 import os
-import shutil
 import tempfile
 import time
 import urllib.error
 from pathlib import Path
 
 from _suite import _h, _issue, _red, _session_card, check, co  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 # isort: split
 import chief_plan  # noqa: E402
@@ -108,7 +108,7 @@ def _run(fake, issues, dry_run=False, plan=None, states=None, actor=None):
 
 
 def _reset():
-    shutil.rmtree(_TMP / "state", ignore_errors=True)
+    remove_dir(_TMP / "state")
     (_TMP / "plan.json").unlink(missing_ok=True)
     _journal_path.unlink(missing_ok=True)
 
@@ -807,5 +807,5 @@ check(co.cli.build_parser("x").parse_args(["drain", "--dry-run"]).func is drain.
 check(co.cli.build_parser("x").parse_args(["slots-idle"]).func is drain.cmd_slots_idle,
       "`chief_ops.py slots-idle` reaches cmd_slots_idle")
 
-shutil.rmtree(_TMP, ignore_errors=True)
+remove_dir(_TMP)
 _h.report_and_exit("test_drain")

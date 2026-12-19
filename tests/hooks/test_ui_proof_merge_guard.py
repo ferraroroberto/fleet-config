@@ -18,7 +18,6 @@ import contextlib
 import io
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -36,6 +35,7 @@ if hasattr(sys.stdout, "reconfigure"):
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
 from git_fixtures import init_repo  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -81,7 +81,7 @@ try:
           f"every merge in a chain is gated — got {calls}")
     check(guard.merge_calls("git status && npm test", tmp) == [], "no merge, no call")
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 # ---- refusal: only an explicit pass passes ----
 call = guard.MergeCall(Path("."), "7", None, "gh pr merge 7 --squash")
@@ -168,7 +168,7 @@ try:
     check(code == 2, f"a bypass typed into the command itself does not count — got {code}")
 finally:
     for path in (state, plain, ux_no_gh):
-        shutil.rmtree(path, ignore_errors=True)
+        remove_dir(path)
 
 
 # ---- in process: a gate refusal blocks, and a non-merge never spawns the gate ----

@@ -1,7 +1,7 @@
-import tempfile
 from pathlib import Path
 
 from _suite import _log, check, v
+from throwaway_dir import throwaway_dir  # noqa: E402
 
 # ---- parallelisability (step 2) ---------------------------------------------------------------------
 
@@ -12,7 +12,7 @@ check(pj["serial_s"] == 24.0 and pj["table"][0] == {"workers": 2, "load_s": [16.
       f"projection: per-test and per-module LPT with inflation, and both floors -- {pj.get('table')}")
 check(v.projection({})["status"] == "unknown", "no durations -> unknown")
 
-pt = Path(tempfile.mkdtemp(prefix="e2e-value-parallel-"))
+pt = throwaway_dir("e2e-value-parallel-")
 (pt / "tests" / "e2e").mkdir(parents=True)
 (pt / "tests" / "e2e" / "conftest.py").write_text(
     "import socket, pytest\n\n\ndef _free_port():\n    s = socket.socket()\n    s.bind(('127.0.0.1', 0))\n    return s\n\n"
@@ -76,7 +76,7 @@ rr_run = v.parse_run(ROUTED)
 check(rr_run["routed_tier"] == "full" and rr_run["parallel"], "the routed tier is read from the gate's routing line")
 check(v.browser_leg_s(rr_run, ["tests/e2e"]) == 720.0, "the browser leg sums every phase that ran e2e nodes (parallel + serial pass)")
 
-tb = Path(tempfile.mkdtemp(prefix="e2e-value-budget-"))
+tb = throwaway_dir("e2e-value-budget-")
 (tb / ".fleet.toml").write_text('[e2e]\nprogress_log = "gate.log"\ntime_budget_s = 600\n', encoding="utf-8")
 check(v.time_budget(tb, ["tests/e2e"])["verdict"] == "unknown", "a declared budget with no log is unknown, never within")
 (tb / "gate.log").write_text(ROUTED, encoding="utf-8")
@@ -112,7 +112,7 @@ check(v.audit_trigger("within", "undeclared", v.growth(38, v.read_audit_record(t
 
 # ---- second-projection fit (fleet-config#1026) --------------------------------------------------------
 
-pf_root = Path(tempfile.mkdtemp(prefix="e2e-value-projfit-"))
+pf_root = throwaway_dir("e2e-value-projfit-")
 (pf_root / "tests" / "e2e").mkdir(parents=True)
 (pf_root / "tests" / "e2e" / "test_mixed.py").write_text(
     "def _open_board(page):\n    return page.locator('#row').bounding_box()\n\n\n"

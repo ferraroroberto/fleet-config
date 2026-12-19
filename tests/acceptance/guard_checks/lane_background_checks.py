@@ -13,7 +13,6 @@ import io
 import json
 import logging
 import os
-import shutil
 import sys
 import tempfile
 import time
@@ -22,7 +21,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 from unittest import mock
 
-from acceptance.shared import HOOKS, _Checker, run
+from acceptance.shared import HOOKS, _Checker, remove_dir, run
 
 LANE_SID = "launcher-sid-lane"
 TRANSCRIPT_SID = "lane-transcript-uuid"
@@ -59,7 +58,7 @@ def _notice(task: str, body: str) -> Dict[str, object]:
 
 def _seed(tmp: Path, records: List[Dict[str, object]], *, managed: bool = True, chief: bool = False) -> Path:
     for name in ("lane-compact-nudge", "lane-compact-queued", "gate-inflight", "session-context"):
-        shutil.rmtree(tmp / name, ignore_errors=True)
+        remove_dir(tmp / name)
     (tmp / "sessions-state.json").write_text(json.dumps(
         {TRANSCRIPT_SID: {"name": "chief" if chief else "fleet-config-1", "status": "working",
                           "launcher_session_id": LANE_SID}}), encoding="utf-8")
@@ -188,5 +187,5 @@ def _lane_background_unit_checks() -> Tuple[int, int]:
         _scope_checks(check, tmp)
         _wire_checks(check, tmp)
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        remove_dir(tmp)
     return check.failures, check.total

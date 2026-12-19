@@ -8,7 +8,6 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/web_review/test_
 
 from __future__ import annotations
 
-import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -18,6 +17,7 @@ from fleet_core import html_shot as hs  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -101,7 +101,7 @@ try:
         "newest Playwright headless-shell revision wins",
     )
 finally:
-    shutil.rmtree(_cache, ignore_errors=True)
+    remove_dir(_cache)
 
 shell_cmd = hs.build_browser_command(
     "chrome-headless-shell.exe", True, "https://127.0.0.1:8445", ["--screenshot=x.png"]

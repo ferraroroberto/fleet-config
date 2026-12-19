@@ -12,7 +12,6 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/chief_ops/test_c
 from __future__ import annotations
 
 import json
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -24,6 +23,7 @@ from acceptance.shared import HOOKS, PYTHON, hook_env  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 sys.path.insert(0, str(REPO / "hooks"))
 import _lib  # noqa: E402
@@ -93,7 +93,7 @@ for label, hook, stop_payload, end_payload, default_agent in HARNESSES:
                   and row.get("agent") == default_agent and row.get("ts"),
                   f"{label} {event_name}, managed: event/sid/repo/number/agent/ts are right ({row})")
         finally:
-            shutil.rmtree(state, ignore_errors=True)
+            remove_dir(state)
 
     # The launcher's own agent stamp wins over the adapter default.
     state = fresh_state(MANAGED)
@@ -103,7 +103,7 @@ for label, hook, stop_payload, end_payload, default_agent in HARNESSES:
         check(rows and rows[0].get("agent") == "codex",
               f"{label}: APP_LAUNCHER_AGENT names the agent when stamped")
     finally:
-        shutil.rmtree(state, ignore_errors=True)
+        remove_dir(state)
 
     # Human-started (no launcher sid), launcher-spawned but not dispatched,
     # and an absent registry all write nothing.
@@ -116,7 +116,7 @@ for label, hook, stop_payload, end_payload, default_agent in HARNESSES:
             check(res.returncode == 0 and events(state) == [],
                   f"{label} Stop, {case}: no inbox event, hook exits 0")
         finally:
-            shutil.rmtree(state, ignore_errors=True)
+            remove_dir(state)
 
     # Unreadable registry: undetermined is logged, never folded into not-managed.
     state = fresh_state("{not json")
@@ -127,7 +127,7 @@ for label, hook, stop_payload, end_payload, default_agent in HARNESSES:
         check("undetermined" in res.stderr,
               f"{label} Stop, malformed registry: logs an undetermined line ({res.stderr.strip()[:120]!r})")
     finally:
-        shutil.rmtree(state, ignore_errors=True)
+        remove_dir(state)
 
 # A `claude -p` child spawned inside a managed lane inherits the lane's
 # APP_LAUNCHER_SESSION_ID; Claude Code stamps it CLAUDE_CODE_ENTRYPOINT=sdk-cli
@@ -141,7 +141,7 @@ for event_name in ("Stop", "SessionEnd"):
         check(res.returncode == 0 and events(state) == [],
               f"Claude {event_name}, print-mode child of a managed lane: no inbox event under the parent's sid")
     finally:
-        shutil.rmtree(state, ignore_errors=True)
+        remove_dir(state)
     # The lane itself (interactive `cli`) still reports its own turn/session end.
     state = fresh_state(MANAGED)
     try:
@@ -150,7 +150,7 @@ for event_name in ("Stop", "SessionEnd"):
         check(len(rows) == 1 and rows[0].get("launcher_sid") == WORKER_SID,
               f"Claude {event_name}, the interactive lane itself: its own event is still written ({rows})")
     finally:
-        shutil.rmtree(state, ignore_errors=True)
+        remove_dir(state)
 
 for entrypoint, expected in (("sdk-cli", None), ("cli", WORKER_SID)):
     state = fresh_state(MANAGED)
@@ -161,7 +161,7 @@ for entrypoint, expected in (("sdk-cli", None), ("cli", WORKER_SID)):
         check(stamped == expected,
               f"session_state row, entrypoint {entrypoint}: launcher_session_id is {expected!r} (got {stamped!r})")
     finally:
-        shutil.rmtree(state, ignore_errors=True)
+        remove_dir(state)
 
 # A turn that is not a turn-end writes nothing even for a managed worker.
 state = fresh_state(MANAGED)
@@ -169,7 +169,7 @@ try:
     drive("session_state", claude("UserPromptSubmit"), state, launcher_sid=WORKER_SID)
     check(events(state) == [], "Claude UserPromptSubmit, managed: no inbox event")
 finally:
-    shutil.rmtree(state, ignore_errors=True)
+    remove_dir(state)
 
 # Fail-open: an inbox path that cannot be a directory never breaks the hook.
 state = fresh_state(MANAGED)
@@ -178,7 +178,7 @@ try:
     res = drive("session_state", claude("Stop"), state, launcher_sid=WORKER_SID)
     check(res.returncode == 0, f"unwritable inbox: the worker's Stop still exits 0 (exit {res.returncode})")
 finally:
-    shutil.rmtree(state, ignore_errors=True)
+    remove_dir(state)
 
 # ---- mailbox v2 fields (fleet-config#1455), through the same real adapters ----
 
@@ -218,7 +218,7 @@ for label, hook, payload in V2_CASES:
               and "excerpt_unavailable" not in row,
               f"{label} v2: the excerpt is the harness's own final-reply field ({row.get('excerpt')!r})")
     finally:
-        shutil.rmtree(state, ignore_errors=True)
+        remove_dir(state)
 
 # Session end, a row with no dispatch_id, and no reply source at all.
 for label, hook, payload in (("Claude", "session_state", claude("SessionEnd")),
@@ -231,7 +231,7 @@ for label, hook, payload in (("Claude", "session_state", claude("SessionEnd")),
               and row.get("excerpt") is None and row.get("excerpt_unavailable"),
               f"{label} v2 exit: kind session-end, dispatch_id null, excerpt null with a reason ({row})")
     finally:
-        shutil.rmtree(state, ignore_errors=True)
+        remove_dir(state)
 
 # Transcript fallback: Claude/Pi/Codex on-disk shapes, an empty reply field,
 # truncation, an unreadable path and a tail with no reply -- never "".
@@ -279,7 +279,7 @@ try:
     check(got.get("excerpt") is None and "KiB" in got.get("excerpt_unavailable", ""),
           f"excerpt: only the last TRANSCRIPT_TAIL_BYTES are read ({got.get('excerpt_unavailable')})")
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 # ---- agy lanes (fleet-config#2473): the real plugin wiring, live-captured payloads ----
 # The plugin pipes agy's own payloads into `session_state`, so the turn start
@@ -366,9 +366,9 @@ try:
         check(row.get("status") == "needs-you" and len(events(state)) == 1,
               f"agy later invocations and SessionStart: no guessed idle/working/ended state, no event ({row})")
     finally:
-        shutil.rmtree(state, ignore_errors=True)
+        remove_dir(state)
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 # --- busy tag + 45 s debounce (fleet-config#1745), via the in-process API ---
 import os  # noqa: E402
@@ -437,13 +437,13 @@ for busy in (True, False):
         rows = record_with(state, busy)
         check(len(rows) == 1, f"second turn-end within 45 s is debounced ({len(rows)} events)")
     finally:
-        shutil.rmtree(state, ignore_errors=True)
+        remove_dir(state)
 state = fresh_state(MANAGED)
 try:
     rows = record_with(state, False, stamp_age=chief_inbox.TURN_END_DEBOUNCE_SECONDS + 5)
     check(len(rows) == 1, "turn-end after the debounce window is written")
 finally:
-    shutil.rmtree(state, ignore_errors=True)
+    remove_dir(state)
 
 # session-end is published once per session and never tagged.
 state = fresh_state(MANAGED)
@@ -460,7 +460,7 @@ try:
           f"session-end: published once, never tagged busy ({len(ends)} events)")
 finally:
     chief_inbox.worker_is_busy = _real_busy
-    shutil.rmtree(state, ignore_errors=True)
+    remove_dir(state)
 
 # --- nested headless probes (fleet-config#2545): a CLI a lane runs inherits its sid ---
 # pid -> (ppid, name) chains above this test process, which stands in for the hook.
@@ -514,7 +514,7 @@ def record_under(table, event: str) -> tuple:
     finally:
         chief_inbox.logger.removeHandler(handler)
         chief_inbox._process_table = _orig_table
-        shutil.rmtree(state, ignore_errors=True)
+        remove_dir(state)
 
 
 import logging  # noqa: E402

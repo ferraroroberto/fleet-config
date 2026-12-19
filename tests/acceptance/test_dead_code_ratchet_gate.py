@@ -24,7 +24,6 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/acceptance/test_
 
 from __future__ import annotations
 
-import shutil
 import sys
 import tempfile
 from functools import partial
@@ -42,6 +41,7 @@ from ratchet_gate_fixtures import (  # noqa: E402
     assert_exit_mapping,
     run_ratchet,
 )
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -95,6 +95,6 @@ try:
     check(code == 3 and "tool.py" in out,
           f"an unparseable tracked file exits 3 (NOT CONFIRMED) naming the file, got {code}: {out}")
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 _h.report_and_exit("test_dead_code_ratchet_gate")

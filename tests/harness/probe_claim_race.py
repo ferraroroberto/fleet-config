@@ -15,12 +15,14 @@ from __future__ import annotations
 
 import argparse
 import json
-import shutil
 import sys
 import tempfile
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "_lib"))
+from throwaway_dir import remove_dir  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "skills" / "_lib"))
@@ -54,7 +56,7 @@ def race() -> "tuple[list[int], int]":
         numbers = [e["number"] for e in batches[0] + batches[1]]
         return sorted(set(range(EVENTS)) - set(numbers)), len(numbers) - len(set(numbers))
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        remove_dir(tmp)
 
 
 def main() -> int:

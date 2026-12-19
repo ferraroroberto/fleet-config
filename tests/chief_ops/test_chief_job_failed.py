@@ -15,12 +15,12 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/chief_ops/test_c
 
 from __future__ import annotations
 
-import shutil
 import tempfile
 from pathlib import Path
 
 from _mailbox_support import publish, run_cli, stamp  # noqa: E402
 from _suite import _h, check, co  # noqa: E402,F401
+from throwaway_dir import remove_dir  # noqa: E402
 
 JOB_ID = "6b1f0c2e9d3a4f58a7c4e1d2b3a49586"
 NOT_CONFIRMED_ID = "7c2a1d3f0e4b5a69b8d5f2e3c4b5a697"
@@ -129,6 +129,6 @@ try:
     check(co.count_pending(inbox) == 0, "count_pending: nothing pending once everything is acked")
 
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 _h.report_and_exit("test_chief_job_failed")

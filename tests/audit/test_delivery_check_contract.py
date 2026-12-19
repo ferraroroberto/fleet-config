@@ -36,7 +36,6 @@ Exit 0 = all pass.
 from __future__ import annotations
 
 import datetime as dt
-import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -51,6 +50,7 @@ from delivery_fixtures import (  # noqa: E402
     ledger_issue,
     load_module,
 )
+from throwaway_dir import remove_dir  # noqa: E402
 
 sys.path.insert(0, str(REPO / "skills" / "_lib"))
 import audit_issue  # noqa: E402
@@ -373,7 +373,7 @@ try:
           "sentinel: a child that already failed keeps its own code -- 121 outranks "
           "a clean exit only")
 finally:
-    shutil.rmtree(_tmp, ignore_errors=True)
+    remove_dir(_tmp)
 
 
 # Both launchers must actually wire the post-condition, or the mechanism is theory.

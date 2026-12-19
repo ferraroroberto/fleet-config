@@ -11,7 +11,6 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
-import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -21,6 +20,7 @@ import backup as bp  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import throwaway_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -83,6 +83,6 @@ def _cfg(tmp: Path, **overrides) -> bp.BackupConfig:
     return bp.BackupConfig(**base)
 
 
-tmp = Path(tempfile.mkdtemp(prefix="backup_private_"))
+tmp = throwaway_dir("backup_private_")
 
 cfg = _cfg(tmp)

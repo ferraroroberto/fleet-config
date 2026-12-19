@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -33,6 +32,7 @@ MARKER_CLI = REPO / "skills" / "_lib" / "commit_guard" / "marker.py"
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
 from git_fixtures import init_repo  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
@@ -221,8 +221,8 @@ try:
     res = marker(env, "status", repo)
     check(res.returncode == 0 and "GRANT=none" in res.stdout, f"status reports no grant — got {res.stdout!r}")
 finally:
-    shutil.rmtree(state, ignore_errors=True)
+    remove_dir(state)
     for path in made:
-        shutil.rmtree(path, ignore_errors=True)
+        remove_dir(path)
 
 _h.report_and_exit("main_commit_guard")

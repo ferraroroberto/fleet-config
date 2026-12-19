@@ -9,13 +9,12 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import sys
 import tempfile
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Tuple
 
-from acceptance.shared import HOOKS, REPO, _Checker
+from acceptance.shared import HOOKS, REPO, _Checker, remove_dir
 
 
 def _codex_attention_unit_checks() -> Tuple[int, int]:
@@ -108,7 +107,7 @@ def _codex_attention_unit_checks() -> Tuple[int, int]:
             os.environ.pop("CLAUDE_HOOKS_STATE_DIR", None)
         else:
             os.environ["CLAUDE_HOOKS_STATE_DIR"] = saved_state
-        shutil.rmtree(tmp, ignore_errors=True)
+        remove_dir(tmp)
     return check.failures, check.total
 
 
@@ -243,7 +242,7 @@ def _codex_attention_chief_unit_checks() -> Tuple[int, int]:
                 os.environ.pop(key, None)
             else:
                 os.environ[key] = value
-        shutil.rmtree(tmp, ignore_errors=True)
+        remove_dir(tmp)
     return check.failures, check.total
 
 

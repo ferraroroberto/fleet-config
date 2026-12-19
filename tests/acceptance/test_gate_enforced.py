@@ -22,7 +22,6 @@ from __future__ import annotations
 
 import importlib.util
 import json
-import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -39,6 +38,7 @@ from git_fixtures import make_upstream_and_clone, run_git  # noqa: E402
 from prompt_audit import cli as pa_cli  # noqa: E402
 from prompt_audit.digest import gate_digest_lines  # noqa: E402
 from prompt_audit.inventory import Entry  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -181,7 +181,7 @@ try:
           and pa_cli._gate_rules(_entry(plain, "plain", "CLAUDE.md"), _gates) == [],
           "prompt-audit lint: an unknown or non-adopted repo keeps every rule")
 finally:
-    shutil.rmtree(_tmp, ignore_errors=True)
+    remove_dir(_tmp)
 
 _dig = gate_digest_lines(["GATE=a|state=adopted|enforced=R-01,R-02|baselined=3", "GATE=b|state=not_adopted|enforced=none",
                           "GATE=c|state=unknown|reason=bad baseline|enforced=none"])

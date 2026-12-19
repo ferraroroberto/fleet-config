@@ -23,6 +23,7 @@ from retro import signature as sig  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import throwaway_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -42,7 +43,7 @@ GATE_FAILURE = "\n".join((
 
 
 def write(lines, name="s.jsonl"):
-    path = Path(tempfile.mkdtemp()) / name
+    path = throwaway_dir() / name
     path.write_text("\n".join(json.dumps(r) for r in lines) + "\nnot json\n", encoding="utf-8")
     return path
 

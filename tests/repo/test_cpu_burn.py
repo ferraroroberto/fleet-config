@@ -11,11 +11,14 @@ import textwrap
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "_lib"))
+from throwaway_dir import throwaway_dir  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent.parent
 # The box load lock lives under the hooks-state root. Run under the acceptance
 # gate, the live root holds the gate's own shared marker, which every burn here
 # would wait on, so the suite gets a private root of its own.
-os.environ["CLAUDE_HOOKS_STATE_DIR"] = tempfile.mkdtemp(prefix="cpu-burn-state-")
+os.environ["CLAUDE_HOOKS_STATE_DIR"] = str(throwaway_dir("cpu-burn-state-"))
 sys.path.insert(0, str(ROOT / "skills" / "_lib"))
 import box_lock  # noqa: E402
 from no_window import NO_WINDOW  # noqa: E402

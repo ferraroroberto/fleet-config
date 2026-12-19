@@ -17,6 +17,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from _suite import _h, check, sp, wc, wclaim, wgit  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 # ---- worktree_path: sibling convention, prefix-matches cwd_prefix ----
 
@@ -61,7 +62,7 @@ try:
                              time.time(), 8, branch_exists=gone)
     check(mode == "primary", "try_acquire: branch-gone holder reclaimed -> primary (#174)")
 finally:
-    shutil.rmtree(_b, ignore_errors=True)
+    remove_dir(_b)
 
 # ---- try_acquire FSM (hermetic tempdir as the git-common-dir) ----
 
@@ -84,18 +85,18 @@ try:
     check(holder.get("issue") == "143", "acquire: worktree path reports the live holder")
 
     # release frees it; next session reclaims primary
-    shutil.rmtree(lock, ignore_errors=True)  # mirrors cmd_release
+    remove_dir(lock)  # mirrors cmd_release
     mode, _ = wc.try_acquire(lock, meta("145"), time.time(), 8)
     check(mode == "primary", "release+reacquire: next session -> primary")
 
     # a stale (crashed) claim is auto-reclaimed without an explicit release
-    shutil.rmtree(lock, ignore_errors=True)
+    remove_dir(lock)
     wc.try_acquire(lock, meta("146", age_h=9), time.time(), 8)  # plant a 9h-old claim
     mode, _ = wc.try_acquire(lock, meta("147"), time.time(), 8)
     check(mode == "primary", "stale reclaim: 9h-old claim taken over -> primary")
     check(wc.read_meta(lock).get("issue") == "147", "stale reclaim: new holder recorded")
 finally:
-    shutil.rmtree(base, ignore_errors=True)
+    remove_dir(base)
 
 
 # ---- _resolve_path_arg: bare-name tolerance (#162 repo name, #165 sibling) ----
@@ -132,7 +133,7 @@ try:
           "_resolve_path_arg: name with dir components -> None")
 finally:
     os.chdir(_prev_cwd)
-    shutil.rmtree(rbase, ignore_errors=True)
+    remove_dir(rbase)
 
 
 # ---- try_acquire: concurrent-acquire race (fleet-config#334) --------------
@@ -189,7 +190,7 @@ try:
           "race: the loser falls back to worktree, not a second primary (#334)")
 finally:
     wclaim.write_meta = real_write_meta
-    shutil.rmtree(race_base, ignore_errors=True)
+    remove_dir(race_base)
 
 
 # ---- owner_check: assert-owner guard decision (#473) -----------------------
@@ -418,7 +419,7 @@ try:
     check(wc.count_behind(_nogit, "origin/main", fetch=False) is None,
           "count_behind: fetch=False on an unanswerable path is still None")
 finally:
-    shutil.rmtree(_nogit, ignore_errors=True)
+    remove_dir(_nogit)
 
 
 # declared_service reads the fleet's existing membership table -- and an
@@ -513,7 +514,7 @@ try:
               f"service_state: {_label} still reports a truly absent repo as undeclared (got {reason!r})")
     os.rmdir(_alias_root)  # drops the junction itself, never its target's contents
 finally:
-    shutil.rmtree(_toml_base, ignore_errors=True)
+    remove_dir(_toml_base)
 
 # The one line the finish summary quotes -- 'merged' and 'live' are two facts.
 check(wc.format_primary_state(True, "clean, on main, claim free", behind=0)
@@ -636,7 +637,7 @@ try:
 finally:
     wc.lock_dir_for = real_lock_dir_for
     wc.try_acquire = real_try_acquire
-    shutil.rmtree(force_base, ignore_errors=True)
+    remove_dir(force_base)
 
 
 
@@ -735,7 +736,7 @@ finally:
     wgit.common_dir = real_common_dir
     wgit._git = real_git
     wgit._strip_junction = real_strip
-    shutil.rmtree(deregistered_base, ignore_errors=True)
+    remove_dir(deregistered_base)
 
 # ---- junction ops are bounded; a hung strip stops before any recursive delete ----
 
@@ -760,7 +761,7 @@ try:
           f"_strip_junction: a hung rmdir stops the caller instead of letting a delete follow the junction, got {_exit!r}")
 finally:
     wgit.subprocess.run = _real_run
-    shutil.rmtree(_junction_tmp, ignore_errors=True)
+    remove_dir(_junction_tmp)
 
 # ---- a current tree is not a live server (#2255) ----
 #
@@ -860,7 +861,7 @@ try:
 finally:
     _server.shutdown()
     _server.server_close()
-    shutil.rmtree(_doubt_base, ignore_errors=True)
+    remove_dir(_doubt_base)
 
 # ---- a proxy on the same port number is not the app (#2257) ----
 

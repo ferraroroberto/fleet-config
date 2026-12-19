@@ -6,7 +6,6 @@ hit-target fixtures are read by more than one contract suite, so they live here 
 """
 from __future__ import annotations
 
-import shutil
 import sys
 from pathlib import Path
 
@@ -15,7 +14,7 @@ sys.path.insert(0, str(REPO / "skills" / "_lib"))
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 
 import design_lint as dl  # noqa: E402
-from throwaway_dir import throwaway_dir  # noqa: E402
+from throwaway_dir import remove_dir, throwaway_dir  # noqa: E402
 
 
 def run_contracts(css: str, markup: str = "", spec_light: dict | None = None,
@@ -41,7 +40,7 @@ def run_contracts(css: str, markup: str = "", spec_light: dict | None = None,
                            spec_dark)
         return {c["id"]: c for c in out}
     finally:
-        shutil.rmtree(t, ignore_errors=True)
+        remove_dir(t)
 
 
 GOOD_CSS = """

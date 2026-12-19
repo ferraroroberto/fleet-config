@@ -15,7 +15,6 @@ from __future__ import annotations
 import contextlib
 import io
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -32,6 +31,7 @@ from no_window import NO_WINDOW  # noqa: E402
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
 from git_fixtures import init_repo  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -114,7 +114,7 @@ try:
         check(state == "STALE" and "a.txt" in detail,
               f"a same-size edit in the same second as the index write -> STALE naming it, not a stat-cache FRESH ({state}: {detail})")
     finally:
-        shutil.rmtree(racy, ignore_errors=True)
+        remove_dir(racy)
 
     (repo / "new.txt").write_text("fresh file\n", encoding="utf-8")
     check(ge.check(repo, "gate")[0] == "STALE", "adding an untracked non-ignored file -> STALE")
@@ -205,7 +205,7 @@ try:
             code = ge.main(["check-red", "--label", "red", "--repo", str(not_a_repo)])
         check(code == 2 and out.getvalue().strip() == "UNKNOWN", "check-red CLI: UNKNOWN exits 2")
     finally:
-        shutil.rmtree(red_repo, ignore_errors=True)
+        remove_dir(red_repo)
 
     # fleet-config#2296: the state machine behind the MAC_NIGHTLY line. Git and the gate child are stubbed so these
     # cases add no process spawn; the real child's output passing through the reader is the `run CLI` case above.
@@ -279,7 +279,7 @@ try:
         code = ge.main(["check", "--label", "gate", "--repo", str(wt)])
     check(code == 1 and out.getvalue().strip() == "STALE", "check CLI: STALE exits 1, one word on stdout")
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
-    shutil.rmtree(repo, ignore_errors=True)
+    remove_dir(tmp)
+    remove_dir(repo)
 
 _h.report_and_exit("test_gate_evidence")

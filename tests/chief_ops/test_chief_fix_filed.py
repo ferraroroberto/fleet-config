@@ -13,12 +13,12 @@ Run: this repo's `.venv` Python on `tests/chief_ops/test_chief_fix_filed.py` (al
 
 from __future__ import annotations
 
-import shutil
 import tempfile
 from pathlib import Path
 
 from _mailbox_support import publish, run_cli, stamp  # noqa: E402
 from _suite import _h, check, co  # noqa: E402,F401
+from throwaway_dir import remove_dir  # noqa: E402
 
 FIX_ID = "6a7b8c9d0e1f42536475869708192a3b"
 BARE_ID = "7b8c9d0e1f2a53647586970819203b4c"
@@ -93,6 +93,6 @@ try:
     check(co.count_pending(inbox) == 0, "count_pending: nothing pending once everything is acked")
 
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 _h.report_and_exit("test_chief_fix_filed")

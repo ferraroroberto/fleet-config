@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import ast
 import json
-import shutil
 import sys
 import tempfile
 from datetime import date
@@ -26,6 +25,7 @@ from git_run import run_git  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -209,6 +209,6 @@ try:
     check(writes == ["_write_output"] and not forbidden and "anthropic" not in source.lower() and "127.0.0.1:8000" not in source,
           f"report-only by design: one write site, into machine-local state; no delete/move; no LLM call -- writes={writes} forbidden={forbidden}")
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 _h.report_and_exit("test_entry_inventory")

@@ -8,7 +8,6 @@ import argparse
 import contextlib
 import io
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -25,6 +24,7 @@ from _suite import (  # noqa: E402
     run_git,
     sd,
 )
+from throwaway_dir import remove_dir  # noqa: E402
 
 # ---- verify: end-to-end against a throwaway git repo (mirrors test_dirty_tree_check) --
 
@@ -63,8 +63,7 @@ try:
     check(proc.returncode == 0, "verify CLI exits 0 once real work is committed")
     check("STATUS=CLEAN" in proc.stdout, "verify CLI: built mode, committed change -> STATUS=CLEAN")
 finally:
-    import shutil
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 
 # ---- cmd_dispatch marks the new session chief-managed (fleet-config#443) -----
@@ -123,8 +122,7 @@ finally:
         os.environ.pop("APP_LAUNCHER_SESSION_ID", None)
     else:
         os.environ["APP_LAUNCHER_SESSION_ID"] = _prior_launcher_sid
-    import shutil
-    shutil.rmtree(_state_tmp, ignore_errors=True)
+    remove_dir(_state_tmp)
 
 
 # ---- cmd_dispatch: an explicit worker_cap of 0 must fail closed (fleet-config#709) ----
@@ -172,8 +170,7 @@ try:
         check(_rc == 1, f"cmd_verify: {_label} still exits 1 — unverified is not trusted onward")
         check("REASON=" in _out, f"cmd_verify: {_label} explains why in REASON")
 finally:
-    import shutil
-    shutil.rmtree(_verify_tmp, ignore_errors=True)
+    remove_dir(_verify_tmp)
 
 
 # ---- say --verify: four distinct verdicts (fleet-config#643) ----------------
@@ -607,7 +604,6 @@ try:
           "cmd_say: plain say reports a rejected POST instead of raising")
     check(_n == 1, "cmd_say: plain say failure path sent exactly once — never auto-retries")
 finally:
-    import shutil
-    shutil.rmtree(_say_tmp, ignore_errors=True)
+    remove_dir(_say_tmp)
 
 _h.report_and_exit("test_verify_and_verdicts")

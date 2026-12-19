@@ -20,7 +20,6 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/acceptance/test_
 from __future__ import annotations
 
 import json
-import shutil
 import sys
 import tempfile
 import types
@@ -36,6 +35,7 @@ from check_harness import CheckHarness  # noqa: E402
 from gate_coverage import enforced, reader, section  # noqa: E402
 from git_fixtures import run_git  # noqa: E402
 from structure_debt.baseline import Unknown  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -240,6 +240,6 @@ try:
         check(_scanned.get("gate_coverage") == {"lines": ["g"]} and _gr.called and _st.call_count == 1,
               f"scan: the gate-coverage section is a key of the single sweep result, got {_scanned!r}")
 finally:
-    shutil.rmtree(_tmp, ignore_errors=True)
+    remove_dir(_tmp)
 
 _h.report_and_exit("test_gate_coverage")

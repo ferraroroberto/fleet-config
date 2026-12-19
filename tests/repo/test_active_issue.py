@@ -24,6 +24,7 @@ from no_window import NO_WINDOW  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -154,7 +155,7 @@ try:
           "release never deletes a lock a reclaimer took over while held")
     check(state_rows.read_lock_owner(tamper_lock_dir) == reclaimer_owner,
           "the reclaimer's own owner record survives our release")
-    shutil.rmtree(tamper_lock_dir, ignore_errors=True)
+    remove_dir(tamper_lock_dir)
 
     # A stale lock, by what the pid probe says of its holder: probe and clock
     # are faked, so no real pid and no real wait.
@@ -262,7 +263,7 @@ try:
                 outcome, message = "timeout", str(exc)
             except _Spinning:
                 outcome = "spinning"
-        shutil.rmtree(lock_dir, ignore_errors=True)
+        remove_dir(lock_dir)
         return outcome, sleeps, ticks[0], message
 
     for broken in ("stat", "rmtree", "mkdir"):
@@ -400,6 +401,6 @@ try:
           "issue-yolo Phase 4 delegates to issue-finish (which clears the marker)")
     check("active_issue.py add" in batch_skill, "issue-batch worktree setup writes the marker")
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 _h.report_and_exit("test_active_issue")

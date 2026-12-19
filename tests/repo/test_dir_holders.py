@@ -12,7 +12,6 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/repo/test_dir_ho
 from __future__ import annotations
 
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -25,6 +24,7 @@ from no_window import NO_WINDOW  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests" / "acceptance"))
 from shared import SKIP_EXIT  # noqa: E402
@@ -313,7 +313,7 @@ try:
 finally:
     if _holder is not None and _holder.poll() is None:
         _holder.kill()
-    shutil.rmtree(_tmp, ignore_errors=True)
+    remove_dir(_tmp)
 
 
 # ---- the teardown brief and SKILL.md must not require a repo-local tool ----

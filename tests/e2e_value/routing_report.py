@@ -1,7 +1,6 @@
-import tempfile
-from pathlib import Path
 
 from _suite import check, v
+from throwaway_dir import throwaway_dir  # noqa: E402
 
 # ---- routing report (step 2): the repo's own classifier, imported ------------------------------
 
@@ -69,7 +68,7 @@ def classify(paths, config):
     return Routing({Category.FULL: "full", Category.STATIC: "static", Category.NONE: "skip"}[top])
 '''
 
-rt = Path(tempfile.mkdtemp(prefix="e2e-value-routing-"))
+rt = throwaway_dir("e2e-value-routing-")
 check(v.routing_report(rt, pr_list=[])["status"] == "unknown", "no scripts/classify_e2e.py -> unknown, never an empty report")
 (rt / "scripts").mkdir()
 (rt / "scripts" / "classify_e2e.py").write_text(FAKE_CLASSIFIER, encoding="utf-8")
@@ -155,7 +154,7 @@ check(reads == [("tests/data/seed.yaml", "read", 2, "tests"), ("docs/sample.md",
 check(all(h["kind"] != "read" for h in ih if h["path"].endswith(".py")), "a Python file is an import, never a read")
 # An absolute path to a real file outside the repo (a system font a story loads) replaced the repo root and crashed `routing` on
 # facilitation-suite (`C:/Windows/Fonts/segoepr.ttf` is not in the subpath of the repo): it is not a repo file, so it is skipped.
-outside = Path(tempfile.mkdtemp(prefix="e2e-value-outside-")) / "font.ttf"
+outside = throwaway_dir("e2e-value-outside-") / "font.ttf"
 outside.write_text("x", encoding="utf-8")
 (rt / "tests" / "e2e" / "test_f.py").write_text(f"FONT = {outside.as_posix()!r}\nWIN = {str(outside)!r}\n", encoding="utf-8")
 ih2 = v.routing_report(rt, pr_list=[])["import_holes"]
@@ -207,7 +206,7 @@ check(v.routing_report(rt, pr_list=prs)["counterfactual"] is None, "no --propose
 # A tree with no git answer keeps every existing file, never a guess.
 import git_run  # noqa: E402
 
-rg = Path(tempfile.mkdtemp(prefix="e2e-value-tracked-"))
+rg = throwaway_dir("e2e-value-tracked-")
 (rg / "scripts").mkdir()
 (rg / "scripts" / "classify_e2e.py").write_text(FAKE_CLASSIFIER, encoding="utf-8")
 (rg / ".fleet.toml").write_text("[e2e]\n", encoding="utf-8")
@@ -228,7 +227,7 @@ check([h["path"] for h in v.routing_report(rg, pr_list=[])["import_holes"] if h[
 # `skip` by the `*.toml` rule, so a routing change never ran the browser suite it reroutes.
 check(not any(h["kind"] == "routing-source" for h in v.routing_report(rt, pr_list=[])["import_holes"]),
       "a table that routes `.fleet.toml` and the classifier `full` has no routing-source hole")
-rs = Path(tempfile.mkdtemp(prefix="e2e-value-routing-source-"))
+rs = throwaway_dir("e2e-value-routing-source-")
 (rs / "scripts").mkdir()
 (rs / "scripts" / "classify_e2e.py").write_text(FAKE_CLASSIFIER.replace('extensions=("md",)', 'extensions=("md", "toml", "py")'), encoding="utf-8")
 (rs / ".fleet.toml").write_text("[e2e]\n", encoding="utf-8")

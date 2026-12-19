@@ -12,7 +12,6 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/repo/test_vendor
 
 from __future__ import annotations
 
-import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -25,6 +24,7 @@ from vendored_wave import plan as vw  # noqa: E402
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
 from git_fixtures import run_git  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -105,7 +105,7 @@ try:
     check(vd.hash_dir_local(tmp / "does-not-exist") == {},
           "hash_dir_local: missing path -> {} (never vendored / deleted since)")
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 
 # ---- scan_fleet: end-to-end against a real throwaway scaffold + adopter repos ----
@@ -194,7 +194,7 @@ try:
     filtered = vd.scan_fleet(scaffold, component_filter="does-not-exist", repos=repos)
     check(filtered["adopters"] == [], "scan_fleet: --component filter with no match -> zero adopters reported")
 finally:
-    shutil.rmtree(root, ignore_errors=True)
+    remove_dir(root)
 
 
 # ---- parse_scaffold_catalog / scaffold_catalog (project-scaffolding#230) ----
@@ -224,7 +224,7 @@ try:
     check(_cat == {"nav": "nav"} and _err is None,
           "scaffold_catalog: a real catalog -> (catalog, None)")
 finally:
-    shutil.rmtree(_cat_tmp, ignore_errors=True)
+    remove_dir(_cat_tmp)
 
 
 # ---- undeclared carriers + coverage, end-to-end over real git repos ----------
@@ -360,7 +360,7 @@ try:
     check(any("[components]" in str(e.get("error", "")) for e in blind["errors"]),
           "no scaffold catalog -> the reason is reported as an error, not silently swallowed")
 finally:
-    shutil.rmtree(root, ignore_errors=True)
+    remove_dir(root)
 
 
 # ---- committed-vs-working-tree byte population (the CRLF false-drift bug) ----
@@ -421,7 +421,7 @@ try:
     check(vd.hash_component_local(loose, "src/no_window.py") != {},
           "fallback: a non-git directory still hashes off the filesystem (over-report, never hide)")
 finally:
-    shutil.rmtree(root, ignore_errors=True)
+    remove_dir(root)
 
 
 # ---- contract change: a wave that removes selectors must be visible (fleet-config#1227) ----
@@ -516,7 +516,7 @@ try:
          "removed_selectors": [".modal input", ".modal select", ".modal-footer button"]}],
         f"scan_fleet: coverage names the breaking adopter, its pin and the removed selectors ({report['coverage']['contract_breaking']})")
 finally:
-    shutil.rmtree(root, ignore_errors=True)
+    remove_dir(root)
 
 
 # ---- [vendored_forks]: a declared fork is a state of its own (fleet-config#1951) ----
@@ -610,7 +610,7 @@ try:
     only = vd.scan_fleet(scaffold, component_filter="readers", repos=repos)
     check({f["component"] for f in only["forks"]} == {"readers"}, "forks: --component filters the fork list")
 finally:
-    shutil.rmtree(root, ignore_errors=True)
+    remove_dir(root)
 
 
 # ---- [components] dest: where an adopter keeps a component, apart from where the scaffold does (fleet-config#2465) ----
@@ -707,7 +707,7 @@ try:
           f"dest: the wave plan copies from the tip's src onto the adopter's existing dest ({entries})")
 finally:
     vd.hash_dir_at_ref, vd.contract_texts_at_ref = _real_hash_dir_at_ref, _real_contract_texts
-    shutil.rmtree(root, ignore_errors=True)
+    remove_dir(root)
 
 
 _h.report_and_exit("test_vendored_drift")

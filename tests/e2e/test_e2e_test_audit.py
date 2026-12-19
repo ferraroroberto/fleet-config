@@ -17,6 +17,7 @@ import e2e_test_audit as m  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import throwaway_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -404,9 +405,8 @@ check(_missing == [], f"every subcommand has a command line in the audit or /e2e
 import contextlib
 import io
 import json
-import tempfile
 
-tr = Path(tempfile.mkdtemp(prefix="e2e-audit-timing-"))
+tr = throwaway_dir("e2e-audit-timing-")
 (tr / ".fleet.toml").write_text('[e2e]\nprogress_log = "gate.log"\n', encoding="utf-8")
 (tr / "gate.log").write_text(
     "verify-before-ship run started 2026-10-01 10:00:00\n"

@@ -25,6 +25,7 @@ import untrack_guard as ug  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -178,9 +179,9 @@ try:
     check(any(l.startswith("KEPT_ASIDE=config/app.json stash=") for l in ug.report_lines(ff)),
           "report_lines: a kept-aside file is reported with its stash directory")
     if ff.stash:
-        shutil.rmtree(ff.stash, ignore_errors=True)
+        remove_dir(ff.stash)
 finally:
-    shutil.rmtree(base, ignore_errors=True)
+    remove_dir(base)
 
 
 _h.report_and_exit("test_untrack_guard")

@@ -14,7 +14,6 @@ import contextlib
 import io
 import json
 import sys
-import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
@@ -24,6 +23,7 @@ import gh_issue_fetch as gif  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import throwaway_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -68,7 +68,7 @@ check(issues == [] and errors == [], "aggregate: no repos -> empty result, not a
 
 # ---- fetch CLI wiring: gh monkeypatched out (no network) ----
 
-SCRATCH = Path(tempfile.mkdtemp(prefix="gh-issue-fetch-"))
+SCRATCH = throwaway_dir("gh-issue-fetch-")
 FLEET_LIST = SCRATCH / "projects.toml"
 FLEET_LIST.write_text(
     '[alpha]\ncwd_prefix = "X:/fleet/alpha"\n\n[bravo]\ncwd_prefix = "X:/fleet/bravo"\n\n'

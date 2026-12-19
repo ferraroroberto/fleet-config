@@ -13,7 +13,6 @@ contain it. The verdicts come from real hook processes: the standalone module,
 from __future__ import annotations
 
 import json
-import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -27,6 +26,7 @@ from acceptance.shared import (
     PYTHON,
     _Checker,
     hook_env,
+    remove_dir,
     run,
 )
 
@@ -261,5 +261,5 @@ def _secret_read_unit_checks() -> Tuple[int, int]:
         _tool_checks(check, root)
         _harness_checks(check, root)
     finally:
-        shutil.rmtree(root, ignore_errors=True)
+        remove_dir(root)
     return check.failures, check.total

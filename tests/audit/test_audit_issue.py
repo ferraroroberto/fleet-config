@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import contextlib
 import io
-import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -21,6 +20,7 @@ import audit_issue as ai  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
 from git_fixtures import make_upstream_and_clone, run_git  # noqa: E402
+from throwaway_dir import remove_dir, throwaway_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -157,7 +157,7 @@ check(not ai.title_matches("context-audit — always-on surface", "ledger"),
 check(ai.rubric_sha(b"hello") == ai.rubric_sha(b"hello"), "rubric_sha deterministic")
 check(ai.rubric_sha(b"hello") != ai.rubric_sha(b"world"), "rubric_sha distinguishes content")
 
-_tmp_repo = Path(tempfile.mkdtemp(prefix="audit_issue_rubric_"))
+_tmp_repo = throwaway_dir("audit_issue_rubric_")
 check(ai.rubric_sha_of_path(str(_tmp_repo)) == "", "rubric_sha_of_path: missing CLAUDE.md -> empty string")
 (_tmp_repo / "CLAUDE.md").write_bytes(b"# rules\r\n")
 check(ai.rubric_sha_of_path(str(_tmp_repo)) == ai.rubric_sha(b"# rules\r\n"),
@@ -464,7 +464,7 @@ try:
     check(_out.get("baseline_sha", "").startswith("deadbeef"),
           "evaluate_repo: names the baseline sha that could not be resolved")
 finally:
-    shutil.rmtree(_gtmp, ignore_errors=True)
+    remove_dir(_gtmp)
 
 
 # ---- ledger marker: the tool owns the delimiter (fleet-config#566) ----
@@ -694,7 +694,7 @@ try:
     check(_o["decision"] == "SKIP",
           "evaluate_repo: a drifted-but-current ledger SKIPs instead of re-billing a full audit")
 finally:
-    shutil.rmtree(_gt2, ignore_errors=True)
+    remove_dir(_gt2)
 
 
 # The write path that poisoned the real ledgers was not code — it was
@@ -856,7 +856,7 @@ try:
     check(_code == 1 and _o.getvalue().strip() == "STRUCTURAL=fail REASON=no-declaration",
           "cmd_structural_gate: fail prints its line and exits 1")
 finally:
-    shutil.rmtree(_sg, ignore_errors=True)
+    remove_dir(_sg)
 
 
 _h.report_and_exit("test_audit_issue")

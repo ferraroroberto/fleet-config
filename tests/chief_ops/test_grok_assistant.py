@@ -15,7 +15,6 @@ from __future__ import annotations
 import fnmatch
 import json
 import re
-import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -26,6 +25,7 @@ from chief import grok_assistant as ga  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -197,6 +197,6 @@ try:
           "with no telegram.json the poller still feeds chief tasks")
     check("token" not in json.dumps(state), "the poll state never holds the token")
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 _h.report_and_exit("test_grok_assistant")

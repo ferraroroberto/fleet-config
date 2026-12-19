@@ -18,6 +18,7 @@ import docs_shots_plan as p  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -118,7 +119,6 @@ import io  # noqa: E402
 
 
 def _run_dsp_check(changed_stub):
-    import shutil
     repo = Path(tempfile.mkdtemp(prefix="test_docs_shots_plan_"))
     (repo / "docs" / "screenshots").mkdir(parents=True)
     (repo / "docs" / "screenshots" / "manifest.json").write_text(
@@ -133,7 +133,7 @@ def _run_dsp_check(changed_stub):
         return buf.getvalue()
     finally:
         p.git_run.changed_files, p._default_base = orig_changed, orig_base
-        shutil.rmtree(repo, ignore_errors=True)
+        remove_dir(repo)
 
 
 _dsp_out = _run_dsp_check(None)

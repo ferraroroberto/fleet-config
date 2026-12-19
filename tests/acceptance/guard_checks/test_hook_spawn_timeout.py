@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -30,6 +29,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent.parent.parent
 sys.path.insert(0, str(REPO / "tests"))
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
+from throwaway_dir import remove_dir  # noqa: E402
+
 from acceptance import shared  # noqa: E402
 
 # isort: split
@@ -100,6 +101,6 @@ try:
           f"shared.run decodes a hook's UTF-8 output without PYTHONUTF8, got {verdict!r}")
 finally:
     shared.HOOKS, shared.HOOK_SPAWN_TIMEOUT_S = real_hooks, real_timeout
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 _h.report_and_exit("test_hook_spawn_timeout")

@@ -14,7 +14,6 @@ import contextlib
 import io
 import json
 import logging
-import shutil
 import tempfile
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -22,6 +21,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
 from _suite import _h, check, co  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 MESSAGE_ID = "a@example.invalid"
 MAIL_ID = base64.urlsafe_b64encode(MESSAGE_ID.encode()).decode().rstrip("=")
@@ -224,7 +224,7 @@ def main() -> None:
     finally:
         with contextlib.suppress(Exception):
             fake.close()
-        shutil.rmtree(root, ignore_errors=True)
+        remove_dir(root)
     _h.report_and_exit("test_mail_inbox")
 
 

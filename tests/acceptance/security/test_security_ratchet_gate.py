@@ -32,6 +32,7 @@ from ratchet_gate_fixtures import (  # noqa: E402
     assert_exit_mapping,
     run_ratchet,
 )
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -85,6 +86,6 @@ try:
     check(proc.returncode == 3 and "NOT RUN" in out,
           f"a listed scanner that cannot be found is exit 3 (NOT RUN), got {proc.returncode}: {out}")
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 _h.report_and_exit("test_security_ratchet_gate")

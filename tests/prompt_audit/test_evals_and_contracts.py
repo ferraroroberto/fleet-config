@@ -7,12 +7,12 @@ from __future__ import annotations
 import datetime as dt
 import json
 import re
-import shutil
 import tempfile
 import tomllib
 from pathlib import Path
 
 from _suite import AUD, CFG, REPO, RULES, SKILL, SKILL_GOOD, _h, check, pa, write  # noqa: E402
+from throwaway_dir import remove_dir, throwaway_dir  # noqa: E402
 
 # ---- skill evals (#1130): argv, verdict tiers, honest errors, wrapper, the 9 pilot cases ----
 
@@ -110,7 +110,7 @@ try:
     write(ev_tmp / "skills" / "none" / "SKILL.md", SKILL_GOOD)
     write(ev_tmp / ".claude" / "skills" / "proj" / "SKILL.md", SKILL_GOOD)
     write(ev_tmp / ".claude" / "skills" / "proj" / "evals" / "c2" / "prompt.md", "Check the thing in plain words.\n")
-    kept = Path(tempfile.mkdtemp(prefix="claude-eval-"))
+    kept = throwaway_dir("claude-eval-")
     elsewhere = ev_tmp / "claude-eval-notmine"
     elsewhere.mkdir()
     gone = er.drop_kept_temps(f"  kept temp (run failed): {kept}\n  kept temp (run failed): {elsewhere}\nother line\n")
@@ -130,7 +130,7 @@ try:
     check(ev_out.is_file() and agg["verdicts"][0]["verdict"] == "pass" and len(agg["rows"]) == 3,
           "the aggregate is written with rows and verdicts, plus latest.json")
 finally:
-    shutil.rmtree(ev_tmp, ignore_errors=True)
+    remove_dir(ev_tmp)
 
 pilot = {s: sorted(p.parent.name for p in (REPO / "skills" / s / "evals").glob("*/prompt.md"))
          for s in ("issue-start", "quick", "perf-review")}
@@ -188,7 +188,7 @@ try:
     check(newest_i == now_agg and prev_i == prev_agg and (ev_dir / "20261005T000000.json").is_file(),
           "latest_two skips an invalidated aggregate (kept on disk) instead of reading its rows as a run")
 finally:
-    shutil.rmtree(ev_dir, ignore_errors=True)
+    remove_dir(ev_dir)
 check(pa.fold_evals(now_agg, prev_agg, dt.date(2026, 10, 20))["status"] == "not-checked", "fold: a stale aggregate is not-checked")
 check(any("evals: not-checked" in l for l in pa.eval_digest_lines(pa.fold_evals(None, None))),
       "digest: a missing aggregate prints evals: not-checked")
@@ -226,7 +226,7 @@ try:
            pa.Entry("r/CLAUDE.md", r44_tmp / "CLAUDE.md", "r", "claude-md")]
     cases = pa.skill_cases(ent)
 finally:
-    shutil.rmtree(r44_tmp, ignore_errors=True)
+    remove_dir(r44_tmp)
 check(cases == {"r/has/SKILL.md": "cases", "r/bare/SKILL.md": "no-cases"},
       f"skill_cases: a skill is `cases` only with evals/<case>/prompt.md; non-skill files are not in the map (got {cases})")
 

@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import sys
 import tempfile
 import urllib.error
@@ -19,6 +18,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from _suite import REPO, _h, check, co  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _TMP = Path(tempfile.mkdtemp(prefix="chief_doctor_"))
 _STATE = _TMP / "state"
@@ -257,5 +257,5 @@ check(before == after, "a full run writes nothing")
 check(co.cli.build_parser("x").parse_args(["doctor"]).func is doctor.cmd_doctor, "`chief_ops.py doctor` is wired")
 check(doctor.DEFAULT_CHECKOUT == REPO, "the default checkout is the one the code sits in")
 
-shutil.rmtree(_TMP, ignore_errors=True)
+remove_dir(_TMP)
 _h.report_and_exit("test_doctor")

@@ -31,6 +31,7 @@ from ui_proof import judge, merge_gate, store  # noqa: E402
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
 from git_fixtures import init_repo  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -218,11 +219,11 @@ try:
           and store.index_row(repo, PR).get("issue") == ISSUE,
           f"a worktree's page and record reach the primary — got {code} {lines}")
 finally:
-    shutil.rmtree(wt_parent, ignore_errors=True)
+    remove_dir(wt_parent)
     run_git(["-C", str(repo), "worktree", "prune"])
-    shutil.rmtree(repo, ignore_errors=True)
+    remove_dir(repo)
     if ux is not None:
-        shutil.rmtree(ux, ignore_errors=True)
+        remove_dir(ux)
 
 
 _h.report_and_exit("ui_proof_judge")

@@ -5,14 +5,13 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/design_lint/test
 
 from __future__ import annotations
 
-import shutil
 from pathlib import Path
 
 from _suite import _h, check  # noqa: E402
 
 # isort: split
 import design_lint as dl  # noqa: E402
-from throwaway_dir import throwaway_dir  # noqa: E402
+from throwaway_dir import remove_dir, throwaway_dir  # noqa: E402
 
 _STATIC = "app/webapp/static"
 _VENDORED = {
@@ -51,7 +50,7 @@ def page_foot(index: str | None = _INDEX_OK, js: str = _JS_OK, *, vendored: bool
         check(len(rows) == 1, f"page-foot: exactly one row -- {rows}")
         return rows[0] if rows else {"status": None, "detail": "", "evidence": None}
     finally:
-        shutil.rmtree(t, ignore_errors=True)
+        remove_dir(t)
 
 
 # ---- conforming app ----

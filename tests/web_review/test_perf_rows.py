@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import os
 import sys
-import tempfile
 import types
 from pathlib import Path
 
@@ -17,7 +16,9 @@ REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "skills" / "_lib"))
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 
-os.environ["CLAUDE_HOOKS_STATE_DIR"] = tempfile.mkdtemp(prefix="perf-rows-state-")
+from throwaway_dir import throwaway_dir  # noqa: E402
+
+os.environ["CLAUDE_HOOKS_STATE_DIR"] = str(throwaway_dir("perf-rows-state-"))
 
 from check_harness import CheckHarness  # noqa: E402
 from perf_review import report  # noqa: E402

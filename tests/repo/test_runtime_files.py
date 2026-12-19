@@ -12,7 +12,6 @@ from __future__ import annotations
 import ast
 import logging
 import os
-import shutil
 import sqlite3
 import subprocess
 import sys
@@ -28,6 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_lib"))
 import runtime_files as hooks_tier  # noqa: E402
 from check_harness import CheckHarness  # noqa: E402
 from fleet_core import runtime_files as skills_tier  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -240,6 +240,6 @@ try:
     for name in SKILLS_ONLY:
         check(name in skills_funcs, f"skills tier defines {name}")
 finally:
-    shutil.rmtree(base, ignore_errors=True)
+    remove_dir(base)
 
 _h.report_and_exit("test_runtime_files")

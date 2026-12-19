@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -27,6 +26,7 @@ import migrate_parked as mp  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -154,7 +154,7 @@ try:
     shown = json.loads(plan("show").stdout)["queue"]
     check(r.returncode == 0 and shown[1].get("blocked_by") == "life-os#1", "CLI --kind 'blocked-by <ref>' stores the blocker")
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 
 # ---- the one-time migration -----------------------------------------------------
@@ -192,7 +192,7 @@ try:
     check(any("NEEDS_MARK a#3" in line for line in left) and any("UNCLASSIFIED a#4" in line for line in left),
           "migration: an unlabelled owner row and an unclassified row are left for the chief")
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 
 _h.report_and_exit("test_parked_kind")

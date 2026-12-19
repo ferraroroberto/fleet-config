@@ -32,6 +32,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "_lib"))
+from throwaway_dir import remove_dir  # noqa: E402
+
 # Must precede the import: the registry resolves through
 # `hooks_state.state_dir()` at call time, and this file runs as a bare
 # subprocess with the ambient environment.
@@ -120,7 +123,7 @@ try:
         _declare('[worktree]\nprimary_instance_ok = true\n[[oops\n')) is False,
           "primary_instance_ok: an unparseable .fleet.toml -> False, never a pass")
 finally:
-    shutil.rmtree(_toml_base, ignore_errors=True)
+    remove_dir(_toml_base)
 
 
 # ---- 2. read_safe_config_keys: fail-closed exemption -----------------------
@@ -189,7 +192,7 @@ try:
     check(wcfg._unsafe_config_keys("not an object", None, []) == [],
           "_unsafe_config_keys: a config that isn't a JSON object is not a finding")
 finally:
-    shutil.rmtree(_blank_base, ignore_errors=True)
+    remove_dir(_blank_base)
 
 
 # ---- 3. port reservation: exclusive before anything binds ------------------
@@ -265,7 +268,7 @@ try:
           "port_registry_state: an absent registry is 'ok' -- nothing reserved yet "
           "is a fact, unlike a registry we could not read")
 finally:
-    shutil.rmtree(_port_base, ignore_errors=True)
+    remove_dir(_port_base)
 
 
 # ---- the CLI, end to end over real git trees -------------------------------
@@ -371,8 +374,8 @@ try:
         finally:
             wc.remove_worktree(wt)
 finally:
-    shutil.rmtree(_cli_base, ignore_errors=True)
-    shutil.rmtree(_STATE_DIR, ignore_errors=True)
+    remove_dir(_cli_base)
+    remove_dir(_STATE_DIR)
 
 
 _h.report_and_exit("test_worktree_side_instance")

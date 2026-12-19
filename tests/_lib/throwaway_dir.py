@@ -12,11 +12,13 @@ read-only, and `rmtree(ignore_errors=True)` silently skips them on Windows (flee
 from __future__ import annotations
 
 import atexit
+import contextlib
 import os
 import shutil
 import stat
 import tempfile
 from pathlib import Path
+from typing import Iterator, Union
 
 
 def _clear_readonly_and_retry(func, path, _exc) -> None:
@@ -27,11 +29,23 @@ def _clear_readonly_and_retry(func, path, _exc) -> None:
         pass
 
 
-def remove_dir(path: Path) -> None:
+def remove_dir(path: Union[Path, str]) -> None:
+    if not os.path.exists(path):
+        return
     shutil.rmtree(path, onexc=_clear_readonly_and_retry)
 
 
-def throwaway_dir(prefix: str) -> Path:
+def throwaway_dir(prefix: str = "") -> Path:
     path = Path(tempfile.mkdtemp(prefix=prefix))
     atexit.register(remove_dir, path)
     return path
+
+
+@contextlib.contextmanager
+def temp_dir(prefix: str = "") -> Iterator[Path]:
+    """A temporary directory removed on exit, including read-only git object files."""
+    path = Path(tempfile.mkdtemp(prefix=prefix))
+    try:
+        yield path
+    finally:
+        remove_dir(path)

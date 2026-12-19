@@ -16,7 +16,6 @@ import contextlib
 import io
 import json
 import os
-import shutil
 import sys
 import tempfile
 import time
@@ -30,6 +29,7 @@ from ui_proof import cli, store  # noqa: E402
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
 from git_fixtures import init_repo  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -216,7 +216,7 @@ try:
 finally:
     run_git(["-C", str(repo), "worktree", "remove", "--force", str(wt)])
     for path in (repo, scratch, wt.parent):
-        shutil.rmtree(path, ignore_errors=True)
+        remove_dir(path)
 
 
 _h.report_and_exit("ui_proof_store")

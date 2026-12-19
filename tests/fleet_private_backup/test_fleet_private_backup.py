@@ -12,9 +12,8 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/fleet_private_ba
 """
 from __future__ import annotations
 
-import shutil
-
 from _suite import _h, tmp
+from throwaway_dir import remove_dir  # noqa: E402
 
 try:
     import selection_rules  # noqa: F401
@@ -33,6 +32,6 @@ try:
     # isort: split
     import silence  # noqa: F401
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 _h.report_and_exit("test_fleet_private_backup")

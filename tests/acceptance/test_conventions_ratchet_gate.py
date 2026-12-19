@@ -24,7 +24,6 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/acceptance/test_
 
 from __future__ import annotations
 
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -39,6 +38,7 @@ sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
 from git_fixtures import run_git  # noqa: E402
 from ratchet_gate_fixtures import assert_check_function, assert_exit_mapping  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -117,6 +117,6 @@ try:
     check(code == 3 and "tool.py" in out,
           f"an unparseable tracked file exits 3 (NOT CONFIRMED) naming the file, got {code}: {out}")
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 _h.report_and_exit("test_conventions_ratchet_gate")

@@ -11,11 +11,10 @@ channel the model reads on this event.
 from __future__ import annotations
 
 import json
-import shutil
 import tempfile
 from pathlib import Path
 
-from acceptance.shared import _Checker, run
+from acceptance.shared import _Checker, remove_dir, run
 
 HIT = "src/app.py:3 structure:function-length build() is 140 lines (limit 100)"
 
@@ -111,5 +110,5 @@ def _ratchet_after_edit_unit_checks() -> tuple[int, int]:
         check("ratchet_after_edit: per_file_ratchets = false in projects.toml -> silent",
               code == 0 and not out.strip())
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        remove_dir(tmp)
     return check.failures, check.total

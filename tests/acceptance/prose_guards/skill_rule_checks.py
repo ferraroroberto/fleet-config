@@ -12,7 +12,7 @@ import json
 import re
 from typing import Tuple
 
-from acceptance.shared import REPO, _Checker
+from acceptance.shared import REPO, _Checker, remove_dir
 
 
 def _unattended_worktree_mandate_check() -> Tuple[int, int]:
@@ -315,8 +315,7 @@ def _manual_compact_never_gated_check() -> Tuple[int, int]:
                 check(f"manual compact: {hook} lets {prompt!r} through (exit 0, no block)",
                       code == 0 and '"block"' not in out and '"deny"' not in out)
     finally:
-        import shutil as _shutil
-        _shutil.rmtree(state, ignore_errors=True)
+        remove_dir(state)
     return check.failures, check.total
 
 

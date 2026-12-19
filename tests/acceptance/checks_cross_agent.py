@@ -35,6 +35,7 @@ from acceptance.shared import (
     REPO,
     _Checker,
     hook_env,
+    remove_dir,
     run,
 )
 from acceptance.wire_checks.copilot_render_checks import copilot_hook_render_cases
@@ -142,7 +143,7 @@ def _session_state_agent_adapter_unit_checks() -> Tuple[int, int]:
 
         _pi_adapter_cases(check, rows, env, tmp)
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        remove_dir(tmp)
 
     return check.failures, check.total
 

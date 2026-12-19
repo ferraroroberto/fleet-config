@@ -27,7 +27,6 @@ from __future__ import annotations
 import contextlib
 import io
 import os
-import shutil
 import sys
 import tempfile
 import tomllib
@@ -46,6 +45,7 @@ from ratchet_gate_fixtures import (  # noqa: E402
     assert_exit_mapping,
     run_ratchet,
 )
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -93,7 +93,7 @@ try:
           f"a leaked gate state file fails the probe check naming it, got {_counts} {_buf.getvalue()!r}")
 finally:
     gate.run_ratchet_script, gate.GATE_STATE_DIR = _real_run, _real_dir
-    shutil.rmtree(_tmp_state, ignore_errors=True)
+    remove_dir(_tmp_state)
 
 
 # ---- 3. end to end, the real script on a throwaway git tree ----
@@ -156,6 +156,6 @@ try:
     check(code == 3, f"a probe with no snapshot exits 3 (NOT CONFIRMED), got {code}: {out}")
     snap.unlink(missing_ok=True)
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 _h.report_and_exit("test_runtime_write_ratchet_gate")

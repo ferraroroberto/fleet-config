@@ -11,7 +11,6 @@ Run: `<root>/.venv/Scripts/python.exe tests/acceptance/start_here/test_start_her
 
 from __future__ import annotations
 
-import shutil
 import sys
 import tempfile
 from functools import partial
@@ -29,6 +28,7 @@ from ratchet_gate_fixtures import (  # noqa: E402
     assert_exit_mapping,
     run_ratchet,
 )
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -68,6 +68,6 @@ try:
     code, out = _ratchet(tmp)
     check(code == 3 and "NOT CONFIRMED" in out, f"an unreadable page exits 3 (NOT CONFIRMED), got {code}: {out}")
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 _h.report_and_exit("test_start_here_ratchet_gate")

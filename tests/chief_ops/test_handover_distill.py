@@ -13,13 +13,13 @@ import contextlib
 import io
 import json
 import os
-import shutil
 import sys
 import tempfile
 import threading
 from pathlib import Path
 
 from _suite import REPO, _h, check  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 sys.path.insert(0, str(REPO / ".claude" / "skills" / "handover-distill"))
 import chief_handover_sessionstart as hook  # noqa: E402
@@ -249,7 +249,7 @@ def main() -> None:
             for case in (pass_cases, refusal_cases, busy_cases, injection_cases, atomic_case):
                 case(root)
     finally:
-        shutil.rmtree(root, ignore_errors=True)
+        remove_dir(root)
     _h.report_and_exit("test_handover_distill")
 
 

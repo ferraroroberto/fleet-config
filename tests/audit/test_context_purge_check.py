@@ -26,6 +26,7 @@ if hasattr(sys.stdout, "reconfigure"):
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -146,7 +147,6 @@ import contextlib  # noqa: E402
 import datetime as _dt  # noqa: E402
 import io  # noqa: E402
 import json  # noqa: E402
-import shutil  # noqa: E402
 import tempfile  # noqa: E402
 from types import SimpleNamespace  # noqa: E402
 
@@ -220,7 +220,7 @@ try:
     code, out = _run_split("empty.md")
     check(code == 2 and "LOST  tray.bat --restart" in out, f"--moved-to fails a split that lost text (got {out!r})")
 finally:
-    shutil.rmtree(_tmp, ignore_errors=True)
+    remove_dir(_tmp)
 
 
 # ======== history pass: detection, comment round-trip and the removed-history verdict ========

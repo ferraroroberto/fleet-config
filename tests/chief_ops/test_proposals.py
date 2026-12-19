@@ -13,7 +13,6 @@ import contextlib
 import io
 import json
 import os
-import shutil
 import tempfile
 import urllib.error
 from datetime import timedelta
@@ -23,6 +22,7 @@ from _mailbox_support import run_cli  # noqa: E402
 from _suite import _h, check, co  # noqa: E402
 from chief import proposals, switches  # noqa: E402
 from fleet_core.state_rows import iso_z, utc_now  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _TMP = Path(tempfile.mkdtemp(prefix="chief_proposals_"))
 _INBOX = _TMP / "inbox"
@@ -170,8 +170,8 @@ def _run(fake, gh, *argv):
 
 
 def _reset():
-    shutil.rmtree(_TMP / "state", ignore_errors=True)
-    shutil.rmtree(_INBOX, ignore_errors=True)
+    remove_dir(_TMP / "state")
+    remove_dir(_INBOX)
 
 
 def _file(cands):
@@ -308,5 +308,5 @@ def test_proposal_answer_refuses_illegal_transitions() -> None:
 
 test_proposal_answer_refuses_illegal_transitions()
 
-shutil.rmtree(_TMP, ignore_errors=True)
+remove_dir(_TMP)
 _h.report_and_exit("test_proposals")

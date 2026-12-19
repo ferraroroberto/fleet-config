@@ -22,7 +22,6 @@ import contextlib
 import io
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -30,6 +29,8 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent.parent
 sys.path[:0] = [str(REPO / "tests" / "_lib"), str(REPO / "skills" / "_lib")]
+from throwaway_dir import remove_dir  # noqa: E402
+
 STATE = Path(tempfile.mkdtemp(prefix="clone_baseline_state_"))
 os.environ["CLAUDE_HOOKS_STATE_DIR"] = str(STATE)
 import gate_evidence  # noqa: E402
@@ -197,7 +198,7 @@ try:
     check(ok is False and "no fresh-clone refresh wrote it" in " ".join(lines),
           f"gate: a hand-edited baseline no refresh wrote fails ({ok}: {lines})")
 finally:
-    shutil.rmtree(repo, ignore_errors=True)
-    shutil.rmtree(STATE, ignore_errors=True)
+    remove_dir(repo)
+    remove_dir(STATE)
 
 _h.report_and_exit("test_clone_baseline")

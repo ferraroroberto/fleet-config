@@ -14,7 +14,6 @@ import contextlib
 import io
 import json
 import os
-import shutil
 import sys
 import tempfile
 import time
@@ -23,6 +22,7 @@ from pathlib import Path
 from unittest import mock
 
 from _suite import REPO, _h, _session_card, check, co  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 # isort: split
 from chief import stop_mark  # noqa: E402
@@ -51,7 +51,7 @@ def fleet_state():
         with mock.patch.dict(os.environ, {"CLAUDE_HOOKS_STATE_DIR": str(state)}):
             yield state / "chief-inbox"
     finally:
-        shutil.rmtree(state, ignore_errors=True)
+        remove_dir(state)
 
 
 def hook(event: str, sid: str = SID, **payload) -> str:

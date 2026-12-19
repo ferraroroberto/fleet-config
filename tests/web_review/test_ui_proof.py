@@ -15,7 +15,6 @@ from __future__ import annotations
 import contextlib
 import io
 import json
-import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -28,6 +27,7 @@ from ui_proof import cli, proof  # noqa: E402
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
 from git_fixtures import init_repo  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -174,10 +174,10 @@ try:
         check(out["VISUAL_PROOF"] == "n/a" and out["ENFORCED"] == "no" and code == 0,
               f"SPEC_APPLIES=no is n/a — got {out}")
     finally:
-        shutil.rmtree(plain, ignore_errors=True)
+        remove_dir(plain)
 finally:
     for path in (repo, proof_root):
-        shutil.rmtree(path, ignore_errors=True)
+        remove_dir(path)
 
 
 _h.report_and_exit("ui_proof")

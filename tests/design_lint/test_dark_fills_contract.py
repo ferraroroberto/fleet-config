@@ -8,7 +8,6 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/design_lint/test
 
 from __future__ import annotations
 
-import shutil
 from pathlib import Path
 from typing import Dict
 
@@ -16,7 +15,7 @@ from _suite import _h, check  # noqa: E402
 
 # isort: split
 import design_lint as dl  # noqa: E402
-from throwaway_dir import throwaway_dir  # noqa: E402
+from throwaway_dir import remove_dir, throwaway_dir  # noqa: E402
 
 _STATIC = "app/webapp/static"
 _IDS = ("dark-fill-token", "dark-fill-selector", "dark-track-fill")
@@ -39,7 +38,7 @@ def lint(css: str) -> Dict[str, dict]:
         check(set(rows) == set(_IDS), f"dark-fill: one row per id -- {sorted(rows)}")
         return rows
     finally:
-        shutil.rmtree(t, ignore_errors=True)
+        remove_dir(t)
 
 
 def status(css: str, check_id: str) -> str:

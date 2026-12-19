@@ -11,7 +11,6 @@ for why.
 from __future__ import annotations
 
 import os
-import shutil
 import sys
 import tempfile
 import time
@@ -22,6 +21,7 @@ from unittest.mock import patch
 from acceptance.shared import (
     HOOKS,
     _Checker,
+    remove_dir,
 )
 
 # Every function below inserts its own sys.path entry (HOOKS or skills/_lib)
@@ -185,7 +185,7 @@ def _conversation_index_unit_checks() -> Tuple[int, int]:
               ci.digest_window(short) == short)
     finally:
         ci.hub_client.complete = saved
-        shutil.rmtree(tmp, ignore_errors=True)
+        remove_dir(tmp)
 
     # apply_delay: the Stop-triggered near-close run's sleep, stubbed so the
     # acceptance suite never actually waits (fleet-config#673).

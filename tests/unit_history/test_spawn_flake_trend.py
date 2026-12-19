@@ -12,7 +12,6 @@ Run: `.venv/Scripts/python.exe tests/unit_history/test_spawn_flake_trend.py` fro
 
 from __future__ import annotations
 
-import shutil
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -22,6 +21,7 @@ sys.path.insert(0, str(REPO / "skills" / "_lib"))
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
 from git_fixtures import init_repo  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 from unit_history import trend  # noqa: E402
 
 _h = CheckHarness()
@@ -89,7 +89,7 @@ try:
     off = trend.build(repo, flaky, NOW)["flakes"]
     check(off["state"] == "unknown" and "not enabled" in off["reason"], f"a repo without the ratchet is unknown ({off})")
 finally:
-    shutil.rmtree(repo, ignore_errors=True)
+    remove_dir(repo)
 
 # ---- render: the cap says how many were left out ----
 many = {"spawns": {"state": "ok", "window_days": 7, "total": 9, "previous_total": 1,

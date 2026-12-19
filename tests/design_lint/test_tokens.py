@@ -5,14 +5,13 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/design_lint/test
 
 from __future__ import annotations
 
-import shutil
 from pathlib import Path
 
 from _suite import _h, check  # noqa: E402
 
 # isort: split
 import design_lint as dl  # noqa: E402
-from throwaway_dir import throwaway_dir  # noqa: E402
+from throwaway_dir import remove_dir, throwaway_dir  # noqa: E402
 
 # ---- spec frontmatter parsing ----
 
@@ -168,6 +167,6 @@ try:
     check(esc and esc[0]["value"] == "1rem" and esc[0]["line"] == 3,
           "escapee carries value + line")
 finally:
-    shutil.rmtree(tree, ignore_errors=True)
+    remove_dir(tree)
 
 _h.report_and_exit("test_tokens")
