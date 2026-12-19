@@ -368,7 +368,7 @@ check(all(s == "pass" for s in statuses_c.values()), f"compliant: every rule pas
 check(all(v["score"] == 100.0 and v["grade"] == "A" and not v["unmeasured"] for v in out_c["categories"].values()),
       "compliant: every category 100/A, measured")
 check(out_c["overall"] == {"score": 100.0, "grade": "A", "unmeasured": False}, "compliant: overall A")
-check(out_c["schema_version"] == 1 and out_c["rubric_version"] == "1.44.0" and out_c["target"] == "fixture-app"
+check(out_c["schema_version"] == 1 and out_c["rubric_version"] == "1.45.0" and out_c["target"] == "fixture-app"
       and out_c["commit"].startswith("0000") and out_c["generated_at"].endswith("Z"), "evaluate envelope keys")
 check([s["id"] for s in out_c["screens"]] == ["desktop-light-home", "iphone-light-home", "desktop-light-dialog-edit"],
       "evaluate echoes the screen list")
@@ -648,7 +648,8 @@ check(_t02_hit["status"] == "fail" and _t02_hit["evidence"], "TOUCH-02: a pair f
 # every `<name>_truncated` flag the page script emits is read by evaluate.py, so a bound the measurement knows it hit is
 # never dropped on the way to a verdict
 _emitted = set(re.findall(r"\b(\w+_truncated)\s*:", measure._MEASURE_JS))
-_read = Path(ev.__file__).read_text(encoding="utf-8")
+# evaluate.py hands LAYOUT-11/12/13 to `fit_rule.py` / `gap_rule.py`, which read their own flags
+_read = "".join((Path(ev.__file__).parent / f).read_text(encoding="utf-8") for f in ("evaluate.py", "fit_rule.py", "gap_rule.py"))
 check(_emitted and all(any(p.endswith("." + k) for p in measure.metric_paths()) and k in _read for k in _emitted),
       f"every *_truncated flag measure.py emits is a metric path and is read by evaluate.py -- {sorted(_emitted)}")
 

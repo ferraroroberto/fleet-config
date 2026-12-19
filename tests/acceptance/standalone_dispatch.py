@@ -68,6 +68,7 @@ _LEGACY_UNIT_NAMES: Dict[str, str] = {
     "design_review/test_overlay_fit.py": "design_review_overlay_fit",
     "design_review/test_plan_and_e2e.py": "design_review_plan",
     "design_review/test_rubric_and_nav_rules.py": "design_review_rubric",
+    "design_review/test_spacing_rules.py": "design_review_spacing",
     "design_review/test_walk.py": "design_review_walk",
     "design_review/test_web_page.py": "design_review_web",
     "grokbot/test_attention.py": "grokbot_attention",

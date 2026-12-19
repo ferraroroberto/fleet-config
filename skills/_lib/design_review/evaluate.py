@@ -64,7 +64,7 @@ import sys
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
-from . import fit_rule, measure, plan, surface_ids
+from . import fit_rule, gap_rule, measure, plan, surface_ids
 from .rubric import Rubric, Rule, resolve_params, resolve_threshold
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # skills/_lib, as design_review.rubric does
@@ -588,7 +588,19 @@ def _d_fit_violations(m: dict, rule: Rule, ctx: dict) -> Derived:
     return fit_rule.violations(m, ctx, NOT_APPLICABLE)
 
 
+def _d_stack_gaps(m: dict, rule: Rule, ctx: dict) -> Derived:
+    """LAYOUT-12: uneven gaps between stacked siblings (`gap_rule.stack_gaps`)."""
+    return gap_rule.stack_gaps(m, NOT_APPLICABLE)
+
+
+def _d_kv_wide(m: dict, rule: Rule, ctx: dict) -> Derived:
+    """LAYOUT-13: key/value lists with a wide key column (`gap_rule.kv_wide`)."""
+    return gap_rule.kv_wide(m, NOT_APPLICABLE)
+
+
 DERIVED: Dict[str, Callable[[dict, Rule, dict], tuple]] = {
+    "spacing.stack_gap_violations": _d_stack_gaps,
+    "spacing.kv_wide_violations": _d_kv_wide,
     "fit.violation_count": _d_fit_violations,
     "targets.small_share": _d_small_share,
     "targets.overlap_count": _d_overlap_count,

@@ -282,6 +282,8 @@ def script_params(rubric: Rubric, spec_light: Dict[str, str], review: Optional[D
         # action-row's budget besides the row itself: leading toggle + extra action + trailing accessory
         row_controls_max=int(sum(float(resolved.get(k) or 0) for k in
                                  ("row_leading_toggles", "row_extra_actions", "row_trailing_accessories"))),
+        stack_gap_max=float(resolved.get("stack_gap_max") or 24.0),
+        kv_gap_max=float(resolved.get("kv_gap_max") or 16.0),
         exclude_selectors=exclude_selectors(review or {}),
         components=(catalog or {}).get("components"),
         components_error=(catalog or {}).get("error"),

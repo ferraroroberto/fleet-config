@@ -33,7 +33,7 @@
 # metrics.json, every evaluate output and every filed finding.
 
 [meta]
-version = "1.44.0"   # per-bump history: git log -- design.rubric.toml, and the issues/PRs it cites
+version = "1.45.0"   # per-bump history: git log -- design.rubric.toml, and the issues/PRs it cites
 seeded_from = "app-launcher rendered audit, 2026-09-21 (fleet-config#962)"
 
 [weights]
@@ -81,6 +81,16 @@ default = 772
 [params.gutter]
 token = "spacing.gutter"
 default = 12
+
+# LAYOUT-12: the largest gap between stacked siblings with no heading between them (design.md spacing.lg).
+[params.stack_gap_max]
+token = "spacing.lg"
+default = 24
+
+# LAYOUT-13: the largest distance from a key's text to its value in a key/value list (design.md spacing.md).
+[params.kv_gap_max]
+token = "spacing.md"
+default = 16
 
 # LAYOUT-03: action-row's per-row budget besides the row itself, summed (#996).
 [params.row_leading_toggles]
@@ -530,6 +540,34 @@ fix_template = "{count} overlay/viewport pairs on {screen} do not fit the phone 
 mockup = "none"
 devices = ["iphone", "android"]
 absent_unmeasured = true
+
+[[rules]]
+id = "LAYOUT-12"
+category = "layout"
+title = "Stacked siblings in a sheet or pane have an uneven gap"
+metric = "spacing.stack_gap_violations"
+fail_when = "gt"
+threshold = 0
+severity = "P3"
+owner = "app"
+standard = "design.md spacing: one gap rhythm down a stack (task-os#1033, found by eye on a phone: a text line touching the card under it at 0px, and the same card 28px above the next button because a card margin and a button margin added up). Measured on every phone screen over the rendered boxes of consecutive siblings stacked one under another inside each open sheet, dialog or popover and the pane, so a margin and a padding that add up are read as the one gap a person sees: a 0px gap between a text line and a bordered or filled card, and a gap above `spacing.lg` before a block that does not begin with a heading or separator. Left out: lists, tables, menus and tab bars (rows that touch by design), a band holding more than one element, absolutely positioned, fixed and sticky boxes, a container that spreads its children (space-between) and a footer pinned by a vertical auto margin. A screen with no stacked pair is n/a; a scan that stopped at its container bound is unmeasured, never a pass. Severity P3 until a fleet run's new findings are reviewed for false positives (fleet-config#2576)"
+fix_template = "{count} stacked gaps on {screen} are uneven ({sample}); give consecutive siblings one gap from the spacing scale (a flex or grid `gap`, not a margin on each side), and no text line touching a card."
+mockup = "none"
+devices = ["iphone", "android"]
+
+[[rules]]
+id = "LAYOUT-13"
+category = "layout"
+title = "A key/value list leaves a wide gap between the key and its value"
+metric = "spacing.kv_wide_violations"
+fail_when = "gt"
+threshold = 0
+severity = "P3"
+owner = "app"
+standard = "design.md spacing and Apple HIG Layout: a value sits next to its key and takes the width left over (task-os#1033, where a fixed key column left the value starting 50px or more after the longest key at 390px, wasting width the value needed). Measured on every phone screen over each list of three or more rows of exactly two text cells side by side (a dl's dt and dd, a table row of two cells, a list item or div of two elements): the smallest distance from a key's last text pixel to its value's first, across the rows. Over `spacing.md` fails. Left out: rows with a control in either cell, rows whose value wraps under the key, and a right-aligned value column (right edges aligned, left edges ragged), which is a label-and-value layout by design. A screen with no such list is n/a; a list with a cell whose text box could not be read and a scan that stopped at its container bound are unmeasured, never a pass. Severity P3 until a fleet run's new findings are reviewed for false positives (fleet-config#2576)"
+fix_template = "{count} key/value lists on {screen} start the value more than the spacing step after the longest key ({sample}); size the key column to its content (auto, or max-content) so the value takes the rest."
+mockup = "none"
+devices = ["iphone", "android"]
 
 # ---------------------------------------------------------------------------
 # Components
