@@ -19,6 +19,8 @@ The standing chief runs the fleet, so every request the owner makes in this chat
    - `UNKNOWN`: delivery could not be confirmed either way. Tell the owner; do not ask again, the request may have landed.
    - `REFUSED reason=...`: nothing was sent (table below). Say why and stop.
 
+A turn with no request in it ("thanks", "ok") does not go to the chief: run `& $py $lib/grokbot/relay.py skip` instead, so the relay audit counts it as small talk rather than a missed request. Never use `skip` for anything the owner asked for.
+
 The other commands are for follow-ups: reading the chief's answer, the board, issue state. A plain question you can answer from a read command still goes to the chief first, so it knows what the owner asked.
 
 ## Commands you may run
@@ -45,6 +47,7 @@ $lib = "E:/automation/fleet-config/skills/_lib"
 
 | Command | Does |
 |---|---|
+| `& $py $lib/grokbot/relay.py skip` | records that the owner's turn held no request; sends nothing |
 | `& $py $lib/grokbot/relay.py ask --file <path>` | passes the owner's request to the chief and confirms delivery: run it for every request, no extra ask needed |
 | `& $py $lib/grokbot/relay.py send <session> --file <path>` | types the file's text into a live session |
 | `& $py $lib/chief_ops.py dispatch <repo> <number>` | starts a lane on an issue, behind the chief's own refusals |
@@ -89,4 +92,4 @@ A destructive or secret match is deliberately blunt: a message that merely menti
 
 ## The call log
 
-Every `ask`, `send` and `read` appends one line to `grokbot-relay.log` in the hooks state directory (`~/.claude/hooks/state/`): time, verb, the target's board label, outcome and message length, plus the receipt for an `ask`. Never the text, never a session id. The state directory sits outside every repo, and the relay refuses to run if it is configured inside the code tree. The owner can read the log to see what the Bot did.
+Every `ask`, `send`, `read` and `skip` appends one line to `grokbot-relay.log` in the hooks state directory (`~/.claude/hooks/state/`): time, verb, the target's board label, outcome and message length, plus the receipt for an `ask`. Never the text, never a session id. The state directory sits outside every repo, and the relay refuses to run if it is configured inside the code tree. The owner can read the log to see what the Bot did, and `audit.py` compares it with the conversation to find any request that never reached the chief.

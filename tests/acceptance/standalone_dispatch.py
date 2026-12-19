@@ -71,6 +71,7 @@ _LEGACY_UNIT_NAMES: Dict[str, str] = {
     "design_review/test_walk.py": "design_review_walk",
     "design_review/test_web_page.py": "design_review_web",
     "grokbot/test_attention.py": "grokbot_attention",
+    "grokbot/test_audit.py": "grokbot_audit",
     "grokbot/test_relay.py": "grokbot_relay",
     "grokbot/test_status.py": "grokbot_status",
     "grokbot/test_switch.py": "grokbot_switch",
