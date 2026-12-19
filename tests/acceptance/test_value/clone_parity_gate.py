@@ -1,7 +1,7 @@
 """Fresh-clone spawn parity stage.
 
-A unit whose spawn count is higher in a fresh clone than its baseline entry passes this tree's
-`spawn-budget` and fails the weekly burst's fresh-clone gate days later. This stage reads the run's live
+A unit whose spawn count is higher in a fresh clone than its baseline entry passes in this tree
+and fails the weekly burst's fresh-clone gate days later. This stage reads the run's live
 spawn report and the fresh-clone counts `clone_baseline.py refresh` recorded for this tree, and fails such
 a unit by name with both counts; with no record for this tree, a spawn baseline changed in this diff fails
 until a refresh measures it. The rules: `skills/_lib/unit_history/clone_baseline.py`.

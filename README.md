@@ -212,7 +212,7 @@ fleet-config/
 ├── tests/run_weekly_units.py       # the burn, load and wall-clock units the gate leaves out, run weekly by `/weekly-burst`
 ├── .ratchets/                      # one baseline per ratchet, `<name>.json`: the debt each gate burns down to zero — index: docs/ratchets.md
 ├── scripts/                        # the ratchet scripts and their helpers, vendored byte-for-byte from project-scaffolding (`.fleet.toml` [vendored]) and run by `tests/run_acceptance.py`, each against its `.ratchets/<name>.json` — index: docs/ratchets.md
-│   ├── test_value_ratchet.py  # vendored from project-scaffolding: new-test-value, spawn-budget, flake-ledger and the weekly hermetic rule over the unit ledger
+│   ├── test_value_ratchet.py  # vendored from project-scaffolding: new-test-value (the one rule the merge gate runs), plus spawn-budget, flake-ledger (read weekly as a trend) and the weekly hermetic rule over the unit ledger
 │   ├── test_value/test_value_mutants.py  # vendored from project-scaffolding: the sole-kill mutant step `test_value_ratchet.py` loads
 │   ├── tray/tray_lifecycle.ps1     # this repo's own: junctioned via scripts/tray/ → ~/.claude/tray — the master copy; where fleet-config is installed every sister tray.bat calls this file by path, else its vendored copy from project-scaffolding
 │   ├── fleet_move/                 # this repo's own: the fleet-root move to another volume behind a junction — cutover.ps1 / postcheck.ps1 / rollback.ps1 + stdlib helpers, including `copy_claude_history.py` which joins pre-move `E--` Claude history folders into their `C--` twins (docs/fleet-root-move.md)

@@ -76,7 +76,6 @@
     {"key": "tests/acceptance/checks_notify.py", "counts": {"avoided-word": 5}},
     {"key": "tests/acceptance/checks_session_state.py", "counts": {"avoided-word": 1}},
     {"key": "tests/acceptance/prose_guards/skill_rule_checks.py", "counts": {"avoided-word": 2}},
-    {"key": "tests/acceptance/standalone_rows/chief.py", "counts": {"avoided-word": 1}},
     {"key": "tests/audit/test_context_audit.py", "counts": {"avoided-word": 1}},
     {"key": "tests/chief_ops/test_board_and_delivery.py", "counts": {"avoided-word": 1}},
     {"key": "tests/cleanup_fleet_all_flow.mjs", "counts": {"avoided-word": 1}},

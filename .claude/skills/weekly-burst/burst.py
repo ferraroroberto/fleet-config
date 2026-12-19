@@ -18,6 +18,9 @@ per-unit medians can tell it apart from the per-change gate (`gate`):
   hermetic-rule  the test-value ratchet's `hermetic` rule over the ledger: a unit red in the fresh
             clone but green in the primary checkout fails unless baselined
   medians   per-unit median seconds over the last N `gate` runs in the ledger
+  trend     the spawn and flake rules the merge gate no longer runs: units whose median spawns rose
+            against the week before and the open flakes with their age (`unit_history/trend.py`),
+            printed and written to the summary's `trend`; a reading only, it never changes the verdict
 
 Results go to `<hooks state dir>/weekly-burst/<utc>.json` plus one log per leg, never next to the
 code; the last `KEEP_RUNS` runs are kept. Exit 0 when every leg is green, 1 when any unit is red,
@@ -44,6 +47,7 @@ import os
 import sys
 import threading
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional
 
@@ -52,7 +56,7 @@ sys.path.insert(0, str(REPO / "skills" / "_lib"))
 import gate_evidence  # noqa: E402
 from fleet_core import hooks_state, runtime_files  # noqa: E402
 from fleet_core.utf8_stdio import ensure_utf8_stdio  # noqa: E402
-from unit_history import ledger, weekly_burst  # noqa: E402
+from unit_history import ledger, trend, weekly_burst  # noqa: E402
 
 KEEP_RUNS = weekly_burst.KEEP_RUNS
 GATE_EVIDENCE = REPO / "skills" / "_lib" / "gate_evidence.py"
@@ -166,13 +170,51 @@ def _routed_through(progress: _Progress) -> Iterator[None]:
             os.environ["PYTHONUNBUFFERED"] = unbuffered
 
 
+def _previous_trend(folder: Path, stamp: str) -> Optional[Dict[str, Any]]:
+    """The `trend` of the newest earlier summary that holds one; None when there is none."""
+    for path in sorted(folder.glob("*.json"), reverse=True):
+        if path.stem >= stamp:
+            continue
+        try:
+            earlier = json.loads(path.read_text(encoding="utf-8")).get("trend")
+        except (OSError, ValueError):
+            continue
+        if isinstance(earlier, dict):
+            return earlier
+    return None
+
+
+def _add_trend(target: Path) -> None:
+    """Add the spawn and flake trend to the finished summary and print it; the verdict is untouched."""
+    try:
+        summary = json.loads(target.read_text(encoding="utf-8"))
+        if summary.get("finished") is False:
+            return  # the provisional summary of a run the engine never finished: nothing to add a trend to
+        report = trend.build(REPO, ledger.load(), datetime.now(timezone.utc), _previous_trend(target.parent, target.stem))
+    except (OSError, ValueError, ImportError, AttributeError) as exc:
+        # The ratchet module is loaded by path, so a change to it can break the reading without breaking the burst.
+        print(f"⚠️ trend: not confirmed -- {type(exc).__name__}: {exc}", flush=True)
+        return
+    summary["trend"] = report
+    tmp = target.with_suffix(".json.tmp")
+    # runtime-write-exempt: the summary sits in the hooks state dir, outside the code folders
+    tmp.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    tmp.replace(target)  # must-use-exempt: one writer per summary, this run
+    print("📈 trend (a reading, never a verdict):\n" + "\n".join(f"  {line}" for line in trend.render(report)), flush=True)
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     ensure_utf8_stdio()
     burst = weekly_burst.Burst(repo=REPO, ledger=ledger.ledger_path(), coverage_map=ledger.coverage_map_path(),
                                results_dir=results_dir(), ratchet=TEST_VALUE, gate=["tests/run_acceptance.py"],
                                weekly=["tests/run_weekly_units.py"], leg_argv=_gate_evidence_leg)
-    with _routed_through(_Progress(burst.results_dir, weekly_burst._stamp())):
-        return weekly_burst.main(argv, burst)
+    progress = _Progress(burst.results_dir, weekly_burst._stamp())
+    with _routed_through(progress):
+        code = weekly_burst.main(argv, burst)
+    # The engine's final summary replaced the provisional one; a run that ended before writing it has none.
+    if progress.target.exists():
+        _add_trend(progress.target)
+    return code
 
 
 if __name__ == "__main__":

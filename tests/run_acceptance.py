@@ -370,10 +370,10 @@ def _run_guard_checks(tally: Tally) -> None:
 
 def _run_suite_checks(tally: Tally) -> None:
     """The standalone test-file suites, then the skill helpers that ride with them."""
-    # ---- standalone pure-logic test-file dispatch: one row per suite in
-    # acceptance/standalone_dispatch.py's table -- new suite = one row added
-    # there, no new wrapper/import/registration here (fleet-config#505) ----
-    for _label, _test_file, _why in _STANDALONE_UNIT_CHECKS:
+    # ---- standalone pure-logic test-file dispatch: every tests/**/test_*.py
+    # acceptance/standalone_dispatch.py discovers -- a new suite is the file, with no
+    # table, wrapper, import or registration line here ----
+    for _label, _test_file in _STANDALONE_UNIT_CHECKS:
         # Three-state like run_unit3: a suite that exits shared.SKIP_EXIT could
         # not establish its facts (missing toolchain) and lands in Skipped, not
         # in a bare `OK` that verified nothing (fleet-config#679).
