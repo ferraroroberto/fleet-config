@@ -159,6 +159,7 @@ def _schema_current(conn: sqlite3.Connection) -> bool:
 def connect(path: Path) -> sqlite3.Connection:
     runtime_files.make_dirs(path.parent, parents=True, exist_ok=True)
     conn = runtime_files.connect_sqlite(path, timeout=BUSY_TIMEOUT_MS / 1000)
+    # security-exempt: PRAGMA values cannot be bound; BUSY_TIMEOUT_MS is a module-level int constant
     conn.execute(f"PRAGMA busy_timeout={BUSY_TIMEOUT_MS}")
     if not _schema_current(conn):
         # The db is a pure derivative, so a stale or fresh one is rebuilt rather
@@ -171,6 +172,7 @@ def connect(path: Path) -> sqlite3.Connection:
                 conn.execute("DROP TABLE IF EXISTS conversations")
                 for statement in _SCHEMA:
                     conn.execute(statement)
+                # security-exempt: PRAGMA values cannot be bound; SCHEMA_VERSION is a module-level int constant
                 conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
                 logger.info("ℹ️ search db schema reset to v%d; the next sync repopulates it",
                             SCHEMA_VERSION)
