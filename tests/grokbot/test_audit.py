@@ -3,7 +3,7 @@
 The transcript replica, the relay log, the mailbox and the audit state all live in a temp folder, and the
 switch is a stub, so the real app's data and the live chief's mailbox are never touched.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/grokbot/test_audit.py`  (also invoked by tests/run_acceptance.py)
+Run: this repo's `.venv` Python on `tests/grokbot/test_audit.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

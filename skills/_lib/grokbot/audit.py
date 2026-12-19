@@ -47,7 +47,7 @@ from fleet_core.state_rows import iso_z  # noqa: E402
 from grokbot import relay  # noqa: E402
 from grokbot import switch as grok_switch  # noqa: E402
 
-logger = logging.getLogger("fleet_chief")
+logger = logging.getLogger(__name__)
 
 OK, MISSES, UNKNOWN, DISABLED = "ok", "misses", "unknown", "disabled"
 EVENT_KIND = "grokbot-audit"
