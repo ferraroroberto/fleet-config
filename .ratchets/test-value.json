@@ -232,7 +232,6 @@
     "fleet10x": 18,
     "fleet_audit_scan": 26,
     "fleet_gate": 70,
-    "fleet_move": 1,
     "fleet_password": 12,
     "fleet_private_backup": 25,
     "fleet_scope": 32,
