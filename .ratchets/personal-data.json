@@ -395,7 +395,6 @@
     {"key": "tests/fixtures/context_filter/pytest_multi_failure.txt", "counts": {"user-path": 1, "term-app": 1}},
     {"key": "tests/fixtures/design_review/label_fit_broken.html", "counts": {"term-app": 1}},
     {"key": "tests/fixtures/design_review/label_fit_fixed.html", "counts": {"term-app": 1}},
-    {"key": "tests/fixtures/e2e_value_calls.json", "counts": {"user-path": 3, "term-handle": 3}},
     {"key": "tests/fleet_password/test_fleet_password.py", "counts": {"user-path": 1}},
     {"key": "tests/fleet_private_backup/end_to_end_run.py", "counts": {"term-app": 1}},
     {"key": "tests/fleet_private_backup/interrupted_and_exit_codes.py", "counts": {"user-path": 1, "term-app": 3}},

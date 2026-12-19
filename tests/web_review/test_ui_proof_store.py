@@ -93,6 +93,7 @@ check(store.guard_lines(REPO) == [], f"fleet-config ignores .proof/ — got {sto
 scratch = Path(tempfile.mkdtemp(prefix="ui_proof_shots_"))
 repo = init_repo(empty_commit=False)
 wt = Path(tempfile.mkdtemp(prefix="ui_proof_wt_")) / "wt"
+send_paths: set[Path] = set()
 try:
     (repo / "CLAUDE.md").write_text(CLAUDE_MD, encoding="utf-8")
     (repo / ".gitignore").write_text(".proof/\n", encoding="utf-8")
@@ -123,6 +124,8 @@ try:
     # Build without a manifest: lint "not run", before/after per criterion, no-visual line.
     code, out, raw = run("build", str(wt), "--pr", "7", "--criterion", "home.sheet=Sheet title wraps; open the sheet",
                          "--no-visual", "Logs keep their level", "--title", "Sheet fix", "--issue", "6")
+    if out.get("SEND_PATH"):
+        send_paths.add(Path(out["SEND_PATH"]))
     page_path = root / "7" / "index.html"
     check(code == 0 and Path(out["PROOF_PAGE"]) == page_path and not staging.exists(),
           f"build moves staging into .proof/7 — got {raw!r}")
@@ -217,6 +220,11 @@ finally:
     run_git(["-C", str(repo), "worktree", "remove", "--force", str(wt)])
     for path in (repo, scratch, wt.parent):
         remove_dir(path)
+    for send_path in send_paths:
+        send_path.unlink(missing_ok=True)
+        for parent in (send_path.parent, send_path.parent.parent):
+            with contextlib.suppress(OSError):
+                parent.rmdir()
 
 
 _h.report_and_exit("ui_proof_store")
