@@ -7,6 +7,7 @@ load-bearing (a junction is always stripped before any recursive delete).
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
@@ -517,6 +518,13 @@ def remove_worktree(wt: Path, *, force_nonstandard_name: bool = False, allow_ign
     # the worktree is already deregistered.
     for rel in worktree_junction_targets(wt):
         _strip_junction(wt / rel)
+    stuck = _strip_undeclared_links(wt)
+    if stuck is not None:
+        # logging-not-print-exempt: KEY=value or status line the worktree_claim CLI's caller reads from this stream
+        print(f"REFUSING: {stuck} is a link that could not be stripped -- git's recursive "
+              f"delete would follow it into its target. Unlink it non-recursively, then "
+              f"retry. The worktree was left in place.", file=sys.stderr)
+        return 2
 
     if primary is not None:
         _git(primary, "worktree", "remove", "--force", str(wt), check=False)
@@ -533,6 +541,44 @@ def remove_worktree(wt: Path, *, force_nonstandard_name: bool = False, allow_ign
         shutil.rmtree(wt, ignore_errors=True)
 
     return _report_removal(wt)
+
+
+def _dir_links(root: Path) -> List[Path]:
+    """Every junction or directory symlink under `root`, never descending into one.
+
+    A file symlink is left out: a recursive delete removes it as a link and
+    never reaches what it points at. An unreadable directory is skipped, since
+    git's delete cannot enter it either.
+    """
+    found: List[Path] = []
+    stack = [root]
+    while stack:
+        try:
+            entries = list(os.scandir(stack.pop()))
+        except OSError:
+            continue
+        for entry in entries:
+            if entry.is_junction() or (entry.is_symlink() and os.path.isdir(entry.path)):
+                found.append(Path(entry.path))
+            elif entry.is_dir(follow_symlinks=False):
+                stack.append(Path(entry.path))
+    return found
+
+
+def _strip_undeclared_links(wt: Path) -> Optional[Path]:
+    """Strip every directory link left in `wt` by its reparse point; the first that survives, else None.
+
+    The declared targets are already gone by now; anything else (a hand-made
+    `node_modules` junction is the known case) would be followed by `git
+    worktree remove` into the primary's real folder.
+    """
+    for link in _dir_links(wt):
+        _strip_junction(link)
+        if os.path.lexists(link):
+            return link
+        # logging-not-print-exempt: KEY=value or status line the worktree_claim CLI's caller reads from this stream
+        print(f"# stripped undeclared link before removal: {link}", file=sys.stderr)
+    return None
 
 
 def _report_removal(wt: Path) -> int:

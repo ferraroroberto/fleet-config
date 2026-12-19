@@ -15,7 +15,7 @@ import tempfile
 import threading
 from pathlib import Path
 
-from _suite import _h, check, wc  # noqa: E402
+from _suite import _h, check, wc, wgit  # noqa: E402
 
 # ---- real junction + reparse-safe teardown: the target survives (#620) ------
 #
@@ -554,5 +554,65 @@ try:
     wc.remove_worktree(wt)
 finally:
     shutil.rmtree(mode_base, ignore_errors=True)
+
+
+# ---- remove-worktree: an UNDECLARED junction's target survives (#2569) ------
+#
+# `git worktree remove --force` deletes recursively through any junction it
+# meets. The declared ones (.venv, extra_junctions) were always stripped first;
+# a hand-made `node_modules` junction was not, and the primary's real folder
+# went with the worktree. A real junction, a real worktree, a real teardown.
+
+und_base = Path(tempfile.mkdtemp(prefix="wc-undeclared-"))
+_no_hooks = und_base / "nohooks"
+_no_hooks.mkdir()
+try:
+    upstream = und_base / "upstream"
+    upstream.mkdir()
+    _git_t(upstream, "init", "-b", "main")
+    (upstream / ".gitignore").write_text("node_modules/\n", encoding="utf-8")
+    (upstream / "web").mkdir()
+    (upstream / "web" / "app.js").write_text("//", encoding="utf-8")
+    _git_t(upstream, "add", "-A")
+    _git_t(upstream, "commit", "-m", "one")
+    primary = und_base / "myrepo"
+    _git_t(und_base, "clone", str(upstream), str(primary))
+
+    real_top = und_base / "real_node_modules"
+    real_nested = und_base / "real_web_node_modules"
+    for real in (real_top, real_nested):
+        (real / "pkg").mkdir(parents=True)
+        (real / "pkg" / "sentinel.txt").write_text("keep me", encoding="utf-8")
+
+    wt = wc.setup_worktree(primary, "2569", "fix/2569-x")
+    for link, real in ((wt / "node_modules", real_top), (wt / "web" / "node_modules", real_nested)):
+        ok, err = wgit._junction(link, real)
+        check(ok and (link / "pkg" / "sentinel.txt").exists(),
+              f"undeclared junction: real mklink /J reads through at {link.name} ({err})")
+
+    rc = wc.remove_worktree(wt)
+    check(rc == 0 and not wt.exists(),
+          f"undeclared junction: remove-worktree removes the worktree (rc={rc})")
+    check((real_top / "pkg" / "sentinel.txt").exists(),
+          "undeclared junction: a top-level node_modules junction's TARGET survives (#2569)")
+    check((real_nested / "pkg" / "sentinel.txt").exists(),
+          "undeclared junction: a nested web/node_modules junction's TARGET survives (#2569)")
+
+    # A link that will not strip refuses the whole teardown rather than
+    # letting git's recursive delete walk through it.
+    wt = wc.setup_worktree(primary, "2570", "fix/2570-x")
+    ok, _ = wgit._junction(wt / "node_modules", real_top)
+    _real_strip = wgit._strip_junction
+    wgit._strip_junction = lambda path: None
+    try:
+        rc = wc.remove_worktree(wt)
+    finally:
+        wgit._strip_junction = _real_strip
+    check(ok and rc == 2 and wt.exists() and (real_top / "pkg" / "sentinel.txt").exists(),
+          f"undeclared junction: an unstrippable link refuses (rc={rc}), worktree and target untouched")
+    check(wc.remove_worktree(wt) == 0 and (real_top / "pkg" / "sentinel.txt").exists(),
+          "undeclared junction: the retry with a working strip removes the worktree, target intact")
+finally:
+    shutil.rmtree(und_base, ignore_errors=True)
 
 _h.report_and_exit("test_git_backed_cli")
