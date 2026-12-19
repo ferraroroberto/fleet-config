@@ -248,6 +248,7 @@
     "grok_assistant": 1,
     "grok_statusline": 5,
     "grokbot_attention": 1,
+    "grokbot_audit": 1,
     "grokbot_relay": 8,
     "grokbot_status": 1,
     "grokbot_switch": 1,
