@@ -210,7 +210,7 @@ The fleet reuses the bot `whatsapp-radar` already had (`@whatsappRadarBot`), so 
 
 ## Consumers
 
-- **`app-launcher`** — per-job failure alerts (`Job.alert_on_failure`, 19 of 21 jobs) → `coding alerts`, via its own vendored `src/notify/telegram.py` and `config/webapp_config.json`. Deliberately a **separate** sender sharing this bot and chat; converging the two implementations is out of scope.
+- **`app-launcher`** — per-job failure alerts (`Job.alert_on_failure`, 19 of 21 jobs) → `coding alerts`, via the vendored sender in its `src/notify/telegram.py` and its `config/webapp_config.json`. Deliberately a **separate** sender sharing this bot and chat; converging the two implementations is out of scope.
 - **`whatsapp-radar`** — the family obligations digest → `family radar news`, on the same bot but its own chat and its own `.env`.
 - **`home-automation`** — alarm arm/disarm and panel-connection errors → `family radar news`, via its own `config/notify_config.json` and `build_alarm_notifier`. Physical-world events belong with the household, not with the code fleet.
 - **`content-management`** — the reporting-pipeline failure alert (`reporting_pipeline.send_failure_alert`) and the `schedule-autoheal` escalation, both through this helper with `--category attention`. It holds **no chat id of its own** — the only sister repo that routes by category rather than by a destination it owns.

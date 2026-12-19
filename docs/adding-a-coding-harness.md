@@ -253,7 +253,7 @@ For interactive workflows, follow [workflow-capabilities.md](workflow-capabiliti
 
 ## Step 6 — app-launcher
 
-The launcher half (`ferraroroberto/app-launcher`): an `src/agents.py` entry,
+The launcher half (`ferraroroberto/app-launcher`): an entry in its `src/agents.py`,
 brand icon, flag builder, launch-router dispatch, README. Probe rather than
 assume the fullscreen/alt-screen class and the self-naming behaviour — both
 drive the renderer, and both differ per harness.
