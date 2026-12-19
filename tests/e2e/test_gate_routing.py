@@ -22,8 +22,8 @@ check = _h.check
 SURFACE = gr.ROUTED_SURFACES["design_review_browser"]
 
 # ---- the table points at real suites and real paths ----
-labels = {label for label, _f, _w in _STANDALONE_UNIT_CHECKS}
-check(set(gr.ROUTED_SURFACES) <= labels, "every routed label is a standalone_dispatch row")
+labels = {label for label, _f in _STANDALONE_UNIT_CHECKS}
+check(set(gr.ROUTED_SURFACES) <= labels, "every routed label is a discovered standalone suite")
 check(all((REPO / p).exists() for p in SURFACE), f"every routed prefix exists on disk -- {[p for p in SURFACE if not (REPO / p).exists()]}")
 
 # ---- matches ----

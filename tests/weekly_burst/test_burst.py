@@ -93,6 +93,9 @@ try:
           f"medians come from the gate history ({summary['medians']})")
     check(all((STATE / "weekly-burst" / leg["log"]).is_file() for leg in summary["legs"]),
           "each leg's log is kept in the state dir")
+    check(summary["trend"]["flakes"]["state"] == "ok" and summary["trend"]["spawns"]["state"] == "unknown"
+          and "trend (a reading, never a verdict)" in text,
+          f"the summary and the output carry the spawn and flake trend, a reading beside the verdict ({summary.get('trend')})")
     check(not list(repo.glob("*.json")) and not (repo / "weekly-burst").exists(), "nothing is written next to the code")
 
     # ---- the hermetic legs ran in a detached clone: the ignored file is not there ----
@@ -156,7 +159,7 @@ finally:
     shutil.rmtree(STATE, ignore_errors=True)
 
 # ---- the table: real files, and the gate no longer lists them ----
-gate_labels = {label for label, _file, _why in _STANDALONE_UNIT_CHECKS}
+gate_labels = {label for label, _file in _STANDALONE_UNIT_CHECKS}
 for label, test_file, _why in weekly_units.WEEKLY_SUITES:
     check((REPO / "tests" / test_file).is_file(), f"weekly suite {label} names a real file")
     check(label not in gate_labels, f"{label} is not also a per-change gate row")

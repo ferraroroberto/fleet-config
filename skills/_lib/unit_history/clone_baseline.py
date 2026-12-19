@@ -176,7 +176,7 @@ def new_entries(old: Mapping[str, int], clone: Mapping[str, int], high: Mapping[
     return units, notes
 
 
-def _ratchet() -> ModuleType:
+def load_ratchet() -> ModuleType:
     """The vendored test-value ratchet, loaded by path: its capture rules stay the single source."""
     path = REPO / "scripts" / "test_value_ratchet.py"
     spec = importlib.util.spec_from_file_location("test_value_ratchet", path)
@@ -272,7 +272,7 @@ def refresh(repo: Path, allow_additions: bool, gate: Sequence[str] = GATE,
     if status.returncode != 0 or status.stdout.strip():
         print("refresh: commit first -- the fresh clone sees HEAD only, so a dirty tree would be measured wrong")
         return 2
-    tvr = _ratchet()
+    tvr = load_ratchet()
     cfg = tvr.load_config(repo)
     if cfg is None:
         print("refresh: the test-value ratchet is not enabled in .fleet.toml")
