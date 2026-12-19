@@ -4,7 +4,7 @@ The pure half: the rules' shape and `evaluate` over hand-built `metrics.spacing`
 fixed form passes and every geometry the walk could not read is `unmeasured`, never a pass. The browser half (real
 fixture pages through the walk) is `tests/design_review_browser/spacing_rules.py`.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/design_review/test_spacing_rules.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/.venv/Scripts/python.exe tests/design_review/test_spacing_rules.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 
