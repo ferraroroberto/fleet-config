@@ -37,6 +37,7 @@ from acceptance.shared import (
     hook_env,
     run,
 )
+from acceptance.wire_checks.copilot_render_checks import copilot_hook_render_cases
 
 _CODEX_POLICY_COVERAGE = (
     # policy, module, event, matcher, observed Codex status
@@ -781,15 +782,6 @@ def _copilot_hook_shells() -> list[Tuple[str, str]]:
     return shells
 
 
-def _render_hook_placeholders_in_tree(text: str) -> str:
-    """Render a tracked hook command's `{{REPO}}`/`{{HOME}}` to this tree.
-
-    The venv python lives under the tree, and the `{{HOME}}`-relative hook path
-    is the one the probe substitutions replace before anything runs.
-    """
-    return text.replace("{{REPO}}", REPO.as_posix()).replace("{{HOME}}", REPO.as_posix())
-
-
 def _copilot_statusline_utf8_check() -> Tuple[int, int, int]:
     """The other two PowerShell stdin readers keep non-ASCII exact (fleet-config#913).
 
@@ -813,7 +805,7 @@ def _copilot_statusline_utf8_check() -> Tuple[int, int, int]:
 
     command = f"python -c \"print('{_UTF8_SAMPLE}')\""
     wiring = json.loads((REPO / "hooks" / "agents" / "copilot" / "fleet-context-filter.json").read_text(encoding="utf-8"))
-    hook_cmd = _render_hook_placeholders_in_tree(wiring["hooks"]["preToolUse"][0]["powershell"])
+    hook_cmd = copilot_hook_render_cases(check, wiring["hooks"]["preToolUse"][0]["powershell"])
     hook_path = re.compile(r"'[^']*context_filter_hook\.py'")
     copilot_payload = {"sessionId": "cop-913", "timestamp": 1789340000000, "cwd": str(REPO),
                        # Raw codepoints, as Copilot sends them -- a default
