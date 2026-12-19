@@ -62,8 +62,21 @@ The check only counts when something runs `ensure` regularly. App Launcher runs 
 
 `skills/_lib/grokbot/relay.py` is how the Bot sends text into a launcher session and reads one back; its `ask` verb passes every owner request to the standing chief and reports whether it arrived, with the same delivery check as the chief's `say --verify`. It tags every message with its sender, refuses credential-shaped and destructive text, and logs each call outside the code tree. The commands the Bot may run, and why they matter with approval off, are in [grok-bot-skill-pack.md](grok-bot-skill-pack.md).
 
+## Auditing the relay
+
+`skills/_lib/grokbot/audit.py` checks that every request the owner made in Grok Bot reached the chief. It reads the app's local transcript replica (in the app's own app-data folder; only each entry's kind, role and timestamp, never its text) and `grokbot-relay.log`. An owner turn counts as relayed when an `ask` follows it within 5 minutes, as small talk when a `skip` does (`no_relay`), and as `pending` while it is younger than that.
+
+```powershell
+& $py skills/_lib/grokbot/audit.py              # read-only: AUDIT=ok|misses|unknown|disabled
+& $py skills/_lib/grokbot/audit.py --publish    # also put a new miss or unknown in the chief's mailbox
+```
+
+A miss prints `MISS at=<UTC time>`, never text. A source it cannot read, several transcript replicas (set `GROKBOT_TRANSCRIPT` to the Bot's), or a replica that no longer reaches the window's start (24 h, `--hours`) is `unknown`, never `ok`. The 10-minute `ensure` Job runs it with publishing after its own check, without changing its exit code; each miss and each run of unknowns reaches the chief's mailbox once (`grokbot-audit` events in [chief-mailbox.md](chief-mailbox.md)). With the switch off it prints `AUDIT=disabled` and publishes nothing.
+
 ## Test seams
 
 `tests/grokbot/test_relay.py` runs the relay against a loopback fake launcher that records every POST, so no real session is messaged.
+
+`tests/grokbot/test_audit.py` runs the audit over a temp transcript replica, relay log and mailbox.
 
 `tests/grokbot/test_status.py` drives every state from a fake process table, a temp status file, a fake launcher and a fake notifier, and replaces `subprocess` for the whole file so a real app start or a real message fails the test. The `GROKBOT_EXE` and `GROKBOT_STATUS_FILE` environment variables point the helper at other files; the chief test suites set them to nothing so they never read the real app.

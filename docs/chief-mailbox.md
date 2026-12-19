@@ -67,7 +67,7 @@ Two dot-prefixed marker files keep one session's end from waking the chief twice
 |---|---|
 | `v` | Schema version, `2`. Absent on v1 events. |
 | `id` | Equals the file name's id. The dedupe key: a re-offered event keeps its `id`. |
-| `kind` | `turn-end`, `session-end`, `needs-input`, `job-failed`, `job-silent`, `ci-failed`, `machine-critical`, `part-down`, `cap-raised`, `proposals`, `reminder` or `fix-filed`. A `needs-input` is a worker blocked on a permission gate (Claude `permission_prompt`, Codex `PermissionRequest`), written only while a chief is live. A `job-failed` is an app-launcher Job run that failed, see [Job events](#job-events-kind-job-failed). A `job-silent` is an early warning that a still-running Job run has been quiet for half the watchdog's no-output bound, see [Job silence events](#job-silence-events-kind-job-silent). A `ci-failed` is a red GitHub Actions run on a fleet repo's default branch, see [CI events](#ci-events-kind-ci-failed). A `machine-critical` is the local-llm-hub health watch reaching `act` on a critical machine metric, see [Machine events](#machine-events-kind-machine-critical). A `part-down` is a moving part of the launcher (the session host, a channel bot's plugin server) that stayed down after its grace, see [Part events](#part-events-kind-part-down). A `cap-raised` is the Settings worker cap saved higher, see [Cap events](#cap-events-kind-cap-raised). A `proposals` is the weekly learning-log run offering candidate issues, see [Proposal events](#proposal-events-kind-proposals). A `reminder` is a follow-up the chief set for itself falling due, see [Reminder events](#reminder-events-kind-reminder). A `fix-filed` is a fix the owner filed from a Done card on the Board, see [Fix events](#fix-events-kind-fix-filed). |
+| `kind` | `turn-end`, `session-end`, `needs-input`, `job-failed`, `job-silent`, `ci-failed`, `machine-critical`, `part-down`, `cap-raised`, `proposals`, `reminder`, `fix-filed` or `grokbot-audit`. A `needs-input` is a worker blocked on a permission gate (Claude `permission_prompt`, Codex `PermissionRequest`), written only while a chief is live. A `job-failed` is an app-launcher Job run that failed, see [Job events](#job-events-kind-job-failed). A `job-silent` is an early warning that a still-running Job run has been quiet for half the watchdog's no-output bound, see [Job silence events](#job-silence-events-kind-job-silent). A `ci-failed` is a red GitHub Actions run on a fleet repo's default branch, see [CI events](#ci-events-kind-ci-failed). A `machine-critical` is the local-llm-hub health watch reaching `act` on a critical machine metric, see [Machine events](#machine-events-kind-machine-critical). A `part-down` is a moving part of the launcher (the session host, a channel bot's plugin server) that stayed down after its grace, see [Part events](#part-events-kind-part-down). A `cap-raised` is the Settings worker cap saved higher, see [Cap events](#cap-events-kind-cap-raised). A `proposals` is the weekly learning-log run offering candidate issues, see [Proposal events](#proposal-events-kind-proposals). A `reminder` is a follow-up the chief set for itself falling due, see [Reminder events](#reminder-events-kind-reminder). A `fix-filed` is a fix the owner filed from a Done card on the Board, see [Fix events](#fix-events-kind-fix-filed). A `grokbot-audit` is an owner request in Grok Bot that never reached the chief, or an audit that could not run, see [Grok Bot audit events](#grok-bot-audit-events-kind-grokbot-audit). |
 | `event` | v1 compatibility: `Stop` or `SessionEnd`. Kept so a v1 reader would still name the event. A `needs-input` event carries its harness's own event name (`Notification` or `PermissionRequest`); readers name it by `kind`. |
 | `launcher_sid`, `repo`, `number`, `agent`, `ts` | Unchanged from v1. `ts` is UTC, second precision, `Z` suffix. |
 | `dispatch_id` | The per-dispatch handle `chief_ops.py dispatch` prints as `DISPATCH_ID=` and stores in the `chief-managed.json` row. `null` for a worker dispatched without one (for example straight from the launcher). |
@@ -427,6 +427,36 @@ When the owner files a fix from a Done card on the Board, the launcher publishes
 
 The event `id` is the dedupe key, as for every event. Readers render the event as `fix filed <repo>#<n> from <source_repo>#<source_issue> (PR <source_pr>)` (`-` for any missing field), then a `title: …` line (the `title` field, else the excerpt's tail after `): `, else `-`), then a `url=…` line, then the excerpt line. How the chief handles one: `.claude/skills/chief/fix-filed.md`.
 
+### Grok Bot audit events (`kind: "grokbot-audit"`)
+
+`skills/_lib/grokbot/audit.py --publish` (run by the `status.py ensure` Job) compares the owner's turns in Grok Bot's transcript with the relay's call log, and publishes one event per incident: a set of owner turns that no relay `ask` followed, or a run of readings where the check could not establish that. No worker is involved: `launcher_sid`, `repo`, `number`, `agent` and `dispatch_id` are always `null`, and `excerpt` is omitted. The event carries times and counts only, never the owner's text.
+
+```json
+{
+  "v": 2,
+  "id": "3c4d5e6f708192a3b4c5d6e7f8091021",
+  "kind": "grokbot-audit",
+  "event": "GrokbotAudit",
+  "verdict": "misses",
+  "misses": ["2026-12-19T11:09:44Z"],
+  "turns": 4,
+  "launcher_sid": null,
+  "repo": null,
+  "number": null,
+  "agent": null,
+  "dispatch_id": null,
+  "ts": "2026-12-19T11:20:00Z"
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `verdict` | `misses` or `unknown`. |
+| `misses`, `turns` | For `misses`: the UTC time of each owner turn not yet published, and how many turns the window held. A miss is published once: its time is remembered in `grokbot-audit.json` in the state dir. |
+| `reason` | For `unknown`: why the check could not run (an unreadable transcript or log, several transcript replicas, a replica that no longer covers the window). One event per run of unknown readings; the next readable reading closes it. |
+
+Readers render the event as `grokbot audit misses n=<k> turns=<t>` then a `missed at: <times>` line, or `grokbot audit unknown reason=<why>` (`-` for a missing field). How the chief handles one: `.claude/skills/chief/SKILL.md`, the batch line list.
+
 ## Pending: the counting rule
 
 A reader that only needs to know *whether there is work* (the doorbell) counts by **file name alone**. It never opens, parses or locks a file.
@@ -509,4 +539,5 @@ Everything the chief acts on comes from `inbox`, never from the ring.
 - `tests/chief_ops/test_chief_cap_raised.py`: a synthetic `cap-raised` event through the real `inbox` (the one-line render, a non-integer bound reading `-`), the event counted as pending by file name, claimed and acked like any kind, and worker lines rendering unchanged beside it.
 - `tests/chief_ops/test_chief_reminders.py`: `plan remind` and `plan fire-reminders` over a temp plan (malformed input writing nothing, one event per due reminder however often or concurrently it is evaluated, unreadable facts reported `unknown`), and the resulting `reminder` events through the real `inbox` (ref, note, `when`, the run line, missing fields reading `-`), counted as pending by file name, claimed and acked like any kind, with v1, v2 and `cap-raised` events rendering unchanged beside them.
 - `tests/chief_ops/test_chief_fix_filed.py`: a synthetic `fix-filed` event through the real `inbox` (head line with the filed issue and its source card, the title from the excerpt or an own `title` field, the url line, missing fields reading `-`), the event counted as pending by file name, claimed and acked like any kind, and v1 and v2 worker lines rendering unchanged beside it.
+- `tests/grokbot/test_audit.py`: the `grokbot-audit` writer: ok, a miss by time and never text, every unknown case, one event per incident (a repeat or acked miss is not published again, a persistent unknown is one event, a readable run closes it), an unwritable mailbox marking nothing, and the inbox render.
 - `tests/chief_ops/test_proposals.py`: the `chief_weekly_proposals` switch (off, missing and unreadable write nothing), screening (at most four candidates, public repos only, open-issue and in-batch duplicates), one `proposals` event per week through the real `inbox` (head and candidate lines), claimed and acked like any kind, and the answers ledger: a declined idea is not published again without new evidence.

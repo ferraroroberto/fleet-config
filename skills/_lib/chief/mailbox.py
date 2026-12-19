@@ -524,6 +524,20 @@ def _fix_filed_lines(event: Dict[str, Any]) -> List[str]:
     return [head, f"  title: {_fix_filed_title(event)}", f"  url={field('url')}"]
 
 
+def _grokbot_audit_lines(event: Dict[str, Any]) -> List[str]:
+    """A `grokbot-audit` event: owner turns in Grok Bot that no relay `ask` followed, or a check that could not run.
+
+    It carries times and counts only, never the owner's text: the chief asks the owner what each was.
+    A verdict it does not know reads as-is rather than rejecting the event.
+    """
+    verdict = str(event.get("verdict") or "-")
+    if verdict == "unknown":
+        return [f"- grokbot audit unknown reason={event.get('reason') or '-'}"]
+    misses = event.get("misses") if isinstance(event.get("misses"), list) else []
+    head = f"- grokbot audit {verdict} n={len(misses)} turns={event.get('turns', '-')}"
+    return [head] + ([f"  missed at: {', '.join(str(m) for m in misses)}"] if misses else [])
+
+
 def _kind_lines(event: Dict[str, Any]) -> Optional[List[str]]:
     """The head (and detail) lines of an event kind that is not a worker's, or None for a worker's."""
     kind = event.get("kind")
@@ -545,6 +559,8 @@ def _kind_lines(event: Dict[str, Any]) -> Optional[List[str]]:
         return _reminder_lines(event)
     if kind == "fix-filed":
         return _fix_filed_lines(event)
+    if kind == "grokbot-audit":
+        return _grokbot_audit_lines(event)
     return None
 
 

@@ -287,6 +287,13 @@ try:
     fake.settings = {"settings": {"grokbot_enabled": True}}
     relay.launcher.RECOVERY_BACKOFF = real_backoff
 
+    # --- skip: logs a no-relay line and sends nothing -----------------------------------------
+    before = len(fake.posts)
+    code, out = run(fake, "skip")
+    check(code == 0 and out.strip() == "SKIPPED recorded=no-relay" and len(fake.posts) == before
+          and log_lines()[-1].endswith("verb=skip target=none outcome=no-relay chars=0"),
+          "skip records a no-relay line and posts nothing")
+
     # --- the log ---------------------------------------------------------------------------
     lines = log_lines()
     check(len(lines) > 20 and all(" verb=" in line and " outcome=" in line and " chars=" in line for line in lines),
