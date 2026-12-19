@@ -22,6 +22,7 @@ import dirty_tree_check as dtc  # noqa: E402
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
 from git_fixtures import make_upstream_and_clone, run_git  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -174,7 +175,6 @@ try:
     check("STATUS=UNKNOWN" in out and "could not be established" in out,
           "check CLI: built mode cannot count commits ahead with no remote -> UNKNOWN, not DIRTY")
 finally:
-    import shutil
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 _h.report_and_exit("test_dirty_tree_check")

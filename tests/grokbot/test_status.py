@@ -14,7 +14,6 @@ import argparse
 import contextlib
 import io
 import json
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -29,6 +28,7 @@ from grokbot import switch as grok_switch  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -342,6 +342,6 @@ try:
     check("grokbot=unknown (fixture)" in out.getvalue(), "`chief_ops.py board` prints the grokbot token")
 finally:
     subprocess.run, subprocess.Popen = _real_run, _real_popen
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 _h.report_and_exit("test_grokbot_status")

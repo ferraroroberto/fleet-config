@@ -10,7 +10,6 @@ from __future__ import annotations
 import contextlib
 import io
 import os
-import shutil
 import socket
 import subprocess
 import sys
@@ -26,6 +25,7 @@ from port_sampler import windows
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -185,6 +185,6 @@ try:
     check(samples and "error" not in samples[0]["bound"] and samples[0]["polls"] >= 1
           and samples[0]["held"]["total"] > 0, f"a sample is recorded -- {samples[:1]}")
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 _h.report_and_exit("test_port_sampler")

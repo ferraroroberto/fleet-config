@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "skills" / "_lib
 
 import box_lock  # noqa: E402
 from acceptance.run_env.git_config import isolated_global_config  # noqa: E402
+from acceptance.run_env.temp_dir import isolated_temp_dir  # noqa: E402
 from acceptance.run_history.tally import Tally  # noqa: E402
 from acceptance.shared import seed_fleet_list_env  # noqa: E402
 from acceptance.weekly.units import WEEKLY_FUNCTION_UNITS, WEEKLY_SUITES  # noqa: E402
@@ -41,8 +42,8 @@ def main() -> int:
 def _run_all() -> int:
     seed_fleet_list_env()
     tally = Tally()
-    # Every unit's git works on a copy of the global config: none can write the user's.
-    with isolated_global_config():
+    # Every unit's git works on a copy of the global config, and its temp dirs stay isolated.
+    with isolated_global_config(), isolated_temp_dir():
         for check_fn in WEEKLY_FUNCTION_UNITS:
             tally.run_unit(check_fn)
         for label, test_file, _why in WEEKLY_SUITES:

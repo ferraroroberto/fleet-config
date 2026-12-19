@@ -25,7 +25,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -35,6 +34,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 from tray_fixture import (  # noqa: E402
     BLIND_LOOKUP,
     NW,
@@ -313,6 +313,6 @@ finally:
     for p in spawned:
         p.kill()
     kill_under(tmp)
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 _h.report_and_exit("test_tray_lifecycle_spelling")

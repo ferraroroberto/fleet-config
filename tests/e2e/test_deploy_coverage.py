@@ -19,6 +19,7 @@ import deploy_coverage as dc  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -178,8 +179,7 @@ def _run_dc_check(changed_stub):
         return buf.getvalue()
     finally:
         dc.git_run.changed_files, dc._default_base = orig_changed, orig_base
-        import shutil
-        shutil.rmtree(repo, ignore_errors=True)
+        remove_dir(repo)
 
 
 _dc_out = _run_dc_check(None)

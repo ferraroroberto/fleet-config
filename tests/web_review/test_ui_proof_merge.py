@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -27,6 +26,7 @@ from ui_proof import cli, merge, merge_gate  # noqa: E402
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
 from git_fixtures import init_repo  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -111,7 +111,7 @@ try:
           f"the bypass merges and logs — got {code} {lines} log={log}")
 finally:
     os.environ.pop(merge.BYPASS_ENV, None)
-    shutil.rmtree(state, ignore_errors=True)
+    remove_dir(state)
 
 # A bypass with no --repo-slug merges in the caller's checkout, never gh's own cwd.
 state = Path(tempfile.mkdtemp())
@@ -137,7 +137,7 @@ try:
 finally:
     merge_gate.resolve_checkout = saved_resolve
     os.environ.pop(merge.BYPASS_ENV, None)
-    shutil.rmtree(state, ignore_errors=True)
+    remove_dir(state)
 
 # The real gate over a temp UX repo: a UI file with no page is refused, no merge.
 ux = init_repo(empty_commit=False)
@@ -155,7 +155,7 @@ try:
     check(code == 1 and out["GATE"] == "refuse" and out["MERGE"] == "refused" and not gh.calls,
           f"a scripted merge of a UI PR with no proof page is refused — got {code} {out} calls={gh.calls}")
 finally:
-    shutil.rmtree(ux, ignore_errors=True)
+    remove_dir(ux)
 
 
 _h.report_and_exit("ui_proof_merge")

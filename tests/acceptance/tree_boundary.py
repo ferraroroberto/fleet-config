@@ -26,13 +26,12 @@ Two mechanical parts:
 from __future__ import annotations
 
 import ast
-import shutil
 import sys
 import tempfile
 from pathlib import Path
 from typing import List, Tuple
 
-from acceptance.shared import HOOKS, REPO, _Checker
+from acceptance.shared import HOOKS, REPO, _Checker, remove_dir
 
 SKILLS_LIB = REPO / "skills" / "_lib"
 TESTS_LIB = REPO / "tests" / "_lib"
@@ -149,8 +148,8 @@ def _git_helper_parity(check: _Checker) -> None:
     finally:
         # git's object store is read-only on Windows, so a plain rmtree can
         # raise on a perfectly successful run — never let cleanup fail the gate.
-        shutil.rmtree(repo, ignore_errors=True)
-        shutil.rmtree(outside, ignore_errors=True)
+        remove_dir(repo)
+        remove_dir(outside)
 
 
 def _hooks_tree_boundary_check() -> Tuple[int, int]:
@@ -194,7 +193,7 @@ def _hooks_tree_boundary_check() -> Tuple[int, int]:
             "import e2e_value\nfrom design_lint.css import strip_comments\n", encoding="utf-8")
         pkg_offenders = _cross_tree_offenders(scratch)
     finally:
-        shutil.rmtree(scratch, ignore_errors=True)
+        remove_dir(scratch)
     check(
         "tree_boundary: a hooks/ import of a skills/_lib package is an offender",
         len(pkg_offenders) == 2,

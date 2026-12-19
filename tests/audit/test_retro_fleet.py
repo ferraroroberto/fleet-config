@@ -15,7 +15,6 @@ import io
 import json
 import os
 import sys
-import tempfile
 import time
 from contextlib import redirect_stdout
 from datetime import datetime, timezone
@@ -27,13 +26,14 @@ from retro import fleet, miner, proposals  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import throwaway_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
 
 SECRET = "owner typed this sentence"
-HOME = Path(tempfile.mkdtemp())
-FLEET = Path(tempfile.mkdtemp())
+HOME = throwaway_dir()
+FLEET = throwaway_dir()
 DAY = 86400
 NOW = datetime.now(timezone.utc)
 
@@ -139,7 +139,7 @@ for bad, why in (([{"key": "sig-0000000000", "verdict": "unenforced"}], "an unkn
     except ValueError:
         check(True, f"{why} is refused")
 
-out_dir = Path(tempfile.mkdtemp())
+out_dir = throwaway_dir()
 cand_path, verdict_path = out_dir / "c.json", out_dir / "v.json"
 cand_path.write_text(json.dumps(doc), encoding="utf-8")
 verdict_path.write_text(json.dumps(verdicts), encoding="utf-8")
@@ -150,7 +150,7 @@ page = (out_dir / "page.html").read_text(encoding="utf-8")
 check(code == 0 and "PAGE=" in buf.getvalue() and "quick_wins=1" in buf.getvalue(), f"report renders (got {buf.getvalue()!r})")
 check(SECRET not in page and str(FLEET) not in page, "no transcript text or path on the page")
 
-os.environ["CLAUDE_HOOKS_STATE_DIR"] = str(Path(tempfile.mkdtemp()))
+os.environ["CLAUDE_HOOKS_STATE_DIR"] = str(throwaway_dir())
 buf = io.StringIO()
 with redirect_stdout(buf):
     code = fleet.main(["scan", "--home", str(HOME), "--workers", "1", "--out-dir", str(out_dir)])

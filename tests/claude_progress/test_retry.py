@@ -5,10 +5,9 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/claude_progress/
 from __future__ import annotations
 
 import sys
-import tempfile
-from pathlib import Path
 
 from _suite import INIT_LINE, RESULT_LINE, TOOL_LINE, _h, check, cp, zero_work_script  # noqa: E402
+from throwaway_dir import throwaway_dir  # noqa: E402
 
 # ---- transient upstream 5xx: retried, not lost (fleet-config#700) ----
 
@@ -152,7 +151,7 @@ check(clean_slept == [] and clean_exit == 0,
 # week. The child fails only while a marker file is absent, so the two attempts
 # genuinely differ -- exactly how the real 01:03 failure and the 07:14 hand re-run
 # differed, with nothing changed but the moment.
-_marker = Path(tempfile.mkdtemp()) / "attempted"
+_marker = throwaway_dir() / "attempted"
 FLAKY_CHILD = (
     "import json,os,sys; "
     + INIT_LINE

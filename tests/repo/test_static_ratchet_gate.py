@@ -34,6 +34,7 @@ from acceptance import static_ratchet_gate as gate  # noqa: E402
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
 from ratchet_gate_fixtures import assert_check_function, assert_exit_mapping  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -123,6 +124,6 @@ else:
         check(code == 3 and "npx" in out,
               f"a missing npx exits 3 (NOT CONFIRMED), never 0, got {code}: {out}")
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        remove_dir(tmp)
 
 _h.report_and_exit("test_static_ratchet_gate")

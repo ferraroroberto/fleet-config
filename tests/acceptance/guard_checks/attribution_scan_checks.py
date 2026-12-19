@@ -10,13 +10,12 @@ runs in-process (`acceptance.hook_cases.inproc`); its one real spawn is in the h
 """
 from __future__ import annotations
 
-import shutil
 import tempfile
 from pathlib import Path
 from typing import Callable, Tuple
 
 from acceptance.hook_cases.inproc import run_in_process
-from acceptance.shared import _Checker
+from acceptance.shared import _Checker, remove_dir
 
 HOOK = "pre_commit_no_ai_trailer"
 CO_AUTHOR = "Co-Authored-By: Claude <noreply@anthropic.com>"
@@ -209,5 +208,5 @@ def _attribution_scan_unit_checks() -> Tuple[int, int]:
         _gh_body_cases(check, verdict, tmp)
         _allow_cases(check, verdict, tmp)
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        remove_dir(tmp)
     return check.failures, check.total

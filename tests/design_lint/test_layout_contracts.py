@@ -5,7 +5,6 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/design_lint/test
 
 from __future__ import annotations
 
-import shutil
 from pathlib import Path
 
 from _suite import _h, check  # noqa: E402
@@ -16,7 +15,7 @@ from design_lint_support import (  # noqa: E402
     GOOD_CSS,
     run_contracts,
 )
-from throwaway_dir import throwaway_dir  # noqa: E402
+from throwaway_dir import remove_dir, throwaway_dir  # noqa: E402
 
 # ---- nav-nesting: nav.tabs must be a <body> sibling of main.app, never
 #      nested inside it (_vendored/nav/README.md; app-launcher#369, #284) ----
@@ -42,7 +41,7 @@ try:
     check("nav-nesting: sibling" in out2["nav-contract"]["detail"],
           "nav-nesting PASS notes the sibling relationship")
 finally:
-    shutil.rmtree(_nn, ignore_errors=True)
+    remove_dir(_nn)
 
 
 # ---- row-height-scale (design.md rows scale, fleet-config#284/app-launcher#365) ----
@@ -133,7 +132,7 @@ try:
     check(marker["icon-sizes"]["status"] == "PASS",
           "a stylesheet under _vendored/icons/ is no icon rule (#843)")
 finally:
-    shutil.rmtree(_fm, ignore_errors=True)
+    remove_dir(_fm)
 
 
 # ---- evidence file:line is the true line within the marked file (#858) ----
@@ -163,7 +162,7 @@ try:
     check(evline["focus-visible-ring"]["evidence"] == "a.css:3",
           "end to end: contracts() evidence names the real line (#858)")
 finally:
-    shutil.rmtree(_fl, ignore_errors=True)
+    remove_dir(_fl)
 
 
 # ---- no-native-checkbox (design.md Base UI mapping, fleet-config#843) ----
@@ -258,6 +257,6 @@ try:
           and out["no-native-checkbox"]["detail"] == "no checkbox controls",
           "a checkbox inside a vendor/ bundle is not the app's checkbox (#843)")
 finally:
-    shutil.rmtree(_cbv, ignore_errors=True)
+    remove_dir(_cbv)
 
 _h.report_and_exit("test_layout_contracts")

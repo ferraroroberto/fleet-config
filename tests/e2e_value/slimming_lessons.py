@@ -1,7 +1,7 @@
-import tempfile
 from pathlib import Path
 
 from _suite import _log, check, v
+from throwaway_dir import throwaway_dir  # noqa: E402
 
 # ---- learnings from two slimming lanes (fleet-config#1134) ---------------------------------------------
 
@@ -39,7 +39,7 @@ BACKEND = _log("2026-10-01", "13:00:00", [
     "[13:00:01 +    1.0s] DONE  tests/test_api.py::test_ok (1.0s)",
     "[13:00:01 +    1.0s] pytest session finished (exit status 0)",
 ])
-tt = Path(tempfile.mkdtemp(prefix="e2e-value-tier-"))
+tt = throwaway_dir("e2e-value-tier-")
 (tt / ".fleet.toml").write_text('[e2e]\nprogress_log = "gate.log"\n', encoding="utf-8")
 (tt / "gate.log").write_text(SKIPPY + SLICE + BACKEND, encoding="utf-8")
 ttm = v.timing(tt, ["tests/e2e"])
@@ -97,7 +97,7 @@ SHOT_MOD = (
 check(v.cost_drivers(SHOT_MOD)["shots"] == 3, "shots count helper calls and direct screenshots, not the helper's own call")
 check(v.cost_drivers("def test_x(page):\n    shot(page, 'a')\n    shot(page, 'b')\n", frozenset(), frozenset({"shot"}))["shots"] == 2,
       "a shot helper defined in a shared conftest counts at the call sites in a module")
-sh = Path(tempfile.mkdtemp(prefix="e2e-value-shots-"))
+sh = throwaway_dir("e2e-value-shots-")
 (sh / "tests" / "e2e").mkdir(parents=True)
 (sh / "tests" / "e2e" / "conftest.py").write_text("def shot(page, name):\n    page.screenshot(path=name)\n", encoding="utf-8")
 (sh / "tests" / "e2e" / "test_a.py").write_text("def test_a(page):\n    shot(page, 'a')\n    shot(page, 'b')\n", encoding="utf-8")
@@ -126,7 +126,7 @@ check([c["claimed_min"] for c in v.runtime_claims("Typical green: **~4 min** (de
       "a figure with a gate word right before it stays a claim; `deps ~1 min` is not")
 
 # waits: fixed sleeps, page timers, real poll constants and long timeouts, with what each one is paid.
-wr = Path(tempfile.mkdtemp(prefix="e2e-value-waits-"))
+wr = throwaway_dir("e2e-value-waits-")
 (wr / "tests" / "e2e").mkdir(parents=True)
 (wr / "tests" / "e2e" / "test_feedback.py").write_text(
     "POLL_MS = 15_000\n"
@@ -165,7 +165,7 @@ check(next(r for r in ranked if r["scope"] == "_wait_up")["nodes"] is None,
 
 # poll loops (fleet-config#1165, facilitation-suite#165): a sleep inside a condition loop ends when the condition holds,
 # so it costs its interval at most. 6 of 11 listed sleeps were that; the "paid" figure overstated the saving 1.75x.
-pr_ = Path(tempfile.mkdtemp(prefix="e2e-value-pollsleep-"))
+pr_ = throwaway_dir("e2e-value-pollsleep-")
 (pr_ / "tests" / "e2e").mkdir(parents=True)
 (pr_ / "tests" / "e2e" / "test_poll.py").write_text(
     "import time\n\n\n"
@@ -194,7 +194,7 @@ check(prk["test_deadline"]["paid_s"] is None and prk["test_deadline"]["ceiling"]
 
 # Unawaited timers (fleet-config#1175, app-launcher#1375): `terminal.batchQuietTimer = setTimeout(function () {}, 60000);` is a no-op
 # handle the test never waits for, and the audit ranked it first at 120 s paid for a node that measured 5 s.
-ut = Path(tempfile.mkdtemp(prefix="e2e-value-noop-"))
+ut = throwaway_dir("e2e-value-noop-")
 (ut / "tests" / "e2e").mkdir(parents=True)
 (ut / "tests" / "e2e" / "test_probe.py").write_text(
     "def test_handle(page):\n"
@@ -216,7 +216,7 @@ check(urank[0]["scope"] == "test_real" and urank[0]["paid_s"] == 0.8
 # slow_fixtures (fleet-config#1170, local-llm-hub#644): 40 s of a 76 s run was a session fixture's `httpx.get(..., timeout=_WARMUP_TIMEOUT)`
 # with `_WARMUP_TIMEOUT = 90.0` (seconds). `waits` read `timeout=` as integer milliseconds, so a float-seconds timeout never matched
 # and the audit ranked 4 s of sleeps first.
-sf = Path(tempfile.mkdtemp(prefix="e2e-value-slowfix-"))
+sf = throwaway_dir("e2e-value-slowfix-")
 (sf / "tests" / "e2e").mkdir(parents=True)
 (sf / "tests" / "e2e" / "test_tab.py").write_text(
     "import httpx\nimport pytest\n\n_WARMUP_TIMEOUT = 90.0\n_QUICK = 5.0\n\n\n"
@@ -232,7 +232,7 @@ check([(r["name"], r["fixture_scope"], r["autouse"], r["timeout_s"]) for r in sl
       f"and a Playwright millisecond timeout are not -- {slow}")
 check(slow[0]["file"] == "tests/e2e/test_tab.py" and slow[0]["line"] == 9 and slow[0]["is_fixture"] is True and slow[1]["is_fixture"] is False,
       f"each entry names its file, line and whether it is a pytest fixture -- {slow[0]}")
-check(v.slow_fixtures(Path(tempfile.mkdtemp(prefix="e2e-value-slowfix-none-")), ["tests/e2e"]) == [], "no test tree, no slow fixtures")
+check(v.slow_fixtures(throwaway_dir("e2e-value-slowfix-none-"), ["tests/e2e"]) == [], "no test tree, no slow fixtures")
 
 # slow_nodes + app_timers (fleet-config#1157, photo-ocr#127): a 1 s poll in app source (`poll.js`) was waited out twice
 # by one test, invisible to a scan of the test tree. The junit showed it: 2.6 s against a 0.2 s median.
@@ -244,7 +244,7 @@ check([r["nodeid"].rsplit("::", 1)[1] for r in sn] == ["test_extract[chromium]"]
       f"a node 10x the median and over 1 s is a find-the-wait candidate; the boot node and a sub-second one are not -- {sn}")
 check(v.slow_nodes({}) == [] and v.slow_nodes({"tests/e2e/test_a.py::test_x[chromium]": 9.0}) == [],
       "no nodes, or one node (nothing to be an outlier against), yields no candidates")
-ap = Path(tempfile.mkdtemp(prefix="e2e-value-apptimers-"))
+ap = throwaway_dir("e2e-value-apptimers-")
 (ap / "tests" / "e2e").mkdir(parents=True)
 (ap / "app" / "static").mkdir(parents=True)
 (ap / "app" / "static" / "_vendored").mkdir()
@@ -260,11 +260,11 @@ at = v.app_timers(ap, ["tests/e2e"])
 check([(t["file"], t["line"], t["kind"], t["ms"]) for t in at] ==
       [("app/static/poll.js", 7, "interval", 30000), ("app/static/poll.js", 9, "timeout", 4000), ("app/static/poll.js", 3, "sleep", 1000)],
       f"app-source timers of 1 s or more, longest first; sub-second, vendored, node_modules, test and minified files are left out -- {at}")
-check(v.app_timers(Path(tempfile.mkdtemp(prefix="e2e-value-empty-")), ["tests/e2e"]) == [], "no app JS, no timers")
+check(v.app_timers(throwaway_dir("e2e-value-empty-"), ["tests/e2e"]) == [], "no app JS, no timers")
 
 # Named constants (fleet-config#1175, app-launcher#1375): the polls the slow tests waited out were `setInterval(fn, RUNNING_APPS_POLL_MS)`
 # and `setTimeout(tick, LIVE_POLL_MS)` with the constant declared in the same file or exported from another module.
-nt = Path(tempfile.mkdtemp(prefix="e2e-value-namedtimers-"))
+nt = throwaway_dir("e2e-value-namedtimers-")
 (nt / "tests" / "e2e").mkdir(parents=True)
 (nt / "app" / "static").mkdir(parents=True)
 (nt / "app" / "static" / "state.js").write_text(
@@ -295,7 +295,7 @@ def _boot_run(day: str, start: str, first_s: float) -> str:
     return _log(day, start, lines)
 
 
-bt = Path(tempfile.mkdtemp(prefix="e2e-value-boot-"))
+bt = throwaway_dir("e2e-value-boot-")
 (bt / ".fleet.toml").write_text('[e2e]\nprogress_log = "gate.log"\n', encoding="utf-8")
 (bt / "gate.log").write_text(_boot_run("2026-10-01", "10:00:00", 7.1), encoding="utf-8")
 check(v.timing(bt, ["tests/e2e"])["first_node"]["boot"] == "single-run",
@@ -311,7 +311,7 @@ check(fn["boot"] == "not-repeated" and fn["seconds"] == 0.6,
 # checkout + skip reasons (fleet-config#1157, photo-ocr#127): the baseline ran from a linked worktree with no
 # certificates, so the cert test skipped as "not HTTPS" and the suite booted over plain HTTP. A run in a linked
 # worktree can differ from the primary in skips and boot; say so, and say why each node skipped.
-ck = Path(tempfile.mkdtemp(prefix="e2e-value-checkout-"))
+ck = throwaway_dir("e2e-value-checkout-")
 (ck / "primary" / ".git").mkdir(parents=True)
 (ck / "linked").mkdir()
 (ck / "linked" / ".git").write_text("gitdir: ../primary/.git/worktrees/linked", encoding="utf-8")
@@ -324,7 +324,7 @@ check(v.checkout_of(ck / "primary" / "webapp" / "junit.xml")["linked_worktree"] 
 check(v.checkout_of(ck / "linked" / "x.xml")["linked_worktree"] is True, "a `.git` file marks a linked worktree")
 check(v.checkout_of(ck / "bare" / "x.xml") == {"root": None, "linked_worktree": None},
       "outside any checkout the answer is unknown, never a guess")
-sj = Path(tempfile.mkdtemp(prefix="e2e-value-skipreasons-"))
+sj = throwaway_dir("e2e-value-skipreasons-")
 (sj / ".git").write_text("gitdir: ../elsewhere/.git/worktrees/sj", encoding="utf-8")
 (sj / "junit.xml").write_text(
     '<testsuite><testcase classname="tests.e2e.test_cert" name="test_cert_lifetime[chromium]" time="0.0"><skipped message="not HTTPS" type="pytest.skip">x</skipped></testcase>'

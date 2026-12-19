@@ -30,6 +30,7 @@ from acceptance.weekly import units as weekly_units  # noqa: E402
 from burst_fixture import latest_summary, run_main, seed_gate_history  # noqa: E402
 from check_harness import CheckHarness  # noqa: E402
 from git_fixtures import init_repo  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 from unit_history import ledger  # noqa: E402
 
 _h = CheckHarness()
@@ -155,8 +156,8 @@ try:
     check(len(list(folder.glob("*-units.log"))) == burst.KEEP_RUNS, "a pruned run's log goes with it")
 finally:
     for path in made:
-        shutil.rmtree(path, ignore_errors=True)
-    shutil.rmtree(STATE, ignore_errors=True)
+        remove_dir(path)
+    remove_dir(STATE)
 
 # ---- the table: real files, and the gate no longer lists them ----
 gate_labels = {label for label, _file in _STANDALONE_UNIT_CHECKS}

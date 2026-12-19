@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -20,6 +19,7 @@ import chief_plan as cp  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -103,7 +103,7 @@ try:
     r = plan("prune", "--status", "bogus")
     check(r.returncode == 2 and "invalid choice" in r.stderr, "CLI prune refuses an unknown --status")
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 
 _h.report_and_exit("test_prune")

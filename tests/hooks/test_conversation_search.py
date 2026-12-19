@@ -38,6 +38,7 @@ import conversation_search as cs  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -152,7 +153,7 @@ try:
     check(payload[0]["date"] == "2026-08-09",
           "index_json_payload: date split off the filename")
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 # Decay-zone round trip must survive the attr extension.
 tmp = Path(tempfile.mkdtemp(prefix="conv_decay_"))
@@ -166,7 +167,7 @@ try:
     check("2026-08-09-1826-a-b-c.md" in ci.parse_index(idx),
           "decay zone: entries above the marker still parse")
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 
 # -------------------------------------------------------------- the search
@@ -357,7 +358,7 @@ try:
     check(all(h["file"] != old for h in cs.search(cfg, "marmalade")),
           "search sync: archived capture deleted from disk is pruned like any other")
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 
 # ---- the owner's title outranks digest and body matches (fleet-config#1419) ----
@@ -424,7 +425,7 @@ try:
     check(cs.sync(cfg) == 10 and cs.search(cfg, WORD)[0]["file"] == titled,
           "title rank: the next sync repopulates the index, title first")
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 # ---- a visible-title hit outranks every digest/body hit, whatever the length (#1521) ----
 # FTS5 bm25() saturates term frequency inside one column and normalises by the whole
@@ -486,7 +487,7 @@ try:
           "visible-title tier: holds for a raw FTS5 operator query")
 
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 def _write_spec(root: Path, cdir: Path, spec: "dict[str, tuple[str, str, str]]") -> cc.CaptureConfig:
     """Write one journal-daily conversation per ``file -> (owner title, digest, capture text)``."""
@@ -560,7 +561,7 @@ try:
     check(cs.search(cfg, "title:heron")[0]["file"] in (f_all, f_all_long, f_some),
           "strict levels: a column-filter query still ranks without error")
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 # A capture moved between skills must be findable under its new skill after an
 # incremental sync, also when a second sync overlaps the first.
@@ -615,7 +616,7 @@ try:
 finally:
     ci.read_titles = _read_titles
     cs.BUSY_TIMEOUT_MS = _busy_ms
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 # ---- match tiers: a search box never goes empty as you type more (#2542) ----
 # One unfinished middle word, one word that matches nothing, a typo, or a query that
@@ -673,6 +674,6 @@ try:
     check(all(h.get("match_tier") == "exact" and h["tier"] <= 3 for h in cs.search(cfg, "drip")),
           "match tiers: exact rows keep their 0-3 layer tier")
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 _h.report_and_exit("test_conversation_search")

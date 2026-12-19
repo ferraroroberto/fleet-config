@@ -25,6 +25,7 @@ from pathlib import Path
 from _suite import _h, check, co  # noqa: E402
 from chief import launcher_scheme  # noqa: E402
 from dead_code import entry_inventory  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 # isort: split
 import stall_probe  # noqa: E402
@@ -228,7 +229,7 @@ try:
           "WrongSchemeError is a URLError, so every existing URLError handler still catches it")
 finally:
     launcher_scheme._schemes.clear()
-    shutil.rmtree(_tmp, ignore_errors=True)
+    remove_dir(_tmp)
 
 
 _h.report_and_exit("test_launcher_scheme")

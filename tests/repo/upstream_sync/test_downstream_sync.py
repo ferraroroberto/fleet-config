@@ -15,7 +15,6 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/repo/upstream_sy
 
 from __future__ import annotations
 
-import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -31,6 +30,7 @@ from upstream_sync import ledger  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -205,6 +205,6 @@ try:
     check(code == 0 and st.offered == [] and st.synced_sha == answer,
           f"advance --supersedes: the source's version retires the offer and moves the watermark ({out!r})")
 finally:
-    shutil.rmtree(root, ignore_errors=True)
+    remove_dir(root)
 
 _h.report_and_exit("test_downstream_sync")

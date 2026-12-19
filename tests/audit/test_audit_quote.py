@@ -8,7 +8,6 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/audit/test_audit
 
 from __future__ import annotations
 
-import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -19,6 +18,7 @@ from audit_ledger import audit_quote as aq  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -58,6 +58,6 @@ try:
     check(aq.main(["check", "--repo-path", str(tmp), "--body-file", str(tmp / "missing.md")]) == 2,
           "an unreadable body is unknown (exit 2), never a pass")
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 _h.report_and_exit("test_audit_quote")

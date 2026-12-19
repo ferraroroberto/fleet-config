@@ -5,7 +5,6 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/design_lint/test
 
 from __future__ import annotations
 
-import shutil
 from pathlib import Path
 
 from _suite import _h, check  # noqa: E402
@@ -17,7 +16,7 @@ from design_lint_support import (  # noqa: E402
     OLD_SHELL_CSS,
     run_contracts,
 )
-from throwaway_dir import throwaway_dir  # noqa: E402
+from throwaway_dir import remove_dir, throwaway_dir  # noqa: E402
 
 # ---- contract checks ----
 
@@ -56,7 +55,7 @@ try:
     check(out["nav-contract"]["status"] == "WARN",
           "vendored nav without the standalone bar anchor -> WARN")
 finally:
-    shutil.rmtree(t, ignore_errors=True)
+    remove_dir(t)
 
 # The superseded fixed-inset .app scroller reports drift even when every other
 # signal passes; it is a WARN so an adopter held on the old nav does not FAIL.
@@ -230,7 +229,7 @@ def run_vendored_tokens(app_css: str, *, toml: str | None = _VT_TOML, comp_css: 
         check(len(rows) == 1, f"vendored-tokens: exactly one row -- {rows}")
         return rows[0] if rows else {"status": None, "detail": "", "evidence": None}
     finally:
-        shutil.rmtree(t, ignore_errors=True)
+        remove_dir(t)
 
 
 _vt = run_vendored_tokens(_VT_ALL)

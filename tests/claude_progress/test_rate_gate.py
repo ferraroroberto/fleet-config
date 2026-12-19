@@ -23,6 +23,7 @@ import rate_gate as rg  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -317,7 +318,6 @@ try:
     check("CLEARS_WITHIN_BUDGET=not_paused" in _budget_run(tmp, 3, scheduled_env),
           "check CLI: an OK gate reports not_paused")
 finally:
-    import shutil
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 _h.report_and_exit("test_rate_gate")

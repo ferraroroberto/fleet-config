@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 from unittest import mock
 
-from acceptance.shared import HOOKS, REPO, _Checker, run
+from acceptance.shared import HOOKS, REPO, _Checker, remove_dir, run
 
 CHIEF_LAUNCHER_SID = "launcher-sid-chief"
 LANE_LAUNCHER_SID = "launcher-sid-lane"
@@ -294,5 +294,5 @@ def _chief_waiter_stop_unit_checks() -> Tuple[int, int]:
             code, _ = _drive(tmp, CHIEF_PAYLOAD, _launcher())
             check("waiter_heartbeat: the heartbeat is gone once stopped -> refused", code == 2)
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        remove_dir(tmp)
     return check.failures, check.total

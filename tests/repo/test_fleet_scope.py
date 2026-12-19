@@ -24,6 +24,7 @@ from fleet_core import fleet_repo_scan as frs  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -210,5 +211,5 @@ cli = subprocess.run([sys.executable, str(ROOT / "skills" / "_lib" / "fleet_stat
                      capture_output=True, text=True)
 check(cli.returncode == 2 and "REFUSED: unknown repo" in cli.stderr, f"CLI refuses with exit 2: {cli.returncode} {cli.stderr!r}")
 
-shutil.rmtree(base, ignore_errors=True)
+remove_dir(base)
 _h.report_and_exit("test_fleet_scope")

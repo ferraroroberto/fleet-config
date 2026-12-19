@@ -8,7 +8,6 @@ import argparse
 import contextlib
 import io
 import os
-import shutil
 import tempfile
 import time
 from pathlib import Path
@@ -16,6 +15,7 @@ from unittest import mock
 
 from _suite import _exchange_columns, _h, check, co  # noqa: E402
 from chief import say_recovery  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 # ---- say/stop resolve the prefix too (fleet-config#681) ----------------------
 # `board`/`sessions` only ever print the 8-char prefix, so that is the only
@@ -87,7 +87,7 @@ try:
           "cmd_say: an id matching no live session is passed through unchanged (real endpoint decides)")
 finally:
     _prefix_state.stop()
-    shutil.rmtree(_prefix_tmp, ignore_errors=True)
+    remove_dir(_prefix_tmp)
 
 
 # ---- wake: doorbell or waiter, from the launcher's switch (fleet-config#1457) ----
@@ -386,7 +386,7 @@ finally:
         os.environ.pop("CLAUDE_HOOKS_STATE_DIR", None)
     else:
         os.environ["CLAUDE_HOOKS_STATE_DIR"] = _saved[2]
-    shutil.rmtree(_compact_tmp, ignore_errors=True)
+    remove_dir(_compact_tmp)
 
 # ---- escalate: a hung notify_send is its own failure, never a hang -----------
 # `escalate` shells out to hooks/notify_send.py; with no bound a dead network held
@@ -630,7 +630,7 @@ try:
         co.launcher._request, co.launcher.RECOVERY_BACKOFF = _saved
     check(_raised and len(_reads) == 1, f"request_with_recovery: a 404 is not retried ({len(_reads)} reads)")
 finally:
-    shutil.rmtree(_sr_tmp, ignore_errors=True)
+    remove_dir(_sr_tmp)
 
 
 _h.report_and_exit("test_session_commands")

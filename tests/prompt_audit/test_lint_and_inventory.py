@@ -10,7 +10,6 @@ import io
 import json
 import os
 import re
-import shutil
 import tempfile
 from pathlib import Path
 
@@ -34,6 +33,7 @@ from _suite import (  # noqa: E402
     run,
     write,
 )
+from throwaway_dir import remove_dir  # noqa: E402
 
 # ---- lint: planted counts are exact, clean yields nothing ----
 
@@ -250,7 +250,7 @@ try:
     check(f"DUE={len(CFG['sources']) - 1}" in shown.getvalue(), "every other source still due")
     os.environ.pop("PROMPT_AUDIT_STATE_DIR", None)
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 # ---- diff-source: all four verdicts (+ index, flagship and redirect semantics) ----
 
@@ -423,7 +423,7 @@ try:
     check(rc_ping == 0 and out.getvalue() == ping + "\n", "ping CLI prints exactly the rendered line")
     check(rc_dry == 2 and "dry run" in err.getvalue(), "ping CLI refuses a dry run, so a dry run sends nothing")
 finally:
-    shutil.rmtree(ping_tmp, ignore_errors=True)
+    remove_dir(ping_tmp)
 
 skill_md = (SKILL / "SKILL.md").read_text(encoding="utf-8")
 writes = next(l for l in skill_md.splitlines() if l.startswith("- **Writes are exactly these:**"))
@@ -534,7 +534,7 @@ try:
                   for h in pa.lint_entry(e, RULES, AUD).hits),
           "skill-ref files are linted only by rules scoped to them")
 finally:
-    shutil.rmtree(tmp2, ignore_errors=True)
+    remove_dir(tmp2)
 
 # ---- skill structure, judgment half (#1127): R-39 and R-43 lint assists, consider-only guard ----
 
@@ -573,7 +573,7 @@ try:
     check(len(r43) == 1 and r43[0].line == 8 and r43[0].count == 1 and "requests" in r43[0].text,
           f"R-43 assist: a third-party import SKILL.md never names is a candidate; stdlib, local, relative and named imports are not (got {[(h.line, h.text) for h in r43]})")
 finally:
-    shutil.rmtree(tmp3, ignore_errors=True)
+    remove_dir(tmp3)
 
 # ---- coverage check (#1128): page cache, fence-aware sections, uncovered set, honesty, dedup ----
 
@@ -660,7 +660,7 @@ try:
           "diff-source --cache keeps the fetched bytes verbatim in pages/<id>.md")
 finally:
     os.environ.pop("PROMPT_AUDIT_STATE_DIR", None)
-    shutil.rmtree(cache_dir, ignore_errors=True)
+    remove_dir(cache_dir)
 
 # ---- leads intake (#1129): parse, loud on malformed, traced never re-sent, state persists, unverified only reported ----
 
@@ -718,6 +718,6 @@ try:
     check(pa.suggestions_comment(again2, sugg) is None, "leads: a suggestion already on the issue is not posted again")
 finally:
     os.environ.pop("PROMPT_AUDIT_STATE_DIR", None)
-    shutil.rmtree(leads_dir, ignore_errors=True)
+    remove_dir(leads_dir)
 
 _h.report_and_exit("test_lint_and_inventory")

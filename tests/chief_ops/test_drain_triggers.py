@@ -14,12 +14,12 @@ import contextlib
 import io
 import json
 import os
-import shutil
 import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from _suite import _h, check, co  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 # isort: split
 import chief_plan  # noqa: E402
@@ -337,7 +337,7 @@ def _drain(settings, issues, dry_run=False):
     return rc, out.getvalue(), plan_path, fake
 
 
-shutil.rmtree(_TMP / "state", ignore_errors=True)
+remove_dir(_TMP / "state")
 _ledger_path = _TMP / "state" / drain.LEDGER_FILENAME
 _issues = [_issue("app-a", 1, labels=("chief-queue",)), _issue("app-a", 2, labels=("chief-queue",), author="stranger")]
 
@@ -375,5 +375,5 @@ drain.remember(_ledger_path, [{"ref": "app-a#10", "kind": "stale"}])
 check("label:app-a#5" in json.loads(_ledger_path.read_text(encoding="utf-8"))["events"],
       "an audit-only write keeps the trigger events")
 
-shutil.rmtree(_TMP, ignore_errors=True)
+remove_dir(_TMP)
 _h.report_and_exit("test_drain_triggers")

@@ -12,7 +12,6 @@ import io
 import json
 import os
 import sys
-import tempfile
 from contextlib import redirect_stdout
 from pathlib import Path
 
@@ -20,7 +19,9 @@ REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "skills" / "_lib"))
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 
-_STATE = tempfile.mkdtemp(prefix="perf-sweep-state-")
+from throwaway_dir import throwaway_dir  # noqa: E402
+
+_STATE = str(throwaway_dir("perf-sweep-state-"))
 os.environ["CLAUDE_HOOKS_STATE_DIR"] = _STATE
 
 import box_lock  # noqa: E402
@@ -30,7 +31,7 @@ from perf_review import cli, sweep  # noqa: E402
 _h = CheckHarness()
 check = _h.check
 
-toml = Path(tempfile.mkdtemp(prefix="perf-sweep-fleet-")) / "projects.toml"
+toml = throwaway_dir("perf-sweep-fleet-") / "projects.toml"
 toml.write_text('''
 [alpha]
 cwd_prefix = "E:/x/alpha"
@@ -55,7 +56,7 @@ check(sweep.web_apps(toml, "hidden") == (["hidden"], []), "a named repo runs eve
 check(sweep.web_apps(toml, "gamma") == ([], []), "a repo with no web port is not a web app, even when named")
 
 # ---- a web app that declares its port only in its own .fleet.toml ----
-cards = Path(tempfile.mkdtemp(prefix="perf-sweep-cards-"))
+cards = throwaway_dir("perf-sweep-cards-")
 for repo, card in {"card-web": 'layer = "working-web"\nport = ":8449"\n',
                    "card-mirror": 'layer = "enabling"\nport = ":8000"\n',
                    "card-noport": 'layer = "working-web"\n',
@@ -90,7 +91,7 @@ args = argparse.Namespace(duration=0.2, settle=1, lock_wait=0.05, no_file=False)
 orig_resolve = cli.resolve_target
 cli.resolve_target = lambda repo, url_override=None: orig_resolve(repo, url_override="http://127.0.0.1:9")  # type: ignore[assignment]
 with redirect_stdout(io.StringIO()):
-    dead = sweep.measure_app(tempfile.mkdtemp(prefix="perf-sweep-target-"), args)
+    dead = sweep.measure_app(str(throwaway_dir("perf-sweep-target-")), args)
 dead["repo"] = "fixture"
 check(dead["state"] == "unmeasured" and "NOT_LISTENING" in dead["reason"] and dead["issue"] is None and not filed,
       f"a down port is unmeasured with its reason, and no issue is filed for it: {dead}")
@@ -209,7 +210,7 @@ sweep.web_apps = lambda projects_toml=None, only=None: (["alpha"], [])  # type: 
 sweep.run_one = lambda repo, a: {"repo": repo, "state": "pass", "reason": "", "fails": [],  # type: ignore[assignment]
                                  "unmeasured_checks": 0, "regressed": [], "slower": [], "fixed": [],
                                  "build": "live", "issue": None}
-out_ok = Path(tempfile.mkdtemp(prefix="perf-sweep-sentinel-")) / "result.json"
+out_ok = throwaway_dir("perf-sweep-sentinel-") / "result.json"
 rc_pub = sweep.run_and_publish(argparse.Namespace(only=None, duration=1, settle=1, lock_wait=1, no_file=True), out_ok)
 pub = json.loads(out_ok.read_text(encoding="utf-8"))
 check(rc_pub == 0 and pub["rc"] == 0 and pub["digest_file"] and Path(pub["digest_file"]).is_file(),
@@ -219,7 +220,7 @@ check(rc_pub == 0 and pub["rc"] == 0 and pub["digest_file"] and Path(pub["digest
 # waiting forever on a file that will never appear.
 orig_cmd_sweep = sweep.cmd_sweep
 sweep.cmd_sweep = lambda a: (_ for _ in ()).throw(RuntimeError("boom"))  # type: ignore[assignment]
-out_err = Path(tempfile.mkdtemp(prefix="perf-sweep-sentinel-")) / "result.json"
+out_err = throwaway_dir("perf-sweep-sentinel-") / "result.json"
 try:
     sweep.run_and_publish(argparse.Namespace(only=None, duration=1, settle=1, lock_wait=1, no_file=True), out_err)
     check(False, "run_and_publish: re-raises the original exception")
@@ -237,7 +238,7 @@ with redirect_stdout(io.StringIO()):
 check(rc_plain == 0, "dispatch_sweep: with neither flag, runs synchronously like cmd_sweep")
 
 # dispatch_sweep: --out alone runs synchronously but still publishes the sentinel.
-out_direct = Path(tempfile.mkdtemp(prefix="perf-sweep-sentinel-")) / "result.json"
+out_direct = throwaway_dir("perf-sweep-sentinel-") / "result.json"
 with redirect_stdout(io.StringIO()):
     rc_direct = sweep.dispatch_sweep(argparse.Namespace(only=None, duration=1, settle=1, lock_wait=1, no_file=True,
                                                           detach=False, out=out_direct, log=None))
@@ -255,7 +256,7 @@ def _fake_launch(entry, argv, log_path):
 
 
 sweep.launch_detached = _fake_launch  # type: ignore[assignment]
-out_detach = Path(tempfile.mkdtemp(prefix="perf-sweep-sentinel-")) / "detach-result.json"
+out_detach = throwaway_dir("perf-sweep-sentinel-") / "detach-result.json"
 with redirect_stdout(io.StringIO()) as buf_detach:
     rc_detach = sweep.dispatch_sweep(argparse.Namespace(only="alpha", duration=1, settle=1, lock_wait=1, no_file=True,
                                                           detach=True, out=out_detach, log=None))

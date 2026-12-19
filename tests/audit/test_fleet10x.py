@@ -16,7 +16,6 @@ import datetime as dt
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -30,6 +29,7 @@ import fleet10x as f10  # noqa: E402
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
 from git_fixtures import make_upstream_and_clone, run_git  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -219,6 +219,6 @@ try:
     check(proc.returncode == 0 and text.startswith("# Report") and "## Run" in text,
           f"footer appends the run section to report.md: {proc.stdout}")
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 _h.report_and_exit("test_fleet10x")

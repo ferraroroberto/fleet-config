@@ -38,7 +38,9 @@ sys.path.insert(0, str(REPO / "skills" / "_lib"))
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 sys.path.insert(0, str(REPO / "tests"))
 
-_STATE = tempfile.mkdtemp(prefix="perf-review-state-")
+from throwaway_dir import throwaway_dir  # noqa: E402
+
+_STATE = str(throwaway_dir("perf-review-state-"))
 os.environ["CLAUDE_HOOKS_STATE_DIR"] = _STATE
 
 import audit_issue  # noqa: E402
@@ -325,7 +327,7 @@ check("SPLIT" in skill_flat and "never propose a cache fix" in skill_flat, "SKIL
 # importer on the old import URLs (its #220/#221). One fleet hash over every asset, or a transitive
 # import-graph hash, is safe; a per-file hash of the file's own bytes is not.
 def stamp_root(source: str | None) -> Path:
-    root_dir = Path(tempfile.mkdtemp(prefix="perf-review-stamp-"))
+    root_dir = throwaway_dir("perf-review-stamp-")
     if source is not None:
         (root_dir / "src").mkdir()
         (root_dir / "src" / "static_versioning.py").write_text(source, encoding="utf-8")
@@ -579,7 +581,7 @@ check(re.search(r"chromium\.launch\(args=\[\*CHROMIUM_ARGS\b", load_code) is not
 # tell "not deployed" from "not fixed". The served build id is compared with the checkout's HEAD.
 import git_run  # noqa: E402
 
-gr = Path(tempfile.mkdtemp(prefix="perf-review-git-"))
+gr = throwaway_dir("perf-review-git-")
 git_run.run_git(["-C", str(gr), "init", "-q", "-b", "main"], check=True)
 git_run.run_git(["-C", str(gr), "config", "user.email", "t@example.invalid"], check=True)
 git_run.run_git(["-C", str(gr), "config", "user.name", "t"], check=True)
@@ -598,7 +600,7 @@ check(behind["state"] == "behind" and behind["ahead"] == 2 and behind["head"] ==
 check(cli.deploy_state(gr, "0" * 40)["state"] == "differs", "a served build that is no commit of this checkout differs")
 check(cli.deploy_state(gr, None)["state"] == "unknown" and "build id" in str(cli.deploy_state(gr, None)["reason"]),
       "an app that serves no build id is unknown, never live")
-check(cli.deploy_state(Path(tempfile.mkdtemp(prefix="perf-review-nogit-")), shas[0])["state"] == "unknown",
+check(cli.deploy_state(throwaway_dir("perf-review-nogit-"), shas[0])["state"] == "unknown",
       "a target whose HEAD cannot be read is unknown")
 check("behind HEAD by 2" in report.render_body({**v, "deploy": behind}, "r9", shas[0][:7])
       and "not live" in report.render_body({**v, "deploy": behind}, "r9", shas[0][:7])
@@ -705,7 +707,7 @@ def lifecycle_checks(fake: FakeGh, green: dict, red: dict, unknown: dict) -> Non
         run_dir = hooks_state.state_dir() / "perf-review" / "alpha" / stamp
         run_dir.mkdir(parents=True, exist_ok=True)
         (run_dir / "verdict.json").write_text(json.dumps({**v, "run_id": stamp, "live_build": "abc1234", "diff": {}}), encoding="utf-8")
-        root = Path(tempfile.mkdtemp(prefix="perf-filing-")) / "alpha"
+        root = throwaway_dir("perf-filing-") / "alpha"
         root.mkdir()
         out = io.StringIO()
         with redirect_stdout(out):
@@ -760,8 +762,8 @@ def lifecycle_checks(fake: FakeGh, green: dict, red: dict, unknown: dict) -> Non
 def filing_section() -> None:
     """The ledger and the issue lifecycle on a stubbed `gh` and a private state dir (the module's own ledger holds other sections' runs)."""
     saved = (os.environ["CLAUDE_HOOKS_STATE_DIR"], os.environ.get("FLEET_PROJECTS_TOML"), audit_issue._run)
-    os.environ["CLAUDE_HOOKS_STATE_DIR"] = tempfile.mkdtemp(prefix="perf-filing-state-")
-    toml = Path(tempfile.mkdtemp(prefix="perf-filing-fleet-")) / "projects.toml"
+    os.environ["CLAUDE_HOOKS_STATE_DIR"] = str(throwaway_dir("perf-filing-state-"))
+    toml = throwaway_dir("perf-filing-fleet-") / "projects.toml"
     toml.write_text("[global]\n", encoding="utf-8")  # a path target needs no table; the lookup only has to find a file
     os.environ["FLEET_PROJECTS_TOML"] = str(toml)
     fake = FakeGh()
@@ -782,7 +784,7 @@ filing_section()
 
 
 # ---- CLI: dead port, fixture, file dry-run ------------------------------------
-root = Path(tempfile.mkdtemp(prefix="perf-review-target-"))
+root = throwaway_dir("perf-review-target-")
 out = io.StringIO()
 with redirect_stdout(out):
     rc_dead = cli.main(["measure", str(root), "--url", "http://127.0.0.1:9", "--no-load", "--duration", "0.2"])

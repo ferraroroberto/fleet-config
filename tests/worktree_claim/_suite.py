@@ -8,15 +8,17 @@ from __future__ import annotations
 
 import os
 import sys
-import tempfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "_lib"))
+from throwaway_dir import throwaway_dir  # noqa: E402
 
 # The port registry `copy_runtime_config` now reserves into lives under
 # `hooks_state.state_dir()` (fleet-config#937), and `run_acceptance.py` runs
 # this file as a bare subprocess with the ambient environment -- `hook_env`'s
 # isolation only covers hook payload checks. Redirect it before the import, or
 # a gate run writes reservations into live fleet state.
-os.environ["CLAUDE_HOOKS_STATE_DIR"] = tempfile.mkdtemp(prefix="wc-state-")
+os.environ["CLAUDE_HOOKS_STATE_DIR"] = str(throwaway_dir("wc-state-"))
 # The gate points fleet-list readers at the example; this suite declares its own
 # temp registry trees, which the default read must reach.
 os.environ.pop("FLEET_PROJECTS_TOML", None)

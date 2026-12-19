@@ -9,7 +9,6 @@ from __future__ import annotations
 import contextlib
 import io
 import json
-import shutil
 from pathlib import Path
 
 from _suite import _h, check  # noqa: E402
@@ -19,7 +18,7 @@ import design_lint as dl  # noqa: E402
 from design_lint import files as lint_files  # noqa: E402
 from design_lint.accepted import apply_accepted  # noqa: E402
 from design_lint_support import GOOD_CSS, run_contracts  # noqa: E402
-from throwaway_dir import throwaway_dir  # noqa: E402
+from throwaway_dir import remove_dir, throwaway_dir  # noqa: E402
 
 PAGE = '<span>\U0001F389</span><button>→</button>'
 
@@ -45,7 +44,7 @@ def lint_tree(files: dict[str, str], surface: str = "web-app") -> dict:
                      "--spec", str(t / "spec.md"), "--spec-dark", str(t / "dark.md")])
         return {c["id"]: c for c in json.loads(out.getvalue())}
     finally:
-        shutil.rmtree(t, ignore_errors=True)
+        remove_dir(t)
 
 
 # ---- unserved pages ----
@@ -102,7 +101,7 @@ try:
         check([r["status"] for r in rows] == ["ACCEPTED"],
               f"an entry spanning two files still matches at lines {lines}")
 finally:
-    shutil.rmtree(_acc, ignore_errors=True)
+    remove_dir(_acc)
 
 # ---- a web page published from docs/ ----
 

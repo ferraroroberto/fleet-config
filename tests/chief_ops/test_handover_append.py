@@ -13,13 +13,13 @@ import contextlib
 import io
 import os
 import re
-import shutil
 import sys
 import tempfile
 from pathlib import Path
 from unittest import mock
 
 from _suite import REPO, _h, check, co  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 # isort: split
 from chief import compact  # noqa: E402
@@ -109,7 +109,7 @@ def main() -> None:
         for case in (append_cases, refusal_cases, reader_cases):
             case(root)
     finally:
-        shutil.rmtree(root, ignore_errors=True)
+        remove_dir(root)
     _h.report_and_exit("test_handover_append")
 
 

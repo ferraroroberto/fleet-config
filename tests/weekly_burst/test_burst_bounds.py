@@ -15,7 +15,6 @@ from __future__ import annotations
 import contextlib
 import io
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -32,6 +31,7 @@ from acceptance import shared  # noqa: E402
 from burst_fixture import latest_summary, run_main, seed_gate_history  # noqa: E402
 from check_harness import CheckHarness  # noqa: E402
 from git_fixtures import init_repo  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -146,7 +146,7 @@ try:
           f"a stuck suite is ended and fails with its reason and output ({result}, {said.getvalue()!r})")
 finally:
     for path in made:
-        shutil.rmtree(path, ignore_errors=True)
-    shutil.rmtree(STATE, ignore_errors=True)
+        remove_dir(path)
+    remove_dir(STATE)
 
 _h.report_and_exit("test_burst_bounds")

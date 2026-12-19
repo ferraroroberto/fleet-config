@@ -14,7 +14,6 @@ import http.server
 import io
 import json
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -28,6 +27,7 @@ import stall_probe as sp  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -413,6 +413,6 @@ try:
           and "error" in sp.parse_hwinfo("") and "error" in sp.parse_hwinfo("not json"),
           f"the HWiNFO reply parses; an empty or garbled reply is an error, never read as 'not running' -- {parsed}")
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 _h.report_and_exit("test_stall_probe")

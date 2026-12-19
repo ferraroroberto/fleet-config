@@ -31,13 +31,12 @@ Never path-routed: the bracket has to span the whole run to see what it wrote.
 from __future__ import annotations
 
 import os
-import shutil
 import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator, Tuple
 
-from acceptance.shared import REPO, run_ratchet_script
+from acceptance.shared import REPO, remove_dir, run_ratchet_script
 
 SCRIPT = REPO / "scripts" / "runtime_write_ratchet.py"
 
@@ -60,7 +59,7 @@ def state_dir_redirected() -> Iterator[Path]:
     """Point this process's hooks-state dir at `GATE_STATE_DIR` for the run's checks, then
     restore it: the box-load lock around the run releases through the live dir it was taken in."""
     before = os.environ.get(_STATE_ENV)
-    shutil.rmtree(GATE_STATE_DIR, ignore_errors=True)  # a leak is reported by the run that made it
+    remove_dir(GATE_STATE_DIR)  # a leak is reported by the run that made it
     os.environ[_STATE_ENV] = str(GATE_STATE_DIR)
     try:
         yield GATE_STATE_DIR

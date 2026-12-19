@@ -24,7 +24,6 @@ from __future__ import annotations
 
 import importlib.util
 import json
-import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -41,6 +40,7 @@ if hasattr(sys.stdout, "reconfigure"):
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -521,7 +521,7 @@ try:
     check("automation" in md_out.read_text(encoding="utf-8"),
           "cli: the reconcile file's backlog reaches the rendered markdown")
 finally:
-    shutil.rmtree(_tmp, ignore_errors=True)
+    remove_dir(_tmp)
 
 
 _h.report_and_exit("test_context_purge_digest")

@@ -27,6 +27,7 @@ import browser_verify as bv  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -126,7 +127,7 @@ try:
     check(bv.discover_venv_python(str(_tmp)) == scripts / "python.exe", "Windows .venv/Scripts/python.exe found")
 finally:
     import shutil
-    shutil.rmtree(_tmp, ignore_errors=True)
+    remove_dir(_tmp)
 
 # POSIX layout is also discovered
 _tmp2 = Path(tempfile.mkdtemp(prefix="bv-venv2-"))
@@ -137,7 +138,7 @@ try:
     check(bv.discover_venv_python(str(_tmp2)) == binp / "python", "POSIX .venv/bin/python found")
 finally:
     import shutil
-    shutil.rmtree(_tmp2, ignore_errors=True)
+    remove_dir(_tmp2)
 
 
 # ---- `plan` CLI emits classified failures, never the whole legend ----
@@ -168,7 +169,7 @@ try:
           "no undetermined failure message leaks into the plan output")
 finally:
     import shutil
-    shutil.rmtree(_repo, ignore_errors=True)
+    remove_dir(_repo)
 
 
 # ---- app_reachable: a loopback self-signed HTTPS app is up (fleet-config#1887) ----
@@ -215,7 +216,7 @@ finally:
     if _httpd is not None:
         _httpd.shutdown()
         _httpd.server_close()
-    shutil.rmtree(_tls_dir, ignore_errors=True)
+    remove_dir(_tls_dir)
 
 # a non-loopback host gets the default (verifying) context: a bad cert stays unreachable
 _seen: list = []

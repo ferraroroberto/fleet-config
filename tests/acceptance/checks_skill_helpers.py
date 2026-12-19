@@ -25,6 +25,7 @@ from acceptance.shared import (
     HOOKS,
     REPO,
     _Checker,
+    temp_dir,
 )
 
 # Every function below inserts its own sys.path entry (HOOKS or skills/_lib)
@@ -184,7 +185,6 @@ def _learning_log_gh_failure_cases(check: _Checker, ll: Any) -> None:
     import contextlib
     import io
     import subprocess as sp
-    import tempfile
 
     saved = (ll._gh_json, ll.read_ledger_body, ll.git_run.run_gh)
     try:
@@ -202,26 +202,27 @@ def _learning_log_gh_failure_cases(check: _Checker, ll: Any) -> None:
               ll.gather_repo("o", "r", "2026-01-01") is None)
 
         ll.read_ledger_body = lambda repo: ""
-        gargs = argparse.Namespace(owner="o", repo="o/ledger", since="2026-01-01",
-                                   out_dir=tempfile.mkdtemp(prefix="ll_gather_"))
-        with contextlib.redirect_stderr(io.StringIO()):
-            check("learning_log: cmd_gather exits non-zero when repo enumeration fails",
-                  ll.cmd_gather(gargs) != 0)
+        with temp_dir(prefix="ll_gather_") as gather_dir:
+            gargs = argparse.Namespace(owner="o", repo="o/ledger", since="2026-01-01",
+                                       out_dir=str(gather_dir))
+            with contextlib.redirect_stderr(io.StringIO()):
+                check("learning_log: cmd_gather exits non-zero when repo enumeration fails",
+                      ll.cmd_gather(gargs) != 0)
 
-        def _fake(args):
-            if args[0] == "repo":
-                return [{"name": "good"}, {"name": "bad"}]
-            if "o/bad" in args:
-                return None
-            return []
-        ll._gh_json = _fake
-        buf = io.StringIO()
-        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(io.StringIO()):
-            code = ll.cmd_gather(gargs)
-        out = buf.getvalue()
-        check("learning_log: a failed repo is its own manifest state, named, not counted as zero",
-              code == 0 and "FAILED_REPOS=bad" in out and "failed_repos=1" in out
-              and "Incomplete: 1 of 2 repos" in out)
+            def _fake(args):
+                if args[0] == "repo":
+                    return [{"name": "good"}, {"name": "bad"}]
+                if "o/bad" in args:
+                    return None
+                return []
+            ll._gh_json = _fake
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(io.StringIO()):
+                code = ll.cmd_gather(gargs)
+            out = buf.getvalue()
+            check("learning_log: a failed repo is its own manifest state, named, not counted as zero",
+                  code == 0 and "FAILED_REPOS=bad" in out and "failed_repos=1" in out
+                  and "Incomplete: 1 of 2 repos" in out)
 
         # ---- a gh list that fills its --limit is a possibly truncated window,
         # said once on stderr; below the cap says nothing new (fleet-config#1295) ----
@@ -257,7 +258,6 @@ def _learning_log_gh_failure_cases(check: _Checker, ll: Any) -> None:
 
 def _learning_log_ledger_read_failure_cases(check: _Checker, ll: Any) -> None:
     import argparse
-    import tempfile
 
     # ---- a failed prior-ledger read must never look like "no ledger yet"
     # to a caller about to overwrite it (fleet-config#1061) ----
@@ -279,26 +279,27 @@ def _learning_log_ledger_read_failure_cases(check: _Checker, ll: Any) -> None:
 
     saved_read = ll.read_ledger_body
     try:
-        ll.read_ledger_body = lambda repo, **kw: (_ for _ in ()).throw(RuntimeError("boom"))
-        out_path = Path(tempfile.mkdtemp(prefix="ll_assemble_")) / "ledger-body.md"
-        aargs = argparse.Namespace(repo="o/ledger", horizon_file=None, discoveries_file=None,
-                                    out=str(out_path))
-        with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
-            code = ll.cmd_assemble_ledger(aargs)
-        check("learning_log: cmd_assemble_ledger exits non-zero and writes nothing when the "
-              "prior ledger cannot be read, instead of publishing an archive built from an "
-              "empty prior",
-              code != 0 and not out_path.exists())
+        with temp_dir(prefix="ll_assemble_") as assemble_dir:
+            ll.read_ledger_body = lambda repo, **kw: (_ for _ in ()).throw(RuntimeError("boom"))
+            out_path = assemble_dir / "ledger-body.md"
+            aargs = argparse.Namespace(repo="o/ledger", horizon_file=None, discoveries_file=None,
+                                        out=str(out_path))
+            with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+                code = ll.cmd_assemble_ledger(aargs)
+            check("learning_log: cmd_assemble_ledger exits non-zero and writes nothing when the "
+                  "prior ledger cannot be read, instead of publishing an archive built from an "
+                  "empty prior",
+                  code != 0 and not out_path.exists())
 
-        ll.read_ledger_body = lambda repo, **kw: (
-            "<!-- learning-log-state -->\nlast-run-at: 2026-06-08\n\n"
-            "## Decision / discovery archive\n- 2026-06-08: prior learning (repo#9)\n")
-        with contextlib.redirect_stdout(io.StringIO()):
-            code = ll.cmd_assemble_ledger(aargs)
-        check("learning_log: cmd_assemble_ledger still writes the body when the prior ledger "
-              "read succeeds",
-              code == 0 and out_path.exists()
-              and "2026-06-08: prior learning (repo#9)" in out_path.read_text(encoding="utf-8"))
+            ll.read_ledger_body = lambda repo, **kw: (
+                "<!-- learning-log-state -->\nlast-run-at: 2026-06-08\n\n"
+                "## Decision / discovery archive\n- 2026-06-08: prior learning (repo#9)\n")
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = ll.cmd_assemble_ledger(aargs)
+            check("learning_log: cmd_assemble_ledger still writes the body when the prior ledger "
+                  "read succeeds",
+                  code == 0 and out_path.exists()
+                  and "2026-06-08: prior learning (repo#9)" in out_path.read_text(encoding="utf-8"))
     finally:
         ll.read_ledger_body = saved_read
 

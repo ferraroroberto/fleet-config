@@ -13,11 +13,11 @@ import contextlib
 import io
 import json
 import os
-import shutil
 import tempfile
 from pathlib import Path
 
 from _suite import REAL_FOLDER_TRUST_CHECK, _h, check, co  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 # isort: split
 from chief import dispatch, drain, folder_trust  # noqa: E402
@@ -195,6 +195,6 @@ rc, out, calls = _dispatch("denied-repo", settings={"board_dispatch_model": "cla
 check(rc == 1 and "REFUSED=folder not trusted repo=denied-repo" in out and not calls,
       "a saved Claude default is still refused for an untrusted folder")
 
-shutil.rmtree(_TMP, ignore_errors=True)
+remove_dir(_TMP)
 
 _h.report_and_exit("test_folder_trust")

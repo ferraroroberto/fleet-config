@@ -25,6 +25,7 @@ from chief import skip_delta as sd  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -254,7 +255,6 @@ try:
     )
     check("STATUS=INCREASED" in res.stdout, "CLI compare: reads the current run from stdin")
 finally:
-    import shutil
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 _h.report_and_exit("test_skip_delta")

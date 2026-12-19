@@ -9,7 +9,6 @@ import contextlib
 import io
 import json
 import os
-import shutil
 import tempfile
 import time
 from datetime import datetime, timezone
@@ -17,6 +16,7 @@ from pathlib import Path
 
 from _suite import _CHIEF_SID, _WORKER_SID, REPO, _h, _session_card, check, co  # noqa: E402
 from chief import brief_rules  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 # ---- refuse_dispatch: the three acceptance-criteria refusals -----------------
 
@@ -445,7 +445,7 @@ try:
               and _expect in _run_dispatch.last_output,
               f"cmd_dispatch --brief-file: {_name} is refused before any request")
 finally:
-    shutil.rmtree(_brief_tmp, ignore_errors=True)
+    remove_dir(_brief_tmp)
 
 
 # ---- an unread session list is neither zero lanes nor a free repo ------------
@@ -667,7 +667,7 @@ try:
     check(rc == 1 and posted == [],
           "#1078 dispatch: a fleet-wide brief with fleet-job state unknown is refused, not waved through")
 finally:
-    shutil.rmtree(_fw_tmp, ignore_errors=True)
+    remove_dir(_fw_tmp)
 
 _digest_board = {"columns": {"claude_turn": [], "your_turn": [], "other": []}}
 check("fleet jobs running: cleanup-fleet-all-weekly"
@@ -894,5 +894,5 @@ except ValueError:
     unknown_raised = True
 check(unknown_raised, "resolve_repo_path raises on an unknown repo name")
 
-shutil.rmtree(_STATE_DIR, ignore_errors=True)
+remove_dir(_STATE_DIR)
 _h.report_and_exit("test_dispatch")

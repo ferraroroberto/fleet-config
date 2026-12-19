@@ -16,7 +16,6 @@ import inspect
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -28,6 +27,7 @@ from acceptance.shared import (
     PYTHON,
     REPO,
     _Checker,
+    remove_dir,
 )
 
 # Every function below inserts its own sys.path entry (HOOKS or skills/_lib)
@@ -117,7 +117,7 @@ def _notify_send_unit_checks() -> Tuple[int, int]:
             os.environ.pop(notify_send.DOTENV_PATH_ENV_VAR, None)
         else:
             os.environ[notify_send.DOTENV_PATH_ENV_VAR] = saved_dotenv_path
-        shutil.rmtree(dotenv_dir, ignore_errors=True)
+        remove_dir(dotenv_dir)
 
     return check.failures, check.total
 
@@ -193,7 +193,7 @@ def _notify_media_group_unit_checks() -> Tuple[int, int]:
             else:
                 os.environ[notify_send.NETWORK_BLOCK_ENV_VAR] = saved_block
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        remove_dir(tmp)
 
     return check.failures, check.total
 
@@ -296,7 +296,7 @@ def _notify_message_ids_unit_checks() -> Tuple[int, int]:
               and not requests)
     finally:
         notify_send._urlopen = saved_urlopen
-        shutil.rmtree(tmp, ignore_errors=True)
+        remove_dir(tmp)
 
     _notify_message_ids_offline_cases(check, notify_send)
 
@@ -423,7 +423,7 @@ def _notify_classify_unit_checks() -> Tuple[int, int]:
               notify_on_idle.session_link(transcript({"type": "user"})) is None)
         check("session_link: missing path -> None", notify_on_idle.session_link(None) is None)
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        remove_dir(tmp)
 
     return check.failures, check.total
 
@@ -513,7 +513,7 @@ def _notify_board_link_unit_checks() -> Tuple[int, int]:
             os.environ.pop(_lib.DOTENV_PATH_ENV_VAR, None)
         else:
             os.environ[_lib.DOTENV_PATH_ENV_VAR] = old_dotenv_path
-        shutil.rmtree(dotenv_dir, ignore_errors=True)
+        remove_dir(dotenv_dir)
 
     return check.failures, check.total
 
@@ -632,7 +632,7 @@ def _notify_chief_routing_unit_checks() -> Tuple[int, int]:
             os.environ.pop("APP_LAUNCHER_SESSION_ID", None)
         else:
             os.environ["APP_LAUNCHER_SESSION_ID"] = old_launcher_sid
-        shutil.rmtree(tmp, ignore_errors=True)
+        remove_dir(tmp)
 
     # ---- parse_chief_sid: pure stdout-line parsing ----
     check("parse_chief_sid: CHIEF_SID=<sid> -> the sid",

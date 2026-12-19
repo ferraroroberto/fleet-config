@@ -13,7 +13,6 @@ import contextlib
 import io
 import json
 import os
-import shutil
 import tempfile
 import time
 import urllib.error
@@ -22,6 +21,7 @@ from pathlib import Path
 from _suite import InstantClock as _FakeClock  # noqa: E402
 from _suite import _h, _session_card, check, co  # noqa: E402
 from chief import repo_hold  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _STATE_DIR = Path(tempfile.mkdtemp(prefix="chief_ops_repo_hold_"))
 _HOLDS = _STATE_DIR / repo_hold.HOLD_FILENAME
@@ -232,5 +232,5 @@ check(rc == 1 and not fake.posted and "repo dispatch hold not confirmed" in out 
       "malformed: a hold row with no start time is not confirmed, neither busy nor free")
 
 _fresh()
-shutil.rmtree(_STATE_DIR, ignore_errors=True)
+remove_dir(_STATE_DIR)
 _h.report_and_exit("test_dispatch_repo_hold")

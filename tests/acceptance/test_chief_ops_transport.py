@@ -22,7 +22,6 @@ import json
 import os
 import socket
 import sys
-import tempfile
 import threading
 import time
 import urllib.request
@@ -36,9 +35,10 @@ sys.path.insert(0, str(REPO / "tests" / "_lib"))
 import chief_ops as co  # noqa: E402
 from check_harness import CheckHarness  # noqa: E402
 from grokbot import switch as grok_switch  # noqa: E402
+from throwaway_dir import throwaway_dir  # noqa: E402
 
 # `stop` reads the chief plan; point it at an empty state dir so the live plan is never touched.
-os.environ["CLAUDE_HOOKS_STATE_DIR"] = tempfile.mkdtemp(prefix="chief_transport_state_")
+os.environ["CLAUDE_HOOKS_STATE_DIR"] = str(throwaway_dir("chief_transport_state_"))
 
 _h = CheckHarness()
 check = _h.check

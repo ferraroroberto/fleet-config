@@ -12,11 +12,11 @@ import contextlib
 import io
 import os
 import sys
-import tempfile
 import urllib.error
 
 from _suite import REPO, _h, check, co  # noqa: E402
 from chief import timings  # noqa: E402
+from throwaway_dir import throwaway_dir  # noqa: E402
 
 sys.path.insert(0, str(REPO / "hooks"))
 import chief_waiter_stop as hook  # noqa: E402
@@ -104,7 +104,7 @@ code, out = run_verb(urllib.error.URLError("refused"))
 check(code == 1 and "default: launcher unreachable" in out, "timings verb: a default in use exits 1, never a quiet 0")
 
 # ---- inbox re-offer window ----
-os.environ["CLAUDE_HOOKS_STATE_DIR"] = tempfile.mkdtemp(prefix="chief_timings_")
+os.environ["CLAUDE_HOOKS_STATE_DIR"] = str(throwaway_dir("chief_timings_"))
 args = co.cli.build_parser("x").parse_args(["inbox", "--count"])
 check(args.stale_after is None, "inbox: --stale-after has no baked-in default, so the setting can supply it")
 with _launcher({"settings": {"chief_reoffer_minutes": 30}}):

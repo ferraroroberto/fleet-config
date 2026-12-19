@@ -13,7 +13,6 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/acceptance/perso
 from __future__ import annotations
 
 import os
-import shutil
 import sys
 import tempfile
 from functools import partial
@@ -31,6 +30,7 @@ from ratchet_gate_fixtures import (  # noqa: E402
     assert_exit_mapping,
     run_ratchet,
 )
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -75,7 +75,7 @@ finally:
         os.environ.pop("PERSONAL_DATA_TERMS", None)
     else:
         os.environ["PERSONAL_DATA_TERMS"] = saved
-    shutil.rmtree(tmp, ignore_errors=True)
-    shutil.rmtree(terms.parent, ignore_errors=True)
+    remove_dir(tmp)
+    remove_dir(terms.parent)
 
 _h.report_and_exit("test_personal_data_ratchet_gate")

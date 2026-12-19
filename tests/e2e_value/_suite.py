@@ -54,7 +54,8 @@ def _norm(value: object) -> object:
     if inspect.ismodule(value):  # the classifier, loaded under a per-load name: its file is what's stable
         value = Path(getattr(value, "__file__", None) or value.__name__)
     text = value.as_posix() if isinstance(value, Path) else value if isinstance(value, str) else repr(value)
-    text = _TMP_RE.sub(lambda m: "<TMP>/" + m.group(1), text).replace("\\", "/")
+    # JSON-encoded Windows paths double their backslashes; collapse first so _TMP_RE strips them too.
+    text = _TMP_RE.sub(lambda m: "<TMP>/" + m.group(1), text.replace("\\\\", "\\")).replace("\\", "/")
     text = _TMP_NAME_RE.sub(lambda m: m.group(1), text)  # a temp dir's name used bare (a per-repo state file)
     return text.replace(_TODAY, "<TODAY>")
 

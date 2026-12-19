@@ -11,13 +11,13 @@ import contextlib
 import io
 import json
 import os
-import shutil
 import tempfile
 import urllib.error
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from _suite import _h, _session_card, check, co  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 # isort: split
 import chief_plan  # noqa: E402
@@ -230,5 +230,5 @@ check(len(_stale(_two_lanes[:1], _cols(), old)) == 1, "stale: an old dispatch ge
 check(_stale(_two_lanes, None) == ["PLAN_LANE_STALE=unknown reason=board-unreadable"],
       "stale: an unreadable board is one unknown line, never an empty (clean) list")
 
-shutil.rmtree(_TMP, ignore_errors=True)
+remove_dir(_TMP)
 _h.report_and_exit("test_lane_rows")

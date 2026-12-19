@@ -8,7 +8,6 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/repo/test_instru
 
 from __future__ import annotations
 
-import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -20,6 +19,7 @@ from instruction_delta import delta as idelta  # noqa: E402
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
 from git_fixtures import make_upstream_and_clone, run_git  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -73,6 +73,6 @@ try:
     got = idelta.measure(work, "origin/nope")
     check(isinstance(got, str) and "merge-base" in got, f"an unresolvable base is a reason, never +0, got {got!r}")
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 _h.report_and_exit("test_instruction_delta")

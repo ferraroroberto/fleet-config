@@ -17,6 +17,7 @@ import tempfile
 from pathlib import Path
 
 from _suite import _h, check, wc, wgit  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 port_base = Path(tempfile.mkdtemp(prefix="wc-port-"))
 try:
@@ -81,7 +82,7 @@ try:
     check(_json.loads((wt2 / "config" / "webapp_config.json").read_text(encoding="utf-8"))["port"] == 1,
           "copy_runtime_config: an existing destination file is not overwritten or repointed")
 finally:
-    shutil.rmtree(port_base, ignore_errors=True)
+    remove_dir(port_base)
 
 
 # ---- copy_runtime_config blanks machine-bound paths (#713) --------------------
@@ -213,7 +214,7 @@ try:
     check((wt_no / "config" / "broken.json").read_text(encoding="utf-8") == "{not json",
           "copy_runtime_config: an unparseable config is never touched by the blanking pass (#713)")
 finally:
-    shutil.rmtree(blank_base, ignore_errors=True)
+    remove_dir(blank_base)
 
 
 # ---- copy_*_config removes repo-declared secret keys (#839) ------------------
@@ -332,7 +333,7 @@ try:
           == ["auth.token", "credentials"],
           "worktree_secret_config_keys: declared list returned stripped, non-strings and blanks dropped (#839)")
 finally:
-    shutil.rmtree(secret_base, ignore_errors=True)
+    remove_dir(secret_base)
 
 
 # ---- copy_env_file: the primary's .env mirrors into a fresh worktree (#698) ----
@@ -374,7 +375,7 @@ try:
     check((wt2 / ".env").read_text(encoding="utf-8") == "PRESERVE_ME=1\n",
           "copy_env_file: an existing destination file is not overwritten")
 finally:
-    shutil.rmtree(env_base, ignore_errors=True)
+    remove_dir(env_base)
 
 
 # ---- worktree_port: band, determinism, avoids what is taken ----
@@ -472,7 +473,7 @@ try:
     finally:
         wgit.is_primary_checkout = real_is_primary
 finally:
-    shutil.rmtree(guard_base, ignore_errors=True)
+    remove_dir(guard_base)
 
 
 # ---- worktree_junction_targets: declarative extra paths from .fleet.toml (#620) ----
@@ -565,6 +566,6 @@ try:
     finally:
         Path.read_text = real_read_text
 finally:
-    shutil.rmtree(wjt_base, ignore_errors=True)
+    remove_dir(wjt_base)
 
 _h.report_and_exit("test_runtime_copy")

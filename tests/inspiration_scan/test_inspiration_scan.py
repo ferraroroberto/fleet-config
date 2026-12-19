@@ -28,7 +28,6 @@ import datetime as _dt
 import io
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -40,6 +39,7 @@ SKILL = REPO / ".claude" / "skills" / "inspiration-scan"
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 sys.path.insert(0, str(SKILL))
 import feeds  # noqa: E402
@@ -342,7 +342,7 @@ try:
     code, said = _writer("filter", "idea1")
     check(code == 1 and "IDEAS=unknown" in said, "writer: an unreadable ledger is unknown, never an empty one")
 finally:
-    shutil.rmtree(ledger_root, ignore_errors=True)
+    remove_dir(ledger_root)
 
 # ---- end to end through cmd_run on a temp state root ----
 
@@ -420,7 +420,7 @@ try:
 finally:
     feeds.fetch, score.call_hub = real_fetch, real_hub
     os.environ.pop(sources.STATE_ROOT_ENV_VAR, None)
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 # The run date drives the lookback window: the wall clock is read in exactly one place, the CLI entry that
 # defaults `--date`. A `.now()`/`.today()` anywhere else makes `run --date` read a window it does not name.

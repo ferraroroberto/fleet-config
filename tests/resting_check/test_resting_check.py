@@ -5,7 +5,6 @@ Run: `.venv/Scripts/python.exe tests/resting_check/test_resting_check.py`  (also
 
 from __future__ import annotations
 
-import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -18,6 +17,7 @@ from resting_check import check as cli  # noqa: E402
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
 from git_fixtures import make_upstream_and_clone, run_git  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -72,7 +72,7 @@ write(work, {".fleet.toml": MANIFEST.replace('"aaa"', '"bbb"')})
 result = checks.vendored_edits(work, diff_of(work))
 check(result.edits == [] and result.revendored == ["nav"], "the same edit with the component's sha moved is a re-vendor, not an edit")
 check(checks.q4_state(work, "main")[0] == "no", "a re-vendor is Q4 no")
-shutil.rmtree(tmp, ignore_errors=True)
+remove_dir(tmp)
 
 tmp, work = case("q4new")
 write(work, {"app/static/_vendored/nav/extra.css": ".x{}\n"})
@@ -80,7 +80,7 @@ check(checks.q4_state(work, "main")[1] == [("app/static/_vendored/nav/extra.css"
 write(work, {".fleet.toml": "[vendored\n"})
 state, _, reason = checks.q4_state(work, "main")
 check(state == "unknown" and ".fleet.toml" in reason, "a malformed manifest is unknown, never no")
-shutil.rmtree(tmp, ignore_errors=True)
+remove_dir(tmp)
 
 tmp, work = case("q4none")
 write(work, {"app/store.py": "def load_rows(path):\n    return [1]\n"})
@@ -89,7 +89,7 @@ check(checks.q4_state(work, "main")[0] == "no", "a diff outside every vendored d
 check(checks.q4_state(work, "main")[0] == "no", "a repo with no manifest vendors nothing: Q4 no")
 state, _, reason = checks.q4_state(work, "no-such-ref")
 check(state == "unknown" and "merge-base" in reason, "an unresolvable base is unknown, never no")
-shutil.rmtree(tmp, ignore_errors=True)
+remove_dir(tmp)
 
 # --- question 2: a doc naming a changed code file that the diff left alone is a hint
 tmp, work = case("q2")
@@ -97,7 +97,7 @@ write(work, {"src/ports.py": "def free_port():\n    return 1\n"})
 check(checks.mirror_hints(work, diff_of(work)) == [("src/ports.py", "README.md")], "README naming the changed file is hinted")
 write(work, {"README.md": "# demo\nPorts come from `src/ports.py`, now 1.\n"})
 check(checks.mirror_hints(work, diff_of(work)) == [], "no hint once the doc is in the diff too")
-shutil.rmtree(tmp, ignore_errors=True)
+remove_dir(tmp)
 
 # --- question 3: a new top-level function whose name is already defined elsewhere is a hint
 tmp, work = case("q3")
@@ -112,7 +112,7 @@ check(("formatDate", "app/web/page.js", "app/web/util.js:1") in dups, "a JS func
 check(("slugify", "app/web/page.js", "app/web/util.js:2") in dups, "a JS arrow const repeating one is hinted")
 check(not any(d[0] in ("main", "fresh") for d in dups), "a common entry name or a unique name is not hinted")
 check(not any(d[1].startswith("tests/") for d in dups), "a test file's helpers are not hinted")
-shutil.rmtree(tmp, ignore_errors=True)
+remove_dir(tmp)
 
 tmp, work = case("q3edit")
 write(work, {"app/store.py": "def load_rows(path, limit):\n    return []\n", "app/other.py": "def load_rows(p):\n    return []\n"})
@@ -122,7 +122,7 @@ run_git(work, "checkout", "-q", "-b", "feat2", check=check)
 write(work, {"app/store.py": "def load_rows(path, limit=0):\n    return []\n"})
 d =branch_diff.read(work, "feat")
 check(not isinstance(d, str) and checks.dup_names(work, d) == [], "re-signing a function the file already defined is not a new copy")
-shutil.rmtree(tmp, ignore_errors=True)
+remove_dir(tmp)
 
 # --- the CLI: one fact per line, exit 3 when any part is unknown
 tmp, work = case("cli")
@@ -135,6 +135,6 @@ check(any(line.startswith("RESTING_Q2_HINTS=") for line in lines) and any(line.s
 lines, complete = cli.report(work, "no-such-ref")
 check(not complete and all("unknown" in line for line in lines), "an unreadable diff makes every part unknown")
 check(cli.main([str(work), "--base", "no-such-ref"]) == 3, "the CLI exits 3 on unknown")
-shutil.rmtree(tmp, ignore_errors=True)
+remove_dir(tmp)
 
 _h.report_and_exit("test_resting_check")

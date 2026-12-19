@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import contextlib
 import io
-import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -20,6 +19,7 @@ import ux_surface as ux  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -251,8 +251,7 @@ def _run_check(changed_stub):
         return buf.getvalue()
     finally:
         ux.git_run.changed_files, ux._default_base = orig_changed, orig_base
-        import shutil
-        shutil.rmtree(repo, ignore_errors=True)
+        remove_dir(repo)
 
 
 _out = _run_check(None)
@@ -296,8 +295,7 @@ def _applies_out(claude_md: str, fleet: str) -> list:
             ux.cmd_applies(repo)
         return buf.getvalue().splitlines()
     finally:
-        import shutil
-        shutil.rmtree(repo, ignore_errors=True)
+        remove_dir(repo)
 
 
 _site = _applies_out("## UX surface\n- design spec applies: no\n", 'shape = "static-site"\n')
@@ -321,8 +319,7 @@ def _trigger(block_text, diff_files, **kw):
         return ux.trigger(repo, **kw)
     finally:
         ux.git_run.changed_files, ux._default_base = orig_changed, orig_base
-        import shutil
-        shutil.rmtree(repo, ignore_errors=True)
+        remove_dir(repo)
 
 
 _t = _trigger(BLOCK, ["app/webapp/static/a.css", "README.md"])
@@ -390,7 +387,7 @@ for _name, _toml, _code, _files, _state, _exit in _cases:
     try:
         _m = ux.surface_map(_r, changed=_files)
     finally:
-        shutil.rmtree(_r, ignore_errors=True)
+        remove_dir(_r)
     check(_m.state == _state and _m.exit_code == _exit,
           f"surface_map: {_name} -> {_state} (exit {_exit}) -- got {_m.state} (exit {_m.exit_code})")
     check(_m.state != "refused" or any("unmapped-surface" in ln for ln in _m.lines),
@@ -400,7 +397,7 @@ _r = _map_repo(_ON, 0, block="# no block\n")
 try:
     _m = ux.surface_map(_r, changed=_UI)
 finally:
-    shutil.rmtree(_r, ignore_errors=True)
+    remove_dir(_r)
 check(_m.state == "not-applicable", f"surface_map: a repo whose design spec does not apply is not-applicable, not in-sync -- {_m!r}")
 
 _r = _map_repo('[ux_surface_ratchet]\nenabled = true\nmap = "docs/alt.yaml"\n', 0)
@@ -408,7 +405,7 @@ _r = _map_repo('[ux_surface_ratchet]\nenabled = true\nmap = "docs/alt.yaml"\n', 
 try:
     check(ux.surface_map_file(_r) == "docs/alt.yaml", "surface_map_file: follows the table's `map` key")
 finally:
-    shutil.rmtree(_r, ignore_errors=True)
+    remove_dir(_r)
 
 # A YAML-map repo: the source is the map the skills load, the generated page never is.
 _r = _map_repo(_ON, 0)
@@ -417,7 +414,7 @@ try:
     check(ux.surface_map_file(_r) == "docs/ux-surfaces.yaml", "surface_map_file: the YAML source wins over the generated page")
     check(ux.surface_map(_r, changed=_UI).state == "in-sync", "surface_map: a YAML-map repo whose ratchet passes is in-sync")
 finally:
-    shutil.rmtree(_r, ignore_errors=True)
+    remove_dir(_r)
 
 # A not-yet-converted repo: only the Markdown page exists. It is still the map a skill loads; the state follows
 # the ratchet (an older ratchet reads it: in-sync), and a ratchet that refuses a Markdown `map` is not-confirmed
@@ -427,20 +424,20 @@ try:
     check(ux.surface_map_file(_r) == "docs/ux-surface-map.md", "surface_map_file: a repo with only the Markdown page still has a map")
     check(ux.surface_map(_r, changed=_UI).state == "in-sync", "surface_map: an unconverted repo whose ratchet passes is in-sync")
 finally:
-    shutil.rmtree(_r, ignore_errors=True)
+    remove_dir(_r)
 _r = _map_repo('[ux_surface_ratchet]\nenabled = true\nmap = "docs/ux-surface-map.md"\n', 2, map_file="docs/ux-surface-map.md")
 try:
     _m = ux.surface_map(_r, changed=_UI)
     check(_m.state == "not-confirmed" and _m.exit_code == 3 and "convert it to docs/ux-surfaces.yaml" in _m.reason,
           f"surface_map: a Markdown `map` the ratchet refuses is not-confirmed and says to convert -- {_m!r}")
 finally:
-    shutil.rmtree(_r, ignore_errors=True)
+    remove_dir(_r)
 _r = _map_repo(_ON, 0)
 (_r / "docs" / "ux-surfaces.yaml").unlink()
 try:
     check(ux.surface_map_file(_r) is None, "surface_map_file: no map file at all is None")
 finally:
-    shutil.rmtree(_r, ignore_errors=True)
+    remove_dir(_r)
 _out = _applies_out(BLOCK, _ON)
 check(any(line.startswith("SURFACE_MAP_FILE=") for line in _out), f"applies: prints SURFACE_MAP_FILE -- {_out!r}")
 

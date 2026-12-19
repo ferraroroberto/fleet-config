@@ -34,9 +34,12 @@ stdlib only.
 from __future__ import annotations
 
 import subprocess
-import tempfile
+import sys
 from pathlib import Path
 from typing import Callable, Tuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from throwaway_dir import throwaway_dir  # noqa: E402
 
 # Hardcoded on purpose (fleet-config commit-author convention): a throwaway repo
 # still needs a valid identity for `git commit` to succeed, and the exact
@@ -83,11 +86,11 @@ def init_repo(branch: str = "main", *, empty_commit: bool = True) -> Path:
     check out against. Raises `subprocess.CalledProcessError` on any git
     failure -- the acceptance-tier shape callers here expect, not the
     `check()`-callback reporting `run_git`/`make_upstream_and_clone` use.
-    Returns the repo path; the caller owns cleanup (`shutil.rmtree(...,
-    ignore_errors=True)` -- git's object store is read-only on Windows, so a
-    plain `rmtree` can raise even on a perfectly successful run).
+    Returns the repo path; callers inside in-process checks should remove it
+    with `remove_dir(...)` before returning, and standalone suites get an
+    `atexit` cleanup automatically.
     """
-    repo = Path(tempfile.mkdtemp(prefix="git_fixture_"))
+    repo = throwaway_dir("git_fixture_")
     for args in (
         ["init", "-q", "-b", branch],
         ["config", "user.email", _TEST_IDENTITY_EMAIL],

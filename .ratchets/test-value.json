@@ -102,6 +102,7 @@
     "_sweep_spawn_check": 38,
     "_system_map_coverage_check": 0,
     "_telegram_file_reply_guard_unit_checks": 18,
+    "_temp_dir_leak_check": 0,
     "_test_value_ratchet_check": 3,
     "_tier23_hooks_unit_checks": 13,
     "_tool_id_leak_unit_check": 0,

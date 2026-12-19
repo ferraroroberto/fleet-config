@@ -11,7 +11,6 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/repo/test_cert_d
 
 from __future__ import annotations
 
-import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -21,6 +20,7 @@ import cert_drift as cd  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -217,7 +217,7 @@ try:
           "a repo with no .fleet.toml [cert] table -> no opt-out, falls back to signal classification")
 finally:
     for t in (drift_tree, migrated_tree, lan_tree, docs_tree, false_positive_tree, optout_tree):
-        shutil.rmtree(t, ignore_errors=True)
+        remove_dir(t)
 
 
 _h.report_and_exit("cert_drift")

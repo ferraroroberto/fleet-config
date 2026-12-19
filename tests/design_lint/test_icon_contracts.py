@@ -5,7 +5,6 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/design_lint/test
 
 from __future__ import annotations
 
-import shutil
 from pathlib import Path
 
 from _suite import _h, check  # noqa: E402
@@ -22,7 +21,7 @@ from design_lint_support import (  # noqa: E402
     legacy_files,
     run_contracts,
 )
-from throwaway_dir import throwaway_dir  # noqa: E402
+from throwaway_dir import remove_dir, throwaway_dir  # noqa: E402
 
 # ---- icon-set: emoji vs Lucide (design.md Icons, fleet-config#284) ----
 
@@ -49,7 +48,7 @@ try:
     check(out3["icon-set"]["status"] == "PASS",
           "lucide sprite adopted, no emoji -> PASS")
 finally:
-    shutil.rmtree(_ic, ignore_errors=True)
+    remove_dir(_ic)
 
 # emoji baked into a JS string literal (app-launcher#368), not markup — the
 # scan target is rendered text content generally, not just tag positions.
@@ -62,7 +61,7 @@ try:
     check(out["icon-set"]["status"] == "FAIL",
           "emoji baked into a JS string literal is caught (app-launcher#368)")
 finally:
-    shutil.rmtree(_icjs, ignore_errors=True)
+    remove_dir(_icjs)
 
 check(run_contracts(GOOD_CSS)["icon-set"]["status"] == "NA",
       "no emoji and no vendored icons/ component -> NA")
@@ -86,7 +85,7 @@ try:
     check(out["icon-set"]["status"] == "NA",
           "emoji glyph inside a // comment is not a rendered-text site (#394, the real apps.js:242 case)")
 finally:
-    shutil.rmtree(_ic394, ignore_errors=True)
+    remove_dir(_ic394)
 
 # a regex literal's character class can contain a quote/backtick (e.g. the
 # real life-os.js `.replace(/`([^`]+)`/g, ...)` markdown-code-span rule) —
@@ -115,7 +114,7 @@ try:
     sites394 = dl.find_emoji_sites(_htree394, [_htree394 / "i.html"], [])
     check(sites394 == [], "adjacent HTML comment blocks each fully stripped, no bleed-through (#394)")
 finally:
-    shutil.rmtree(_htree394, ignore_errors=True)
+    remove_dir(_htree394)
 
 
 # ---- #416: a regex char class is input matching, never rendered UI copy ----
@@ -156,7 +155,7 @@ try:
           "an emoji in UI copy alongside parser regexes is still flagged, at "
           "its true line (#416 must not over-suppress; line numbers preserved)")
 finally:
-    shutil.rmtree(_rb, ignore_errors=True)
+    remove_dir(_rb)
 
 
 # ---- #416: third-party vendor/ bundles are not the app's icon choice ----
@@ -184,7 +183,7 @@ try:
           "the fleet's own _vendored/ family stays in scope — `vendor` must "
           "not be read as a prefix of `_vendored` (#416)")
 finally:
-    shutil.rmtree(_vend, ignore_errors=True)
+    remove_dir(_vend)
 
 
 # ---- #940: third-party vendor/ CSS is out of scope for the app-authored
@@ -227,7 +226,7 @@ def _contracts_940(files: dict[str, str]) -> dict:
         css = sorted(t.rglob("*.css"))
         return {c["id"]: c for c in dl.contracts(t, css, [], [], HIT_SPEC_940)}
     finally:
-        shutil.rmtree(t, ignore_errors=True)
+        remove_dir(t)
 
 
 third = _contracts_940({"app/webapp/static/vendor/leaflet/leaflet.css": LEAFLET_CSS})
@@ -264,7 +263,7 @@ try:
     check(any("_vendored/btn" in f for f in files940),
           "adoption: `_vendored/` literals are still counted as escapees (#940)")
 finally:
-    shutil.rmtree(_ad940, ignore_errors=True)
+    remove_dir(_ad940)
 
 
 # ---- app-icon-family: one generated Lucide master across install surfaces (#369) ----

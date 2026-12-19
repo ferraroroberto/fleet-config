@@ -12,6 +12,7 @@ from typing import Callable, Tuple
 from unit_history.ledger import selected
 
 from acceptance import gate_routing
+from acceptance.run_env.temp_dir import record_unit_leaks
 from acceptance.run_history import unit_report
 from acceptance.shared import _subprocess_unit_check
 
@@ -34,11 +35,13 @@ class Tally:
         the running tally — the acceptance-matrix total is summed from real
         checks executed, never a hand-maintained constant that drifts
         silently when a check is added or removed (fleet-config#320)."""
-        if not selected(getattr(check_fn, "__name__", repr(check_fn))):
+        name = getattr(check_fn, "__name__", repr(check_fn))
+        if not selected(name):
             return
-        with unit_report.unit(getattr(check_fn, "__name__", repr(check_fn))) as outcome:
+        with unit_report.unit(name) as outcome:
             failures, total = check_fn()
             outcome["result"] = (failures, total, 0)
+        record_unit_leaks(name)
         self.add(failures, total)
 
     def run_unit3(self, check_fn: Callable[[], Tuple[int, int, int]]) -> None:
@@ -49,11 +52,13 @@ class Tally:
         whose inputs are sibling checkouts) must land in neither Total nor
         Failed, so a run that verified less never reads identical to one that
         verified everything (fleet-config#461, #501, #562)."""
-        if not selected(getattr(check_fn, "__name__", repr(check_fn))):
+        name = getattr(check_fn, "__name__", repr(check_fn))
+        if not selected(name):
             return
-        with unit_report.unit(getattr(check_fn, "__name__", repr(check_fn))) as outcome:
+        with unit_report.unit(name) as outcome:
             failures, total, skipped = check_fn()
             outcome["result"] = (failures, total, skipped)
+        record_unit_leaks(name)
         self.add(failures, total, skipped)
 
     def run_suite(self, label: str, test_file: str) -> None:
@@ -63,4 +68,5 @@ class Tally:
         with unit_report.unit(label) as outcome:
             outcome["result"] = _subprocess_unit_check(
                 label, test_file, routed_out=gate_routing.routed_out(label))
+        record_unit_leaks(label)
         self.add(*outcome["result"])

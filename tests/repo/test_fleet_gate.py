@@ -6,7 +6,6 @@ default-branch tree it reads on a real checkout.
 """
 from __future__ import annotations
 
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -19,6 +18,7 @@ from fleet_core import fleet_gate as fg  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -165,5 +165,5 @@ cli = subprocess.run(
 check(cli.returncode == 0 and "ungated: plain" in cli.stdout,
       f"the CLI prints the report and exits 0 despite an ungated repo: {cli.returncode} {cli.stdout!r} {cli.stderr!r}")
 
-shutil.rmtree(base, ignore_errors=True)
+remove_dir(base)
 _h.report_and_exit("test_fleet_gate")

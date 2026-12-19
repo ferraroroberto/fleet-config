@@ -6,11 +6,13 @@ import io
 import os
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "_lib"))
+from throwaway_dir import throwaway_dir  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent.parent
-os.environ["CLAUDE_HOOKS_STATE_DIR"] = tempfile.mkdtemp(prefix="box-lock-state-")
+os.environ["CLAUDE_HOOKS_STATE_DIR"] = str(throwaway_dir("box-lock-state-"))
 sys.path.insert(0, str(ROOT / "skills" / "_lib"))
 import box_lock  # noqa: E402
 from no_window import NO_WINDOW  # noqa: E402
@@ -94,7 +96,7 @@ check(own is None and blockers and blockers[0]["pid"] == 999_999_999,
 check(pending.exists(), "an unknown holder's marker is never reclaimed")
 pending.unlink()
 
-not_a_dir = Path(tempfile.mkdtemp(prefix="box-lock-file-")) / "lock"
+not_a_dir = throwaway_dir("box-lock-file-") / "lock"
 not_a_dir.write_text("", encoding="utf-8")
 own, blockers = box_lock.try_acquire(box_lock.EXCLUSIVE, "t", folder=not_a_dir)
 check(own is None and blockers is None, "an unusable lock directory is unknown, not free")
@@ -159,7 +161,7 @@ def drop(marker) -> None:
 
 
 def fresh_folder() -> Path:
-    return Path(tempfile.mkdtemp(prefix="box-lock-fair-"))
+    return throwaway_dir("box-lock-fair-")
 
 
 def tickets(folder: Path) -> list:

@@ -10,7 +10,6 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/audit/test_dead_
 from __future__ import annotations
 
 import importlib.util
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -24,6 +23,7 @@ from git_run import run_git  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests"))
 from acceptance.shared import SKIP_EXIT  # noqa: E402
@@ -213,6 +213,6 @@ try:
           f"a tracked file that cannot be read makes refs not-confirmed, not a zero -- {ur['reason']}")
     check(dcl.main(["refs", str(repo), "dead_fn"]) == 3, "the refs CLI exits 3 on not-confirmed")
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 _h.report_and_exit("test_dead_code_leads")

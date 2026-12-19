@@ -11,7 +11,6 @@ like every other check.
 """
 from __future__ import annotations
 
-import shutil
 import tempfile
 from pathlib import Path
 from typing import List, Tuple
@@ -34,7 +33,7 @@ from acceptance.hook_cases.shell_guards import (
     VENV_CASES,
     WINDOWS_PATH_CASES,
 )
-from acceptance.shared import _Checker, assert_exit, run
+from acceptance.shared import _Checker, assert_exit, remove_dir, run
 
 # Re-exported: `checks_dispatch` and `checks_guards` import the fakes from here.
 __all__ = ["FAKE_AKIA", "FAKE_GHP", "FAKE_SK", "FAKE_XOXB", "matrix_cases", "run_hook_matrix"]
@@ -81,6 +80,6 @@ def run_hook_matrix() -> Tuple[int, int]:
               spawned == in_process, f"spawn={spawned!r} in-process={in_process!r}")
 
     # The py_syntax_check fixture files are only ever read by the cases just run.
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
     return failures + check.failures, len(cases) + check.total

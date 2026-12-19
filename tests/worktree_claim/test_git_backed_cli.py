@@ -16,6 +16,7 @@ import threading
 from pathlib import Path
 
 from _suite import _h, check, wc, wgit  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 # ---- real junction + reparse-safe teardown: the target survives (#620) ------
 #
@@ -64,7 +65,7 @@ try:
     # BEFORE any recursive delete of the worktree directory.
     for rel in wc.worktree_junction_targets(wt):
         wc._strip_junction(wt / rel)
-    shutil.rmtree(wt, ignore_errors=True)
+    remove_dir(wt)
 
     check(not wt.exists(), "junction proof: the worktree directory itself is gone")
     check((primary / ".venv" / "sentinel.txt").read_text(encoding="utf-8") == "venv-survives",
@@ -72,7 +73,7 @@ try:
     check((primary / "vendor" / "comfyui" / "sentinel.txt").read_text(encoding="utf-8") == "vendor-survives",
           "junction proof: nested extra-junction TARGET survives teardown intact (#620)")
 finally:
-    shutil.rmtree(jt_base, ignore_errors=True)
+    remove_dir(jt_base)
 
 
 # ---- land-primary CLI, git-backed: the worktree lane's landing step (#647) ----
@@ -216,7 +217,7 @@ try:
     check(wc.copy_root_config(plain, wt3) == [],
           "copy_root_config: a repo with no gitignored root JSON -> no-op (#714)")
 finally:
-    shutil.rmtree(root_base, ignore_errors=True)
+    remove_dir(root_base)
 
 
 land_base = Path(tempfile.mkdtemp(prefix="wc-land-"))
@@ -290,7 +291,7 @@ try:
           f"land-primary: another issue's live claim -> stale, naming the holder (got {res.stdout.strip()!r})")
     check(_land(primary, issue="640").returncode == 0,
           "land-primary: the claim's own issue is still allowed to land")
-    shutil.rmtree(lock, ignore_errors=True)
+    remove_dir(lock)
 
     # Wrong target: a linked worktree, not the primary. Refuses, changes nothing.
     wt = wc.setup_worktree(primary, "647", "fix/647-x")
@@ -306,7 +307,7 @@ try:
           "land-primary: exactly one PRIMARY= line on stdout in every outcome (#647)")
 finally:
     CLI = _PRODUCTION_CLI
-    shutil.rmtree(land_base, ignore_errors=True)
+    remove_dir(land_base)
 
 
 # ---- land-primary CLI: refuse a tree a live process is serving (#665) ------
@@ -454,7 +455,7 @@ finally:
     if _running is not None:
         _running.shutdown()
         _running.server_close()
-    shutil.rmtree(svc_base, ignore_errors=True)
+    remove_dir(svc_base)
 
 
 # ---- mode CLI, git-backed: answers about the cwd, not the argument (#652) ----
@@ -553,7 +554,7 @@ try:
 
     wc.remove_worktree(wt)
 finally:
-    shutil.rmtree(mode_base, ignore_errors=True)
+    remove_dir(mode_base)
 
 
 # ---- remove-worktree: an UNDECLARED junction's target survives (#2569) ------
@@ -613,6 +614,6 @@ try:
     check(wc.remove_worktree(wt) == 0 and (real_top / "pkg" / "sentinel.txt").exists(),
           "undeclared junction: the retry with a working strip removes the worktree, target intact")
 finally:
-    shutil.rmtree(und_base, ignore_errors=True)
+    remove_dir(und_base)
 
 _h.report_and_exit("test_git_backed_cli")

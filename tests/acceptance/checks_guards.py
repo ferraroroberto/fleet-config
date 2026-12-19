@@ -16,7 +16,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -28,6 +27,7 @@ from acceptance.shared import (
     HOOKS,
     REPO,
     _Checker,
+    remove_dir,
     run,
 )
 
@@ -131,7 +131,7 @@ def _block_askuserquestion_chief_unit_checks() -> Tuple[int, int]:
 
         _block_askuserquestion_registry_cases(check, tmp)
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        remove_dir(tmp)
 
     return check.failures, check.total
 
@@ -280,7 +280,7 @@ def _telegram_file_reply_guard_unit_checks() -> Tuple[int, int]:
         reply("transcript file missing", 2, me, str(tmp / "missing.jsonl"))
         reply("no transcript_path in the payload", 2, me, None)
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        remove_dir(tmp)
 
     return check.failures, check.total
 
@@ -339,7 +339,7 @@ def _warn_channel_unit_checks() -> Tuple[int, int]:
         check("warn: PostToolUse nudge stamps the matching hookEventName",
               hso.get("hookEventName") == "PostToolUse")
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        remove_dir(tmp)
 
     # Both remain non-blocking: a warn is advice, never a refusal.
     check("warn: the PreToolUse nudge still exits 0 (advisory, not a block)", _code == 0)
@@ -463,7 +463,7 @@ def _secret_scan_gh_unit_checks() -> Tuple[int, int]:
 
         _secret_scan_gh_allow_cases(check, verdict, tmp, live)
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        remove_dir(tmp)
 
     return check.failures, check.total
 
@@ -698,7 +698,7 @@ def _branch_before_edit_guard_unit_checks() -> Tuple[int, int]:
 
         _branch_guard_outside_repo_case(check, main_repo, launcher_env, edit_payload)
     finally:
-        shutil.rmtree(main_repo, ignore_errors=True)
+        remove_dir(main_repo)
 
     _branch_guard_other_branch_cases(check, git_repo, edit_payload, launcher_env)
 
@@ -741,7 +741,7 @@ def _branch_guard_outside_repo_case(check: _Checker, main_repo: Path, launcher_e
         )
         check("branch_guard: non-git target dir, cwd=repo(main) -> allow (fail open)", code == 0)
     finally:
-        shutil.rmtree(non_repo, ignore_errors=True)
+        remove_dir(non_repo)
 
 
 def _branch_guard_other_branch_cases(check: _Checker, git_repo: Callable[[str], Path],
@@ -755,7 +755,7 @@ def _branch_guard_other_branch_cases(check: _Checker, git_repo: Callable[[str], 
         )
         check("branch_guard: master (no origin configured) + launcher env -> block", code == 2, err)
     finally:
-        shutil.rmtree(master_repo, ignore_errors=True)
+        remove_dir(master_repo)
 
     feature_repo = git_repo("feat/464-x")
     try:
@@ -764,7 +764,7 @@ def _branch_guard_other_branch_cases(check: _Checker, git_repo: Callable[[str], 
         )
         check("branch_guard: feature branch + launcher env -> allow", code == 0)
     finally:
-        shutil.rmtree(feature_repo, ignore_errors=True)
+        remove_dir(feature_repo)
 
 
 def _branch_guard_ignored_target_cases(check: _Checker, main_repo: Path,
@@ -931,6 +931,6 @@ def _tier23_hooks_unit_checks() -> Tuple[int, int]:
         check("browser_stealth: non-watched filename with a launch -> silent",
               not nudged("browser_stealth_lint", tmp / "helper.py", bare_launch))
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        remove_dir(tmp)
 
     return check.failures, check.total

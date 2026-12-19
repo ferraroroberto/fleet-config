@@ -11,12 +11,13 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 from typing import Callable, Tuple
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / "skills" / "_lib"))
 from no_window import NO_WINDOW  # noqa: E402
+from throwaway_dir import throwaway_dir  # noqa: E402
 
 
 def make_origin_and_primary(
@@ -27,9 +28,9 @@ def make_origin_and_primary(
     Returns `(base, origin, primary, git, commit)`: `git(cwd, *args)` runs git there and returns
     stripped stdout, `commit(cwd, name, text, msg)` writes, adds and commits one file.
     """
-    no_hooks = Path(tempfile.mkdtemp(prefix=f"{prefix}-nohooks-"))
+    no_hooks = throwaway_dir(f"{prefix}-nohooks-")
     # The branch report reads the owner keep-list from the hooks state dir; a temp one keeps every suite off the real list.
-    os.environ["CLAUDE_HOOKS_STATE_DIR"] = tempfile.mkdtemp(prefix=f"{prefix}-state-")
+    os.environ["CLAUDE_HOOKS_STATE_DIR"] = str(throwaway_dir(f"{prefix}-state-"))
 
     def git(cwd: Path, *args: str) -> str:
         # `core.hooksPath` -> an empty dir: this machine carries a global commit
@@ -47,7 +48,7 @@ def make_origin_and_primary(
         git(cwd, "add", name)
         git(cwd, "commit", "-q", "-m", msg)
 
-    base = Path(tempfile.mkdtemp(prefix=f"{prefix}-fixture-")).resolve()
+    base = throwaway_dir(f"{prefix}-fixture-").resolve()
     origin = base / "origin.git"
     git(base, "init", "-q", "--bare", "-b", "main", str(origin))
     primary = base / "alpha"

@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -24,6 +23,7 @@ from vendored_wave import gate_ledger as gl  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -148,7 +148,7 @@ try:
     check(len(gl.load_wave(WAVE, ledger)) == 5, "load_wave: unparseable lines are skipped, readable records survive")
     check(gl.load_wave(WAVE, state / "missing.jsonl") == [], "load_wave: a missing ledger is an empty wave")
 finally:
-    shutil.rmtree(state, ignore_errors=True)
+    remove_dir(state)
 
 
 _h.report_and_exit("test_vendored_gate_ledger")

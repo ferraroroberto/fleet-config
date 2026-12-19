@@ -20,7 +20,6 @@ import contextlib
 import http.server
 import io
 import json
-import shutil
 import sys
 import tempfile
 import threading
@@ -35,6 +34,7 @@ from worktree import worktree_config  # noqa: E402
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
 from git_fixtures import init_repo  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -157,7 +157,7 @@ finally:
     capture_run._interpreter, capture_run._has_playwright, capture_run.SHOOT = real
     server.shutdown()
     for path in (repo, stub_dir):
-        shutil.rmtree(path, ignore_errors=True)
+        remove_dir(path)
 
 
 
@@ -266,7 +266,7 @@ try:
     check(blanked.judge_note([{"state": "home"}]) == "", "no blank setting, no note")
 finally:
     store.checkout_roots, store.current_branch = real_store
-    shutil.rmtree(base, ignore_errors=True)
+    remove_dir(base)
 
 
 _h.report_and_exit("ui_proof_capture")

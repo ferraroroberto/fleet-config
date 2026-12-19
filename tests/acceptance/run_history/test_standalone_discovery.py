@@ -12,7 +12,6 @@ Run: `.venv/Scripts/python.exe tests/acceptance/run_history/test_standalone_disc
 from __future__ import annotations
 
 import json
-import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -21,6 +20,7 @@ REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tests"))
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 from acceptance import standalone_dispatch as sd  # noqa: E402
 
@@ -59,7 +59,7 @@ try:
     check("gone/test_skipped.py" in refused(root=root, legacy={}, skipped={"gone/test_skipped.py": "why"}),
           "a skip entry naming a file that is not there fails")
 finally:
-    shutil.rmtree(root, ignore_errors=True)
+    remove_dir(root)
 
 # ---- this repo ----
 found = dict((rel, name) for name, rel in sd._STANDALONE_UNIT_CHECKS)

@@ -26,7 +26,6 @@ from __future__ import annotations
 import contextlib
 import io
 import json
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -38,6 +37,7 @@ sys.path[:0] = [str(REPO / "scripts"), str(REPO / "tests" / "_lib")]
 import test_value_ratchet as tvr  # noqa: E402
 from check_harness import CheckHarness  # noqa: E402
 from git_fixtures import init_repo  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -223,7 +223,7 @@ try:
     got = json.loads((repo / ".ratchets" / "test-value.json").read_text(encoding="utf-8"))["units"]
     check(got == {"a": 4, "b": 2, "c": 3}, f"--allow-additions records a new unit ({got})")
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
-    shutil.rmtree(repo, ignore_errors=True)
+    remove_dir(tmp)
+    remove_dir(repo)
 
 _h.report_and_exit("test_test_value_ratchet")

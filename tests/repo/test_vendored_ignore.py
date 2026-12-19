@@ -10,7 +10,6 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/repo/test_vendor
 
 from __future__ import annotations
 
-import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -23,6 +22,7 @@ from vendored_wave import plan as vw  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -123,7 +123,7 @@ try:
     own = ib.repo_state(REPO, ib.manifest_dests(REPO))
     check(own == "ok", f"this repo: .ignore matches the [vendored] manifest ({own}); run ignore_block.py write .")
 finally:
-    shutil.rmtree(root, ignore_errors=True)
+    remove_dir(root)
 
 
 _h.report_and_exit("test_vendored_ignore")

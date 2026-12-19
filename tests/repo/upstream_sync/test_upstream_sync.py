@@ -13,7 +13,6 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/repo/upstream_sy
 
 from __future__ import annotations
 
-import shutil
 import sys
 import tempfile
 import tomllib
@@ -30,6 +29,7 @@ from upstream_sync import ledger, source  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -171,6 +171,6 @@ try:
     check(source.classify_licence("Apache License\n Version 2.0, January 2004") == ("Apache-2.0", "yes"),
           "licence: Apache-2.0 allows reuse")
 finally:
-    shutil.rmtree(root, ignore_errors=True)
+    remove_dir(root)
 
 _h.report_and_exit("test_upstream_sync")

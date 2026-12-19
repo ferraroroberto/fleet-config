@@ -15,13 +15,12 @@ Two halves:
 from __future__ import annotations
 
 import json
-import shutil
 import subprocess
 from typing import Any, Dict, List, Tuple
 
 from acceptance.hook_cases.inproc import run_in_process
 from acceptance.hook_matrix import FAKE_GHP, matrix_cases
-from acceptance.shared import HOOKS, PYTHON, REPO, _Checker, hook_env
+from acceptance.shared import HOOKS, PYTHON, REPO, _Checker, hook_env, remove_dir
 
 # The live Bash wiring's hooks, guards first (settings.template.json order),
 # and the PowerShell subset.
@@ -112,7 +111,7 @@ def _hook_dispatch_checks() -> Tuple[int, int]:
             check(f"hook_dispatch: matches its own process: {label}", tagged and untagged(hook, got) == want,
                   f"standalone={want!r} dispatch={got!r}")
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        remove_dir(tmp)
 
     # A refusal wins, and every guard saw the original command: the wrappable
     # pipe is refused, and no rewritten command reaches stdout.

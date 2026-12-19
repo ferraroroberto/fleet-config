@@ -17,7 +17,6 @@ Windows PowerShell 5.1 only; elsewhere the suite records a skip.
 from __future__ import annotations
 
 import json
-import shutil
 import socket
 import subprocess
 import sys
@@ -29,6 +28,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 from tray_fixture import (  # noqa: E402
     NW,
     POWERSHELL,
@@ -186,6 +186,6 @@ try:
         a_srv.wait(timeout=10)
 finally:
     kill_under(tmp)
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 _h.report_and_exit("test_tray_lifecycle_checkouts")

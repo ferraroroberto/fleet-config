@@ -3,13 +3,15 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "_lib"))
+from throwaway_dir import remove_dir  # noqa: E402
+
 HOOKS = REPO / "hooks"
 sys.path.insert(0, str(HOOKS))
 import _lib  # noqa: E402
@@ -254,7 +256,7 @@ try:
     check(grok.returncode == 2 and output_json(grok).get("decision") == "deny",
           "Grok Claude-compat Write keeps structured denial")
 finally:
-    shutil.rmtree(root, ignore_errors=True)
+    remove_dir(root)
 
 print(f"Total: 19 | Failed: {failures}")
 sys.exit(1 if failures else 0)

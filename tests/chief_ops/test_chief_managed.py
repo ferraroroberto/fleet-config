@@ -30,6 +30,7 @@ import notify_on_idle  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -124,8 +125,7 @@ finally:
         os.environ.pop(LAUNCHER_ENV, None)
     else:
         os.environ[LAUNCHER_ENV] = prior_launcher_sid
-    import shutil
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 
 _h.report_and_exit("test_chief_managed")

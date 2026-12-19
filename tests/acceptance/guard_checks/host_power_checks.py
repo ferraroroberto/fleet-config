@@ -9,7 +9,6 @@ the checks prove this checkout's code, not the live junction's.
 from __future__ import annotations
 
 import json
-import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -23,6 +22,7 @@ from acceptance.shared import (
     REPO,
     _Checker,
     hook_env,
+    remove_dir,
 )
 
 _ENTRY = (
@@ -65,5 +65,5 @@ def _host_power_codex_unit_checks() -> Tuple[int, int]:
             code, out = _codex_verdict(entry, tool, command)
             check(f"host_power codex: {tool} {command!r} -> allow", code == 0 and not _is_deny(out), out)
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        remove_dir(tmp)
     return check.failures, check.total

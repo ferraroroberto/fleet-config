@@ -15,7 +15,6 @@ from __future__ import annotations
 import io
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -24,7 +23,7 @@ from pathlib import Path
 from typing import Dict, Optional, Tuple
 from unittest import mock
 
-from acceptance.shared import HOOKS, REPO, _Checker, run
+from acceptance.shared import HOOKS, REPO, _Checker, remove_dir, run
 
 LANE_SID = "launcher-sid-lane"
 TRANSCRIPT_SID = "lane-transcript-uuid"
@@ -43,7 +42,7 @@ def _seed(tmp: Path, *, percent: Optional[float] = 65, window: Optional[int] = 1
           model: str = "claude-opus-5-5", managed: bool = True) -> None:
     """A lane that the chief dispatched, with a fresh statusline snapshot."""
     for name in ("lane-compact-nudge", "lane-compact-queued", "gate-inflight"):
-        shutil.rmtree(tmp / name, ignore_errors=True)
+        remove_dir(tmp / name)
     (tmp / "sessions-state.json").write_text(json.dumps(
         {TRANSCRIPT_SID: {"name": "fleet-config-1", "status": "working", "launcher_session_id": LANE_SID}}),
         encoding="utf-8")
@@ -283,7 +282,7 @@ def _agy_hold_checks(check: _Checker, tmp: Path, work: Path) -> None:
     sid = recorded["session_id"]
     _seed(tmp)
     for percent, expect_hold in ((72.4, True), (40.0, False)):
-        shutil.rmtree(tmp / "lane-compact-nudge", ignore_errors=True)
+        remove_dir(tmp / "lane-compact-nudge")
         payload = {**recorded, "context_window": {**recorded["context_window"], "used_percentage": percent}}
         statusline.write_snapshot(payload, tmp / "session-context")
         snapshot = tmp / "session-context" / f"{sid}.json"
@@ -293,7 +292,7 @@ def _agy_hold_checks(check: _Checker, tmp: Path, work: Path) -> None:
               f"{'held with continue' if expect_hold else 'allowed'}",
               snapshot.is_file() and code == 0 and held == expect_hold and (expect_hold or decision is None),
               str(decision)[:300])
-    shutil.rmtree(tmp / "lane-compact-nudge", ignore_errors=True)
+    remove_dir(tmp / "lane-compact-nudge")
     code, decision = _agy_stop(tmp, work, continuationActive=True)
     check("lane_compact agy: a turn end already continuing after a hold -> allowed", code == 0 and decision is None)
 
@@ -306,7 +305,7 @@ def _agy_resume_checks(check: _Checker, tmp: Path, work: Path) -> None:
 
     def arm(queued_at: float) -> None:
         _seed(tmp, percent=10)
-        shutil.rmtree(tmp / "lane-compact-resumed", ignore_errors=True)
+        remove_dir(tmp / "lane-compact-resumed")
         (tmp / "lane-handoffs").mkdir(exist_ok=True)
         (tmp / "lane-handoffs" / f"{LANE_SID}.md").write_text("## lane\nnext: rerun the gate\n", encoding="utf-8")
         queued.parent.mkdir(exist_ok=True)
@@ -357,7 +356,7 @@ def _writer_checks(check: _Checker, tmp: Path, work: Path, lane) -> None:
           and lane.HANDOFF_DIRNAME == compact.LANE_HANDOFF_DIRNAME
           and lane.QUEUED_DIRNAME == compact.LANE_QUEUED_DIRNAME)
 
-    shutil.rmtree(tmp / "gate-inflight", ignore_errors=True)
+    remove_dir(tmp / "gate-inflight")
     dead = subprocess.Popen([sys.executable, "-c", "pass"])
     dead.wait()
     _gate_marker(tmp, work, dead.pid, name=str(dead.pid))
@@ -427,5 +426,5 @@ def _lane_compact_unit_checks() -> Tuple[int, int]:
         _agy_resume_checks(check, tmp, work)
         _writer_checks(check, tmp, work, lane)
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        remove_dir(tmp)
     return check.failures, check.total

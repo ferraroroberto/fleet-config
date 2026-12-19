@@ -42,10 +42,12 @@ def rendered_hook_bytes(path: Path, home: Path, install_root: Path) -> bytes:
 HOOK_SPAWN_TIMEOUT_S = 120
 
 sys.path.insert(0, str(HOOKS))
+sys.path.insert(0, str(REPO / "tests" / "_lib"))
 # Imported for the constant rather than re-spelled as a literal here: the env
 # var name is the hooks' own contract (fleet-config#835), and a rename must
 # break this import instead of silently un-scrubbing the suite's environment.
 from _lib import LAUNCHER_SESSION_ID_ENV_VAR, NO_WINDOW, SCHEDULED_RUN_ENV_VAR, run_git  # noqa: E402
+from throwaway_dir import remove_dir, temp_dir, throwaway_dir  # noqa: E402,F401
 
 # The exit code a standalone `tests/test_*.py` suite uses to say "I could not
 # establish my facts" -- distinct from 0 (ran, all passed) and from any other
@@ -108,7 +110,7 @@ NO_DOTENV = str(Path(tempfile.gettempdir()) / "fleet-config-test-no-dotenv.env")
 # "needs-you" row for a session id that only exists in a test payload.
 # One temp dir per suite run: individual checks still override it with their
 # own via extra_env, this is only the default that was missing.
-TEMP_STATE_DIR = str(Path(tempfile.mkdtemp(prefix="fleet-config-acceptance-state-")))
+TEMP_STATE_DIR = str(throwaway_dir("fleet-config-acceptance-state-"))
 
 
 def gate_projects_toml() -> Path:

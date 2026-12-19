@@ -14,7 +14,6 @@ import datetime as dt
 import io
 import json
 import os
-import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -27,6 +26,7 @@ import run_window as rw  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -97,6 +97,6 @@ try:
     check(_run(["check", "--state-dir", str(tmp)], START)["WINDOW"] == "unknown",
           "a state file that is not an object -> unknown")
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 _h.report_and_exit("test_run_window")

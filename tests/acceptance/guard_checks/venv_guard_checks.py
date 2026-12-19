@@ -18,7 +18,7 @@ import tempfile
 from pathlib import Path
 from typing import Callable, List, Optional, Tuple
 
-from acceptance.shared import HOOKS, _Checker, run
+from acceptance.shared import HOOKS, _Checker, remove_dir, run
 
 
 def _venv_junction_guard_unit_checks() -> Tuple[int, int]:
@@ -75,7 +75,7 @@ def _venv_junction_guard_unit_checks() -> Tuple[int, int]:
         if sys.platform == "win32":
             subprocess.run(["cmd", "/c", "rmdir", str(tmp / "repo-wt-847" / ".venv")],
                            capture_output=True, encoding="oem", errors="replace")
-        shutil.rmtree(tmp, ignore_errors=True)
+        remove_dir(tmp)
 
     return check.failures, check.total
 
@@ -267,7 +267,7 @@ def _venv_primary_guard_unit_checks() -> Tuple[int, int]:
 
         _venv_primary_audit_trail_cases(check, state, repo)
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        remove_dir(tmp)
 
     return check.failures, check.total
 
@@ -436,7 +436,7 @@ def _venv_git_clean_guard_unit_checks() -> Tuple[int, int]:
                 os.rmdir(link)                   # reparse-safe: never follows it
             except OSError:
                 pass
-        shutil.rmtree(tmp, ignore_errors=True)
+        remove_dir(tmp)
 
     return check.failures, check.total
 
@@ -609,7 +609,7 @@ def _venv_cd_prefix_guard_unit_checks() -> Tuple[int, int]:
                 os.rmdir(link)                   # reparse-safe: never follows it
             except OSError:
                 pass
-        shutil.rmtree(tmp, ignore_errors=True)
+        remove_dir(tmp)
 
     return check.failures, check.total
 

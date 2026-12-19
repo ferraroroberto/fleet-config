@@ -15,7 +15,6 @@ from __future__ import annotations
 import contextlib
 import io
 import json
-import shutil
 import tempfile
 import threading
 from datetime import datetime, timedelta, timezone
@@ -24,6 +23,7 @@ from pathlib import Path
 from _mailbox_support import publish, run_cli, stamp  # noqa: E402
 from _suite import _h, check, co  # noqa: E402,F401
 from chief import reminders  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 cp = reminders.chief_plan  # `_suite` puts skills/_lib on sys.path, so it is not importable above it
 NOW = datetime(2026, 12, 3, 4, 0, 0, tzinfo=timezone.utc)
@@ -337,6 +337,6 @@ try:
     for part in (check_add, check_plan_file, check_time, check_after_job, check_failures, check_race, check_inbox):
         part(tmp)
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    remove_dir(tmp)
 
 _h.report_and_exit("test_chief_reminders")
