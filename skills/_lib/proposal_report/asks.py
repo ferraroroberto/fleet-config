@@ -73,7 +73,8 @@ class Outcome:
 
 def ask_id(report_id: str, item_id: str) -> str:
     """Stable and inside the plan's id rule (a letter, then at most 31 of [a-z0-9-])."""
-    digest = hashlib.sha1(f"{report_id}:{item_id}".encode("utf-8")).hexdigest()[:12]
+    # security-exempt: a stable Board ask id, not a signature; changing it would re-file every ask
+    digest = hashlib.sha1(f"{report_id}:{item_id}".encode("utf-8"), usedforsecurity=False).hexdigest()[:12]
     return f"pr-{digest}"
 
 

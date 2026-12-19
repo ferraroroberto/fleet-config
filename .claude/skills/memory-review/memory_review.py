@@ -72,7 +72,8 @@ def now_iso() -> str:
 
 
 def row_id(store: str, file: str) -> str:
-    return hashlib.sha1(f"{store}/{file}".encode()).hexdigest()[:ID_LEN]
+    # security-exempt: a short stable memory id, not a signature; changing it would re-key every ledger entry
+    return hashlib.sha1(f"{store}/{file}".encode(), usedforsecurity=False).hexdigest()[:ID_LEN]
 
 
 class Paths:

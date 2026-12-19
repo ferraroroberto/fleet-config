@@ -30,6 +30,8 @@ ROOTS = (".claude", ".agents")
 EXCLUDED = {"node_modules", "conversations", "memory", "logs", "dist", "build"}
 # Root file marking a skill pack; the pack linker (`pack.py`) owns the links into it.
 PACK_MARKER = "skill-pack.toml"
+# The fleet runs Windows PowerShell 5.1 by absolute path, never a PATH or environment lookup.
+POWERSHELL = "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
 
 
 def is_link(path: Path) -> bool:
@@ -238,7 +240,7 @@ def _link(source: Path, target: Path) -> None:
         # PowerShell reads paths from env, never interpolated as executable code.
         env = dict(os.environ, FLEET_LINK_SOURCE=str(source), FLEET_LINK_TARGET=str(target))
         subprocess.run(
-            [str(Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"),
+            [POWERSHELL,
              "-NoProfile", "-NonInteractive", "-Command",
              "$ErrorActionPreference='Stop'; New-Item -ItemType Junction -Path $env:FLEET_LINK_TARGET -Target $env:FLEET_LINK_SOURCE | Out-Null"],
             check=True, env=env, capture_output=True, timeout=30, creationflags=NO_WINDOW,

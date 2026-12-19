@@ -289,7 +289,8 @@ def _argvalues_source(node: ast.AST) -> str:
         fn = _dotted_name(node.func)
         return f"call:{fn}" if fn else ""
     if isinstance(node, (ast.List, ast.Tuple, ast.Set)):
-        digest = hashlib.sha1(ast.dump(node).encode("utf-8")).hexdigest()[:8]
+        # security-exempt: a short duplicate-test fingerprint, not a signature
+        digest = hashlib.sha1(ast.dump(node).encode("utf-8"), usedforsecurity=False).hexdigest()[:8]
         return f"literal:{digest}"
     return ""
 

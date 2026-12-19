@@ -44,7 +44,8 @@ MAX_MINUTES = 60
 
 def repo_key(top: str) -> str:
     """Stable id of a working tree, the marker file's name (same spelling as the hook's)."""
-    return hashlib.sha1(os.path.normcase(os.path.realpath(top)).encode("utf-8")).hexdigest()[:16]
+    # security-exempt: a marker filename derived from the repo path, not a signature; shared with main_commit_guard.py
+    return hashlib.sha1(os.path.normcase(os.path.realpath(top)).encode("utf-8"), usedforsecurity=False).hexdigest()[:16]
 
 
 def _toplevel(repo: str) -> Optional[str]:

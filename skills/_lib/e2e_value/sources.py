@@ -207,6 +207,7 @@ def parse_junit(path: Path) -> Dict[str, object]:
     failures: List[Dict[str, object]] = []
     skipped: set = set()
     skip_reasons: Dict[str, str] = {}
+    # security-exempt: a JUnit report our own test run wrote; stdlib ElementTree on Python 3.12+ resolves no external entities
     root = ET.parse(path).getroot()
     for case in root.iter("testcase"):
         cls = (case.get("classname") or "").replace(".", "/")

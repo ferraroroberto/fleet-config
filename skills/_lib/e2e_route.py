@@ -91,7 +91,8 @@ _BROWSER_IMPORT = re.compile(r"^\s*(?:import|from)\s+(?:playwright|selenium)\b",
 
 def _sha1(path: Path) -> Optional[str]:
     try:
-        return hashlib.sha1(path.read_bytes()).hexdigest()
+        # security-exempt: a byte-identity check against the vendored copy, not a signature
+        return hashlib.sha1(path.read_bytes(), usedforsecurity=False).hexdigest()
     except OSError:
         return None
 

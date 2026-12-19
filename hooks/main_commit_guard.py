@@ -73,7 +73,8 @@ class Probe(NamedTuple):
 
 def repo_key(top: str) -> str:
     """Stable id of a working tree, the marker file's name."""
-    return hashlib.sha1(os.path.normcase(os.path.realpath(top)).encode("utf-8")).hexdigest()[:16]
+    # security-exempt: a marker filename derived from the repo path, not a signature; shared with commit_guard/marker.py
+    return hashlib.sha1(os.path.normcase(os.path.realpath(top)).encode("utf-8"), usedforsecurity=False).hexdigest()[:16]
 
 
 def _git(where: Path, *args: str):

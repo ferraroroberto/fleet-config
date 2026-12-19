@@ -279,6 +279,7 @@ def _probe_context(base_url: str) -> Optional[ssl.SSLContext]:
     """
     parts = urllib.parse.urlsplit(base_url)
     if parts.scheme == "https" and _is_loopback_host(parts.hostname or ""):
+        # security-exempt: loopback hosts only; fleet apps serve them with a self-signed certificate
         return ssl._create_unverified_context()
     return None
 
