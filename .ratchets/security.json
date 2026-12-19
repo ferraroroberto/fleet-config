@@ -1,7 +1,4 @@
 {
   "version": 1,
-  "entries": [
-    {"key": "semgrep:sql-built-from-values:hooks/conversation_search.py:52ec7f36e512", "file": "hooks/conversation_search.py"},
-    {"key": "semgrep:sql-built-from-values:hooks/conversation_search.py:dace16f7e3f7", "file": "hooks/conversation_search.py"}
-  ]
+  "entries": []
 }
