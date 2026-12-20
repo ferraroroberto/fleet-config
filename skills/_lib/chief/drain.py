@@ -35,9 +35,10 @@ judgment (verifying each merge, closing each lane) with the chief:
    lane too few). A repo another dispatch path is starting a lane in is skipped
    (`reason=repo-dispatch-in-flight`, `repo_hold.py`) and the rows behind it still
    dispatch; any other refusal or an unconfirmed dispatch ends the drain for
-   this turn. A Claude row whose repo folder Claude Code has not trusted is left out
-   before that, as `reason=folder-not-trusted` (`folder-trust-unknown` when the config
-   cannot say), so the rows behind it still dispatch (`folder_trust.py`).
+   this turn. A Claude row whose repo folder Claude Code has not trusted, or a Neon row whose folder
+   Antigravity has not, is left out before that, as `reason=folder-not-trusted`
+   (`folder-trust-unknown` when the config cannot say), so the rows behind it still
+   dispatch (`folder_trust.py`).
    A row the admission queue holds back (`admission.py`: heavy work past the heavy limit, or any
    lane past three live ones on a busy machine) prints `DRAIN_SKIPPED=<ref> reason=admission
    (<why>)` and the rows behind it still dispatch. Each row carries its `weight` to dispatch.
