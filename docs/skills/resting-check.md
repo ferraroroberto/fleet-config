@@ -11,6 +11,8 @@ Weekly audit findings trace back mostly to recent changes, and the largest class
 
 `skills/_lib/resting_check/check.py [repo] [--base REF]` answers what a script can, against the merge-base with the default branch. Committed, staged, unstaged and untracked files all count.
 
+`resting_check/branch_diff.py` is the one reader of that diff (paths, added lines with their numbers, numstat, untracked files); `debug_tags/check.py` and `instruction_delta/delta.py` call it rather than running their own `git diff`.
+
 | Line | Meaning |
 |---|---|
 | `RESTING_Q4=yes\|no\|unknown` | Question 4, as a fact: a changed path sits under a `.fleet.toml` `[vendored]` dest. Each one is a `VENDORED_EDIT=<path> component=<key>` line. A dest that changed together with its component's `sha` is a re-vendor (`REVENDOR=<key>`), not an edit |

@@ -171,7 +171,7 @@ def dup_names(repo: Path, diff: BranchDiff) -> "List[Tuple[str, str, str]] | str
             continue
         before = set(defined_names((branch_diff.show(repo, diff.base, path) or "").splitlines(), suffix))
         family = "py" if suffix in PY_SUFFIXES else "js"
-        added[family] += [(name, path) for name in defined_names(lines, suffix) if name not in before]
+        added[family] += [(name, path) for name in defined_names([row.text for row in lines], suffix) if name not in before]
     dups: List[Tuple[str, str, str]] = []
     for family, suffixes in (("py", PY_SUFFIXES), ("js", JS_SUFFIXES)):
         if not added[family]:
