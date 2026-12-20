@@ -32,7 +32,7 @@ from fleet_core.state_rows import iso_z, state_lock, utc_now  # noqa: E402
 LOGGER = logging.getLogger("chief_journal")
 
 JOURNAL_FILENAME = "chief-journal.jsonl"
-KINDS = ("merged", "dispatched", "filed", "parked", "asked", "answered", "failed", "note")
+KINDS = ("merged", "dispatched", "filed", "parked", "asked", "answered", "dismissed", "failed", "note")
 # One short line, the same cap the plan gives a queue title.
 MAX_TEXT = 200
 # Who wrote an entry when it was not the chief model: the launcher-run close-out pass.

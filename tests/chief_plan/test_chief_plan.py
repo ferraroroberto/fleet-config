@@ -518,6 +518,36 @@ try:
     out = plan_here("unwait", "q2")
     check("UNWAIT=none id=q2" in out and "waiting=2" in out,
           "CLI unwait of an id that is not waiting prints UNWAIT=none, exits 0 and writes nothing")
+
+    def dismiss_here(*argv: str) -> tuple:
+        parser = argparse.ArgumentParser()
+        add_cli(parser)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            args = parser.parse_args(["--plan-file", str(cli_dir / "chief-plan.json"), "dismiss", *argv])
+            rc = args.func(args)
+        return rc, out.getvalue().strip()
+
+    plan_path = cli_dir / "chief-plan.json"
+    plan_here("ask", "Leave the slots idle?", "--id", "slots-idle")
+    seen = cp.load(plan_path)["updated_at"]
+    plan_path.write_text(plan_path.read_text(encoding="utf-8").replace(seen, "2026-01-01T00:00:00Z"), encoding="utf-8")
+    before = plan_path.read_bytes()
+    rc, out = dismiss_here("slots-idle", "--updated-at", seen)
+    check(rc == 1 and out == "DISMISS=stale id=slots-idle updated_at=2026-01-01T00:00:00Z"
+          and plan_path.read_bytes() == before,
+          f"CLI dismiss with a stale --updated-at refuses with DISMISS=stale and writes nothing ({out!r})")
+    rc, out = dismiss_here("nope")
+    check(rc == 0 and out == "DISMISS=none id=nope" and plan_path.read_bytes() == before,
+          f"CLI dismiss of an id not waiting prints DISMISS=none, exits 0 and writes nothing ({out!r})")
+    rc, out = dismiss_here("slots-idle", "--updated-at", "2026-01-01T00:00:00Z")
+    after = cp.load(plan_path)
+    check(rc == 0 and out == f"DISMISSED=slots-idle updated_at={after['updated_at']}"
+          and '"id": "slots-idle"' not in json.dumps(after),
+          f"CLI dismiss with the current --updated-at removes the row ({out!r})")
+    record = json.loads((cli_dir / "chief-slots-dismissed.json").read_text(encoding="utf-8"))
+    check(record.get("idle") is None and record.get("dismissed_at"),
+          "dismissing slots-idle leaves a dismissal record for the idle-slot gate, count not yet bound")
     plan_here("lane", "fleet-config", "building", "--item", "skill:upstream-sync")
     lane = next((x for x in cp.load(cli_dir / "chief-plan.json")["lanes"] if x["repo"] == "fleet-config"), {})
     check(lane.get("item") == "skill:upstream-sync", "CLI lane takes a skill:<name> item and the plan keeps it")

@@ -68,6 +68,8 @@ The writer is stricter than the readers. It writes only these fields, single-lin
 
 A waiting item with `question` is one entry on the Board's one-shot answer sheet (app-launcher). Roberto answers the whole sheet at once; the answers reach the chief's terminal as one "Answers from the Board" message. The chief acts on each answer and removes the item with `plan unwait <id>`. An id that is not waiting (an instruction typed into the terminal is not a Board answer) prints `UNWAIT=none id=<id>` and exits 0, writing nothing. The Board never writes the plan file.
 
+A question that turned moot is removed unanswered with `plan dismiss <id> [--updated-at <stamp>]`, the operation behind the Board's Remove question action; no chief turn runs. It matches the id only and journals `dismissed: <text>`, so the chief knows the owner removed it on purpose and does not re-ask it unless the facts change. `--updated-at` is the plan's `updated_at` the caller showed: a plan written since then refuses with `DISMISS=stale id=<id> updated_at=<current>` and exit 1, so a stale sheet never removes a question asked after it was opened. An id not waiting prints `DISMISS=none id=<id>` and exits 0; success prints `DISMISSED=<id> updated_at=<new>`. Neither refusal writes anything. Dismissing `slots-idle` also leaves `chief-slots-dismissed.json` beside the plan: `slots-idle` then prints `SLOTS_COVERED=slots-idle source=dismissed`, so the idle-slot Stop hook stays quiet, while the idle count equals the first count read after the dismissal; a different count drops the record, and an `unknown` count is not covered.
+
 Every decision waiting on Roberto is an answerable question, and the writer enforces it:
 
 - `plan set <repo#N> --status waiting-roberto`, and `plan add … --status waiting-roberto`, are refused (exit 2, naming `plan ask`) unless an open `waiting_on_roberto` item with a `question` has that `ref`. Ask first, then set the status.
@@ -159,6 +161,7 @@ chief_ops.py plan ask "<question>" [--repo R] [--ref R#N] [--detail "…"] [--re
     [--option "Label::description" …(≤4)] [--recommended "Label"] [--multi] [--id ID] [--text "card line"]
 chief_ops.py plan lane fleet-config building --item "skill:upstream-sync"   # a skill-run lane: no issue, so the item names the skill (the Board card shows it as plain text, no link)
 chief_ops.py plan unwait q2                     # or the 1-based index, the repo#N ref, or the exact text; no match prints UNWAIT=none, exit 0
+chief_ops.py plan dismiss q2 [--updated-at <stamp>]   # the owner removes it unanswered: DISMISSED=<id> | DISMISS=none (exit 0) | DISMISS=stale (exit 1)
 chief_ops.py plan remind app-launcher#1273 --when 2026-12-03T03:00:00Z --note "check the smoke result, then close it"   # or --when after-job:<job id>
 chief_ops.py plan remind --list
 chief_ops.py plan remind --drop <id>

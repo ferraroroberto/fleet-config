@@ -18,7 +18,7 @@ One JSON object per line, oldest first:
 | Field | Rule |
 | --- | --- |
 | `ts` | UTC, `YYYY-MM-DDTHH:MM:SSZ`, stamped by the writer. |
-| `kind` | `merged` \| `dispatched` \| `filed` \| `parked` \| `asked` \| `answered` \| `failed` \| `note`. |
+| `kind` | `merged` \| `dispatched` \| `filed` \| `parked` \| `asked` \| `answered` \| `dismissed` \| `failed` \| `note`. |
 | `ref` | `<repo>#<N>` the line is about, or `""` when it is about nothing in particular. |
 | `text` | One short public-safe line, at most 200 characters: no secrets, no session links, no private paths. |
 | `actor` | Optional. `autopilot` when `chief_ops.py autopilot` wrote the entry rather than the chief model; absent on the chief's own entries. Any other value is refused by the writer. |
@@ -34,6 +34,7 @@ One JSON object per line, oldest first:
 | `plan set <ref> --status parked` | `parked` | the row was not already parked |
 | `plan ask` and `plan wait` | `asked` | always |
 | `plan unwait <key>` | `answered` | one entry per item removed |
+| `plan dismiss <id>` | `dismissed` | the item was waiting and the stamp guard passed |
 
 `chief_ops.py autopilot` (`skills/_lib/chief/autopilot.py`) writes with `actor: "autopilot"`: the `merged` entry of each lane it closes out, a `note` starting `closed out <ref>`, a `failed` entry for each finished-looking lane it leaves for the chief with the reason, the `dispatched` entry of each lane its `drain` starts, `dispatched` or `failed` for an unconfirmed dispatch it looked for, and in `--dry-run` only `note` entries starting `would:`. `chief_ops.py inbox` writes the same entries when it judges worker events ahead of the chief's claim; each event gets one, whichever reader judges it. A lane that is simply not finished (issue open, a human-started session) is not journalled.
 

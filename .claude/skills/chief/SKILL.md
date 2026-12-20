@@ -57,7 +57,8 @@ could hit by hand.
   shows these as a one-shot answer sheet. The answers arrive in your terminal as one "Answers from
   the Board" message: act on each, then `plan unwait <id>` it (an old item without an id: its
   index). A typed terminal instruction is not a Board answer: `unwait` on it prints
-  `UNWAIT=none` and exits 0. A lane that runs a skill, not an issue, is `plan lane <repo> building
+  `UNWAIT=none` and exits 0. A `dismissed:` journal line means the owner removed that question
+  from the Board unanswered (`plan dismiss`): do not re-ask it unless the facts changed. A lane that runs a skill, not an issue, is `plan lane <repo> building
   --item skill:<name>`. Never leave a decision only in drawer prose ("For you: …"). The writer
   refuses `plan set --status waiting-roberto` until a `plan ask` names that ref, so ask first,
   then set the status (fleet-config#1102).

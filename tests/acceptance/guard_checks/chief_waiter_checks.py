@@ -115,6 +115,8 @@ def _slots_gate_checks(check: _Checker, tmp: Path) -> None:
     check("chief_slots_gate: no answer from chief_ops -> allowed (cannot establish it)", code == 0 and not nudge.exists())
     code, _ = drive(idle + "\nSLOTS_COVERED=slots-idle")
     check("chief_slots_gate: an open plan ask covers the idle slots -> allowed", code == 0 and not nudge.exists())
+    code, _ = drive(idle + "\nSLOTS_COVERED=slots-idle source=dismissed")
+    check("chief_slots_gate: the owner's dismissal of slots-idle covers them -> allowed", code == 0 and not nudge.exists())
 
     code, _ = drive(idle)
     check("chief_slots_gate: idle slots and no ask -> turn end held (exit 2), marker written",
