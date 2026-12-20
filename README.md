@@ -134,7 +134,7 @@ fleet-config/
 ├── session_retention.py            # opt-in, atomic ten-year Claude/Codex native-session retention config
 ├── config_edit.py                  # atomic_write, line-level TOML regexes and the quote/comment-aware TOML scanner shared by the three root config writers above
 ├── .gitignore
-├── install.ps1                     # creates junctions/symlinks into the agent homes: ~/.claude, ~/.agents, ~/.codex, ~/.pi/agent, ~/.copilot; also wires scripts/shell/claude-otel-project.ps1 into $PROFILE
+├── install.ps1                     # creates junctions/symlinks into the agent homes: ~/.claude, ~/.agents, ~/.codex, ~/.pi/agent, ~/.copilot; also wires scripts/shell/claude-otel-project.ps1 into $PROFILE and writes the machine's fleet paths answer to ~/.fleet
 ├── uninstall.ps1                   # mirror of install.ps1: the manifest links + the $PROFILE OTel block, agy plugin, copilot hook and copilot default model it writes outside it
 ├── hooks/                          # junction → ~/.claude/hooks AND ~/.codex/hooks (Codex)
 │   ├── _lib.py                     # shared hook core (state, spawn flag, git/gh wrappers, payload accessors); re-exports hook_wire/ (harness_wire.py + registry.py + edit_events.py) so no hook's import line changes
@@ -213,6 +213,7 @@ fleet-config/
 │   ├── test_value/test_value_mutants.py  # vendored from project-scaffolding: the sole-kill mutant step `test_value_ratchet.py` loads
 │   ├── tray/tray_lifecycle.ps1     # this repo's own: junctioned via scripts/tray/ → ~/.claude/tray — the master copy; where fleet-config is installed every sister tray.bat calls this file by path, else its vendored copy from project-scaffolding
 │   └── shell/claude-otel-project.ps1  # this repo's own (not vendored): dot-sourced from $PROFILE — wraps `claude` to auto-tag OTEL_RESOURCE_ATTRIBUTES with the repo name (docs/otel-project-attribution.md)
+│       fleet_home.ps1            # dot-sourced by install.ps1 and uninstall.ps1: the ~/.fleet ownership, link and -HomeRoot helpers (docs/install.md)
 ├── src/                            # the security convention's helpers (`safe_outbound.py`, `webhook_replay.py`), vendored byte-for-byte from project-scaffolding; every repo shape lists a root src/
 ├── tests/security/                 # the security convention's contract check (`_security_contract.py`) and its template, vendored from project-scaffolding
 ├── tests/_lib/cpu_burn.py          # red-under-load proofs: burners + command under proof at below-normal priority, so a burn can't starve scheduled jobs; holds the box load lock exclusively so it never overlaps a gate (`skills/_lib/box_lock.py`, shared by the acceptance run)
@@ -233,7 +234,7 @@ Run `.\install.ps1` from a clone and follow [`docs/start-here.md`](docs/start-he
 .\uninstall.ps1
 ```
 
-Removes the junctions/symlinks the installer created (recorded in `~/.claude/.fleet-config-installed.json`) and its registered project discovery links, plus the OTel `$PROFILE` block, the agy plugins (`agy plugin uninstall <name>` for each folder under `hooks/agents/agy/`), and `~/.copilot/hooks/fleet-context-filter.json`. Changed link targets and real directories are retained with a collision report. `uninstall.ps1 -ProjectRoot <checkout>` removes only that checkout's owned discovery links; use it before worktree teardown.
+Removes the junctions/symlinks the installer created (recorded in `~/.claude/.fleet-config-installed.json`) and its registered project discovery links, plus the OTel `$PROFILE` block, the agy plugins (`agy plugin uninstall <name>` for each folder under `hooks/agents/agy/`), `~/.copilot/hooks/fleet-context-filter.json`, and the `~/.fleet` fleet paths answer while its `fleet.toml` names this checkout. Changed link targets and real directories are retained with a collision report. `uninstall.ps1 -ProjectRoot <checkout>` removes only that checkout's owned discovery links; use it before worktree teardown.
 
 ## Inspiration
 
