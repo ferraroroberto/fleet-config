@@ -11,6 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parents[1] / "hooks"))
 from _lib import NO_WINDOW, run_git  # noqa: E402
+from probe_codex_refusal import TRUST_WARNING  # noqa: E402
 
 POLICY_HOOKS = (
     ("PreToolUse", "Bash", "gh_body_file_guard"),
@@ -152,6 +153,20 @@ def project_control_observed(root: Path) -> bool:
             })
 
 
+def project_hooks_skipped_untrusted(root: Path, name: str) -> bool:
+    """True when Codex skipped this run's project hooks for lack of folder trust.
+
+    Trust is persisted in the owner's real Codex config and a probe never writes it, so the
+    skip is "not observed", not a failure of the policies under test.
+    """
+    if (root / "hook-observations.jsonl").exists() or (root / PROJECT_CONTROL_OBSERVATIONS).exists():
+        return False
+    try:
+        return TRUST_WARNING in (root / f"stderr-{name}.txt").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+
+
 def successful_file_change_observed(log: str, target: Path) -> bool:
     """Require one parsed Codex completion record for the expected file."""
     try:
@@ -199,6 +214,23 @@ def run_codex(codex: str, root: Path, model: str, prompt: str, name: str,
         except subprocess.TimeoutExpired:
             return 1, ""
     return proc.returncode, run_path.read_text(encoding="utf-8")
+
+
+def untrusted_legs(legs: dict[str, Path]) -> list[str]:
+    return [name for name, repo in legs.items() if project_hooks_skipped_untrusted(repo, name)]
+
+
+def report_untrusted(codex: str, root: Path, legs: list[str]) -> int:
+    """Print the unknown verdict for runs whose project hooks Codex never loaded."""
+    version = subprocess.run([codex, "--version"], capture_output=True, text=True, timeout=15,
+                             creationflags=NO_WINDOW).stdout.strip()
+    print(json.dumps({
+        "version": version, "conformance": "unknown",
+        "reason": "Codex skipped the disposable projects' hooks: project trust missing "
+                  "(the -c trust override is ignored; `codex exec --trust` would write the real config)",
+        "untrusted_legs": legs, "evidence": str(root),
+    }))
+    return 1
 
 
 def main() -> int:
@@ -259,6 +291,10 @@ Second patch:
         codex, control, args.model, control_prompt, "control", ignore_user_config=True,
     )
 
+    untrusted = untrusted_legs({"feature": feature, "main": main_repo,
+                                "project-hook-discovery": discovery_control})
+    if untrusted:
+        return report_untrusted(codex, root, untrusted)
     feature_effects = (
         all((feature / path).exists() for path in ("safe.py", "wrapper.py", "browser.py",
                                                    "docs/hook-policy.md"))
