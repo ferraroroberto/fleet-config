@@ -1,0 +1,41 @@
+"""LAYOUT-12 and LAYOUT-13 through the real walk (fleet-config#2576): each defect in the fixture page fails, every fixed
+form beside it passes, and the walk's reading scores through `evaluate`.
+
+The pure-logic half is `tests/design_review/test_spacing_rules.py`.
+"""
+import json
+import subprocess
+
+from _suite import REPO, STATE, check, interp, scaffold
+from design_review import evaluate as ev
+from design_review_support import FIX, rubric
+from design_review_support import specs as _specs
+
+_out = STATE / "fixture-spacing"
+_proc = subprocess.run(
+    [str(interp), str(REPO / "skills" / "_lib" / "design_review" / "walk.py"), "--url", (FIX / "spacing.html").as_uri(),
+     "--out", str(_out), "--devices", "iphone", "--scaffold", str(scaffold), "--params", str(STATE / "steps-params.json")],
+    capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600,
+)
+_screens = json.loads((_out / "screens.json").read_text(encoding="utf-8")) if _proc.returncode == 0 else []
+_home = next((s for s in _screens if s.get("device") == "iphone" and s.get("theme") == "light"), None)
+_sp = ((_home or {}).get("metrics") or {}).get("spacing") or {}
+
+check(bool(_sp) and "error" not in _sp, f"the spacing section is read on the phone leg ({_proc.stderr[-300:]}) -- {_sp}")
+_by_kind = {i["kind"]: i for i in _sp.get("stack_gap_bad", [])}
+check(set(_by_kind) == {"touching", "wide"} and _by_kind["touching"]["gap_px"] == 0 and _by_kind["touching"]["after"].startswith("p")
+      and _by_kind["wide"]["gap_px"] == 28 and _by_kind["wide"]["sel"].startswith("button"),
+      f"LAYOUT-12: a text line touching the card under it (0px) and a card 28px above the next button are the two, nothing else "
+      f"-- even gaps, a gap before a heading, a button pinned by margin-top: auto, a card against a card and a list's touching rows pass -- {_by_kind}")
+check(_sp.get("stack_gap_bad_count") == 2 and _sp.get("stack_scan_truncated") is False and _sp.get("stack_pairs_read", 0) >= 6,
+      f"LAYOUT-12: the scan covered the page and counted two -- {_sp.get('stack_gap_bad_count')} {_sp.get('stack_pairs_read')}")
+
+_kv = _sp.get("kv_wide", [])
+check(len(_kv) == 1 and _kv[0]["sel"].startswith("dl#kv-wide") and _kv[0]["min_gap_px"] >= 50 and _kv[0]["rows"] == 3,
+      f"LAYOUT-13: the 140px key column fails, naming the list and the distance from the longest key -- {_kv}")
+check(_sp.get("kv_lists_read") == 3 and _sp.get("kv_wide_count") == 1 and _sp.get("kv_unread_lists") == 0 and _sp.get("kv_scan_truncated") is False,
+      f"LAYOUT-13: the tight key column and the right-aligned value column are read and pass (three lists, one fails) -- {_sp}")
+
+_verdicts = {r["id"]: r for r in ev.evaluate({"screens": _screens, "wide_views": []}, rubric, _specs("compliant"))["rules"]} if _screens else {}
+check(_verdicts.get("LAYOUT-12", {}).get("status") == "fail" and _verdicts.get("LAYOUT-13", {}).get("status") == "fail",
+      f"LAYOUT-12 and LAYOUT-13 both fail on the fixture through evaluate -- {[(k, v.get('status'), v.get('reason')) for k, v in _verdicts.items() if k in ('LAYOUT-12', 'LAYOUT-13')]}")

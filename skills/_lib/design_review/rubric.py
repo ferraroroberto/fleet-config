@@ -88,6 +88,8 @@ DERIVED_METRICS = (
     "layout.repeated_turn_header",
     "glance.card_growth_px",
     "fit.violation_count",
+    "spacing.stack_gap_violations",
+    "spacing.kv_wide_violations",
 )
 
 

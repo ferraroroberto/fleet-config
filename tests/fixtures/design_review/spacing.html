@@ -1,0 +1,92 @@
+<!doctype html>
+<!-- Static fixture for LAYOUT-12 and LAYOUT-13 (fleet-config#2576). Fails: a text line touching the card under it
+     (#touch), a card 28px above the next button because a card margin and a button margin add up (#wide), and a
+     key/value list whose value starts 70px or more after its longest key (#kv-wide). Passes: even gaps (#even), a big
+     gap before a heading (#section), a footer button pinned to the end of a flex column (#pinned), a card against a
+     card, rows of a list that touch by design, a key/value list whose key column is as wide as its longest key
+     (#kv-tight) and a right-aligned value column (#kv-right). Asserted by tests/design_review_browser/spacing_rules.py. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>design_review spacing fixture</title>
+<style>
+  html, body { margin: 0; background: #ffffff; color: #1f2328; font-family: system-ui, sans-serif; font-size: 16px; }
+  body { padding: 16px; }
+  main { display: flex; flex-direction: column; gap: 12px; }
+  h2, h3 { font-size: 16px; margin: 0; }
+  p { margin: 0; line-height: 24px; }
+  .card { border: 1px solid #d1d9e0; border-radius: 8px; padding: 12px; min-height: 56px; box-sizing: border-box; }
+  button.save { display: block; width: 100%; min-height: 48px; font-size: 16px; }
+  #touch p { margin: 0; }
+  #wide { display: flex; flex-direction: column; }
+  #wide .card { margin-bottom: 12px; }
+  #wide button.save { margin-top: 16px; }
+  #even p { margin-bottom: 8px; }
+  #even .card { margin-bottom: 12px; }
+  #section h3 { margin: 32px 0 8px; }
+  #pinned { display: flex; flex-direction: column; min-height: 260px; }
+  #pinned button.save { margin-top: auto; }
+  ul.rows { list-style: none; margin: 0; padding: 0; }
+  ul.rows li { border: 1px solid #d1d9e0; padding: 12px; min-height: 48px; box-sizing: border-box; margin: 0; }
+  dl { margin: 0; display: grid; row-gap: 8px; }
+  dd { margin: 0; }
+  #kv-wide { grid-template-columns: 140px 1fr; }
+  #kv-tight { grid-template-columns: max-content 1fr; column-gap: 12px; }
+  #kv-right .row { display: flex; justify-content: space-between; gap: 12px; }
+</style>
+</head>
+<body>
+  <main>
+    <h2>Fails</h2>
+    <section id="touch">
+      <p class="note">Your backup runs every night.</p>
+      <div class="card">Last run finished without errors.</div>
+    </section>
+    <section id="wide">
+      <div class="card">Two devices are waiting to sync.</div>
+      <button class="save" type="button">Sync now</button>
+    </section>
+    <dl id="kv-wide">
+      <dt>Backup</dt><dd>Nightly</dd>
+      <dt>Last run</dt><dd>Today</dd>
+      <dt>Next run</dt><dd>Tomorrow</dd>
+    </dl>
+
+    <h2>Passes</h2>
+    <section id="even">
+      <p>Your backup runs every night.</p>
+      <div class="card">Last run finished without errors.</div>
+      <button class="save" type="button">Sync now</button>
+    </section>
+    <section id="section">
+      <div class="card">Two devices are waiting to sync.</div>
+      <h3>Devices</h3>
+      <div class="card">Kitchen tablet</div>
+    </section>
+    <section id="pinned">
+      <div class="card">Two devices are waiting to sync.</div>
+      <button class="save" type="button">Sync now</button>
+    </section>
+    <section id="cards">
+      <div class="card">First card of a joined pair.</div>
+      <div class="card">Second card of a joined pair.</div>
+    </section>
+    <ul class="rows" id="rows">
+      <li>Kitchen tablet</li>
+      <li>Hall sensor</li>
+      <li>Garage door</li>
+    </ul>
+    <dl id="kv-tight">
+      <dt>Backup</dt><dd>Nightly</dd>
+      <dt>Last run</dt><dd>Today</dd>
+      <dt>Next run</dt><dd>Tomorrow</dd>
+    </dl>
+    <div id="kv-right">
+      <div class="row"><span>Backup</span><span>Nightly</span></div>
+      <div class="row"><span>Last run</span><span>Today at 02:10</span></div>
+      <div class="row"><span>Next run</span><span>Tomorrow</span></div>
+    </div>
+  </main>
+</body>
+</html>

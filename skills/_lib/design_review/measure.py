@@ -49,6 +49,8 @@ present on a successful run:
               clipped_trailing [{sel, text, why, over_px}], clipped_trailing_count,
               clipped_trailing_excluded [{sel, text, why, over_px}] (sample of 8), clipped_trailing_excluded_count,
               turn_headers [{who, count}], repeated_headers [{sel, text, who, blocks}], repeated_header_count
+    spacing   stack_pairs_read, stack_gap_bad [{sel, after, gap_px, kind, why}], stack_gap_bad_count, stack_scan_truncated,
+              kv_lists_read, kv_wide [{sel, rows, min_gap_px, key, value}], kv_wide_count, kv_unread_lists, kv_scan_truncated
     overlay   surfaces, destructive [..], destructive_bad [..], destructive_bad_count
     dialogs   count, with_commit, quiet_commit [{dialog, commit, label, filled, w, h, rival, rival_label, why}], quiet_commit_count
     clearance bars [..], hidden_rows [..], hidden_row_count
@@ -91,9 +93,11 @@ from design_lint.rules import GLYPH_ICON_RENDERED_RE  # noqa: E402
 if __package__:
     from .measure_js_core import MEASURE_JS_CORE
     from .measure_js_layout import MEASURE_JS_LAYOUT
+    from .measure_js_spacing import MEASURE_JS_SPACING
 else:
     from measure_js_core import MEASURE_JS_CORE  # noqa: E402
     from measure_js_layout import MEASURE_JS_LAYOUT  # noqa: E402
+    from measure_js_spacing import MEASURE_JS_SPACING  # noqa: E402
 
 SCHEMA_VERSION = 1
 
@@ -125,7 +129,7 @@ FIT_TOLERANCE_PX = 1.5
 # `__GEOMETRY__` is replaced by `build_script`. The script is one arrow
 # function taking `params` so Playwright's `page.evaluate(script, params)`
 # passes the resolved spec values in.
-_MEASURE_JS = MEASURE_JS_CORE + MEASURE_JS_LAYOUT
+_MEASURE_JS = MEASURE_JS_CORE + MEASURE_JS_SPACING + MEASURE_JS_LAYOUT
 
 
 # Which theme did the page render? The walk stamps `data-theme` and sets the context's
@@ -316,6 +320,8 @@ def default_params(
     list_rows_max: int = 12,
     row_controls_max: int = 2,
     segmented_max: int = 5,
+    stack_gap_max: float = 24.0,
+    kv_gap_max: float = 16.0,
     primary_selector: str = "[class*=primary], button[type=submit]",
     exclude_selectors: Sequence[str] = (),
     components: Optional[Dict[str, object]] = None,
@@ -334,6 +340,8 @@ def default_params(
         "listRowsMax": int(list_rows_max),
         "rowControlsMax": int(row_controls_max),
         "segmentedMax": int(segmented_max),
+        "stackGapMax": float(stack_gap_max),
+        "kvGapMax": float(kv_gap_max),
         "primarySelector": primary_selector,
         "interactive": INTERACTIVE_SELECTOR,
         "formControls": FORM_CONTROL_SELECTOR,
@@ -348,7 +356,7 @@ def default_params(
     }
 
 
-SECTIONS = ("text", "controls", "targets", "icons", "nav", "feedback", "layout", "clearance", "a11y", "headings")
+SECTIONS = ("text", "controls", "targets", "icons", "nav", "feedback", "spacing", "layout", "clearance", "a11y", "headings")
 
 
 def section_errors(metrics: Dict[str, object]) -> Dict[str, str]:
@@ -398,6 +406,8 @@ def metric_paths() -> List[str]:
         "icons": ["boxes", "elements"],
         "nav": ["primary_count", "pane_scroll_top", "pane_header_visible", "settings_tab_count", "settings_tabs", "home_title", "header_context"],
         "feedback": ["toast_count", "toasts_tinted", "toasts_tinted_count", "empty_state_count", "empty_states_no_action"],
+        "spacing": ["stack_pairs_read", "stack_gap_bad", "stack_gap_bad_count", "stack_scan_truncated", "kv_lists_read", "kv_wide", "kv_wide_count",
+                    "kv_unread_lists", "kv_scan_truncated"],
         "layout": ["control_overflow", "control_overflow_count", "clipped_trailing", "clipped_trailing_count", "clipped_trailing_excluded", "clipped_trailing_excluded_count", "turn_headers", "repeated_headers", "repeated_header_count", "overflow_x", "scroll_w", "inner_w", "inner_h", "pane_h", "lists", "rows_over_limit",
                    "rows_over_limit_count", "danger_rows", "content_w", "content_span", "pane_split", "radii", "open_section_count",
                    "empty_open_sections", "empty_open_section_count", "multi_secondary_rows", "multi_secondary_row_count",

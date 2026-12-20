@@ -39,8 +39,8 @@ check(dr.evaluate is ev and callable(ev.evaluate), "the package exports the eval
 
 # ---- rubric: the real file loads and names only metrics that exist ----------
 
-check(rubric.version == "1.44.0", "rubric meta.version stamped")
-check(len(rubric.rules) == 51, f"51 seed rules loaded (got {len(rubric.rules)})")
+check(rubric.version == "1.45.0", "rubric meta.version stamped")
+check(len(rubric.rules) == 53, f"53 seed rules loaded (got {len(rubric.rules)})")
 check(rubric.categories == ["typography", "color", "touch", "navigation", "layout", "components", "a11y"],
       "categories in rubric order")
 check(rb.check_metric_names(rubric, measure.metric_paths()) == [], "every rule metric is a script path or a derived metric")
@@ -112,7 +112,7 @@ check(params_c["hit_min"] == 44.0 and params_c["primary_min"] == 48.0, "hit_min/
 check(params_c["icon_steps"] == [16.0, 18.0, 24.0], "icons.size group -> sorted px steps")
 check(rb.resolve_params(rubric, {}) == {"hit_min": 44, "primary_min": 48, "icon_steps": [16, 18, 20, 24],
                                         "measure": 772, "gutter": 12, "row_leading_toggles": 1,
-                                        "row_trailing_accessories": 1, "row_extra_actions": 1},
+                                        "row_trailing_accessories": 1, "row_extra_actions": 1, "stack_gap_max": 24, "kv_gap_max": 16},
       "no spec -> [params] defaults")
 check(rb.resolve_params(rubric, _specs("violating")["light"])["hit_min"] == 48.0, "a 48px spec floor is honoured")
 check(rb.px_value("44px") == 44.0 and rb.px_value("1.5rem") is None and rb.px_value(12) == 12.0, "px_value parsing")
