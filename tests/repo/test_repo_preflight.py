@@ -280,7 +280,7 @@ def _preflight_with_leftovers(dirs, probe_status, registered=(), holders=None, r
         porcelain = f"worktree {repo.as_posix()}\nHEAD abc\nbranch refs/heads/main\n"
         for name in registered:
             porcelain += f"\nworktree {(fleet / name).as_posix()}\nHEAD def\nbranch refs/heads/fix/1-x\n"
-        answers = {"branch": "main", "status": "", "worktree": porcelain}
+        answers = {"status": "", "worktree": porcelain}
         probed: list[str] = []
 
         def fake_probe(path):
@@ -288,6 +288,7 @@ def _preflight_with_leftovers(dirs, probe_status, registered=(), holders=None, r
             return dir_holders.Probe(probe_status, holders or [], reason)
 
         with patch.object(rp, "_run_git", side_effect=lambda _p, *args: answers[args[0]]), \
+             patch.object(rp.git_run, "current_branch_or_raise", return_value="main"), \
              patch.object(rp, "fetch", return_value=None), \
              patch.object(dir_holders, "probe", side_effect=fake_probe):
             state, why, _ = rp.check(repo, default_branch="main")

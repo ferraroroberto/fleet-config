@@ -81,6 +81,10 @@ RULES: Tuple[Rule, ...] = (
     Rule("git_global_options", "hooks/_lib.py `git_globals`",
          ("hooks/",), frozenset({"hooks/_lib.py"}), frozenset(),
          _names_an_attribute("GIT_GLOBAL_OPTS_WITH_VALUE")),
+    # `branch --show-current` needs Git 2.22; an older Git fails it and a verifier reports `unknown`.
+    Rule("current_branch", "skills/_lib/git_run.py `current_branch` / `current_branch_or_raise`",
+         ("skills/", ".claude/skills/", "hooks/"), frozenset({"skills/_lib/git_run.py"}), frozenset(),
+         lambda tree: any("--show-current" in s for s in _strings(tree))),
 )
 
 
@@ -126,6 +130,10 @@ def _single_home_unit_check() -> Tuple[int, int]:
     check("single_home: `tomllib.loads` of a `.fleet.toml` path outside the home is a hit",
           offenders(by_name["fleet_toml"], {"skills/a.py": 'import tomllib\ntomllib.loads(open(".fleet.toml").read())\n'})
           == ["skills/a.py"])
+    check("single_home: a `--show-current` argument outside git_run is a hit, its home and prose are not",
+          offenders(by_name["current_branch"], {"skills/a.py": 'run_git(["branch", "--show-current"])\n'}) == ["skills/a.py"]
+          and not offenders(by_name["current_branch"], {"skills/_lib/git_run.py": 'x = "--show-current"\n',
+                                                        "skills/b.py": '"""avoid --show-current"""\nx = 1\n'}))
     check("single_home: the home itself and other trees are exempt",
           not offenders(by_name["wt_sep"], {"skills/_lib/worktree_residue.py": 'x = "-wt-"\n', "hooks/a.py": 'x = "-wt-"\n'}))
     return check.failures, check.total

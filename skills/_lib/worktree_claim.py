@@ -154,6 +154,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 # question `/issue-finish` and any health sweep want, not part of the claim
 # FSM. `land-primary` is only its first caller, so it imports the one verdict
 # it needs rather than re-exporting the subsystem it no longer owns.
+import git_run  # noqa: E402
 from fleet_core.utf8_stdio import ensure_utf8_stdio  # noqa: E402
 from untrack_guard import guarded_fast_forward  # noqa: E402
 from untrack_guard import report_lines as untrack_report_lines
@@ -603,7 +604,7 @@ def land_primary(repo: Path, issue: str,
     lock = lock_dir_for(repo)
     holder = read_meta(lock) if lock.exists() else None
     dirty = bool(_git(repo, "status", "--porcelain").stdout.strip())
-    current = _git(repo, "branch", "--show-current").stdout.strip()
+    current = git_run.current_branch_or_raise(repo)
     ref = main_ref(repo)                                   # e.g. 'origin/main'
     main_branch = ref.split("/", 1)[1] if "/" in ref else ref
     behind = count_behind(repo, ref)
