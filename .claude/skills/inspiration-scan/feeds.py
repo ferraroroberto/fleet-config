@@ -14,14 +14,19 @@ import email.utils
 import hashlib
 import html
 import re
+import sys
 import urllib.error
 import urllib.parse
-import urllib.request
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Callable, List, Optional
 
-from sources import Source
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "src"))
+
+from sources import Source  # noqa: E402
+
+import safe_outbound  # noqa: E402 -- the vendored door lives in src/, which goes on the path first
 
 STATUS_OK = "ok"
 STATUS_NOT_READ = "not-read"
@@ -149,9 +154,11 @@ def parse_feed(body: bytes, source: Source) -> List[Item]:
 
 
 def fetch(url: str) -> bytes:
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})  # noqa: S310 - http(s) checked by read_source
-    with urllib.request.urlopen(request, timeout=FETCH_TIMEOUT_S) as response:  # noqa: S310 - http(s) feed URLs from the owner's list
-        return response.read()
+    """GET a feed through the safe door: a feed host, or a redirect, naming an internal address is refused."""
+    response = safe_outbound.fetch(url, headers={"User-Agent": USER_AGENT}, timeout=FETCH_TIMEOUT_S)
+    if response.status >= 400:
+        raise urllib.error.HTTPError(url, response.status, "", {}, None)  # type: ignore[arg-type]
+    return response.body
 
 
 def read_source(source: Source, since: _dt.datetime,
@@ -163,6 +170,8 @@ def read_source(source: Source, since: _dt.datetime,
         body = (fetcher or fetch)(source.url)
     except urllib.error.HTTPError as exc:
         return SourceResult(source, STATUS_NOT_READ, f"HTTP {exc.code}")
+    except safe_outbound.OutboundRefused as exc:
+        return SourceResult(source, STATUS_NOT_READ, f"fetch refused: {exc.reason}")
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         return SourceResult(source, STATUS_NOT_READ, f"fetch failed: {type(exc).__name__}")
     try:

@@ -269,6 +269,7 @@ def running_sha(port: int, api_path: Optional[str]) -> Optional[str]:
         url = f"{scheme}://127.0.0.1:{port}{api_path}"
         ctx = _INSECURE_CTX if scheme == "https" else None
         try:
+            # security-exempt: URL built here from a fixed 127.0.0.1 host and a port the repo's own recipe names
             with urllib.request.urlopen(url, timeout=SERVICE_HTTP_TIMEOUT, context=ctx) as resp:
                 payload = json.loads(resp.read().decode("utf-8", "replace"))
         except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError,

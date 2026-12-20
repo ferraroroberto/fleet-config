@@ -75,6 +75,7 @@ def call_hub(messages: list[dict]) -> str:
                  "X-Client-Id": "fleet-config/insights-weekly"},
         method="POST",
     )
+    # security-exempt: owner-configured local hub URL (loopback default), never a request, page or mail value
     with urllib.request.urlopen(req, timeout=HUB_TIMEOUT_S) as resp:
         data = json.load(resp)
     return data["choices"][0]["message"]["content"].strip()

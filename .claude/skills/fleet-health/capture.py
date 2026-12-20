@@ -92,6 +92,7 @@ def _get(url: str, timeout: float = TIMEOUT_S) -> tuple[int, bytes]:
     """GET a URL. Returns (status, body); never raises on an HTTP error code."""
     req = urllib.request.Request(url, method="GET")
     try:
+        # security-exempt: the hub and fleet machine addresses come from the owner's FLEET_HEALTH_HUB and the hub's own machine list; LAN hosts are the destination, so the public-only door would refuse them
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             return resp.status, resp.read()
     except urllib.error.HTTPError as exc:
@@ -108,6 +109,7 @@ def _post(url: str, payload: Optional[dict] = None,
         url, data=data, method="POST",
         headers={"Content-Type": "application/json"})
     try:
+        # security-exempt: the hub and fleet machine addresses come from the owner's FLEET_HEALTH_HUB and the hub's own machine list; LAN hosts are the destination, so the public-only door would refuse them
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             return resp.status, resp.read()
     except urllib.error.HTTPError as exc:

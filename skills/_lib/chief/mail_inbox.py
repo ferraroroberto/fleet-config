@@ -80,6 +80,7 @@ def _call(url: str, method: str = "GET", body: Optional[dict] = None, timeout: f
     req = urllib.request.Request(url, data=data, method=method, headers=headers)  # noqa: S310 -- loopback asserted above
     context = _tls() if url.startswith("https://") else None
     try:
+        # security-exempt: loopback mail-inbox URL, asserted loopback above
         with urllib.request.urlopen(req, timeout=timeout, context=context) as resp:  # noqa: S310 -- loopback asserted above
             return resp.status, resp.headers.get("Content-Type", ""), resp.read()
     except urllib.error.HTTPError as exc:

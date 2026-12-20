@@ -142,6 +142,7 @@ def eval_argv(claude: str, wrapper: Path, model: str, judge: str, out_dir: Path,
 def hub_models(base_url: str) -> Dict[str, str]:
     """Tier -> the gateway's own model id (first `claude-<tier>-…` id it lists); a tier it lacks is absent."""
     request = urllib.request.Request(f"{base_url.rstrip('/')}/v1/models", headers={"X-Client-Id": HUB_CLIENT_ID})
+    # security-exempt: owner-configured local hub base URL (loopback), never a request, page or mail value
     with urllib.request.urlopen(request, timeout=10) as resp:
         ids = [m.get("id", "") for m in json.loads(resp.read()).get("data", [])]
     return {t: next(i for i in ids if i.startswith(f"claude-{t}-")) for t in TIERS

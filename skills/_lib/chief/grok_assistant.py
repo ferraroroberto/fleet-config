@@ -264,6 +264,7 @@ def telegram_transport(token: str) -> Transport:
     def call(method: str, params: Dict[str, object]) -> dict:
         data = urllib.parse.urlencode(params).encode("utf-8")
         request = urllib.request.Request(TELEGRAM_API.format(token=token, method=method), data=data)
+        # security-exempt: the request targets the pinned Telegram API host; the token is the only variable part
         with urllib.request.urlopen(request, timeout=TELEGRAM_TIMEOUT_S) as response:
             return json.loads(response.read().decode("utf-8"))
     return call

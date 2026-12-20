@@ -294,6 +294,7 @@ def app_reachable(base_url: str, timeout: float = 5.0) -> bool:
     """
     try:
         context = _probe_context(base_url)
+        # security-exempt: the app under test is named by the owner on the command line (loopback or the owner's own tailnet host); it is never read from a page, request or mail
         with urllib.request.urlopen(urllib.request.Request(base_url), timeout=timeout, context=context):
             return True
     except urllib.error.HTTPError:

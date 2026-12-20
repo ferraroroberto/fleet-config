@@ -190,6 +190,7 @@ def _fetch_version(port: int, path: str, timeout: float = 2.0) -> Optional[dict]
         url = scheme + "://127.0.0.1:" + str(port) + path
         try:
             ctx = _INSECURE_CTX if scheme == "https" else None
+            # security-exempt: URL built here from a fixed 127.0.0.1 host and a port the repo's own recipe names
             with urllib.request.urlopen(url, timeout=timeout, context=ctx) as resp:
                 raw = resp.read().decode("utf-8", errors="replace")
                 return json.loads(raw)

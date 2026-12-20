@@ -75,8 +75,8 @@ personal_data_ratchet = { src = "scripts/ratchets/personal_data_ratchet.py", sha
 start_here_ratchet = { src = "scripts/ratchets/start_here_ratchet.py", sha = "849acbe6f263a59799079863d6d5d6d1f4b78ba1", dest = "scripts/start_here_ratchet.py" }
 start_here_ratchet_doc = { src = "docs/start-here-ratchet.md", sha = "849acbe6f263a59799079863d6d5d6d1f4b78ba1", dest = "docs/start-here-ratchet.md" }
 security_ratchet = { src = "scripts/ratchets/security_ratchet.py", sha = "ed092e26e7588cd77ae80a376ab73d7d0eb663cf", dest = "scripts/security_ratchet.py" }
-security_rules = { src = "scripts/ratchets/security_rules.yaml", sha = "e57295be17e9dc717f7844c338fb2caff84b65e9", dest = "scripts/security_rules.yaml" }
-security_ratchet_doc = { src = "docs/security-ratchet.md", sha = "ed092e26e7588cd77ae80a376ab73d7d0eb663cf", dest = "docs/security-ratchet.md" }
+security_rules = { src = "scripts/ratchets/security_rules.yaml", sha = "2283942d72dab46a26c91cca72d50b053d4e1c19", dest = "scripts/security_rules.yaml" }
+security_ratchet_doc = { src = "docs/security-ratchet.md", sha = "2283942d72dab46a26c91cca72d50b053d4e1c19", dest = "docs/security-ratchet.md" }
 conventions_hub = { src = "scripts/ratchets/conventions_hub.py", sha = "ba5188e179daeb5032a0141cad6375731ed4fd5a", dest = "scripts/conventions_hub.py" }
 doc_refs_trees = { src = "scripts/ratchets/doc_refs/doc_refs_trees.py", sha = "ba5188e179daeb5032a0141cad6375731ed4fd5a", dest = "scripts/doc_refs/doc_refs_trees.py" }
 

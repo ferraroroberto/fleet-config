@@ -240,6 +240,7 @@ def _urlopen(request: "urllib.request.Request", timeout: int):
     if network_blocked():
         logger.warning("[!] %s is set - Telegram send blocked, nothing sent.", NETWORK_BLOCK_ENV_VAR)
         raise NetworkBlocked()
+    # security-exempt: the request targets the pinned Telegram API host built in this module, never a caller-supplied URL
     return urllib.request.urlopen(request, timeout=timeout)
 
 

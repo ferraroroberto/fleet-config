@@ -102,6 +102,7 @@ def call_hub(prompt: str, model: str) -> str:
         HUB_URL, data=json.dumps(payload).encode("utf-8"), method="POST",
         headers={"content-type": "application/json", "x-api-key": "local-dummy",
                  "anthropic-version": "2023-06-01", "X-Client-Id": "fleet-config/inspiration-scan"})
+    # security-exempt: constant loopback hub URL
     with urllib.request.urlopen(request, timeout=HUB_TIMEOUT_S) as response:  # noqa: S310 - fixed loopback hub URL
         body = json.loads(response.read().decode("utf-8"))
     return "".join(block.get("text", "") for block in body.get("content", []) if block.get("type") == "text")
