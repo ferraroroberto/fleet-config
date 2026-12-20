@@ -108,6 +108,28 @@ try:
           "Unreadable: both consumers re-export the one class, so `except "
           "dirty_tree_check.Unreadable` catches what repo_preflight raises and the "
           "two can never drift apart again")
+
+    # ---- current_branch: `symbolic-ref`, not `branch --show-current` (Git < 2.22) ----
+    on_branch = git_run.current_branch(work)
+    check(on_branch == run_git(work, "rev-parse", "--abbrev-ref", "HEAD", check=check) and on_branch != "",
+          f"current_branch: a checked-out branch is its name (got {on_branch!r})")
+    check(git_run.current_branch_or_raise(work) == on_branch,
+          "current_branch_or_raise: the same name when the repo is readable")
+    _git(work, "checkout", "-q", "--detach")
+    check(git_run.current_branch(work) == "" and git_run.current_branch_or_raise(work) == "",
+          f"current_branch: a detached HEAD is the empty string, not None and not a raise "
+          f"(got {git_run.current_branch(work)!r})")
+    _git(work, "checkout", "-q", on_branch)
+    not_a_repo = tmp / "not-a-repo"
+    not_a_repo.mkdir()
+    check(git_run.current_branch(not_a_repo) is None,
+          "current_branch: a path git cannot read is None, which never reads as a detached HEAD")
+    try:
+        git_run.current_branch_or_raise(not_a_repo)
+        unreadable = False
+    except git_run.Unreadable:
+        unreadable = True
+    check(unreadable, "current_branch_or_raise: a path git cannot read raises Unreadable")
     check(dirty_tree_check._run_git is git_run.run_git_or_raise
           and repo_preflight._run_git is git_run.run_git_or_raise,
           "run_git_or_raise: both former private copies now resolve to the shared one")

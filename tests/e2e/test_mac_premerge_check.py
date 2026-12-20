@@ -41,7 +41,8 @@ with tempfile.TemporaryDirectory() as td:
             return result
 
         code, line = mp.check(repo, None, scaffold_dir, route=lambda _r: route, run=run,
-                              host=lambda: host, git=lambda _r, args: GIT[args[0]])
+                              host=lambda: host, git=lambda _r, args: GIT[args[0]],
+                              branch_of=lambda _r: GIT["branch"])
         return code, line, calls
 
     # ---- not applicable: nothing runs, and it never reads as a pass ----

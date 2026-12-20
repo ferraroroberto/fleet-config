@@ -129,7 +129,7 @@ def run(cwd: Path, selector: Optional[str], slug: Optional[str],
     if not ux_surface.trigger(repo, diff=False).applies:
         return 0, ["GATE=pass", "VISUAL_PROOF=n/a", f"REPO={slug}", "DETAIL=no design-gated UX surface"]
     if not selector:
-        selector = git_run.run_git(["-C", str(repo), "branch", "--show-current"]).stdout.strip()
+        selector = git_run.current_branch(repo) or ""
         if not selector:
             return _unknown(f"no PR named and {repo} has no current branch")
     info = get_pr(selector, slug)

@@ -132,7 +132,7 @@ def gather(repo_path: Path, default_branch: str) -> tuple[str, bool, Optional[in
     legitimately may not exist (a repo with no remote), so that one comes back
     as `None` and `evaluate` decides whether it mattered.
     """
-    current_branch = _run_git(repo_path, "branch", "--show-current")
+    current_branch = git_run.current_branch_or_raise(repo_path)
     porcelain = _run_git(repo_path, "status", "--porcelain")
     porcelain_empty = porcelain == ""
     if not default_branch:

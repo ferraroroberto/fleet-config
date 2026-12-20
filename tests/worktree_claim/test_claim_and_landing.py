@@ -808,13 +808,14 @@ def _doubt(repo, head=_old_head):
 
 
 def _fake_git(_repo, *args, **_kw):
-    out = {"branch": "main", "rev-parse": "1705558abc"}.get(args[0], "")
+    out = {"rev-parse": "1705558abc"}.get(args[0], "")
     return SimpleNamespace(stdout=out, returncode=0)
 
 
 def _land_stubbed(repo, behind_counts):
     counts = iter(behind_counts)
     with mock.patch.dict(os.environ, {"FLEET_PROJECTS_TOML": str(_registry)}), \
+            mock.patch.object(wc.git_run, "current_branch_or_raise", return_value="main"), \
             mock.patch.multiple(wc, _is_primary_checkout_safe=lambda _r: True, _git=_fake_git,
                                 lock_dir_for=lambda _r: _doubt_base / "no-lock",
                                 main_ref=lambda _r: "origin/main",

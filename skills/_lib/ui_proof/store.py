@@ -71,7 +71,7 @@ def primary_root(repo: Path) -> Optional[Path]:
 
 
 def current_branch(repo: Path) -> Optional[str]:
-    return _git_out(repo, "branch", "--show-current") or None
+    return git_run.current_branch(repo) or None
 
 
 def safe_name(text: str) -> str:

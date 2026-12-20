@@ -227,6 +227,39 @@ def run_git_or_raise(repo_path: Path, *args: str) -> str:
     return r.stdout.strip()
 
 
+def current_branch(repo_path: Path) -> Optional[str]:
+    """The branch `HEAD` is on, `""` when it is detached, `None` when git could not tell.
+
+    `symbolic-ref --quiet --short HEAD` instead of `branch --show-current`: the
+    latter exists only from Git 2.22, and on an older Git it fails, which a
+    verifier then reports as `unknown` and stalls its queue. `--quiet` makes a
+    detached HEAD exit 1 with nothing on stderr, so that case is told apart from
+    a real failure (not a repository, git missing), which carries a message or
+    another exit code.
+    """
+    try:
+        r = run_git(["-C", str(repo_path), "symbolic-ref", "--quiet", "--short", "HEAD"])
+    except OSError:
+        return None
+    if r.returncode == 0:
+        return r.stdout.strip()
+    if r.returncode == 1 and not (r.stderr or "").strip():
+        return ""
+    return None
+
+
+def current_branch_or_raise(repo_path: Path) -> str:
+    """`current_branch`, but an unreadable repo raises `Unreadable` rather than returning `None`.
+
+    For the callers whose verdict is `unknown` when the branch is not a fact;
+    a detached HEAD is still the empty string.
+    """
+    branch = current_branch(repo_path)
+    if branch is None:
+        raise Unreadable(f"git symbolic-ref HEAD failed for {repo_path}")
+    return branch
+
+
 def run_git_checked(args: Sequence[str]) -> str:
     """Run `git <args>`; raise `SystemExit` on a non-zero exit, else return
     stripped stdout.

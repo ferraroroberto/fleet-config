@@ -232,14 +232,15 @@ def land_ported(behind: int, sha, ports=frozenset({8449})):
     rec, forwards, counts = Recorder(), [], iter([behind, 0])
 
     def fake_git(_repo, *args, **_kw):
-        out = {"branch": "main", "rev-parse": HEAD_SHA}.get(args[0], "")
+        out = {"rev-parse": HEAD_SHA}.get(args[0], "")
         return SimpleNamespace(stdout=out, returncode=0)
 
     def forward(*_a):
         forwards.append(True)
         return SimpleNamespace(ok=True, detail="")
 
-    with served(sha, ports), mock.patch.multiple(
+    with served(sha, ports), mock.patch.object(pr.wcl.git_run, "current_branch_or_raise", return_value="main"), \
+            mock.patch.multiple(
             pr.wcl, _is_primary_checkout_safe=lambda _r: True, _git=fake_git,
             lock_dir_for=lambda _r: _ported / "no-lock", main_ref=lambda _r: "origin/main",
             count_behind=lambda *_a, **_k: next(counts), guarded_fast_forward=forward,

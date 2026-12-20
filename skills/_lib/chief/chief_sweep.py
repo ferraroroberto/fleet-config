@@ -268,7 +268,7 @@ def _content_verdict(path: Path, pr_lookup: PrLookup, ignored_out: List[str]) ->
     ignored paths go into `ignored_out`, so the many returns stay Findings."""
     name = path.name
     try:
-        branch = _git(path, "branch", "--show-current")
+        branch = git_run.current_branch_or_raise(path)
         dirty, found = ignored.split_status(_git(path, *ignored.STATUS_ARGS))
         ignored_out.extend(found)
         ref = git_run.resolve_default_branch_ref(path, candidates=DEFAULT_REF_CANDIDATES, final_fallback="")

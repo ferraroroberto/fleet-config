@@ -37,7 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import e2e_route  # noqa: E402
 from fleet_core import fleet_toml  # noqa: E402
 from fleet_core.utf8_stdio import ensure_utf8_stdio  # noqa: E402
-from git_run import run_git  # noqa: E402
+from git_run import current_branch, run_git  # noqa: E402
 from no_window import NO_WINDOW  # noqa: E402
 
 HOST_ENV = "MAC_PREMERGE_HOST"
@@ -160,6 +160,7 @@ def check(
     route: Callable[[Path], List[str]] = _route, run: Runner = _run,
     host: Callable[[], Optional[str]] = mac_host,
     git: Callable[[Path, List[str]], Optional[str]] = _git_value,
+    branch_of: Callable[[Path], Optional[str]] = current_branch,
 ) -> Tuple[int, str]:
     """``(exit code, verdict line)`` for the pre-merge check of ``repo``'s pushed ``branch``."""
     def unknown(reason: str) -> Tuple[int, str]:
@@ -178,7 +179,7 @@ def check(
     name = _REPO_URL.search(url) if url else None
     if not name:
         return unknown("could not tell the repo name from origin")
-    branch = branch or git(repo, ["branch", "--show-current"])
+    branch = branch or branch_of(repo)
     if not branch:
         return unknown("no branch checked out (pass --branch)")
     script = scaffold / SCRIPT_REL

@@ -286,7 +286,7 @@ def gather(repo_path: Path, default_branch: Optional[str] = None) -> RepoFacts:
     repo still surfaces its own `git` error first.
     """
     resolved_default = default_branch or detect_default_branch(repo_path)
-    current_branch = _run_git(repo_path, "branch", "--show-current")
+    current_branch = git_run.current_branch_or_raise(repo_path)
     porcelain = _run_git(repo_path, "status", "--porcelain")
     if not resolved_default:
         raise Unreadable(
