@@ -189,6 +189,8 @@ baseline = ".ratchets/start-here.json"
 enabled  = true
 baseline = ".ratchets/security.json"
 tools    = ["ruff", "semgrep", "pip-audit"]
+# The contract test (tests/security/test_security_contract.py) is filled: a gap in it fails the stage.
+require_contract = true
 
 [dead_code_ratchet]
 enabled  = true
