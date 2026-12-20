@@ -50,6 +50,11 @@ from throwaway_dir import throwaway_dir  # noqa: E402
 _h = CheckHarness()
 check = _h.check
 
+# Past this a run is stalled, not slow: the unit takes 150-880 s on a loaded box. The 1200 s is a guess to tune
+# from the first dump, which names where every thread was stuck (this unit's stall is still undiagnosed).
+_STALL_DUMP_AFTER_S = 1200
+_h.arm_stall_dump(_STALL_DUMP_AFTER_S)
+
 
 # ---- pure core ----------------------------------------------------------
 

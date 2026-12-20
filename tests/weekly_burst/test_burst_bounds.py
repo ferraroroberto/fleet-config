@@ -144,6 +144,63 @@ try:
           and f"did not finish within {shared.SUITE_TIMEOUT_S} s" in said.getvalue()
           and "last words of the stuck suite" in said.getvalue(),
           f"a stuck suite is ended and fails with its reason and output ({result}, {said.getvalue()!r})")
+
+    # ---- a suite that outlives its stall threshold leaves every thread's stack where the gate log can name it ----
+    suite_dir = Path(tempfile.mkdtemp(prefix="weekly_burst_stall_suite_"))
+    made.append(suite_dir)
+    stand_in = suite_dir / "stand_in_suite.py"
+    stand_in.write_text(
+        "import sys, threading, time\n"
+        f"sys.path.insert(0, {str(REPO / 'tests' / '_lib')!r})\n"
+        "from check_harness import CheckHarness\n"
+        "h = CheckHarness()\n"
+        "h.arm_stall_dump(1)\n"
+        "def wedged_worker_thread():\n"
+        "    time.sleep(SLEEP)\n"
+        "threading.Thread(target=wedged_worker_thread, daemon=True).start()\n"
+        "time.sleep(SLEEP)\n"
+        "h.report_and_exit('stand_in_suite')\n", encoding="utf-8")
+    dump_dirs: list[Path] = []
+    real_mkdtemp = tempfile.mkdtemp
+
+    def recording_mkdtemp(*args, **kw):
+        path = Path(real_mkdtemp(*args, **kw))
+        if kw.get("prefix") == "suite-stacks-":
+            dump_dirs.append(path)
+        return path
+
+    def run_stand_in(sleep_s: int, timeout_s: int):
+        stand_in.write_text(stand_in.read_text(encoding="utf-8").replace("SLEEP", str(sleep_s)), encoding="utf-8")
+        said_here = io.StringIO()
+        with mock.patch.object(shared.tempfile, "mkdtemp", recording_mkdtemp), \
+                mock.patch.object(shared, "SUITE_TIMEOUT_S", timeout_s), contextlib.redirect_stdout(said_here):
+            outcome = shared._subprocess_unit_check("stand_in_suite", str(stand_in))
+        return outcome, said_here.getvalue()
+
+    saved_text = stand_in.read_text(encoding="utf-8")
+    result, text = run_stand_in(120, 8)
+    dump_dir = dump_dirs[-1]
+    dump_file = dump_dir / "stacks.txt"
+    dump_text = dump_file.read_text(encoding="utf-8") if dump_file.exists() else ""
+    check(result == (1, 1, 0) and "wedged_worker_thread" in dump_text and "Thread 0x" in dump_text
+          and str(dump_file) in text and "wedged_worker_thread" in text,
+          f"a timed-out suite's thread stacks are in the dump file and the gate output ({result}, {text!r})")
+    check(dump_dir.is_relative_to(Path(tempfile.gettempdir()))
+          and not dump_dir.is_relative_to(REPO),
+          f"the dump is under the temp dir, never the repo or hooks/state ({dump_dir})")
+    remove_dir(dump_dir)
+
+    stand_in.write_text(saved_text, encoding="utf-8")
+    result, text = run_stand_in(3, 60)
+    check(result == (0, 1, 0) and dump_dirs[-1].is_dir() and (dump_dirs[-1] / "stacks.txt").stat().st_size > 0
+          and "stall dump of stand_in_suite" in text,
+          f"a suite that outlives the threshold but finishes still keeps and names its dump ({result}, {text!r})")
+    remove_dir(dump_dirs[-1])
+
+    stand_in.write_text(saved_text.replace("h.arm_stall_dump(1)", "h.arm_stall_dump(30)"), encoding="utf-8")
+    result, text = run_stand_in(2, 60)
+    check(result == (0, 1, 0) and not dump_dirs[-1].exists() and "stall dump" not in text,
+          f"a suite that finishes under the threshold leaves no dump file or folder behind ({result}, {text!r})")
 finally:
     for path in made:
         remove_dir(path)

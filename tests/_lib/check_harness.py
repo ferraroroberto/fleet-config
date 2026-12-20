@@ -26,9 +26,17 @@ fleet-config#730.
 
 from __future__ import annotations
 
-from typing import List
+import faulthandler
+import os
+import tempfile
+from pathlib import Path
+from typing import List, Optional, TextIO
 
 from loopback import PORT_POOL_HEADLINE, is_port_pool_failure
+
+# The gate sets this to the file a standalone suite writes its stall dump to, so the dump outlives the tree kill
+# that ends a stuck suite and the gate can read it back.
+STACK_DUMP_ENV = "FLEET_SUITE_STACK_DUMP"
 
 
 class CheckHarness:
@@ -36,6 +44,36 @@ class CheckHarness:
         self.fails: List[str] = []
         self.skips: List[str] = []
         self.port_pool: List[str] = []
+        self._stall_dump: Optional[TextIO] = None
+        self._stall_dump_path: Optional[Path] = None
+
+    def arm_stall_dump(self, after_s: float) -> Path:
+        """Dump every thread's stack every `after_s` seconds until `report_and_exit` disarms it.
+
+        A stalled suite is ended by the gate's tree kill, which takes the evidence with it, so the suite
+        writes the dump itself: to the gate's `STACK_DUMP_ENV` file, else a fresh temp dir (never the repo
+        or `hooks/state/`). A run that finishes in time leaves no file. Returns the dump path.
+        """
+        env_path = os.environ.get(STACK_DUMP_ENV)
+        path = Path(env_path) if env_path else Path(tempfile.mkdtemp(prefix="suite-stacks-")) / "stacks.txt"
+        self._stall_dump = open(path, "w", encoding="utf-8")
+        self._stall_dump_path = path
+        faulthandler.dump_traceback_later(after_s, repeat=True, file=self._stall_dump)
+        return path
+
+    def _disarm_stall_dump(self) -> None:
+        """Cancel the timer; keep the file only when it holds a dump, and say where it is."""
+        if self._stall_dump is None or self._stall_dump_path is None:
+            return
+        faulthandler.cancel_dump_traceback_later()
+        self._stall_dump.close()
+        path, self._stall_dump, self._stall_dump_path = self._stall_dump_path, None, None
+        if path.stat().st_size:
+            print(f"stall dump kept: this suite outlived its threshold; every thread's stack is in {path}")
+        else:
+            path.unlink()
+            if not os.environ.get(STACK_DUMP_ENV):
+                path.parent.rmdir()
 
     def check(self, cond: bool, msg: str) -> None:
         if not cond:
@@ -67,6 +105,7 @@ class CheckHarness:
         a suite whose skips must surface there passes `shared.SKIP_EXIT`,
         which the gate reports as SKIP with the listing, not as a bare `OK`
         (fleet-config#952)."""
+        self._disarm_stall_dump()
         if self.fails:
             print(f"FAILED {len(self.fails)} check(s):")
             for f in self.fails:

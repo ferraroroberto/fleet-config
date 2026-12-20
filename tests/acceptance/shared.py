@@ -47,6 +47,7 @@ sys.path.insert(0, str(REPO / "tests" / "_lib"))
 # var name is the hooks' own contract (fleet-config#835), and a rename must
 # break this import instead of silently un-scrubbing the suite's environment.
 from _lib import LAUNCHER_SESSION_ID_ENV_VAR, NO_WINDOW, SCHEDULED_RUN_ENV_VAR, run_git  # noqa: E402
+from check_harness import STACK_DUMP_ENV  # noqa: E402
 from throwaway_dir import remove_dir, temp_dir, throwaway_dir  # noqa: E402,F401
 
 # The exit code a standalone `tests/test_*.py` suite uses to say "I could not
@@ -60,6 +61,8 @@ SKIP_EXIT = 3
 # The slowest standalone suite has taken almost 40 minutes on a loaded box and still finished; past an
 # hour it is stuck, and a stuck suite would otherwise hold the whole gate open with no output.
 SUITE_TIMEOUT_S = 3600
+# A dump of a few dozen threads is a few hundred lines; the log keeps the head, the file keeps the rest.
+STACK_DUMP_LOG_LINES = 300
 # What a suite's process tree gets to exit and close its pipes once it has been ended.
 SUITE_END_GRACE_S = 30
 
@@ -324,19 +327,42 @@ def _end_suite_tree(proc: subprocess.Popen) -> None:
 
 
 def _run_suite(path: Path) -> subprocess.CompletedProcess:
-    """Run one suite file; a suite still running after `SUITE_TIMEOUT_S` is ended, `returncode` None."""
+    """Run one suite file; a suite still running after `SUITE_TIMEOUT_S` is ended, `returncode` None.
+
+    The result's `stack_dump` is the file a suite that armed `CheckHarness.arm_stall_dump` wrote its threads'
+    stacks to after outliving its threshold, else None. It sits in a temp dir this leaves behind only then, so
+    the evidence outlives the tree kill; a run with no dump leaves nothing.
+    """
+    dump_dir = Path(tempfile.mkdtemp(prefix="suite-stacks-"))
+    dump = dump_dir / "stacks.txt"
     proc = subprocess.Popen([PYTHON, str(path)], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                            text=True, encoding="utf-8", errors="replace")
+                            text=True, encoding="utf-8", errors="replace",
+                            env={**os.environ, STACK_DUMP_ENV: str(dump)})
     try:
         out, err = proc.communicate(timeout=SUITE_TIMEOUT_S)
-        return subprocess.CompletedProcess(proc.args, proc.returncode, out, err)
+        result = subprocess.CompletedProcess(proc.args, proc.returncode, out, err)
     except subprocess.TimeoutExpired:
         try:
             _end_suite_tree(proc)
             out, err = proc.communicate(timeout=SUITE_END_GRACE_S)
         except (OSError, subprocess.SubprocessError):
             out, err = "", "the suite's process tree may still be running"
-        return subprocess.CompletedProcess(proc.args, None, out, err)
+        result = subprocess.CompletedProcess(proc.args, None, out, err)
+    if dump.exists() and dump.stat().st_size:
+        result.stack_dump = dump
+    else:
+        result.stack_dump = None
+        remove_dir(dump_dir)
+    return result
+
+
+def _print_stack_dump(label: str, dump: Optional[Path]) -> None:
+    """Put a stalled suite's thread stacks in the gate log, where the tree kill cannot take them."""
+    if dump is None:
+        return
+    print(f"        stall dump of {label} ({dump}); every thread's stack when it outlived its threshold:")
+    for line in dump.read_text(encoding="utf-8", errors="replace").splitlines()[:STACK_DUMP_LOG_LINES]:
+        print(f"        > {line}")
 
 
 def _subprocess_unit_check(label: str, test_file: str, routed_out: str | None = None) -> Tuple[int, int, int]:
@@ -369,6 +395,7 @@ def _subprocess_unit_check(label: str, test_file: str, routed_out: str | None = 
         print(f"FAIL  {label}: pure-logic unit tests did not finish within {SUITE_TIMEOUT_S} s; process tree ended")
         for line in ((proc.stdout or "") + (proc.stderr or "")).strip().splitlines()[-20:]:
             print(f"        | {line}")
+        _print_stack_dump(label, proc.stack_dump)
         return 1, 1, 0
     if proc.returncode == SKIP_EXIT:
         print(f"SKIP  {label}: pure-logic unit tests NOT verified")
@@ -381,4 +408,5 @@ def _subprocess_unit_check(label: str, test_file: str, routed_out: str | None = 
         # stderr too: a crashed child (a node scanner dying with no report) says why only there.
         for line in ((proc.stdout or "") + (proc.stderr or "")).strip().splitlines():
             print(f"        | {line}")
+    _print_stack_dump(label, proc.stack_dump)
     return (0 if ok else 1), 1, 0
