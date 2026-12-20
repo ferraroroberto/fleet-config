@@ -267,7 +267,7 @@ def _dispatch_rail_refusal(args: argparse.Namespace,
     """`(refusal, hold_columns)` from the live Board and settings. `refusal` is why the rails refuse
     this dispatch (sessions unread or stale, cap scope, managed marks, repo, cap, yolo, owner check,
     admission), None to proceed. `hold_columns` is set at worker cap 0, where the start takes `owner_hold`."""
-    board = launcher._request(args.base_url, "/api/board")
+    board = launcher.read_board_for_start(args.base_url)
     unread = digest.source_unavailable(board, "live_sessions")
     if unread is not None:
         # An unread session list arrives as no live cards, which would count as 0 lanes and a free repo.

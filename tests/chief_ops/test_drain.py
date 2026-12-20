@@ -50,6 +50,9 @@ class FakeLauncher:
         self.cap = cap
         self.posted = []
         self.unread = False
+        self.stale = False  # the plain read answers with the last good copy, 7 s old
+        self.fresh_stale = False  # the read that asks for a fresh build still misses it
+        self.fresh_reads = 0
 
     def request(self, base_url, path, method="GET", body=None, timeout=10.0):
         if path == "/api/board/chief/settings":
@@ -57,6 +60,11 @@ class FakeLauncher:
                 raise self.settings
             # Scope `all`: every live card holds a slot, so the cap is decided by the fake board alone.
             return {"settings": {"worker_cap": self.cap, "worker_cap_scope": "all", **self.settings}}
+        if path == co.launcher.FRESH_BOARD_PATH:
+            self.fresh_reads += 1
+            return {"columns": {"claude_turn": list(self.cards), "your_turn": []},
+                    "live_sessions": {"available": True},
+                    **({"stale": True, "age_seconds": 7.0} if self.fresh_stale else {"stale": False})}
         if path == "/api/board":
             self.board_reads += 1
             if self.board_reads == 2:
@@ -66,7 +74,8 @@ class FakeLauncher:
                 return {"columns": {"claude_turn": [], "your_turn": []}, "stale": False,
                         "live_sessions": {"available": False, "error": "session-host unreachable"}}
             return {"columns": {"claude_turn": list(self.cards), "your_turn": []},
-                    "live_sessions": {"available": True}, "stale": False}
+                    "live_sessions": {"available": True},
+                    **({"stale": True, "age_seconds": 7.0} if self.stale else {"stale": False})}
         if path == "/api/jobs":
             return {"jobs": []}
         if path == "/api/board/issues/start":
@@ -770,6 +779,35 @@ _reset()
 rc, out, _plan_path, _ = _run(_unread_fake(cap=0), [], plan=plan)
 check("PLAN_LANE_STALE=unknown reason=sessions-unread" in out and "PLAN_LANE_STALE=app" not in out
       and "DRAIN=cap-zero" in out, f"drain at cap 0: an unread list never calls a lane stale (got {out!r})")
+
+# A stale Board copy is unknown, never free slots: drain reads once more for a fresh build and
+# starts rows only on a fresh one; slots-idle never prints a count from a stale copy (fleet-config#2689).
+_STALE_LINE = "SLOTS_IDLE=unknown reason=sessions-stale (copy 7s old)"
+
+
+def _stale_fake(fresh_stale):
+    fake = FakeLauncher({"auto_drain": True})
+    fake.stale, fake.fresh_stale = True, fresh_stale
+    return fake
+
+
+rc, lines, _ = _slots(_stale_fake(fresh_stale=True), plan=_hand_plan(("app-a#1", {"brief": _brief})))
+check(lines == [_STALE_LINE], f"slots-idle: a stale copy is unknown, never a dispatchable count (got {lines})")
+
+_reset()
+fake = _stale_fake(fresh_stale=True)
+rc, out, _plan_path, _ = _run(fake, [], plan=_hand_plan(("app-a#1", {"brief": _brief})))
+check(rc == 1 and not fake.posted and fake.fresh_reads == 1
+      and "DRAIN=unknown reason=sessions-stale (copy 7s old)" in out and _idle_lines(out) == [_STALE_LINE],
+      f"drain: a copy still stale after one fresh read starts nothing and counts no slot (got {out!r})")
+check(_last.exists() and json.loads(_last.read_text(encoding="utf-8"))["line"] == _STALE_LINE,
+      "drain: the Stop hook's recorded line for a stale copy is the unknown one")
+
+_reset()
+fake = _stale_fake(fresh_stale=False)
+rc, out, _plan_path, _ = _run(fake, [], plan=_hand_plan(("app-a#1", {"brief": _brief})))
+check(rc == 0 and len(fake.posted) == 1 and "DRAIN_DISPATCHED=app-a#1" in out and "sessions-stale" not in out,
+      f"drain: a stale copy then a fresh read dispatches the row once (got {out!r})")
 
 # A drained lane's brief is built from the standard dispatch brief, never a second copy (fleet-config#2266).
 _standard = brief_rules.DISPATCH_BRIEF.read_text(encoding="utf-8")

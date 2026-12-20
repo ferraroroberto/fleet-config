@@ -240,7 +240,7 @@ just the launcher call):
 - Start an issue: `chief_ops.py dispatch <repo> <number> [--mode
   start|yolo] [--model sonnet|opus|fable|luna|grok] [--effort E] [--brief-file <path>] [--weight heavy|light] [--owner-asked]` —
   **refuses** (prints `REFUSED=...`, no session spawned) if the session list
-  is unread (`sessions not read`) or a stale copy (`sessions stale`): retry, never a free slot; if that repo
+  is unread (`sessions not read`) or a stale copy (`sessions stale`, still stale after the one fresh re-read dispatch makes itself): retry later, never a free slot; `drain`/`slots-idle` print `SLOTS_IDLE=unknown reason=sessions-stale` for it; if that repo
   already has a live session, if the worker cap is at/over, if `--mode yolo`
   is given without `--yolo-confirmed`, or if the brief file is missing or
   empty. `REFUSED=repo busy: ...` with `DISPATCH=skipped reason=repo-dispatch-in-flight`: another dispatch (autopilot, `drain`) is starting a lane in that repo; never dispatch it again, read `sessions` for that lane. Pass `--yolo-confirmed` only when the user's message contained the

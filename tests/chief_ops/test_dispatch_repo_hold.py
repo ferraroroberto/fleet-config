@@ -38,10 +38,22 @@ class _Launcher:
         self.list_on_start = list_on_start
         self.start_exc = start_exc
         self.on_board_read = None  # called once, on the first Board read: the race seam
+        self.stale_copy = None  # cards the plain read serves as a 7 s old copy, missing what started since
+        self.fresh_stale = False  # the read that asks for a fresh build still misses it
+        self.fresh_reads = 0
 
     def request(self, base_url, path, method="GET", body=None, timeout=10.0):
         if path == "/api/jobs":
             return {"jobs": []}
+        if path == co.launcher.FRESH_BOARD_PATH:
+            self.fresh_reads += 1
+            return {"columns": {"claude_turn": list(self.cards), "your_turn": []},
+                    "live_sessions": {"available": True, "error": None},
+                    **({"stale": True, "age_seconds": 7.0} if self.fresh_stale else {"stale": False})}
+        if path == "/api/board" and self.stale_copy is not None:
+            self.board_reads += 1
+            return {"columns": {"claude_turn": list(self.stale_copy), "your_turn": []},
+                    "stale": True, "age_seconds": 7.0, "live_sessions": {"available": True, "error": None}}
         if path == "/api/board":
             self.board_reads += 1
             payload = {"columns": {"claude_turn": list(self.cards), "your_turn": []},
@@ -230,6 +242,39 @@ with _patched(fake, _FakeClock()):
     rc, out = _dispatch(57)
 check(rc == 1 and not fake.posted and "repo dispatch hold not confirmed" in out and "repo-dispatch-in-flight" not in out,
       "malformed: a hold row with no start time is not confirmed, neither busy nor free")
+
+# ---- a stale Board copy: one fresh re-read, never a second lane (fleet-config#2689) ------------------
+# On a slower machine the plain Board read keeps missing its deadline and serves its last good copy, so
+# dispatch reads once more asking for a fresh build before the rails decide.
+_fresh()
+fake = _Launcher()
+fake.stale_copy = []
+with _patched(fake, _FakeClock()):
+    rc, out = _dispatch(57)
+check(rc == 0 and len(fake.posted) == 1 and fake.fresh_reads == 1,
+      f"stale copy: one fresh read that answers fresh dispatches once (rc={rc}, {len(fake.posted)} starts, "
+      f"{fake.fresh_reads} fresh reads)")
+
+# A retry after that start: the stale copy still misses the new lane, the fresh read shows it.
+with _patched(fake, _FakeClock()):
+    retries = [_dispatch(57) for _ in range(3)]
+check(len(fake.posted) == 1 and all(rc == 1 and "REFUSED=repo already has a live session: spawned-1" in out
+                                    for rc, out in retries),
+      f"stale copy: repeated retries open no second lane for the same row (got {[o for _, o in retries]!r})")
+
+_fresh()
+fake = _Launcher()
+fake.stale_copy, fake.fresh_stale = [], True
+with _patched(fake, _FakeClock()):
+    rc, out = _dispatch(57)
+check(rc == 1 and not fake.posted and fake.fresh_reads == 1 and "REFUSED=sessions stale: " in out,
+      f"stale copy: a fresh read still stale refuses after exactly one extra read (got {out!r})")
+
+_fresh()
+fake = _Launcher()
+with _patched(fake, _FakeClock()):
+    _dispatch(57)
+check(fake.fresh_reads == 0, "fresh copy: a first answer marked fresh makes no extra read")
 
 _fresh()
 remove_dir(_STATE_DIR)

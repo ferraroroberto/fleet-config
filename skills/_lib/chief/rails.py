@@ -418,6 +418,10 @@ def stale_board_refusal(board: Dict[str, Any]) -> Optional[str]:
             "started; no age is allowed, retry in a few seconds")
 
 
+# The idle-slot and drain lines' reason for a stale copy: the count is unknown, never free slots.
+SESSIONS_STALE = "sessions-stale"
+
+
 def refuse_dispatch(
     repo: str,
     mode: str,

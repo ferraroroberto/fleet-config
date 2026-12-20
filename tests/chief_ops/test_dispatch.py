@@ -87,7 +87,7 @@ def _run_dispatch(cards, env_sid, repo="fleet-config", number=838, brief_file=No
             if isinstance(agy_catalog, Exception):
                 raise agy_catalog
             return {"model_catalog": {"codex": catalog, "antigravity": agy_catalog}}
-        if path == "/api/board":
+        if path in ("/api/board", co.launcher.FRESH_BOARD_PATH):
             board_payload = {"columns": {"claude_turn": cards, "your_turn": []}, **freshness}
             if live_sessions is not None:
                 board_payload["live_sessions"] = live_sessions

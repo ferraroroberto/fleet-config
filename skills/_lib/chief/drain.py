@@ -76,6 +76,13 @@ That is `unknown`, never a count: drain starts nothing and prints `DRAIN=unknown
 reason=sessions-unread (<why>)` with `SLOTS_IDLE=unknown` (a dry run: `free_slots=unknown`),
 `slots-idle` prints the same unknown line, and no lane is called stale
 (`PLAN_LANE_STALE=unknown reason=sessions-unread`).
+
+**Stale Board copy.** Past its poll deadline the launcher answers with its last good board, which can
+miss a lane just started. Drain reads a stale copy once more asking for a fresh build
+(`launcher.read_board_for_start`, the same read `dispatch` makes); a copy still stale is `unknown`
+like an unread list: `DRAIN=unknown reason=sessions-stale (copy <n>s old)` with the same
+`SLOTS_IDLE=unknown` line, never a slot count. `slots-idle` makes one plain read within the Stop
+hook's budget and prints that unknown line for a stale copy, never `SLOTS_IDLE=<n>`.
 """
 
 from __future__ import annotations
@@ -598,17 +605,28 @@ def _stale_lane_lines(doc: Dict[str, Any], board: Optional[Dict[str, Any]]) -> L
     return lane_rows.stale_lines(doc, columns, managed)
 
 
-def _unread_idle_line(unread: str) -> str:
-    return f"SLOTS_IDLE=unknown reason=sessions-unread ({unread})"
+def _board_unknown(board: Dict[str, Any]) -> Optional[str]:
+    """`<reason> (<why>)` when this board cannot count lanes: its session list unread, or a copy not
+    known to be fresh, which can miss a lane just started. None when it can."""
+    unread = digest.source_unavailable(board, "live_sessions")
+    if unread is not None:
+        return f"sessions-unread ({unread})"
+    if rails.stale_board_refusal(board) is None:
+        return None
+    age = board.get("age_seconds")
+    if board.get("stale") is True and isinstance(age, (int, float)):
+        return f"{rails.SESSIONS_STALE} (copy {age:g}s old)"
+    return f"{rails.SESSIONS_STALE} (not marked fresh)"
 
 
-def _drain_unread(dry_run: bool, added: int, unread: str) -> int:
-    """No row is previewed or started and no slot counted on a session list that was not read."""
-    line = _unread_idle_line(unread)
+def _drain_unknown(dry_run: bool, added: int, reason: str) -> int:
+    """No row is previewed or started and no slot counted on a session list that was not read, or
+    that is a stale copy."""
+    line = f"SLOTS_IDLE=unknown reason={reason}"
     if dry_run:
         print(f"DRAIN=dry-run added={added} dispatched=unknown free_slots=unknown")
     else:
-        print(f"DRAIN=unknown reason=sessions-unread ({unread}) added={added}")
+        print(f"DRAIN=unknown reason={reason} added={added}")
         record_last(line)
     print(line)
     return 1
@@ -649,7 +667,7 @@ def cmd_drain(args: argparse.Namespace, fetch: Optional[Callable] = None) -> int
         return 1
 
     try:
-        board = launcher._request(args.base_url, "/api/board")
+        board = launcher.read_board_for_start(args.base_url)
     except (urllib.error.URLError, TimeoutError, ValueError) as exc:
         for line in _stale_lane_lines(doc, None):
             print(line)
@@ -657,9 +675,9 @@ def cmd_drain(args: argparse.Namespace, fetch: Optional[Callable] = None) -> int
         return 1
     for line in _stale_lane_lines(doc, board):
         print(line)
-    unread = digest.source_unavailable(board, "live_sessions")
-    if unread is not None:
-        return _drain_unread(args.dry_run, len(adds), unread)
+    unknown = _board_unknown(board)
+    if unknown is not None:
+        return _drain_unknown(args.dry_run, len(adds), unknown)
     columns = board.get("columns") or {}
     busy = _busy_repos(columns)
     known = {ref.lower() for ref in ledger}
@@ -759,14 +777,16 @@ def live_idle_line(args: argparse.Namespace, plan_path: Path) -> str:
     if off is not None:
         return _switch_off_line(off)
     try:
+        # One plain read: the Stop hook allows this check seconds, not a fresh build's wait; a stale
+        # copy is unknown here, and `drain` makes the fresh read.
         board = launcher._request(args.base_url, "/api/board")
         doc = chief_plan.load(plan_path)
         known = {ref.lower() for ref in load_ledger(ledger_file())}
     except (urllib.error.URLError, TimeoutError, ValueError, OSError):
         return "SLOTS_IDLE=unknown reason=state-unreadable"
-    unread = digest.source_unavailable(board, "live_sessions")
-    if unread is not None:
-        return _unread_idle_line(unread)
+    unknown = _board_unknown(board)
+    if unknown is not None:
+        return f"SLOTS_IDLE=unknown reason={unknown}"
     columns = board.get("columns") or {}
     free = _free_slots(args, columns, reply)
     if free is None or free <= 0:

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import http.client
 import json
+import logging
 import subprocess
 import time
 import urllib.error
@@ -21,7 +22,9 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import git_run
 
-from . import launcher_scheme, rails
+from . import digest, launcher_scheme, rails
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_BASE_URL = launcher_scheme.DEFAULT_BASE_URL
 DEFAULT_OWNER = "ferraroroberto"
@@ -125,6 +128,30 @@ def request_with_recovery(base_url: str, path: str) -> Dict[str, Any]:
                 raise
             time.sleep(delay)
     raise AssertionError("unreachable: the last attempt returns or raises")
+
+
+# The read that asks the launcher to wait for a board built after the request, for a decision to
+# start a lane: past the Board's short poll deadline a slower machine keeps answering with its last
+# good copy, which never vouches for a lane just started. A launcher that does not know `fresh`
+# ignores it and answers as a plain read; the timeout leaves room for the longer wait.
+FRESH_BOARD_PATH = "/api/board?fresh=1"
+FRESH_BOARD_TIMEOUT = 30.0
+
+
+def read_board_for_start(base_url: str) -> Dict[str, Any]:
+    """`/api/board` for a decision to start a lane. A stale copy is read once more, asking for a
+    fresh build; the answer is returned whatever it says, for `rails.stale_board_refusal` to judge.
+    Both are reads, so the repeat starts nothing. An unread session list is returned as it is: a
+    fresh copy of it is still unread."""
+    board = _request(base_url, "/api/board")
+    if digest.source_unavailable(board, "live_sessions") is not None or rails.stale_board_refusal(board) is None:
+        return board
+    logger.info("ℹ️ chief: the Board copy is stale (age %s s); reading once more for a fresh one",
+                board.get("age_seconds"))
+    fresh = _request(base_url, FRESH_BOARD_PATH, timeout=FRESH_BOARD_TIMEOUT)
+    if rails.stale_board_refusal(fresh) is not None:
+        logger.info("ℹ️ chief: the fresh Board read is still stale (age %s s)", fresh.get("age_seconds"))
+    return fresh
 
 
 # ---- launcher reads behind one command each ---------------------------------
