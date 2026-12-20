@@ -53,8 +53,8 @@ _CODEX_POLICY_COVERAGE = (
      "Edit|Write|MultiEdit", "advises"),
     ("Browser launch safety", "browser_stealth_lint", "PostToolUse",
      "Edit|Write|MultiEdit", "advises"),
-    ("Per-file ratchets after an edit", "ratchet_after_edit", None, None,
-     "unsupported"),
+    ("Per-file ratchets after an edit", "ratchet_after_edit", "PostToolUse",
+     "Edit|Write|MultiEdit", "advises"),
     ("Chief question suppression", "block_askuserquestion_chief", None, None,
      "not applicable"),
     ("Chief turn end needs an armed waiter", "chief_waiter_stop", None, None,
@@ -457,6 +457,39 @@ def _codex_hook_smoke_failure(command: str, env: Dict[str, str],
     return None
 
 
+def _checkout_hook_command(command: str) -> str:
+    """The configured command with its installed hook path pointed at this checkout."""
+    return re.sub(r"\S*/\.codex/hooks/", HOOKS.as_posix().rstrip("/") + "/", command)
+
+
+def _codex_smoke_cases(check: _Checker, commands: List[str], env: Dict[str, str]) -> None:
+    """Drive each distinct configured hook once and require it to return promptly."""
+    # A hook wired to several events answers the same minimal payload the same
+    # way, so repeats only add spawns. The run uses this checkout's copy of the
+    # hook, because the installed `~/.codex/hooks` junction points at the
+    # primary checkout and has no file for a hook this change adds until it merges.
+    smoke_commands = [_checkout_hook_command(command) for command in dict.fromkeys(commands)]
+    missing_hooks = [
+        command for command in smoke_commands
+        if not Path(command.split(maxsplit=1)[1]).is_file()
+    ]
+    check(
+        "codex_hooks: every configured command names a hook file in this checkout",
+        not missing_hooks,
+        "\n".join(missing_hooks),
+    )
+    smoke_failures = [
+        failure for command in smoke_commands
+        if command not in missing_hooks
+        and (failure := _codex_hook_smoke_failure(command, env)) is not None
+    ]
+    check(
+        "codex_hooks: configured commands return promptly",
+        not smoke_failures,
+        "\n".join(smoke_failures),
+    )
+
+
 def _codex_hooks_config_check() -> Tuple[int, int]:
     """Codex hooks should run Python directly and fail fast.
 
@@ -491,7 +524,7 @@ def _codex_hooks_config_check() -> Tuple[int, int]:
     )
     check(
         "codex_hooks: commands invoke hook modules directly",
-        all(re.search(r"^E:/automation/fleet-config/\.venv/Scripts/python\.exe\s+C:/Users/rober/\.codex/hooks/\w+\.py$", c) for c in commands),
+        all(re.search(r"^E:/automation/fleet-config/\.venv/Scripts/python\.exe\s+C:/Users/rober/\.codex/hooks/(?:\w+/)?\w+\.py$", c) for c in commands),
         "\n".join(commands),
     )
 
@@ -533,16 +566,7 @@ def _codex_hooks_config_check() -> Tuple[int, int]:
     # hand-rolled copy of the env is how #813's hole outlived the fix to its
     # sibling.
     env = hook_env()
-    smoke_failures = [
-        failure for command in commands
-        if (failure := _codex_hook_smoke_failure(command, env)) is not None
-    ]
-
-    check(
-        "codex_hooks: configured commands return promptly",
-        not smoke_failures,
-        "\n".join(smoke_failures),
-    )
+    _codex_smoke_cases(check, commands, env)
 
     _codex_slow_start_case(check, commands, env)
     _codex_hung_hook_cases(check, commands, env)

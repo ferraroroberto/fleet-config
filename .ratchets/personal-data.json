@@ -87,7 +87,7 @@
     {"key": "architecture/fleet.residual.json", "counts": {"term-app": 26}},
     {"key": "architecture/system-map.html", "counts": {"term-name": 1}},
     {"key": "architecture/system-map.mmd", "counts": {"user-path": 1, "term-app": 13}},
-    {"key": "codex-hooks.json", "counts": {"user-path": 20, "handle-default": 20, "term-handle": 20}},
+    {"key": "codex-hooks.json", "counts": {"user-path": 21, "handle-default": 21, "term-handle": 21}},
     {"key": "design.dark.md", "counts": {"term-app": 2}},
     {"key": "design.md", "counts": {"term-app": 40}},
     {"key": "design.rubric.toml", "counts": {"term-app": 1}},
