@@ -21,6 +21,12 @@
     Records every link it creates in ~/.claude/.fleet-config-installed.json so
     uninstall.ps1 can remove exactly what it added.
 
+    Also writes this machine's fleet paths answer to ~/.fleet (FLEET_HOME
+    redirects it): fleet.toml plus the config, venv and root junctions. The
+    fleet root is this checkout's parent folder unless -FleetRoot names one.
+    -HomeRoot <folder> redirects every home to a scratch folder for a test run
+    and refuses to elevate. docs/install.md has the ownership rules.
+
 .NOTES
     Run from any directory; the script resolves its own location.
 #>
@@ -34,7 +40,9 @@ param(
     [switch]$ConfigureSessionRetention,
     [switch]$VerifyCodexSandbox,
     [switch]$VerifyGrokCompat,
-    [string]$ProjectRoot
+    [string]$ProjectRoot,
+    [string]$FleetRoot,
+    [string]$HomeRoot
 )
 
 $ErrorActionPreference = 'Stop'
@@ -51,6 +59,17 @@ if ($ProjectRoot -or (Test-Path -LiteralPath (Join-Path $RepoRoot '.git') -PathT
     & (Join-Path $RepoRoot '.venv/Scripts/python.exe') (Join-Path $RepoRoot 'skills/_lib/scoped_discovery.py') install --repo $ProjectRoot
     exit $LASTEXITCODE
 }
+
+. (Join-Path $RepoRoot 'scripts/shell/fleet_home.ps1')
+
+if ($FleetRoot -and -not (Test-Path -LiteralPath $FleetRoot -PathType Container)) {
+    throw "-FleetRoot is not an existing folder: $FleetRoot"
+}
+
+# -HomeRoot redirects every home below at a scratch folder (fleet_home.ps1); the agent CLIs keep their
+# own homes (agy, copilot), so their steps are skipped.
+if ($HomeRoot) { $HomeRoot = Enter-HomeRoot $HomeRoot }
+$FleetHome      = Get-FleetHomePath
 $ClaudeHome     = Join-Path $env:USERPROFILE '.claude'
 $AgentsHome     = Join-Path $env:USERPROFILE '.agents'
 $CodexHome      = Join-Path $env:USERPROFILE '.codex'
@@ -400,6 +419,10 @@ function Write-RenderedHookFile {
 function Install-AgyPlugins {
     $agy = Get-Command agy -ErrorAction SilentlyContinue
     if (-not $agy) { return }
+    if ($HomeRoot) {
+        Write-Host "SKIP    agy plugins (-HomeRoot: agy keeps its own home, which a scratch run cannot redirect)" -ForegroundColor Yellow
+        return
+    }
     foreach ($plugin in Get-ChildItem -Directory (Join-Path $RepoRoot 'hooks\agents\agy')) {
         $source = $plugin.FullName
         $installed = Join-Path $GeminiConfHome (Join-Path 'plugins' $plugin.Name)
@@ -493,6 +516,10 @@ function Install-AgyRules {
 # settings.json: this script neither reads that file nor prints what was saved in it.
 function Install-CopilotDefaultModel {
     if (-not (Get-Command copilot -ErrorAction SilentlyContinue)) { return }
+    if ($HomeRoot) {
+        Write-Host "SKIP    copilot default model (-HomeRoot: the CLI keeps its own settings, which a scratch run cannot redirect)" -ForegroundColor Yellow
+        return
+    }
     $model = (Get-Content -LiteralPath (Join-Path $RepoRoot 'hooks\agents\copilot\default-model.txt') -Raw).Trim()
     # Windows PowerShell turns redirected native stderr into a terminating error under 'Stop',
     # and reading an unset key writes to stderr.
@@ -517,6 +544,56 @@ function Install-CopilotSubagentModels {
     $py = Join-Path $RepoRoot '.venv\Scripts\python.exe'
     & $py (Join-Path $RepoRoot 'hooks\agents\copilot\subagent_models.py') | ForEach-Object { Write-Host $_ }
     if ($LASTEXITCODE -ne 0) { $script:blocked++ }
+}
+
+# This machine's fleet-paths answer in ~/.fleet (FLEET_HOME redirects it): fleet.toml plus the
+# config, venv and root junctions, for fleet code and agent text to read instead of a spelled-out
+# path. Written only while this tree owns the folder (see Get-FleetHomeVerdict); the junctions
+# are not in the link manifest, fleet.toml's config_home is their ownership record.
+function Install-FleetHome {
+    $verdict = Get-FleetHomeVerdict $FleetHome $RepoRoot 'fleet-config'
+    if (-not $verdict.Write) {
+        Write-Host "BLOCKED $FleetHome (fleet paths left untouched: $($verdict.Why))" -ForegroundColor Yellow
+        $script:blocked++
+        return
+    }
+    if ($verdict.Why) { Write-Host "NOTE    fleet paths $($verdict.Why)" -ForegroundColor Cyan }
+    $rootPath = if ($FleetRoot) { (Resolve-Path -LiteralPath $FleetRoot).Path } else { Split-Path -Parent $RepoRoot }
+    $tomlPath = Join-Path $FleetHome 'fleet.toml'
+    New-Item -ItemType Directory -Force -Path $FleetHome | Out-Null
+
+    # An unchanged answer keeps its bytes, so a re-run is a no-op rather than a new written_at.
+    $writtenAt = $null
+    if ($verdict.Owned) {
+        $old = [System.IO.File]::ReadAllText($tomlPath)
+        if ((Get-TomlStringValue $old 'config_kind') -eq 'fleet-config' -and
+            (Get-TomlStringValue $old 'fleet_root') -and (Test-SamePath (Get-TomlStringValue $old 'fleet_root') $rootPath)) {
+            $writtenAt = Get-TomlStringValue $old 'written_at'
+        }
+    }
+    if ($writtenAt) {
+        Write-Host "OK      $tomlPath (already current)" -ForegroundColor Green
+    } else {
+        $writtenAt = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture)
+        $toml = @(
+            '# Written by fleet-config install.ps1; re-run it after moving the checkout.',
+            'version = 1',
+            'config_kind = "fleet-config"',
+            ('config_home = ' + (ConvertTo-TomlString $RepoRoot)),
+            ('fleet_root = ' + (ConvertTo-TomlString $rootPath)),
+            'written_by = "fleet-config install.ps1"',
+            ('written_at = ' + (ConvertTo-TomlString $writtenAt))
+        ) -join "`n"
+        # WriteAllText writes BOM-less UTF-8, which every reader of the file accepts.
+        [System.IO.File]::WriteAllText($tomlPath, $toml + "`n")
+        Write-Host "WROTE   $tomlPath (fleet paths, fleet-config)" -ForegroundColor Cyan
+    }
+    $results = @(
+        (Set-FleetLink $FleetHome 'config' $RepoRoot 'this checkout'),
+        (Set-FleetLink $FleetHome 'venv' (Join-Path $RepoRoot '.venv') 'create the venv, then re-run install.ps1'),
+        (Set-FleetLink $FleetHome 'root' $rootPath 'pass -FleetRoot <folder holding the repos>')
+    )
+    $script:blocked += @($results | Where-Object { $_ -eq 'blocked' }).Count
 }
 
 # Self-elevation pre-pass: file symlinks require admin (or Developer Mode) on Windows.
@@ -545,6 +622,14 @@ foreach ($item in $Items) {
 }
 
 if ($needsElevation -and -not (Test-IsElevated)) {
+    # The elevated copy starts from the registry environment, so a redirected home would be dropped
+    # and it would write the real one. Refuse rather than fall back to it.
+    if ($HomeRoot) {
+        throw "-HomeRoot refuses to elevate: the elevated copy would not see the scratch home. Symlinks are needed here, so run this from an already-elevated shell or leave the symlink sources out of the scratch checkout."
+    }
+    if (Test-ProcessOnlyFleetHome) {
+        throw "FLEET_HOME is set for this process only and an elevated copy would not see it, so it would write the real ~/.fleet. Set it for the user, or run this from an already-elevated shell."
+    }
     Write-Host "Symlink creation requires admin (cross-volume file linking). Requesting UAC..." -ForegroundColor Yellow
     $psExe   = 'C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe'
     $psArgs  = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath)
@@ -560,7 +645,9 @@ if ($needsElevation -and -not (Test-IsElevated)) {
     if ($ConfigureSessionRetention) { $psArgs += '-ConfigureSessionRetention' }
     if ($VerifyCodexSandbox) { $psArgs += '-VerifyCodexSandbox' }
     if ($VerifyGrokCompat)   { $psArgs += '-VerifyGrokCompat' }
-    $proc    = Start-Process -FilePath $psExe -ArgumentList $psArgs -Verb RunAs -WindowStyle Hidden -Wait -PassThru
+    # A string parameter is dropped as silently as a switch, and would change fleet.toml's fleet_root.
+    if ($FleetRoot)          { $psArgs += '-FleetRoot', "`"$FleetRoot`"" }
+    $proc   = Start-Process -FilePath $psExe -ArgumentList $psArgs -Verb RunAs -WindowStyle Hidden -Wait -PassThru
     exit $proc.ExitCode
 }
 
@@ -663,6 +750,7 @@ foreach ($item in $RetiredItems) {
 $manifest | ConvertTo-Json -Depth 5 | Set-Content -Path $ManifestPath -Encoding UTF8
 
 Write-Host ""
+Install-FleetHome
 Install-OtelProjectProfileHook
 Install-AgyPlugins
 Install-AgyRules

@@ -8,6 +8,10 @@
     in the manifest -- real files and unrelated directories under ~/.claude/
     are left untouched.
 
+    Also removes the fleet paths answer in ~/.fleet (fleet.toml and its three
+    junctions) while its fleet.toml names this checkout, and takes -HomeRoot
+    <folder> to run against a scratch home.
+
     Also removes the five pieces of state install.ps1 writes OUTSIDE the
     junction/symlink manifest, none of which a manifest-only uninstall would
     ever reach:
@@ -28,7 +32,7 @@
 #>
 
 [CmdletBinding()]
-param([string]$ProjectRoot)
+param([string]$ProjectRoot, [string]$HomeRoot)
 
 $ErrorActionPreference = 'Stop'
 $RepoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -37,6 +41,13 @@ if ($ProjectRoot -or (Test-Path -LiteralPath (Join-Path $RepoRoot '.git') -PathT
     & (Join-Path $RepoRoot '.venv/Scripts/python.exe') (Join-Path $RepoRoot 'skills/_lib/scoped_discovery.py') uninstall --repo $ProjectRoot
     exit $LASTEXITCODE
 }
+
+. (Join-Path $RepoRoot 'scripts/shell/fleet_home.ps1')
+# -HomeRoot redirects every home below at a scratch folder (fleet_home.ps1); the agent CLIs keep their
+# own homes (agy, copilot), so their steps are skipped.
+if ($HomeRoot) { $HomeRoot = Enter-HomeRoot $HomeRoot }
+$FleetHome = Get-FleetHomePath
+
 & (Join-Path $RepoRoot '.venv/Scripts/python.exe') (Join-Path $RepoRoot 'skills/_lib/scoped_discovery.py') uninstall --registered
 $discoveryExit = $LASTEXITCODE
 
@@ -95,6 +106,10 @@ function Remove-AgyPlugins {
     # entry. Directory left over anyway (a failed or partial uninstall) -> say
     # so; never delete a tree agy still lists.
     $agy = Get-Command agy -ErrorAction SilentlyContinue
+    if ($agy -and $HomeRoot) {
+        Write-Host "SKIP    agy plugins (-HomeRoot: agy keeps its own home, which a scratch run cannot redirect)" -ForegroundColor Yellow
+        return
+    }
     foreach ($plugin in Get-ChildItem -Directory (Join-Path $RepoRoot 'hooks\agents\agy')) {
         $name = $plugin.Name
         $installed = Join-Path $GeminiConfHome (Join-Path 'plugins' $name)
@@ -140,6 +155,10 @@ function Remove-CopilotContextFilterHook {
 # while it still holds the id that installer writes, so a model chosen since is left alone.
 function Remove-CopilotDefaultModel {
     if (-not (Get-Command copilot -ErrorAction SilentlyContinue)) { return }
+    if ($HomeRoot) {
+        Write-Host "SKIP    copilot default model (-HomeRoot: the CLI keeps its own settings, which a scratch run cannot redirect)" -ForegroundColor Yellow
+        return
+    }
     $model = (Get-Content -LiteralPath (Join-Path $RepoRoot 'hooks\agents\copilot\default-model.txt') -Raw).Trim()
     $ErrorActionPreference = 'Continue'
     if ("$(& copilot config model 2>$null)".Trim() -ne $model) {
@@ -160,6 +179,44 @@ function Remove-CopilotSubagentModels {
     & $py (Join-Path $RepoRoot 'hooks\agents\copilot\subagent_models.py') --remove | ForEach-Object { Write-Host $_ }
 }
 
+# Counterpart to install.ps1's Install-FleetHome: removes the fleet-paths answer only while its
+# fleet.toml records this checkout as config_home, and then only what that installer wrote -- the
+# three junctions (each only while it still points where install.ps1 put it) and fleet.toml. The
+# folder goes too when that leaves it empty; a file anyone else put there keeps it.
+function Remove-FleetHome {
+    $verdict = Get-FleetHomeVerdict $FleetHome $RepoRoot 'fleet-config'
+    if (-not (Test-Path -LiteralPath $FleetHome)) {
+        Write-Host "MISSING $FleetHome (no fleet paths -- nothing to remove)" -ForegroundColor DarkGray
+        return
+    }
+    if (-not $verdict.Owned) {
+        $why = if ($verdict.Why) { $verdict.Why } else { 'is free or only taken over by an install' }
+        Write-Host "SKIP    $FleetHome (not written by this checkout: $why)" -ForegroundColor Yellow
+        return
+    }
+    $tomlPath = Join-Path $FleetHome 'fleet.toml'
+    $recordedRoot = Get-TomlStringValue ([System.IO.File]::ReadAllText($tomlPath)) 'fleet_root'
+    $expected = @{ config = $RepoRoot; venv = (Join-Path $RepoRoot '.venv'); root = $recordedRoot }
+    foreach ($name in @('config', 'venv', 'root')) {
+        $link = Join-Path $FleetHome $name
+        if (-not (Get-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue)) { continue }
+        $current = Get-FleetLinkTarget $link
+        if ($current -and $expected[$name] -and (Test-SamePath $current $expected[$name])) {
+            [System.IO.Directory]::Delete($link, $false)
+            Write-Host "REMOVED $link (junction)" -ForegroundColor Cyan
+        } else {
+            Write-Host "SKIP    $link (not the junction install.ps1 made -- leaving alone)" -ForegroundColor Yellow
+        }
+    }
+    Remove-Item -LiteralPath $tomlPath -Force
+    Write-Host "REMOVED $tomlPath" -ForegroundColor Cyan
+    if (@(Get-ChildItem -LiteralPath $FleetHome -Force -ErrorAction SilentlyContinue).Count -eq 0) {
+        [System.IO.Directory]::Delete($FleetHome, $false)
+        Write-Host "REMOVED $FleetHome (empty)" -ForegroundColor Cyan
+    }
+}
+
+Remove-FleetHome
 Remove-OtelProjectProfileHook
 Remove-AgyPlugins
 Remove-AgyRules

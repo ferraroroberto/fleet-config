@@ -14,6 +14,19 @@ migrating an agent home that already holds real files.
 - **Generated copies.** `~/.gemini/GEMINI.md` and `~/.gemini/AGENTS.md` (Antigravity's global rules) are not links: agy cuts each file at 24,000 bytes and `global-CLAUDE.md` is larger, so `install.ps1` writes it as two parts split at a `##` heading (`skills/_lib/agy_rules/`), only when the `agy` CLI is on the machine. An empty file is replaced, a file or link holding anything else is reported `BLOCKED`, and a second run changes nothing. See [cross-agent-parity.md](cross-agent-parity.md).
 - **Moved and retired links.** A link the manifest records this installer creating is re-pointed (`REPOINT`) when its repo source moved, even while it dangles after a pull deleted the old folder, and removed (`RETIRED`) when its surface is no longer shipped. A link someone pointed elsewhere by hand is reported `BLOCKED` and left alone.
 
+## The fleet paths answer (`~/.fleet`)
+
+Fleet code and agent text resolve where the config repo, its Python and the folder holding the repos are through one harness-neutral folder per machine, `~/.fleet`, instead of spelling one machine's path (`project-scaffolding`'s `docs/fleet-paths.md` is the reader side). On a full machine `install.ps1` writes it:
+
+- `fleet.toml` with `version = 1`, `config_kind = "fleet-config"`, `config_home` (this checkout), `fleet_root` (its parent folder, or `-FleetRoot <folder>` when the repos sit elsewhere), `written_by` and `written_at`. A re-run that changes nothing keeps the file's bytes.
+- Three junctions: `config` to this checkout, `venv` to its `.venv` and `root` to the fleet root. They are not in the link manifest; `fleet.toml`'s `config_home` is their ownership record.
+
+The folder is written only while this tree owns it: absent, empty, recorded for this checkout, or recorded for a `fleet-config` checkout that no longer exists on disk (this one moved). A folder owned by another config tree, holding files with no `fleet.toml`, or itself a link into another tree is left untouched and reported `BLOCKED`, which makes the run exit 1. A real folder or file where a junction belongs is never replaced; a junction pointing elsewhere is re-pointed while this tree owns the folder. `FLEET_HOME` replaces `~/.fleet`. Scoped (`-ProjectRoot` or worktree) installs never write it.
+
+`uninstall.ps1` removes `fleet.toml` and the three junctions only while `config_home` names this checkout and each junction still points where `install.ps1` put it; the folder goes when that leaves it empty.
+
+**Scratch runs.** `-HomeRoot <folder>` points the profile (and `HOME`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `PI_CODING_AGENT_DIR`, `COPILOT_HOME`) at an existing scratch folder for both scripts, so every write lands inside it; a `FLEET_HOME` outside it is refused. The agy and Copilot CLIs keep a home of their own that cannot be redirected, so their steps print `SKIP` under `-HomeRoot`. The UAC relaunch starts from the registry environment and would drop a redirected home, so `-HomeRoot` (and a `FLEET_HOME` set for the process only) refuses to elevate when symlinks are pending; run it from an already-elevated shell. `tests/repo/fleet_home/test_install_fleet_paths.py` drives both scripts this way and compares the real harness homes' install targets before and after.
+
 ## Codex terminal footer opt-in
 
 Codex owns its terminal footer through `[tui].status_line` in `~/.codex/config.toml`. The ordinary install leaves that user customization alone. To add the fleet's supported native fields, run this from the primary checkout:
