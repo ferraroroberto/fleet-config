@@ -14,7 +14,7 @@ Output is not outcome, so `usage_outcome.py` asks whether each shipped UI featur
 - Unknown is its own status with a reason, never "not used yet".
 - A log with an `event_origins` table (`app-launcher`) counts the owner's events only; other logs cannot tell a lane or a test from the owner, and the report says so.
 - Every log ignores rows from a phone or tablet running Windows: no real one does, so they are browser emulation. Emulated or scripted desktop visits cannot be told apart this way.
-- `app-launcher-lite` reads unknown while its tests write into the real log. Its entry in `UNTRUSTED_LOGS` goes once the writing stops and the old test rows are behind the window.
+- `app-launcher-lite`'s log holds test-written rows from before its writers were fixed, and no filter tells them apart. `LOG_TRUSTED_FROM` makes the report read that log only from the fix's merge time on; the rows stay in the log. The entry goes once its cutoff is older than any window anyone reports on.
 - `content-management` logs under `recorder`. Private repos are never gathered, so they are not in the section.
 - A constant built elsewhere (`dataset.track = TRACK_ID`) or an id composed from parts is not seen, and reads as no new tracked control.
 

@@ -139,7 +139,7 @@ def verdict_cases(fleet: Path, data: Path) -> None:
 
 
 def emulation_cases(fleet: Path, data: Path) -> None:
-    """A phone or tablet running Windows is browser emulation; a log tests write into is not read."""
+    """A phone or tablet running Windows is browser emulation; a log is read only from its cutoff on."""
     button = [patch('<button data-track="export.open">')]
     tap = (AFTER, "tap", None, "export.open")
     for kind in ("phone", "tablet"):
@@ -153,11 +153,12 @@ def emulation_cases(fleet: Path, data: Path) -> None:
     seed_log(data, "desk", [tap], device=("desktop", "windows"))
     check(verdict(fleet, data, "desk", button).status == uo.USED, "a Windows desktop is a real device")
 
+    cutoff = uo.LOG_TRUSTED_FROM["app-launcher-lite"]
     checkout(fleet, "app-launcher-lite")
-    seed_log(data, "app-launcher-lite", [tap])
+    seed_log(data, "app-launcher-lite", [(AFTER, "tap", None, "export.open"), ("2030-01-01T00:00:00Z", "tap", None, "export.open")])
     got = verdict(fleet, data, "app-launcher-lite", button)
-    check(got.status == uo.UNKNOWN and got.reason.startswith("tests write into this log") and not got.counts,
-          f"a log tests write into is unknown and unread, got {got}")
+    check(cutoff > MERGED and got.status == uo.USED and dict(got.counts) == {"export.open": 1},
+          f"rows after the cutoff count, rows before it do not, got {got}")
     got = verdict(fleet, data, "app-launcher-lite", [patch("let a = 1;")])
     check(got.reason == "no new tracked control", f"a PR with nothing to count keeps its own reason, got {got}")
 

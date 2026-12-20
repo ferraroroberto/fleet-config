@@ -60,9 +60,10 @@ OWNER_ORIGIN = "owner"
 UNRECORDED_ORIGIN = "unknown"
 #: No real phone or tablet runs Windows: those rows are a browser emulating one, never anyone's use.
 REAL_DEVICE = "NOT (e.device_class IN ('phone', 'tablet') AND e.os_class = 'windows')"
-#: Apps whose log also holds test events no filter can tell apart, with the reason shown. The rows
-#: stay in the log, so an entry goes only once the writing stops and those rows are behind the window.
-UNTRUSTED_LOGS = {"app-launcher-lite": "tests write into this log (app-launcher-lite#1036)"}
+#: Apps whose log also holds test events from before the writing stopped, mapped to the log timestamp
+#: the last test writer was fixed. No filter tells those rows apart, so nothing earlier is read; the
+#: rows stay in the log, and an entry goes once its cutoff is older than any window anyone reports on.
+LOG_TRUSTED_FROM = {"app-launcher-lite": "2026-12-05T07:42:13Z"}
 
 #: Where an app's markup lives when its usage-track table names no paths.
 DEFAULT_UI_PATHS = ("app/webapp/static/**", "app/webapp/templates/**")
@@ -283,9 +284,7 @@ def feature_outcome(
         outcome.reason = "merge time unknown"
         return outcome
     outcome.days = max(0, (now - merged).days)
-    if repo in UNTRUSTED_LOGS:
-        outcome.reason = UNTRUSTED_LOGS[repo]
-        return outcome
+    since = max(since, LOG_TRUSTED_FROM.get(repo, ""))
     return judge(outcome, ids, log_path(repo, data_root), since)
 
 
