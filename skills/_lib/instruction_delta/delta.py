@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Iterable, List, NamedTuple, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import git_run  # noqa: E402
+from resting_check import branch_diff  # noqa: E402
 
 #: Instruction files by path glob (`*` crosses `/`), the set the instruction ratchet reads.
 INSTRUCTION_GLOBS = (
@@ -76,25 +76,11 @@ def render(delta: Delta) -> str:
 
 def measure(repo: Path, base: Optional[str] = None) -> "Delta | str":
     """The delta against the merge-base with `base`, or a reason string when it cannot be established."""
-    ref = base or git_run.resolve_default_branch_ref(repo)
-    mb = git_run.run_git(["-C", str(repo), "merge-base", ref, "HEAD"])
-    if mb.returncode != 0 or not mb.stdout.strip():
-        return f"no merge-base with {ref}"
-    base_sha = mb.stdout.strip()
-    diff = git_run.run_git(["-C", str(repo), "diff", "--numstat", base_sha, "--"])
-    if diff.returncode != 0:
-        return f"git diff failed ({diff.returncode})"
-    untracked = git_run.run_git(["-C", str(repo), "ls-files", "--others", "--exclude-standard"])
-    if untracked.returncode != 0:
-        return f"git ls-files failed ({untracked.returncode})"
-    counts: List[int] = []
-    for path in untracked.stdout.splitlines():
-        if is_instruction_file(path):
-            try:
-                counts.append(len((repo / path).read_text(encoding="utf-8", errors="replace").splitlines()))
-            except OSError as exc:
-                return f"cannot read {path}: {exc}"
-    return add_new_files(parse_numstat(diff.stdout), counts)
+    diff = branch_diff.read(repo, base)
+    if isinstance(diff, str):
+        return diff
+    counts = [len(diff.added[path]) for path in diff.untracked if is_instruction_file(path)]
+    return add_new_files(parse_numstat(diff.numstat), counts)
 
 
 def main(argv: Optional[List[str]] = None) -> int:

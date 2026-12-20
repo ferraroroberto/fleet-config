@@ -24,54 +24,30 @@ import argparse
 import re
 import sys
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import git_run  # noqa: E402
+from resting_check import branch_diff  # noqa: E402
+from resting_check.branch_diff import AddedLine  # noqa: E402
 
 #: A real tag has a concrete id, so the placeholder `[DEBUG-<id>]` in docs never matches.
 TAG_RE = re.compile(r"\[DEBUG-[0-9A-Za-z]+\]")
-HUNK_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
-
 Hit = Tuple[str, int]
+
+
+def tagged_lines(added: Dict[str, List[AddedLine]]) -> List[Hit]:
+    return [(path, row.number) for path, rows in added.items() for row in rows if TAG_RE.search(row.text)]
 
 
 def parse_added(diff: str) -> List[Hit]:
     """`(path, new line number)` for every added line carrying a tag in a `--unified=0` diff."""
-    hits: List[Hit] = []
-    path, line = "", 0
-    for row in diff.splitlines():
-        if row.startswith("+++ "):
-            path = row[6:] if row.startswith("+++ b/") else row[4:]
-        elif (m := HUNK_RE.match(row)) is not None:
-            line = int(m.group(1))
-        elif row.startswith("+"):
-            if TAG_RE.search(row):
-                hits.append((path, line))
-            line += 1
-    return hits
+    return tagged_lines(branch_diff.parse_added(diff))
 
 
 def scan(repo: Path, base: Optional[str] = None) -> "List[Hit] | str":
     """Tagged added lines against the merge-base with `base`, or a reason string when it cannot be established."""
-    ref = base or git_run.resolve_default_branch_ref(repo)
-    mb = git_run.run_git(["-C", str(repo), "merge-base", ref, "HEAD"])
-    if mb.returncode != 0 or not mb.stdout.strip():
-        return f"no merge-base with {ref}"
-    diff = git_run.run_git(["-C", str(repo), "diff", "--no-color", "--no-ext-diff", "--unified=0", mb.stdout.strip(), "--"])
-    if diff.returncode != 0:
-        return f"git diff failed ({diff.returncode})"
-    untracked = git_run.run_git(["-C", str(repo), "ls-files", "--others", "--exclude-standard"])
-    if untracked.returncode != 0:
-        return f"git ls-files failed ({untracked.returncode})"
-    hits = parse_added(diff.stdout)
-    for path in untracked.stdout.splitlines():
-        try:
-            text = (repo / path).read_text(encoding="utf-8", errors="replace")
-        except OSError as exc:
-            return f"cannot read {path}: {exc}"
-        hits += [(path, n) for n, row in enumerate(text.splitlines(), 1) if TAG_RE.search(row)]
-    return hits
+    diff = branch_diff.read(repo, base)
+    return diff if isinstance(diff, str) else tagged_lines(diff.added)
 
 
 def main(argv: Optional[List[str]] = None) -> int:
