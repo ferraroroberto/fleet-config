@@ -139,6 +139,10 @@ for fetcher, want, label in ((_http_error, "HTTP 404", "an HTTP error"),
           f"feeds: {label} is not-read with its reason, never an empty ok")
 check(feeds.read_source(_src("newsletter", "n", "file:///etc/passwd"), SINCE).status == "not-read",
       "feeds: a non-http(s) URL is never fetched")
+for internal in ("http://127.0.0.1:9/feed.xml", "http://169.254.169.254/latest/meta-data", "http://10.0.0.1/feed.xml"):
+    refused = feeds.read_source(_src("newsletter", "n", internal), SINCE)
+    check(refused.status == "not-read" and refused.reason.startswith("fetch refused:") and not refused.items,
+          f"feeds: an internal feed address ({internal.split('/')[2]}) is refused, not fetched")
 
 # ---- scoring ----
 

@@ -59,6 +59,7 @@ def get(url: str, headers: Optional[Dict[str, str]] = None) -> Tuple[float, obje
     deadline = t0 + TIMEOUT_S
     hdrs: Dict[str, str] = {}
     try:
+        # security-exempt: the probe measures an app URL the owner names for a perf run (loopback or the owner's own tailnet host); never read from a page, request or mail
         with urllib.request.urlopen(req, context=_CTX, timeout=TIMEOUT_S) as resp:
             hdrs = {k.lower(): v for k, v in resp.headers.items()}
             status: object = resp.status

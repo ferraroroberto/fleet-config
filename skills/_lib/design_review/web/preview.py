@@ -115,6 +115,7 @@ def resolve_preview(root: Optional[Path], review: Dict[str, object]) -> PreviewP
 def _answers(url: str, timeout: float = 2.0) -> bool:
     """True once the preview answers HTTP at all (any status: a 404 is still a live server)."""
     try:
+        # security-exempt: loopback URL this module built for its own preview server
         with urllib.request.urlopen(url, timeout=timeout):  # noqa: S310 - loopback URL this module built
             return True
     except urllib.error.HTTPError:

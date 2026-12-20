@@ -142,6 +142,7 @@ def _native_errors() -> Iterator[None]:
 def _request(session: AppServerSession, request_id: int, method: str,
              params: dict[str, Any]) -> dict[str, Any]:
     with _native_errors():
+        # security-exempt: JSON-RPC over the stdio of a local child process; there is no URL or HTTP call here
         return _result(session.request(request_id, method, params, RPC_TIMEOUT_SECONDS))
 
 

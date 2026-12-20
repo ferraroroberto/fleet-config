@@ -170,6 +170,7 @@ def ask_hub(prompt: str, model: str) -> str:
         headers={"Content-Type": "application/json", "Authorization": "Bearer local-dummy",
                  "X-Client-Id": "fleet-config/handover-distill"})
     try:
+        # security-exempt: owner-configured local hub URL (loopback default), never a request, page or mail value
         with urllib.request.urlopen(request, timeout=HUB_TIMEOUT_S) as response:  # noqa: S310 -- loopback hub URL
             choice = json.load(response)["choices"][0]
         if choice.get("finish_reason") == "length":

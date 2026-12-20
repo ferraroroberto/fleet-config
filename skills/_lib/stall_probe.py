@@ -492,6 +492,7 @@ class Probe:
         while not self.stop.wait(HTTP_EVERY_S):
             wall, started, unbiased_before = time.time(), time.monotonic(), self.unbiased()
             try:
+                # security-exempt: probe URL is this process's own loopback server, built in __init__
                 urllib.request.urlopen(self.url, timeout=HTTP_TIMEOUT_S).read()
             except Exception as exc:  # noqa: BLE001 -- a failed GET is a finding, not a crash
                 self.log.append({"kind": "http-error", "start_utc": utc(wall), "error": str(exc)[:200]})

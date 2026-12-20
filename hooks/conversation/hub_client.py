@@ -74,6 +74,7 @@ def complete(
         method="POST",
     )
     try:
+        # security-exempt: owner-configured local hub URL (loopback default), never a request, page or mail value
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             data = json.load(resp)
     except (urllib.error.URLError, urllib.error.HTTPError, OSError, ValueError, TimeoutError) as exc:

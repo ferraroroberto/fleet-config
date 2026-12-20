@@ -156,6 +156,7 @@ def _open(url: str, method: str, data: Optional[bytes], timeout: float, origin: 
         headers["Content-Type"] = "application/json"
     req = urllib.request.Request(url, data=data, method=method, headers=headers)  # noqa: S310 -- loopback asserted by the caller
     context = _ssl_context() if url.startswith("https://") else None
+    # security-exempt: loopback launcher URL, asserted loopback by the caller before this point
     with urllib.request.urlopen(req, timeout=timeout, context=context) as resp:  # noqa: S310 -- loopback asserted by the caller
         raw = resp.read().decode("utf-8")
     return json.loads(raw) if raw else {}
