@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -40,7 +41,9 @@ from chief_plan import (
 )
 from fleet_core.state_rows import utc_now
 
-from chief import admission, journal, lane_rows, reminders
+from chief import admission, journal, lane_rows, reminders, slots_dismiss
+
+logger = logging.getLogger(__name__)
 
 
 def _summary(doc: Dict[str, Any]) -> str:
@@ -171,6 +174,52 @@ def _mutation(action: str, args: argparse.Namespace, added: List[str],
     }[action]()
 
 
+class _Refused(Exception):
+    """A dismiss that must write nothing; carries its one result line and exit code."""
+
+    def __init__(self, line: str, code: int) -> None:
+        super().__init__(line)
+        self.line = line
+        self.code = code
+
+
+def _dismiss(path: Path, args: argparse.Namespace) -> int:
+    """`plan dismiss <id>`: the owner removes a waiting question without answering it.
+
+    Matches the id only -- an index or text could name a different row on a re-asked plan.
+    `--updated-at` is the plan stamp the Board showed: a plan written since then refuses
+    (`DISMISS=stale`, exit 1), so a stale sheet never removes a question asked after it was
+    opened. An id not waiting prints `DISMISS=none` and exits 0. Neither writes anything.
+    """
+    removed: List[Dict[str, Any]] = []
+
+    def mutate(doc: Dict[str, Any]) -> None:
+        if args.updated_at is not None and args.updated_at != doc["updated_at"]:
+            raise _Refused(f"DISMISS=stale id={args.id} updated_at={doc['updated_at']}", 1)
+        rows = doc["waiting_on_roberto"]  # term-name-exempt: the plan file's schema key, not a person's data
+        removed.extend(row for row in rows if row.get("id") == args.id)
+        if not removed:
+            raise _Refused(f"DISMISS=none id={args.id}", 0)
+        rows[:] = [row for row in rows if row.get("id") != args.id]
+
+    try:
+        doc = update(path, mutate)
+    except _Refused as refusal:
+        print(refusal.line)
+        return refusal.code
+    if args.id == slots_dismiss.ASK_ID:
+        # The plan is already written; a lost record only lets the Stop hook ask once more.
+        try:
+            slots_dismiss.record(path)
+        except OSError as exc:
+            logger.warning("⚠️ chief plan dismiss: could not record the slots-idle dismissal (%s)", exc)
+    for row in removed:
+        journal.log_transition(journal.journal_for_plan(path), "dismissed",
+                               f"dismissed: {row['text']}", row.get("ref"))
+    print(f"DISMISSED={args.id} updated_at={doc['updated_at']}")
+    return 0
+
+
 def _remind(path: Path, args: argparse.Namespace) -> int:
     """`plan remind`: add one, `--list` or `--drop`; the modes never mix."""
     adding = [args.ref, args.when, args.note]
@@ -212,6 +261,8 @@ def _run(args: argparse.Namespace) -> int:
         return _remind(path, args)
     if action == "fire-reminders":
         return _fire(path, args)
+    if action == "dismiss":
+        return _dismiss(path, args)
     if action == "show":
         print(render(load(path)))
         return 0
@@ -314,6 +365,12 @@ def add_cli(parser: argparse.ArgumentParser) -> None:
 
     unwait = acts.add_parser("unwait", help="clear a waiting item (index, id, repo#N or text); no match prints UNWAIT=none, exit 0")
     unwait.add_argument("key")
+
+    dismiss = acts.add_parser("dismiss", help="remove a waiting question unanswered (the owner's Board action); "
+                              "prints DISMISSED=<id>, DISMISS=none (exit 0) or DISMISS=stale (exit 1)")
+    dismiss.add_argument("id")
+    dismiss.add_argument("--updated-at", default=None,
+                         help="the plan's updated_at the caller saw; a plan written since refuses")
 
     rem = acts.add_parser("remind", help="store a follow-up reminder that fires as a mailbox event")
     rem.add_argument("ref", nargs="?", default=None, help="<repo>#<N>")

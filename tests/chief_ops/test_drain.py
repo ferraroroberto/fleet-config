@@ -23,7 +23,7 @@ from throwaway_dir import remove_dir  # noqa: E402
 
 # isort: split
 import chief_plan  # noqa: E402
-from chief import admission, brief_rules, drain, journal, repo_hold  # noqa: E402
+from chief import admission, brief_rules, drain, journal, repo_hold, slots_dismiss  # noqa: E402
 
 _TMP = Path(tempfile.mkdtemp(prefix="chief_drain_"))
 _TOML = _TMP / "projects.toml"
@@ -119,6 +119,7 @@ def _run(fake, issues, dry_run=False, plan=None, states=None, actor=None):
 def _reset():
     remove_dir(_TMP / "state")
     (_TMP / "plan.json").unlink(missing_ok=True)
+    slots_dismiss.record_file(_TMP / "plan.json").unlink(missing_ok=True)
     _journal_path.unlink(missing_ok=True)
 
 
@@ -548,10 +549,17 @@ class _NoLauncher(FakeLauncher):
         raise AssertionError(f"slots-idle read the launcher ({path}) although a fresh result exists")
 
 
-def _slots(fake, plan=None, last=None, states=None):
-    """Run `slots-idle` against `fake`; `last` is a recorded drain result as `(age_seconds, line)`."""
+_NO_RECORD = object()
+
+
+def _slots(fake, plan=None, last=None, states=None, dismissed=_NO_RECORD):
+    """Run `slots-idle` against `fake`; `last` is a recorded drain result as `(age_seconds, line)`,
+    `dismissed` the idle count a slots-idle dismissal record holds (None: not yet bound)."""
     _reset()
     plan_path = _TMP / "plan.json"
+    if dismissed is not _NO_RECORD:
+        slots_dismiss.record_file(plan_path).write_text(
+            json.dumps({"dismissed_at": "2026-11-06T00:00:00Z", "idle": dismissed}), encoding="utf-8")
     if plan is not None:
         plan_path.write_text(json.dumps({**plan, "updated_at": "2026-11-06T00:00:00Z"}), encoding="utf-8")
     if last is not None:
@@ -608,6 +616,21 @@ rc, lines, _ = _slots(FakeLauncher({"auto_drain": True}, cards=[_busy_card]), pl
 check(lines == ["SLOTS_IDLE=2 reason=no-eligible-rows"], f"another open ask does not cover them (got {lines})")
 rc, lines, _ = _slots(FakeLauncher({"auto_drain": True}, cards=[_busy_card], cap=1), plan=_ask_plan("slots-idle"))
 check(lines == ["SLOTS_IDLE=0"], "a full cap prints no cover line")
+
+# the owner's dismissal of slots-idle covers the idle slots until the count changes.
+_covered = ["SLOTS_IDLE=2 reason=no-eligible-rows", "SLOTS_COVERED=slots-idle source=dismissed"]
+_record = slots_dismiss.record_file(_TMP / "plan.json")
+rc, lines, _ = _slots(FakeLauncher({"auto_drain": True}, cards=[_busy_card]), dismissed=None)
+check(lines == _covered and json.loads(_record.read_text(encoding="utf-8"))["idle"] == 2,
+      f"a fresh dismissal covers the first count and binds to it (got {lines})")
+rc, lines, _ = _slots(FakeLauncher({"auto_drain": True}, cards=[_busy_card]), dismissed=2)
+check(lines == _covered, f"a dismissal covers while the idle count is unchanged (got {lines})")
+rc, lines, _ = _slots(FakeLauncher({"auto_drain": True}, cards=[_busy_card]), dismissed=1)
+check(lines == ["SLOTS_IDLE=2 reason=no-eligible-rows"] and not _record.exists(),
+      f"a changed idle count is not covered and drops the dismissal (got {lines})")
+rc, lines, _ = _slots(FakeLauncher({"auto_drain": True, "worker_cap_scope": "bogus"}), dismissed=2)
+check(lines == ["SLOTS_IDLE=unknown reason=cap-unreadable"] and _record.exists(),
+      f"an unknown count is not covered and keeps the dismissal (got {lines})")
 
 # A row the admission queue would hold back is not idle work: the live count asks what dispatch asks
 # (fleet-config#2609). Three heavy lanes live under a cap of 4 leave one slot no heavy row can take.

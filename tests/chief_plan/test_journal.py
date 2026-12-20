@@ -114,6 +114,11 @@ try:
     plan("unwait", item_id)
     check(len(rows()) == before + 1 and newest("answered")["ref"] == "demo#7"
           and "Merge it?" in newest("answered")["text"], "plan unwait -> one `answered` entry")
+    dropped = plan("ask", "Still want it?", "--ref", "demo#7", "--id", "moot")
+    plan("dismiss", "moot")
+    check(dropped.returncode == 0 and newest("dismissed")["ref"] == "demo#7"
+          and newest("dismissed")["text"] == "dismissed: Still want it?",
+          "plan dismiss -> one `dismissed` entry, distinct from `answered`")
     plan("wait", "Remember the tab?", "--ref", "demo#9")
     check(newest("asked")["ref"] == "demo#9", "plan wait (the short ask) -> an `asked` entry")
 

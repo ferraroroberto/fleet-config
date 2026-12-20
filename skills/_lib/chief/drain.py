@@ -117,6 +117,7 @@ from . import (
     launcher,
     rails,
     repo_hold,
+    slots_dismiss,
     switches,
     triggers,
 )
@@ -127,8 +128,7 @@ LEDGER_FILENAME = "chief-drain.json"
 # The last real drain's idle-slot line; the Stop hook reads it through `slots-idle` while it is this fresh.
 LAST_FILENAME = "chief-drain-last.json"
 LAST_FRESH_SECONDS = 120
-# The `plan ask --id` that answers for idle slots when no agreed work is left to queue.
-IDLE_ASK_ID = "slots-idle"
+IDLE_ASK_ID = slots_dismiss.ASK_ID
 BRIEF_DIRNAME = "chief-drain-briefs"
 BRIEF_TEMPLATE = Path(__file__).with_name("drain_brief.md")
 # What a lane is told to do, per kind: the shared preamble above wraps one of these.
@@ -821,7 +821,8 @@ def _launcher_says_cap_zero(base_url: str) -> bool:
 
 def cmd_slots_idle(args: argparse.Namespace) -> int:
     """`chief_ops.py slots-idle`: the idle-slot line, from the last drain when it is under two
-    minutes old, else counted now; plus `SLOTS_COVERED=<id>` when an open ask answers for it.
+    minutes old, else counted now; plus `SLOTS_COVERED=<id>` when an open ask answers for it, or
+    `SLOTS_COVERED=slots-idle source=dismissed` while the owner's dismissal of it still holds.
     The chief's Stop hook holds the turn end on it."""
     plan_path = Path(args.plan_file) if args.plan_file else chief_plan.plan_file()
     # The cap is read first: a line recorded before a save of 0 must not hold the turn.
@@ -839,4 +840,6 @@ def cmd_slots_idle(args: argparse.Namespace) -> int:
             covered = None
         if covered:
             print(f"SLOTS_COVERED={covered}")
+        elif slots_dismiss.covers(plan_path, value):
+            print(f"SLOTS_COVERED={IDLE_ASK_ID} source=dismissed")
     return 0

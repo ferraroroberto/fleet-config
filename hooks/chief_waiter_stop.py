@@ -41,7 +41,8 @@ percentage is still over the threshold).
 
 The idle-slot gate comes right after it: `chief_ops.py slots-idle` prints
 `SLOTS_IDLE=<n|unknown|0|off>` (the last drain's line when under two minutes old, else a live
-count) and `SLOTS_COVERED=<id>` when an open `plan ask --id slots-idle` answers for it. A count
+count) and `SLOTS_COVERED=<id>` when an open `plan ask --id slots-idle` answers for it, or when
+The owner removed that ask with `plan dismiss` and the idle count has not changed since. A count
 above zero, or `unknown`, with no cover holds the turn end once per ten minutes
 (`chief-slots-nudge`), so the chief can only end the turn by filling the slot or asking Roberto.
 At worker cap 0 (ad-hoc mode) `slots-idle` prints `SLOTS_IDLE=0`, so nothing holds.
