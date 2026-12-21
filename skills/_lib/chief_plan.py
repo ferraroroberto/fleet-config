@@ -691,6 +691,22 @@ def remove_item(doc: Dict[str, Any], ref: str) -> None:
     doc["queue"].pop(_index(doc, ref))
 
 
+def blocked_rows(doc: Dict[str, Any]) -> List[Tuple[str, str]]:
+    """`(row ref, blocker ref)` for each parked `blocked-by` row, in plan order."""
+    return [(f"{row['repo']}{row['ref']}", row["blocked_by"]) for row in doc["queue"]
+            if row["status"] == QueueStatus.PARKED and row.get("kind") == "blocked-by" and row.get("blocked_by")]
+
+
+def requeue_unblocked(doc: Dict[str, Any], ready: Sequence[Tuple[str, str]]) -> List[Tuple[str, str]]:
+    """Queue each `(ref, blocker)` row that is still parked on that same blocker, dropping its kind;
+    returns the pairs queued. A row edited since its blocker was read is left as it now is."""
+    still = set(blocked_rows(doc))
+    done = [pair for pair in ready if pair in still]
+    for ref, _ in done:
+        set_item(doc, ref, status=QueueStatus.QUEUED)
+    return done
+
+
 def prune_items(doc: Dict[str, Any], statuses: Sequence[str] = (QueueStatus.MERGED,)) -> int:
     """Drop every queue row whose status is in `statuses`; returns how many went.
 
