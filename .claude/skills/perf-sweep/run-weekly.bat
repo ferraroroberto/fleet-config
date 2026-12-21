@@ -13,4 +13,4 @@ REM
 REM Optional %1 is forwarded as the skill argument: empty for every web app, or a
 REM bare repo name to measure just that one (see SKILL.md's Arguments).
 cd /d E:\automation\fleet-config
-E:\automation\fleet-config\.venv\Scripts\python.exe E:\automation\fleet-config\skills\_lib\claude_progress.py "/perf-sweep %~1" --model claude-sonnet-5 --permission-mode bypassPermissions
+E:\automation\fleet-config\.venv\Scripts\python.exe E:\automation\fleet-config\skills\_lib\claude_progress.py "/perf-sweep %~1" --model claude-sonnet-5-6 --effort high --permission-mode bypassPermissions

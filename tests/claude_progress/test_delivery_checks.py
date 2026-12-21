@@ -311,8 +311,8 @@ check(failed_preamble_formatter.saw_self_reported_failure,
 # ---- all checked-in scheduled wrappers use the one shared adapter ----
 
 wrapper_expectations = {
-    "audit-fleet": ('"/audit-fleet %~1"', "--model claude-sonnet-5", "--effort high"),
-    "cleanup-fleet-all": ('"/cleanup-fleet-all %~1"', "--model claude-sonnet-5", "--effort high"),
+    "audit-fleet": ('"/audit-fleet %~1"', "--model claude-sonnet-5-6", "--effort high"),
+    "cleanup-fleet-all": ('"/cleanup-fleet-all %~1"', "--model claude-sonnet-5-6", "--effort high"),
     "config-map": ('"/config-map"',),
     "context-audit": ('"/context-audit"',),
     "context-purge": ('"/context-purge fleet"', "--model opus"),
@@ -320,11 +320,11 @@ wrapper_expectations = {
     "fleet-health": ('"/fleet-health"',),
     "insights-weekly": ('"/insights-weekly"',),
     "inspiration-scan": ('"/inspiration-scan"',),
-    "learning-log": ('"/learning-log"', "--model claude-sonnet-5"),
+    "learning-log": ('"/learning-log"', "--model claude-sonnet-5-6", "--effort high"),
     "memory-review": ('"/memory-review %~1"',),
-    "perf-sweep": ('"/perf-sweep %~1"', "--model claude-sonnet-5"),
+    "perf-sweep": ('"/perf-sweep %~1"', "--model claude-sonnet-5-6", "--effort high"),
     "prompt-audit": ('"/prompt-audit %~1"', "--delivery-check"),
-    "retro-fleet": ('"/retro-fleet"', "--model claude-sonnet-5"),
+    "retro-fleet": ('"/retro-fleet"', "--model claude-sonnet-5-6", "--effort high"),
     "sota-watch": ('"/sota-watch"',),
     "system-map": ('"/system-map"',),
 }
