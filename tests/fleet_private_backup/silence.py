@@ -111,15 +111,19 @@ finally:
 def _last_line_of_main(run_stub):
     """`main()`'s exit code and final log line, with the run itself replaced."""
     real_run, real_load = bp.cli.run, bp.cli.load_backup_config
+    real_priority = bp.cli.background_priority
     root = logging.getLogger()
     handlers, level = list(root.handlers), root.level
+    # Keeps this process out of Windows background mode (`background_priority.py` covers it).
     bp.cli.run, bp.cli.load_backup_config = run_stub, lambda path: slow_cfg
+    bp.cli.background_priority = lambda: contextlib.nullcontext(False)
     try:
         with _captured() as log:
             code = bp.main(["--no-notify"])
         return code, log.lines[-1][1]
     finally:
         bp.cli.run, bp.cli.load_backup_config = real_run, real_load
+        bp.cli.background_priority = real_priority
         root.handlers[:] = handlers
         root.setLevel(level)
 

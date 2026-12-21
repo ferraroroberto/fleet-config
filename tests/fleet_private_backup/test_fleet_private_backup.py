@@ -31,6 +31,8 @@ try:
     import interrupted_and_exit_codes  # noqa: F401
     # isort: split
     import silence  # noqa: F401
+    # isort: split
+    import background_priority  # noqa: F401
 finally:
     remove_dir(tmp)
 

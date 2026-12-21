@@ -124,6 +124,8 @@ so each lives in its own module):
                 mirror (full rebuild + incremental reconcile), explicit-
                 deletion-only session archives, restore notes, and freshness.
   report.py     The per-leg human-readable report and the summary ping.
+  priority.py   Windows background CPU/I-O priority for the run, so the nightly
+                backup yields the data drive; never fatal, a no-op elsewhere.
   cli.py        The thin orchestrator: preflight, `run_leg`, `collect_repos`,
                 exit-code aggregation, `run`, and `main`'s argument parsing.
                 Everything above is wired together here; none of the actual

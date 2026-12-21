@@ -52,6 +52,7 @@ from .config import (
     load_backup_config,
     load_repo_overrides,
 )
+from .priority import background_priority
 from .report import _notify, report
 from .retention import (
     _index_manifest,
@@ -424,7 +425,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     started = time.monotonic()
     try:
-        return _dispatch(args, started)
+        with background_priority():
+            return _dispatch(args, started)
     except BaseException as exc:  # every exit path ends on a line naming its reason
         logger.error("❌ unhandled error", exc_info=True)
         return _final_line(EXIT_CRASHED, started, f": {type(exc).__name__}")
