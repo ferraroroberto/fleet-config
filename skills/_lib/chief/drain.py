@@ -83,6 +83,14 @@ miss a lane just started. Drain reads a stale copy once more asking for a fresh 
 like an unread list: `DRAIN=unknown reason=sessions-stale (copy <n>s old)` with the same
 `SLOTS_IDLE=unknown` line, never a slot count. `slots-idle` makes one plain read within the Stop
 hook's budget and prints that unknown line for a stale copy, never `SLOTS_IDLE=<n>`.
+
+**Ask when a lane is free.** The launcher's `chief_ask_when_lane_free` setting (default off) says
+whether the chief may ask the owner what to fill idle slots with. Unless it is a literal `true`
+(off or missing), idle slots with nothing queued that could start (`no-eligible-rows`,
+`all-after-unmet`) read `SLOTS_IDLE=off reason=ask-off` in `drain` and `slots-idle`, so the Stop hook
+lets the turn end. Idle slots a queued row could still fill (`dispatchable-rows`, `dispatch-stopped`),
+`unknown` and `0` are unchanged: agreed work keeps draining, and an unreadable settings reply changes
+nothing.
 """
 
 from __future__ import annotations
@@ -121,6 +129,7 @@ from . import (
     switches,
     triggers,
 )
+from .timings import SETTINGS_PATH
 
 logger = logging.getLogger(__name__)
 
@@ -129,6 +138,9 @@ LEDGER_FILENAME = "chief-drain.json"
 LAST_FILENAME = "chief-drain-last.json"
 LAST_FRESH_SECONDS = 120
 IDLE_ASK_ID = slots_dismiss.ASK_ID
+# Idle-slot reasons with no queued row left to start: the only step left is asking the owner.
+NOTHING_TO_START = frozenset({"no-eligible-rows", "all-after-unmet"})
+_IDLE_COUNT = re.compile(r"^SLOTS_IDLE=(\d+) reason=(\S+)")
 BRIEF_DIRNAME = "chief-drain-briefs"
 BRIEF_TEMPLATE = Path(__file__).with_name("drain_brief.md")
 # What a lane is told to do, per kind: the shared preamble above wraps one of these.
@@ -396,6 +408,16 @@ def idle_line(free: Optional[int], reasons: List[str], blockers: Set[str],
         reason = "no-eligible-rows"
     suffix = f" no_lane_blocked={','.join(sorted(blockers))}" if blockers else ""
     return f"SLOTS_IDLE={free} reason={reason}{suffix}"
+
+
+def ask_gate(line: Optional[str], reply: Any) -> Optional[str]:
+    """`line` with idle slots nothing could fill read as `SLOTS_IDLE=off reason=ask-off` unless the
+    owner switched on asking; any other line, and a settings reply that cannot say, pass through."""
+    match = _IDLE_COUNT.match(line or "")
+    if (match is None or int(match.group(1)) == 0 or match.group(2) not in NOTHING_TO_START
+            or switches.ask_when_lane_free(reply) is not False):
+        return line
+    return "SLOTS_IDLE=off reason=ask-off"
 
 
 def record_lane(doc: Dict[str, Any], repo: str, local_ref: str, sid: str, model: Optional[str]) -> None:
@@ -733,8 +755,9 @@ def cmd_drain(args: argparse.Namespace, fetch: Optional[Callable] = None) -> int
         print(f"DRAIN=done added={len(adds)} dispatched={dispatched}")
     line = idle_line(None if free is None else free - dispatched, reasons, blockers, stopped=stopped)
     if line:
-        print(line)
+        print(ask_gate(line, reply))
     if not args.dry_run:
+        # The raw line is recorded: `slots-idle` applies the setting as it stands when it reads.
         record_last(line or "SLOTS_IDLE=0")
     return 0
 
@@ -811,12 +834,12 @@ def live_idle_line(args: argparse.Namespace, plan_path: Path) -> str:
     return idle_line(free, reasons, blockers, dispatchable=dispatchable) or "SLOTS_IDLE=0"
 
 
-def _launcher_says_cap_zero(base_url: str) -> bool:
-    """True only on a confirmed saved 0; an unreadable launcher is left to `live_idle_line`."""
+def _launcher_settings(base_url: str) -> Optional[Dict[str, Any]]:
+    """The chief settings reply as the launcher serves it now; None when it cannot be read."""
     try:
-        return _cap_is_zero(launcher._request(base_url, "/api/board/chief/settings"))
+        return launcher._request(base_url, SETTINGS_PATH)
     except (urllib.error.URLError, TimeoutError, ValueError):
-        return False
+        return None
 
 
 def cmd_slots_idle(args: argparse.Namespace) -> int:
@@ -825,11 +848,14 @@ def cmd_slots_idle(args: argparse.Namespace) -> int:
     `SLOTS_COVERED=slots-idle source=dismissed` while the owner's dismissal of it still holds.
     The chief's Stop hook holds the turn end on it."""
     plan_path = Path(args.plan_file) if args.plan_file else chief_plan.plan_file()
-    # The cap is read first: a line recorded before a save of 0 must not hold the turn.
-    if _launcher_says_cap_zero(args.base_url):
+    settings = _launcher_settings(args.base_url)
+    # The cap is read first: a line recorded before a save of 0 must not hold the turn. Only a
+    # confirmed saved 0 counts; an unreadable launcher is left to `live_idle_line`.
+    if settings is not None and _cap_is_zero(settings):
         line = "SLOTS_IDLE=0"
     else:
-        line = read_last(time.time()) or live_idle_line(args, plan_path)
+        # The recorded line is raw, so a switch the owner flips in the two minutes it stays fresh counts.
+        line = ask_gate(read_last(time.time()) or live_idle_line(args, plan_path), settings)
     print(line)
     value = line[len("SLOTS_IDLE="):].split()[0]
     if value not in ("0", "off"):

@@ -45,7 +45,9 @@ count) and `SLOTS_COVERED=<id>` when an open `plan ask --id slots-idle` answers 
 The owner removed that ask with `plan dismiss` and the idle count has not changed since. A count
 above zero, or `unknown`, with no cover holds the turn end once per ten minutes
 (`chief-slots-nudge`), so the chief can only end the turn by filling the slot or asking Roberto.
-At worker cap 0 (ad-hoc mode) `slots-idle` prints `SLOTS_IDLE=0`, so nothing holds.
+At worker cap 0 (ad-hoc mode) `slots-idle` prints `SLOTS_IDLE=0`, so nothing holds; with the
+launcher's `chief_ask_when_lane_free` not on it prints `SLOTS_IDLE=off reason=ask-off` for slots
+nothing queued can fill, which allows too.
 It runs before the waiter check because an armed waiter says nothing about idle slots.
 
 It fails open everywhere it cannot establish a fact -- an unreadable session
@@ -260,7 +262,7 @@ def slots_refusal(now: Optional[float] = None) -> Optional[str]:
     """The message that holds the chief's turn end while worker slots sit idle, or None.
 
     Reads `chief_ops.py slots-idle`: `SLOTS_IDLE=<n>` above zero, or `unknown`, holds unless
-    `SLOTS_COVERED=` says an open `plan ask` answers for it. `0` (cap full, or cap 0) and `off` allow. No
+    `SLOTS_COVERED=` says an open `plan ask` answers for it. `0` (cap full, or cap 0) and `off` (auto-drain off, or `reason=ask-off`) allow. No
     answer at all allows, logged: this hook cannot hold on a fact it never established.
     """
     clock = time.time() if now is None else now

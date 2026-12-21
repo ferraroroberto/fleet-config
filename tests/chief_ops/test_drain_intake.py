@@ -1,4 +1,4 @@
-"""chief_ops drain's pure decisions: the auto_drain switch and every intake exclusion.
+"""chief_ops drain's pure decisions: the auto_drain switch, the ask-when-a-lane-is-free gate and every intake exclusion.
 
 No launcher, no `gh`, no state file. Dispatch and `slots-idle` are in test_drain.py.
 
@@ -34,6 +34,28 @@ check((_switch({"settings": {"auto_drain": "yes"}}) or "").startswith(
       "DRAIN=off reason=setting-not-boolean"), "a non-boolean auto_drain is never on")
 check(_switch(["not", "a", "dict"]) == "DRAIN=off reason=settings-unreadable",
       "an unreadable settings reply is off")
+
+
+# ---- ask when a lane is free ---------------------------------------------------------
+
+_ON, _OFF, _MISSING = ({"settings": {"chief_ask_when_lane_free": True}}, {"settings": {"chief_ask_when_lane_free": False}},
+                       {"settings": {"worker_cap": 3}})
+check([switches.ask_when_lane_free(r) for r in (_ON, _OFF, _MISSING, {"settings": {"chief_ask_when_lane_free": "true"}})]
+      == [True, False, False, False], "only a literal true asks; off, missing and a non-boolean do not")
+check(switches.ask_when_lane_free(None) is None and switches.ask_when_lane_free({"error": "x"}) is None,
+      "a reply with no settings object cannot say, which is not off")
+_IDLE = "SLOTS_IDLE=2 reason=no-eligible-rows"
+_ASK_OFF = "SLOTS_IDLE=off reason=ask-off"
+for line, reply, want in (
+    (_IDLE, _OFF, _ASK_OFF), (_IDLE, _MISSING, _ASK_OFF), (_IDLE, _ON, _IDLE), (_IDLE, None, _IDLE),
+    ("SLOTS_IDLE=3 reason=all-after-unmet no_lane_blocked=a,b", _OFF, _ASK_OFF),
+    ("SLOTS_IDLE=1 reason=dispatchable-rows", _OFF, "SLOTS_IDLE=1 reason=dispatchable-rows"),
+    ("SLOTS_IDLE=3 reason=dispatch-stopped", _OFF, "SLOTS_IDLE=3 reason=dispatch-stopped"),
+    ("SLOTS_IDLE=unknown reason=cap-unreadable", _OFF, "SLOTS_IDLE=unknown reason=cap-unreadable"),
+    ("SLOTS_IDLE=0", _OFF, "SLOTS_IDLE=0"), ("SLOTS_IDLE=0 reason=admission-wait held=2", _OFF, "SLOTS_IDLE=0 reason=admission-wait held=2"),
+    ("SLOTS_IDLE=off reason=switch-off", _OFF, "SLOTS_IDLE=off reason=switch-off"), (None, _OFF, None),
+):
+    check(drain.ask_gate(line, reply) == want, f"ask gate: {line!r} with {reply} reads {want!r} (got {drain.ask_gate(line, reply)!r})")
 
 
 # ---- intake: each exclusion ------------------------------------------------------
