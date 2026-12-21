@@ -1,5 +1,7 @@
 """The Codex policy probe reports untrusted project folders as unknown, never pass or fail."""
 
+# test-value-exempt: tests the probe script under tests/harness/, so unit "codex_policy_probe_trust" adds no source line of its own
+
 from __future__ import annotations
 
 import contextlib
