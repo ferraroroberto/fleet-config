@@ -1,4 +1,4 @@
 ruff==0.17.1
 vulture==2.16
 pytest==9.2.0
-fleet-ratchets @ https://github.com/ferraroroberto/project-scaffolding/releases/download/ratchets-v1.0.0/fleet_ratchets-1.0.0-py3-none-any.whl
+fleet-ratchets @ https://github.com/ferraroroberto/project-scaffolding/releases/download/ratchets-v99.0.0/fleet_ratchets-99.0.0-py3-none-any.whl
