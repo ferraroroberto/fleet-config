@@ -39,7 +39,7 @@ def _import(name: str, root: Path):
 
 
 def _seed(tmp: Path, *, percent: Optional[float] = 65, window: Optional[int] = 1000000,
-          model: str = "claude-opus-5-5", managed: bool = True) -> None:
+          model: str = "claude-opus-5-6", managed: bool = True) -> None:
     """A lane that the chief dispatched, with a fresh statusline snapshot."""
     for name in ("lane-compact-nudge", "lane-compact-queued", "gate-inflight"):
         remove_dir(tmp / name)
@@ -87,15 +87,15 @@ def _threshold_checks(check: _Checker, lane) -> None:
     check("lane_compact threshold: longest model prefix next",
           lane.threshold_for(config, "claude-haiku-6", 200000) == 80)
     check("lane_compact threshold: window size when no model entry",
-          lane.threshold_for(config, "claude-opus-5-5", 1000000) == 60
-          and lane.threshold_for(config, "claude-opus-5-5", 200000) == 75)
+          lane.threshold_for(config, "claude-opus-5-6", 1000000) == 60
+          and lane.threshold_for(config, "claude-opus-5-6", 200000) == 75)
     check("lane_compact threshold: default for an unknown window",
           lane.threshold_for(config, "x", 128000) == 70 and lane.threshold_for(config, "", None) == 70)
     check("lane_compact threshold: an out-of-range value is skipped", lane.threshold_for(config, "bad", None) == 70)
     shipped = lane.load_config()
     check("lane_compact threshold: the tracked thresholds.toml loads with the 1M/200k entries",
-          shipped is not None and lane.threshold_for(shipped, "claude-opus-5-5", 1000000) == 60
-          and lane.threshold_for(shipped, "claude-sonnet-5-5", 200000) == 75)
+          shipped is not None and lane.threshold_for(shipped, "claude-opus-5-6", 1000000) == 60
+          and lane.threshold_for(shipped, "claude-sonnet-5-6", 200000) == 75)
 
 
 def _stop_checks(check: _Checker, tmp: Path, work: Path, _lane) -> None:
@@ -383,7 +383,7 @@ def _writer_checks(check: _Checker, tmp: Path, work: Path, lane) -> None:
     if not Path(POWERSHELL).is_file():
         check("statusline snapshot: Windows PowerShell present", False, POWERSHELL)
         return
-    payload = {"session_id": "snap-1", "model": {"id": "claude-opus-5-5", "display_name": "Opus"},
+    payload = {"session_id": "snap-1", "model": {"id": "claude-opus-5-6", "display_name": "Opus"},
                "context_window": {"used_percentage": 61.6, "context_window_size": 1000000}, "cwd": str(work)}
     env = {**os.environ, "CLAUDE_HOOKS_STATE_DIR": str(tmp)}
     proc = subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
@@ -395,12 +395,12 @@ def _writer_checks(check: _Checker, tmp: Path, work: Path, lane) -> None:
         snap = {}
     check("statusline snapshot: per-session file carries percent, window and model id",
           proc.returncode == 0 and snap.get("used_percentage") == 61.6
-          and snap.get("context_window_size") == 1000000 and snap.get("model_id") == "claude-opus-5-5",
+          and snap.get("context_window_size") == 1000000 and snap.get("model_id") == "claude-opus-5-6",
           proc.stderr[:200])
     with mock.patch.dict(os.environ, {"CLAUDE_HOOKS_STATE_DIR": str(tmp)}):
         reading, _why = lane.read_snapshot("snap-1", time.time())
     check("statusline snapshot: the hook reads what the statusline wrote",
-          reading == {"percent": 62, "model": "claude-opus-5-5", "window": 1000000}, str(reading))
+          reading == {"percent": 62, "model": "claude-opus-5-6", "window": 1000000}, str(reading))
 
 
 def _chief_ops_lane_compact() -> Tuple[int, str, str]:

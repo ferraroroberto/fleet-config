@@ -32,9 +32,20 @@ Before using a row, inspect the current session’s accepted model/effort metada
 
 | Tier | Model | Effort | Execution shape |
 |---|---|---|---|
-| `easy` | Sonnet | medium | full autonomy |
-| `hard` | Opus | medium by default, high where verification matters | build-and-stop for human review |
-| `extreme` | Opus | xhigh | rare escalation; human-reviewed by construction |
+| `easy` | Sonnet 5.6 | medium | full autonomy |
+| `hard` | Opus 5.6 | medium by default, high where verification matters | build-and-stop for human review |
+| `extreme` | Opus 5.6 | xhigh | rare escalation; human-reviewed by construction |
+
+What those names are, per the [models overview](https://platform.claude.com/docs/en/about-claude/models/overview) and the [effort guide](https://platform.claude.com/docs/en/build-with-claude/effort):
+
+| | Fable 5.2 | Opus 5.6 | Sonnet 5.6 | Haiku 5.5 |
+|---|---|---|---|---|
+| Model id | `claude-fable-5-2` | `claude-opus-5-6` | `claude-sonnet-5-6` | `claude-haiku-5-5` |
+| Context window / max output | 1M / 128K | 1M / 128K | 1M / 128K | 1M / 128K |
+| Default effort on the API | `high` | `medium` | `medium` | `medium` |
+| Price per MTok, input / output | $8 / $40 | $4 / $20 | $2 / $10 | from $0.10 / $0.50 |
+
+In Claude Code the `opus` and `sonnet` aliases resolve to Opus 5.6 and Sonnet 5.6 on the Anthropic API, which needs v2.1.354 or later; these models run with the 1M window with no `[1m]` suffix; and its own default effort is `medium` for Fable 5.2 as well ([Claude Code model config](https://code.claude.com/docs/en/model-config), confirmed for the two aliases by the [2.1.354 observation](workflow-capabilities.md#claude-code-cli-21354)). Chief dispatch passes those family names, so it follows them with no edit. The `run-weekly.bat` launchers that pin Sonnet name the full id.
 
 **Picking a chief lane's model and effort.** Opus at medium is the default for a dispatched lane. Raise it to high for a bug fix in existing code, cross-repo work, security, data handling, or device-sensitive UI such as the iOS nav. Use xhigh only for a lane expected to run over 30 minutes; max stays off. Sonnet at medium takes the mechanical work: re-vendoring, propagation waves, docs and easy bugs. `chief_ops.py dispatch` carries both: `--model opus|sonnet` and `--effort low|medium|high|xhigh`. A dispatch that names no `--model` posts the launcher's saved Board default (`board_dispatch_model` from `/api/board/chief/settings`) and prints `MODEL_DEFAULT=board model=<value>`; an unreachable launcher, an unset value or one the chief does not accept posts no model, so the launcher's own default applies, and prints `MODEL_DEFAULT=launcher reason=<why>`.
 
@@ -156,11 +167,11 @@ it's a second, independent reason for that number, not a restatement of it.
 
 ## Why the Claude Code mapping is what it is
 
-- **Medium is Anthropic's own starting point.** Claude Code ships Opus 5.5 as the default model, and Opus 5.5, Sonnet 5.5 and Haiku 5.5 all default to medium effort. The same page says Opus 5.5 at medium matches or exceeds Opus 5 at high on coding and knowledge-work evals. Its level guide: medium is "day-to-day engineering with a clear scope", high is "work where verification matters or edge cases are likely", and max "may show diminishing returns and is prone to overthinking".
+- **Medium is Anthropic's own starting point.** Opus 5.6 is Claude Code's default model for Pro, Max, Team and Anthropic API accounts (Enterprise accounts default to Opus 5.5), and Opus 5.6, Sonnet 5.6 and Haiku 5.5 all default to medium effort. Claude Code's level guide: medium is "Day-to-day engineering work with a clear scope", high is "Work where verification matters or edge cases are likely", and max "may show diminishing returns and is prone to overthinking".
 - **High is where verification matters.** That wording is why bug fixes, cross-repo, security, data and device UI run at high: fleet lanes merge without a human reviewing each step, so those are where a missed edge case costs most.
 - **xhigh is for long lanes.** The API effort guide reserves it for long-running agentic and coding tasks over 30 minutes.
-- **Sonnet at medium fits mechanical work.** Anthropic advises Sonnet 5.5 start at medium for well-specified agentic coding. Sonnet is also exempt from the Opus burst cap, so propagation waves fan out freely.
-- **Effort is recalibrated per model.** A level name does not buy the same thinking on a new model, and the API guide says to run an effort sweep on your own evals rather than carry settings over. Re-check this table when a model ships, against gate pass rate and tokens on past fleet issues.
-- **Community evidence is thin and agrees.** One published run of Opus 5.5 on three small tasks found medium, high and xhigh all passed the hidden edge cases, at roughly $1.69, $2.30 and $4.99; no substantial dissent turned up.
+- **Sonnet at medium fits mechanical work.** Anthropic advises starting Sonnet 5.6 at medium, its default; at low it uses fewer tokens but checks its work less. Sonnet is also exempt from the Opus burst cap, so propagation waves fan out freely. A launcher that sets no `--effort` runs Sonnet 5.6 at medium, so the `run-weekly.bat` launchers that pin Sonnet pass `--effort high`.
+- **Effort is recalibrated per model.** A level name does not buy the same thinking on a new model, and the API guide says to run an effort sweep on your own evals rather than carry settings over. The effort column above is not measured on 5.6: check it against gate pass rate and tokens on past fleet issues.
+- **Prompting differences on 5.6.** Opus 5.6 writes more concisely than Opus 5.5, can read more than a task needs when researching, can start calling tools before it states a plan, and can check in more often than needed. Sonnet 5.6 works more thoroughly than Sonnet 5.5 and follows formatting instructions very closely. The API-level breaking changes are on each model's what's-new page.
 
-Sources: [Claude Code model config](https://code.claude.com/docs/en/model-config), [API effort guide](https://platform.claude.com/docs/en/build-with-claude/effort), [Opus 5.5 prompting guide](https://platform.claude.com/docs/en/build-with-claude/prompting-claude-opus-5-5), [effort-level comparison run](https://www.dsebastien.net/claude-code-effort-levels/).
+Sources: [Claude Code model config](https://code.claude.com/docs/en/model-config), [API effort guide](https://platform.claude.com/docs/en/build-with-claude/effort), [Opus 5.6 prompting guide](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-6), [Sonnet 5.6 prompting guide](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-6), [what's new in Opus 5.6](https://platform.claude.com/docs/en/models/opus-5-6/whats-new-opus-5-6), [what's new in Sonnet 5.6](https://platform.claude.com/docs/en/models/sonnet-5-6/whats-new-sonnet-5-6).

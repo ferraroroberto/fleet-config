@@ -39,6 +39,10 @@ Native initialization listed `Task`, `TaskOutput`, `TaskStop`; the actual model 
 
 Observed on 2026-12-03 in headless `claude -p --output-format stream-json --verbose --permission-mode bypassPermissions` runs (the scheduled shape), on `claude-sonnet-5` and `claude-opus-5-5`: neither the top-level session nor a sub-agent has `TaskOutput` or `BashOutput`. `Monitor` and `TaskStop` exist. An interactive launcher session lists neither name too.
 
+### Claude Code CLI 2.1.354
+
+Observed on 2026-12-21 in headless `claude -p --safe-mode --output-format stream-json --verbose` runs: `--model opus` initialised as `claude-opus-5-6` and `--model sonnet` as `claude-sonnet-5-6`, and each result reported a 1,000,000-token context window and 128,000 maximum output tokens. The initialization inventory listed `Task`, `Monitor`, `TaskStop`, `Workflow` and `SendMessage`, and neither `TaskOutput` nor `BashOutput`. No worker was spawned, so this certifies the model ids and the inventory, not delegation.
+
 ### Waiting inside a turn (Claude Code)
 
 A turn that must collect background work (a sub-agent, a `Workflow`, a background command) stays open until the work's completion notification arrives; the notification is delivered between the running turn's tool calls, so no output-reading tool is needed (observed headless for a background `Agent` and for a `Workflow`). Never end the turn to wait for it, and an armed `Monitor` is not a wait: arming it returns at once.

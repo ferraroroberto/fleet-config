@@ -56,20 +56,20 @@ vendor = "anthropic"
 role = "index"
 marker_kind = "llms-txt-lines"
 marker_pattern = "prompt-engineering/(prompting-claude-[a-z0-9-]+)\\.md"
-baseline_sha = "c8a464dbf370"
-baseline_marker = "prompting-claude-fable-5,prompting-claude-fable-5-1,prompting-claude-fable-5-2,prompting-claude-haiku-5-5,prompting-claude-opus-4-8,prompting-claude-opus-5,prompting-claude-opus-5-5,prompting-claude-sonnet-5,prompting-claude-sonnet-5-5"
+baseline_sha = "29b543666945"
+baseline_marker = "prompting-claude-fable-5,prompting-claude-fable-5-1,prompting-claude-fable-5-2,prompting-claude-haiku-5-5,prompting-claude-opus-4-8,prompting-claude-opus-5,prompting-claude-opus-5-5,prompting-claude-opus-5-6,prompting-claude-sonnet-5,prompting-claude-sonnet-5-5,prompting-claude-sonnet-5-6"
 baseline_final_url = "https://platform.claude.com/llms.txt"
-baseline_date = 2026-11-14
+baseline_date = 2026-12-21
 
 [sources.anthropic-best-practices]
 url = "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices.md"
 vendor = "anthropic"
 role = "hub"
 marker_kind = "model-list"
-baseline_sha = "33d928620145"
-baseline_marker = "Claude Fable 5.2, Claude Mythos 5.2, Claude Fable 5.1, Claude Mythos 5.1, Claude Fable 5, Claude Mythos 5, Claude Opus 5.5, Claude Opus 5, Claude Opus 4.8, Claude Opus 4.7, Claude Opus 4.6, Claude Sonnet 5.5, Claude Sonnet 5, Claude Sonnet 4.6, Claude Haiku 5.5, and Claude Haiku 4.5"
+baseline_sha = "fade75604cd3"
+baseline_marker = "Claude 4.6 and later models and Claude Haiku 4.5"
 baseline_final_url = "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices.md"
-baseline_date = 2026-11-30
+baseline_date = 2026-12-21
 
 [sources.anthropic-fable-5-1]
 url = "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5-1.md"
@@ -111,6 +111,16 @@ baseline_marker = ""
 baseline_final_url = "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-5.md"
 baseline_date = 2026-11-14
 
+[sources.anthropic-opus-5-6]
+url = "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-6.md"
+vendor = "anthropic"
+role = "per-model"
+marker_kind = "none"
+baseline_sha = "220453abbf15"
+baseline_marker = ""
+baseline_final_url = "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-6.md"
+baseline_date = 2026-12-21
+
 [sources.anthropic-sonnet-5]
 url = "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5.md"
 vendor = "anthropic"
@@ -130,6 +140,16 @@ baseline_sha = "c3197181ae54"
 baseline_marker = ""
 baseline_final_url = "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-5.md"
 baseline_date = 2026-11-14
+
+[sources.anthropic-sonnet-5-6]
+url = "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-6.md"
+vendor = "anthropic"
+role = "per-model"
+marker_kind = "none"
+baseline_sha = "927764803afd"
+baseline_marker = ""
+baseline_final_url = "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-6.md"
+baseline_date = 2026-12-21
 
 [sources.anthropic-haiku-5-5]
 url = "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-haiku-5-5.md"
