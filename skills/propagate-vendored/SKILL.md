@@ -33,8 +33,11 @@ scaffold changes, propagate once. Nothing here schedules itself; there is no
   names, comma-separated, make one wave: each repo gets **one PR** carrying every
   named component it is behind on.
 - **`--all-behind`** — every component, instead of a list. Same one-PR-per-repo wave.
+- **Ratchets are not components.** The gate ratchets ship as the `fleet-ratchets`
+  package a repo pins; its update bot moves the version, and this skill never copies
+  one (their rule docs still are components).
 - **Requirements ride along.** A component whose scaffold `[components]` entry has
-  `requires = [...]` (`conventions_ratchet` loads `conventions_readers`) is always
+  `requires = [...]` (`site_serve` loads `site_routes`) is always
   planned with those siblings, transitively; name only the first. A repo that holds the
   component but not a sibling gets an `add` entry for it in the same PR.
 - **`[scaffold-sha]`** — optional. The scaffold commit to propagate to.
