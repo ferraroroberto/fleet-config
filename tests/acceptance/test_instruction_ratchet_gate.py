@@ -26,7 +26,7 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/acceptance/test_
 
 from __future__ import annotations
 
-import importlib.util
+import importlib
 import sys
 import tempfile
 import tomllib
@@ -114,10 +114,7 @@ check(excluded == vendored_docs,
       "[instruction_ratchet] repeated_text_exclude is exactly the [vendored] docs/ pages: "
       f"add {sorted(vendored_docs - excluded)}, remove {sorted(excluded - vendored_docs)}")
 
-spec = importlib.util.spec_from_file_location("instruction_ratchet", gate.SCRIPT)
-ratchet = importlib.util.module_from_spec(spec)
-sys.modules[spec.name] = ratchet
-spec.loader.exec_module(ratchet)
+ratchet = importlib.import_module(gate.MODULE)
 
 shared = "every session pays for restated words so a page points at the one place that owns them\n"
 vendored_doc = "docs/conventions-ratchet.md"

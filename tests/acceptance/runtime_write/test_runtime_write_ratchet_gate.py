@@ -76,11 +76,11 @@ with gate.state_dir_redirected() as _redirected:
 check(os.environ.get("CLAUDE_HOOKS_STATE_DIR") == _prior, "the state dir env is restored after the run")
 
 # A file the run's own checks leave in the gate state dir fails the probe check naming it.
-_real_dir, _real_run = gate.GATE_STATE_DIR, gate.run_ratchet_script
+_real_dir, _real_run = gate.GATE_STATE_DIR, gate.run_ratchet_module
 _tmp_state = Path(tempfile.mkdtemp(prefix="gate-state-"))
 try:
     gate.GATE_STATE_DIR = _tmp_state
-    gate.run_ratchet_script = lambda *_a, **_k: (0, 1)
+    gate.run_ratchet_module = lambda *_a, **_k: (0, 1)
     check(gate.gate_state_leaks() == [] and gate._runtime_write_probe_check() == (0, 1),
           "an empty gate state dir leaves the probe passing")
     (_tmp_state / "sub").mkdir()
@@ -92,7 +92,7 @@ try:
     check(_counts == (1, 1) and "sub/leak.json" in _buf.getvalue(),
           f"a leaked gate state file fails the probe check naming it, got {_counts} {_buf.getvalue()!r}")
 finally:
-    gate.run_ratchet_script, gate.GATE_STATE_DIR = _real_run, _real_dir
+    gate.run_ratchet_module, gate.GATE_STATE_DIR = _real_run, _real_dir
     remove_dir(_tmp_state)
 
 
@@ -147,13 +147,14 @@ try:
     code, out = run_ratchet(gate, tmp, "--probe", str(snap))
     check(code == 1 and "run.log" in out and "live.json" not in out,
           f"a file the run left under a code folder fails the probe naming it, not live state, got {code}: {out}")
-    (tmp / "lib" / "run.log").unlink()
-    code, out = run_ratchet(gate, tmp, "--probe", str(snap))
-    check(code == 0, f"a run that left nothing but live state passes the probe, got {code}: {out}")
-
-    # The passing probe deleted its snapshot: probing again cannot be confirmed.
+    # A probe spends its snapshot whatever the verdict: probing again cannot be confirmed.
     code, out = run_ratchet(gate, tmp, "--probe", str(snap))
     check(code == 3, f"a probe with no snapshot exits 3 (NOT CONFIRMED), got {code}: {out}")
+    (tmp / "lib" / "run.log").unlink()
+    code, out = run_ratchet(gate, tmp, "--snapshot", str(snap))
+    check(code == 0, f"a fresh --snapshot records the cleaned tree, got {code}: {out}")
+    code, out = run_ratchet(gate, tmp, "--probe", str(snap))
+    check(code == 0, f"a run that left nothing but live state passes the probe, got {code}: {out}")
     snap.unlink(missing_ok=True)
 finally:
     remove_dir(tmp)

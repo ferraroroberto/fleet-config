@@ -1,6 +1,6 @@
 """Structure ratchet stage (fleet-config#1549).
 
-Runs the vendored `scripts/structure_ratchet.py` against this repo and fails when
+Runs `fleet_ratchets.structure_ratchet` against this repo and fails when
 a file, a function or a flat directory outgrows its limit and is new or above its
 entry in the committed `.ratchets/structure.json`, or when the root
 folders do not match the `shape` and `extra_roots` declared in `.fleet.toml`. The
@@ -19,9 +19,9 @@ from __future__ import annotations
 
 from typing import Tuple
 
-from acceptance.shared import REPO, run_ratchet_script
+from acceptance.shared import run_ratchet_module
 
-SCRIPT = REPO / "scripts" / "structure_ratchet.py"
+MODULE = "fleet_ratchets.structure_ratchet"
 
 # One `ast` parse per Python file plus a `git ls-files`: a few seconds on this
 # tree. The bound only turns a hung child into NOT CONFIRMED.
@@ -43,4 +43,4 @@ def classify_exit(code: int) -> Tuple[bool, str]:
 
 
 def _structure_ratchet_check() -> Tuple[int, int]:
-    return run_ratchet_script(SCRIPT, RUN_TIMEOUT_S, classify_exit)
+    return run_ratchet_module(MODULE, RUN_TIMEOUT_S, classify_exit)

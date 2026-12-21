@@ -1,6 +1,6 @@
 """Docs ratchet stage (fleet-config#1542).
 
-Runs the vendored `scripts/docs_ratchet.py` against this repo and fails when
+Runs `fleet_ratchets.docs_ratchet` against this repo and fails when
 `README.md` outgrows 40 KiB or its baselined size, or when `README.md` or
 `docs/**/*.md` gains an issue reference, a dated heading or a changelog heading
 beyond the committed `.ratchets/docs.json`. A new marker is named by
@@ -18,9 +18,9 @@ from __future__ import annotations
 
 from typing import Tuple
 
-from acceptance.shared import REPO, run_ratchet_script
+from acceptance.shared import run_ratchet_module
 
-SCRIPT = REPO / "scripts" / "docs_ratchet.py"
+MODULE = "fleet_ratchets.docs_ratchet"
 
 # The script is a line scan over a few dozen Markdown files and finishes in well
 # under a second; the bound only turns a hung child into NOT CONFIRMED.
@@ -42,4 +42,4 @@ def classify_exit(code: int) -> Tuple[bool, str]:
 
 
 def _docs_ratchet_check() -> Tuple[int, int]:
-    return run_ratchet_script(SCRIPT, RUN_TIMEOUT_S, classify_exit)
+    return run_ratchet_module(MODULE, RUN_TIMEOUT_S, classify_exit)

@@ -1,6 +1,6 @@
 """Static-analysis ratchet stage (fleet-config#1514).
 
-Runs the vendored `scripts/static_ratchet.py` against this repo and fails on a
+Runs `fleet_ratchets.static_ratchet` against this repo and fails on a
 duplicate block or an unused import/variable that is not in the committed
 `.ratchets/static.json`. Baselined hits never fail; a new one is named
 by key in the output.
@@ -19,9 +19,9 @@ from __future__ import annotations
 
 from typing import Tuple
 
-from acceptance.shared import REPO, run_ratchet_script
+from acceptance.shared import run_ratchet_module
 
-SCRIPT = REPO / "scripts" / "static_ratchet.py"
+MODULE = "fleet_ratchets.static_ratchet"
 
 EXIT_PASS, EXIT_NEW, EXIT_CONFIG, EXIT_NOT_CONFIRMED = 0, 1, 2, 3
 
@@ -45,4 +45,4 @@ def classify_exit(code: int) -> Tuple[bool, str]:
 
 
 def _static_ratchet_check() -> Tuple[int, int]:
-    return run_ratchet_script(SCRIPT, RUN_TIMEOUT_S, classify_exit)
+    return run_ratchet_module(MODULE, RUN_TIMEOUT_S, classify_exit)

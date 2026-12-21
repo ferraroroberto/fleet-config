@@ -1,6 +1,6 @@
 """Runtime write ratchet stage.
 
-Runs the vendored `scripts/runtime_write_ratchet.py` against this repo in its two
+Runs `fleet_ratchets.runtime_write_ratchet` against this repo in its two
 halves:
 
 - the static check (`_runtime_write_ratchet_check`) fails when a tracked Python
@@ -36,9 +36,9 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator, Tuple
 
-from acceptance.shared import REPO, remove_dir, run_ratchet_script
+from acceptance.shared import REPO, remove_dir, run_ratchet_module
 
-SCRIPT = REPO / "scripts" / "runtime_write_ratchet.py"
+MODULE = "fleet_ratchets.runtime_write_ratchet"
 
 # The snapshot sits outside the tree so it is never itself a runtime file in a
 # code folder; the pid keeps two concurrent runs from sharing one.
@@ -104,11 +104,11 @@ def classify_probe_exit(code: int) -> Tuple[bool, str]:
 
 
 def _runtime_write_ratchet_check() -> Tuple[int, int]:
-    return run_ratchet_script(SCRIPT, RUN_TIMEOUT_S, classify_exit)
+    return run_ratchet_module(MODULE, RUN_TIMEOUT_S, classify_exit)
 
 
 def _runtime_write_snapshot_check() -> Tuple[int, int]:
-    return run_ratchet_script(SCRIPT, RUN_TIMEOUT_S, classify_snapshot_exit, ("--snapshot", str(SNAPSHOT)))
+    return run_ratchet_module(MODULE, RUN_TIMEOUT_S, classify_snapshot_exit, ("--snapshot", str(SNAPSHOT)))
 
 
 def gate_state_leaks() -> list[str]:
@@ -119,7 +119,7 @@ def gate_state_leaks() -> list[str]:
 
 
 def _runtime_write_probe_check() -> Tuple[int, int]:
-    failures, total = run_ratchet_script(SCRIPT, RUN_TIMEOUT_S, classify_probe_exit, ("--probe", str(SNAPSHOT)))
+    failures, total = run_ratchet_module(MODULE, RUN_TIMEOUT_S, classify_probe_exit, ("--probe", str(SNAPSHOT)))
     leaks = gate_state_leaks()
     if leaks:
         # Part of the same unit, so the probe stays one check: a leak fails it whatever the script said.

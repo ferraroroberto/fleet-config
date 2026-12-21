@@ -1,6 +1,6 @@
 """Conventions ratchet stage.
 
-Runs the vendored `scripts/conventions_ratchet.py` against this repo and fails when
+Runs `fleet_ratchets.conventions_ratchet` against this repo and fails when
 a file's hit count for an enabled rule rises above the committed
 `.ratchets/conventions.json`. The output names each file, the line and the
 rule.
@@ -20,17 +20,15 @@ Never path-routed: it is cheap, and a rule added to `rules` must see the whole t
 from __future__ import annotations
 
 import contextlib
-import importlib.util
+import importlib
 import io
 import subprocess
-import sys
 import traceback
-from pathlib import Path
 from typing import Sequence, Tuple
 
-from acceptance.shared import REPO, run_ratchet_script
+from acceptance.shared import run_ratchet_module
 
-SCRIPT = REPO / "scripts" / "conventions_ratchet.py"
+MODULE = "fleet_ratchets.conventions_ratchet"
 
 _NOT_CONFIRMED = "NOT CONFIRMED -- the tree could not be scanned, so nothing was checked"
 
@@ -48,15 +46,12 @@ def classify_exit(code: int) -> Tuple[bool, str]:
 
 
 def run_here(argv: Sequence[str], **_run_options: object) -> subprocess.CompletedProcess:
-    """`argv` (interpreter, script, args) run as the script's `main` in this process,
+    """`argv` (interpreter, `-m`, module, args) run as the module's `main` in this process,
     shaped like `subprocess.run`. A run that raises is exit 3, NOT CONFIRMED."""
     output = io.StringIO()
     with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
         try:
-            spec = importlib.util.spec_from_file_location("conventions_ratchet_in_gate", Path(argv[1]))
-            module = sys.modules[spec.name] = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(module)
-            code = module.main(list(argv[2:]))
+            code = importlib.import_module(argv[2]).main(list(argv[3:]))
         except SystemExit as exc:
             code = exc.code if isinstance(exc.code, int) else 3
         except Exception:
@@ -67,4 +62,4 @@ def run_here(argv: Sequence[str], **_run_options: object) -> subprocess.Complete
 
 def _conventions_ratchet_check() -> Tuple[int, int]:
     # No whole-run timeout: `run_here` takes none.
-    return run_ratchet_script(SCRIPT, 0, classify_exit, run=run_here)
+    return run_ratchet_module(MODULE, 0, classify_exit, run=run_here)

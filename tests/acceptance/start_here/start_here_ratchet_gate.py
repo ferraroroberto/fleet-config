@@ -1,6 +1,6 @@
 """Start-here ratchet stage.
 
-Runs the vendored `scripts/start_here_ratchet.py` against this repo and fails when
+Runs `fleet_ratchets.start_here_ratchet` against this repo and fails when
 `docs/start-here.md` or `docs/quick-reference.md` is missing or still holds template text,
 when the README does not link the start page, or when a step lacks its `Check:` or
 `If it fails:` line, beyond the committed `.ratchets/start-here.json`. The output names
@@ -13,9 +13,9 @@ from __future__ import annotations
 
 from typing import Tuple
 
-from acceptance.shared import REPO, run_ratchet_script
+from acceptance.shared import run_ratchet_module
 
-SCRIPT = REPO / "scripts" / "start_here_ratchet.py"
+MODULE = "fleet_ratchets.start_here_ratchet"
 
 # Reads three small files. The bound only turns a hung child into NOT CONFIRMED.
 RUN_TIMEOUT_S = 60
@@ -37,4 +37,4 @@ def classify_exit(code: int) -> Tuple[bool, str]:
 
 # test-value-exempt: wiring of a vendored ratchet; the detection rules are tested in the scaffold
 def _start_here_ratchet_check() -> Tuple[int, int]:
-    return run_ratchet_script(SCRIPT, RUN_TIMEOUT_S, classify_exit)
+    return run_ratchet_module(MODULE, RUN_TIMEOUT_S, classify_exit)

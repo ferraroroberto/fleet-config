@@ -168,11 +168,11 @@ For interstitial-free browser inspection, add `FLEET_BROWSER_HOST` to the live `
 
 ### Python interpreter — this repo's own `.venv`
 
-Every hook, skill helper, test, and doc example in this repo invokes Python by the **absolute path to this repo's project `.venv`** — `<root>/.venv/Scripts/python.exe`, where `<root>` is the primary checkout. Absolute because these files run from *any* repo's cwd (the hooks/skills are junctioned into every agent's home), so an absolute interpreter path resolves identically regardless of caller; a project-owned `.venv` is preferred over depending on a specific machine-wide Python install path. The runtime is **stdlib-only** — no third-party dependencies for the hooks or skills. `ruff` is a *dev tool*, pinned in `requirements.txt`, because the acceptance run's static-analysis ratchet (`scripts/static_ratchet.py`) calls it; that stage also needs Node (`npx`, which fetches the pinned `jscpd` on first use). A missing detector fails the gate as NOT CONFIRMED rather than passing:
+Every hook, skill helper, test, and doc example in this repo invokes Python by the **absolute path to this repo's project `.venv`** — `<root>/.venv/Scripts/python.exe`, where `<root>` is the primary checkout. Absolute because these files run from *any* repo's cwd (the hooks/skills are junctioned into every agent's home), so an absolute interpreter path resolves identically regardless of caller; a project-owned `.venv` is preferred over depending on a specific machine-wide Python install path. The runtime is **stdlib-only** — no third-party dependencies for the hooks or skills. `ruff` and the `fleet-ratchets` package (the gate's ratchets, itself stdlib-only) are *dev tools*, pinned in `requirements.txt`; the acceptance run's static-analysis ratchet (`fleet_ratchets.static_ratchet`) calls ruff; that stage also needs Node (`npx`, which fetches the pinned `jscpd` on first use). A missing detector fails the gate as NOT CONFIRMED rather than passing:
 
 ```powershell
 py -m venv .venv     # any Python >=3.12; run once from the repo root
-& .\.venv\Scripts\python.exe -m pip install -r requirements.txt   # ruff, for the ratchet stage
+& .\.venv\Scripts\python.exe -m pip install -r requirements.txt   # ruff and fleet-ratchets, for the ratchet stage
 ```
 
 Codex safety hooks treat the `Bash` tool label as an unknown execution shell and apply both PowerShell and Bash safety checks. Refusals state that uncertainty; the trusted `~/.codex/hooks/` invocation path identifies the harness without consulting inherited launcher variables. See [the shell contract](adding-a-coding-harness.md#step-3--hooks-and-the-payload-contract).

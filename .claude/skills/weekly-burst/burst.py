@@ -42,6 +42,7 @@ and a loaded box can take longer than that over the hermetic gate:
 from __future__ import annotations
 
 import contextlib
+import importlib.util
 import json
 import os
 import sys
@@ -60,7 +61,16 @@ from unit_history import ledger, trend, weekly_burst  # noqa: E402
 
 KEEP_RUNS = weekly_burst.KEEP_RUNS
 GATE_EVIDENCE = REPO / "skills" / "_lib" / "gate_evidence.py"
-TEST_VALUE = REPO / "scripts" / "test_value_ratchet.py"
+
+
+def _packaged_test_value() -> Path:
+    """The pinned `fleet-ratchets` package's test-value ratchet: the engine runs it by file path in each tree."""
+    spec = importlib.util.find_spec("fleet_ratchets.test_value_ratchet")
+    if spec is None or not spec.origin:
+        raise SystemExit("fleet-ratchets is not installed in this venv; run pip install -r requirements.txt")
+    return Path(spec.origin)
+
+
 _prune = weekly_burst.prune
 # The unloaded hermetic gate takes about 45 minutes and a loaded box has taken almost two and a half
 # hours; the heartbeat keeps the Job alive meanwhile, so this only has to end a leg that would never end.
@@ -206,7 +216,7 @@ def _add_trend(target: Path) -> None:
 def main(argv: Optional[List[str]] = None) -> int:
     ensure_utf8_stdio()
     burst = weekly_burst.Burst(repo=REPO, ledger=ledger.ledger_path(), coverage_map=ledger.coverage_map_path(),
-                               results_dir=results_dir(), ratchet=TEST_VALUE, gate=["tests/run_acceptance.py"],
+                               results_dir=results_dir(), ratchet=_packaged_test_value(), gate=["tests/run_acceptance.py"],
                                weekly=["tests/run_weekly_units.py"], leg_argv=_gate_evidence_leg)
     progress = _Progress(burst.results_dir, weekly_burst._stamp())
     with _routed_through(progress):

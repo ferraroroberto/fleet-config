@@ -1,6 +1,6 @@
 """Instruction ratchet stage.
 
-Runs the vendored `scripts/instruction_ratchet.py` against this repo and fails when
+Runs `fleet_ratchets.instruction_ratchet` against this repo and fails when
 a prompt-audit lint rule's hit count in an instruction file (`CLAUDE.md`, a
 `SKILL.md`, the docs a skill links to, `global-CLAUDE.md`) rises above its entry in
 the committed `.ratchets/instruction.json`, or a file passes its size cap.
@@ -22,12 +22,12 @@ from __future__ import annotations
 import sys
 from typing import Tuple
 
-from acceptance.shared import REPO, _Checker, run_ratchet_script
+from acceptance.shared import REPO, _Checker, run_ratchet_module
 
 sys.path.insert(0, str(REPO / "skills" / "_lib"))
 from instruction_delta import delta as delta_mod  # noqa: E402
 
-SCRIPT = REPO / "scripts" / "instruction_ratchet.py"
+MODULE = "fleet_ratchets.instruction_ratchet"
 
 # About a second over this tree's instruction files. The bound only turns a hung
 # child into NOT CONFIRMED.
@@ -49,7 +49,7 @@ def classify_exit(code: int) -> Tuple[bool, str]:
 
 
 def _instruction_ratchet_check() -> Tuple[int, int]:
-    return run_ratchet_script(SCRIPT, RUN_TIMEOUT_S, classify_exit)
+    return run_ratchet_module(MODULE, RUN_TIMEOUT_S, classify_exit)
 
 
 def _instruction_delta_check() -> Tuple[int, int]:

@@ -1,6 +1,6 @@
 """Request budget ratchet stage.
 
-Runs the vendored `scripts/request_budget_ratchet.py` against this repo and fails when a
+Runs `fleet_ratchets.request_budget_ratchet` against this repo and fails when a
 file's count for a rule (a fixed-rate poll that reaches the server, a poll under the 2 s
 floor, an unwatched server loop, a directory scan in a handler, a submit to the shared
 default pool, a web app without the timing middleware) rises above the committed
@@ -19,9 +19,9 @@ from __future__ import annotations
 
 from typing import Tuple
 
-from acceptance.shared import REPO, run_ratchet_script
+from acceptance.shared import run_ratchet_module
 
-SCRIPT = REPO / "scripts" / "request_budget_ratchet.py"
+MODULE = "fleet_ratchets.request_budget_ratchet"
 
 # Well under a second over this tree. The bound only turns a hung child into NOT CONFIRMED.
 RUN_TIMEOUT_S = 120
@@ -42,4 +42,4 @@ def classify_exit(code: int) -> Tuple[bool, str]:
 
 
 def _request_budget_ratchet_check() -> Tuple[int, int]:
-    return run_ratchet_script(SCRIPT, RUN_TIMEOUT_S, classify_exit)
+    return run_ratchet_module(MODULE, RUN_TIMEOUT_S, classify_exit)

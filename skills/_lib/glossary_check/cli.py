@@ -20,26 +20,17 @@ Run: `... skills/_lib/glossary_check/cli.py --repo <root> --text-file <file>`
 from __future__ import annotations
 
 import argparse
-import importlib.util
+import importlib
 import sys
 from dataclasses import replace
 from pathlib import Path
-from types import ModuleType
 from typing import Dict, List, Optional, Tuple
 
 HOME_REPO = Path(__file__).resolve().parents[3]
 
 
-def _load_ratchet() -> ModuleType:
-    """The vendored glossary ratchet, so both read an entry and match a word the same way."""
-    spec = importlib.util.spec_from_file_location("glossary_ratchet", HOME_REPO / "scripts" / "glossary_ratchet.py")
-    assert spec is not None and spec.loader is not None
-    module = sys.modules[spec.name] = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-gr = _load_ratchet()
+# The package's glossary ratchet, so both read an entry and match a word the same way.
+gr = importlib.import_module("fleet_ratchets.glossary_ratchet")
 
 
 def resolve_paths(repo: Path) -> Tuple[Path, Optional[Path]]:
