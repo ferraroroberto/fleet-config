@@ -39,7 +39,8 @@ Subcommands:
 
   surface-map <repo> [--base <ref>]
       Hold the repo's UX surface map (`docs/ux-surfaces.yaml`, the source; `docs/ux-surface-map.md` is generated) to its
-      `data-surface` ids by running the repo's own `scripts/ux_surface_ratchet.py`
+      `data-surface` ids by running the repo's own `scripts/ux_surface_ratchet.py`, or, where the repo
+      pins the `fleet-ratchets` package instead, that package's stage under the repo's `.venv`,
       when `.fleet.toml` enables `[ux_surface_ratchet]` and the diff touches the
       UX surface or the map. Prints `SURFACE_MAP=in-sync|refused|not-adopted|
       not-applicable|not-confirmed` (+ the ratchet's hits, quoted); exit 0 for the
@@ -388,6 +389,7 @@ def cmd_check(repo: Path, base: Optional[str]) -> int:
 # ---- UX surface map (project-scaffolding docs/ux-surface-map.md; the source is docs/ux-surfaces.yaml) ----
 
 RATCHET_SCRIPT = "scripts/ux_surface_ratchet.py"
+RATCHET_MODULE = "fleet_ratchets.ux_surface_ratchet"
 DEFAULT_MAP = "docs/ux-surfaces.yaml"
 # The generated page; also the whole map of an app that has not moved to the YAML source yet.
 DEFAULT_PAGE = "docs/ux-surface-map.md"
@@ -420,6 +422,19 @@ def surface_map_file(repo: Path) -> Optional[str]:
         rel = name.replace("\\", "/").strip("/")
         return rel if (repo / rel).is_file() else None
     return next((rel for rel in (DEFAULT_MAP, DEFAULT_PAGE) if (repo / rel).is_file()), None)
+
+
+def _ratchet_command(repo: Path) -> Optional[List[str]]:
+    """The repo's vendored ratchet, else the pinned package under the repo's `.venv`, else `None`."""
+    script = repo / RATCHET_SCRIPT
+    if script.is_file():
+        return [sys.executable, "-P", str(script)]
+    # A worktree's `.venv` is a junction to the primary's, so the repo's own folder is the place to look.
+    for rel in (".venv/Scripts/python.exe", ".venv/bin/python"):
+        python = repo / rel
+        if python.is_file() and any((repo / ".venv").glob("[Ll]ib/**/fleet_ratchets/ux_surface_ratchet.py")):
+            return [str(python), "-P", "-m", RATCHET_MODULE]
+    return None
 
 
 @dataclass(frozen=True)
@@ -459,12 +474,13 @@ def surface_map(repo: Path, base: Optional[str] = None, changed: Optional[List[s
         files = changed if changed is not None else git_run.changed_files(repo, base or _default_base(repo))
         if files is not None and not {map_rel, page_rel} & {f.replace("\\", "/") for f in files}:
             return SurfaceMap("not-applicable", "the diff touches neither the UX surface nor the map")
-    script = repo / RATCHET_SCRIPT
-    if not script.is_file():
-        return SurfaceMap("not-confirmed", f"{RATCHET_SCRIPT} is not vendored here; the stage is enabled but cannot run")
+    command = _ratchet_command(repo)
+    if command is None:
+        return SurfaceMap("not-confirmed", f"{RATCHET_SCRIPT} is not vendored and no .venv here holds {RATCHET_MODULE}; "
+                                           "the stage is enabled but cannot run")
     try:
         done = subprocess.run(
-            [sys.executable, "-P", str(script)], cwd=str(repo), capture_output=True, timeout=RATCHET_TIMEOUT_S,
+            command, cwd=str(repo), capture_output=True, timeout=RATCHET_TIMEOUT_S,
             env={**os.environ, "PYTHONUTF8": "1"}, creationflags=NO_WINDOW,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:

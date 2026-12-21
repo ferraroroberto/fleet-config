@@ -377,7 +377,7 @@ _cases = [
     ("ratchet exit 1", _ON, 1, _UI, "refused", 1),
     ("ratchet exit 2 (bad config)", _ON, 2, _UI, "not-confirmed", 3),
     ("ratchet exit 3 (not confirmed)", _ON, 3, _UI, "not-confirmed", 3),
-    ("enabled but script not vendored", _ON, None, _UI, "not-confirmed", 3),
+    ("enabled but neither a vendored script nor the package", _ON, None, _UI, "not-confirmed", 3),
     ("a map-only diff still runs it", _ON, 1, ["docs/ux-surfaces.yaml"], "refused", 1),
     ("a page-only diff still runs it", _ON, 1, ["docs/ux-surface-map.md"], "refused", 1),
 ]
@@ -392,6 +392,18 @@ for _name, _toml, _code, _files, _state, _exit in _cases:
           f"surface_map: {_name} -> {_state} (exit {_exit}) -- got {_m.state} (exit {_m.exit_code})")
     check(_m.state != "refused" or any("unmapped-surface" in ln for ln in _m.lines),
           f"surface_map: {_name}: a refusal quotes the ratchet's hit -- {_m.lines!r}")
+
+_r = _map_repo(_ON)
+(_r / ".venv" / "Scripts").mkdir(parents=True)
+(_r / ".venv" / "Scripts" / "python.exe").write_bytes(b"")
+(_r / ".venv" / "Lib" / "site-packages" / "fleet_ratchets").mkdir(parents=True)
+(_r / ".venv" / "Lib" / "site-packages" / "fleet_ratchets" / "ux_surface_ratchet.py").write_text("", encoding="utf-8")
+try:
+    _cmd = ux._ratchet_command(_r)
+    check(_cmd is not None and _cmd[0].endswith("python.exe") and _cmd[-2:] == ["-m", "fleet_ratchets.ux_surface_ratchet"],
+          f"surface_map: a repo that pins the package runs its stage under the repo's .venv -- {_cmd!r}")
+finally:
+    remove_dir(_r)
 
 _r = _map_repo(_ON, 0, block="# no block\n")
 try:
