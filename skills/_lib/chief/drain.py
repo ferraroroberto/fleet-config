@@ -22,6 +22,8 @@ judgment (verifying each merge, closing each lane) with the chief:
    Then the queue triggers (`triggers.py`: a label, a red default-branch workflow,
    a schedule), each behind its own switch. They only add rows, which carry
    `trigger`, and they record each event in the ledger's `events` mapping.
+   Last, a row parked `blocked-by <ref>` whose blocker is merged in the plan or closed
+   goes back to `queued` (`DRAIN_UNBLOCKED=`, one journal line); unreadable stays parked.
 3. **Dispatch.** Queued rows are dispatched top-down through `cmd_dispatch`, with
    every one of its refusals, skipping a busy repo. A row that carries its own
    `brief` file is briefed with it, whoever queued the row; a row drain added
@@ -279,6 +281,29 @@ def _issue_closed(doc: Dict[str, Any], repo: str, local: str) -> Tuple[bool, str
     if state.get("error"):
         return False, "unreadable"
     return str(state.get("state") or "").upper() == "CLOSED", ""
+
+
+def unblocked_rows(doc: Dict[str, Any]) -> List[Tuple[str, str]]:
+    """`(ref, blocker)` for each parked `blocked-by` row whose blocker is merged or closed; an unreadable
+    blocker is not closed. One `gh` read per row, so callers run it before taking the plan lock."""
+    return [pair for pair in chief_plan.blocked_rows(doc)
+            if _issue_closed(doc, *chief_plan.split_ref(pair[1]))[0]]
+
+
+def _unblock(args: argparse.Namespace, plan_path: Path, doc: Dict[str, Any]) -> Dict[str, Any]:
+    """Re-queue each row `unblocked_rows` names, journalling each one; the plan as it now stands."""
+    ready = unblocked_rows(doc)
+    if args.dry_run or not ready:
+        for ref, blocker in chief_plan.requeue_unblocked(doc, ready):  # in memory: the preview sees them
+            print(f"DRAIN_WOULD_UNBLOCK={ref} blocker={blocker}")
+        return doc
+    done: List[Tuple[str, str]] = []
+    doc = chief_plan.update(plan_path, lambda d: done.extend(chief_plan.requeue_unblocked(d, ready)))
+    for ref, blocker in done:
+        print(f"DRAIN_UNBLOCKED={ref} blocker={blocker}")
+        journal.log_transition(journal.journal_for_plan(plan_path), "note",
+                               f"unblocked: {ref} (blocker {blocker} closed)", ref, actor=getattr(args, "actor", None))
+    return doc
 
 
 def _unmet_iter(after: str, doc: Dict[str, Any], busy: Set[str]) -> Iterator[str]:
@@ -580,8 +605,8 @@ def _taken_kinds(doc: Dict[str, Any], ledger: Dict[str, Any], adds: List[Dict[st
 def _intake(args: argparse.Namespace, plan_path: Path, ledger_path: Path,
             fetch: Callable[[], Tuple[List[Dict[str, Any]], List[Tuple[str, str]]]],
             settings: Any = None) -> Tuple[Dict[str, Any], Dict[str, Any], List[Dict[str, Any]]]:
-    """Queue the eligible audit issues, then whatever the switched-on triggers pick; returns
-    `(plan, ledger, adds)` as they now stand."""
+    """Queue the eligible audit issues, then whatever the switched-on triggers pick, then re-queue the
+    parked rows whose blocker closed; returns `(plan, ledger, adds)` as they now stand."""
     no_ship = no_ship_repos(fleet_repo_scan.fleet_repo_tables())
     issues, errors = fetch()
     for repo, reason in errors:
@@ -609,6 +634,7 @@ def _intake(args: argparse.Namespace, plan_path: Path, ledger_path: Path,
         if adds:
             doc = chief_plan.update(plan_path, lambda d: apply_adds(d, adds, ledger))
         remember(ledger_path, adds, picked.events, picked.marks)
+    doc = _unblock(args, plan_path, doc)
     ledger = {**ledger, **{add["ref"]: {"kind": add["kind"]} for add in adds}}
     return doc, ledger, adds
 
@@ -814,6 +840,7 @@ def live_idle_line(args: argparse.Namespace, plan_path: Path) -> str:
     free = _free_slots(args, columns, reply)
     if free is None or free <= 0:
         return idle_line(free, [], set()) or "SLOTS_IDLE=0"
+    chief_plan.requeue_unblocked(doc, unblocked_rows(doc))  # in memory, as the next drain would
     busy = _busy_repos(columns)
     managed_rows, _ = chief_managed.read_marks()
     if managed_rows is None:

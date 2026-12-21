@@ -113,6 +113,7 @@ The Board's "Waiting for start" is the open questions plus every issue carrying 
 
 - `--kind owner` also reads the issue and refuses unless it carries `needs-owner` (put it there with `owner_check mark`); an unreadable issue is refused as not confirmed, never passed.
 - `--kind umbrella` is an issue kept open on purpose. `--kind "blocked-by <repo>#<N>"` is work waiting on another issue. Neither is on the owner's list.
+- A `blocked-by` row goes back to `queued` by itself. In each drain pass (`chief_ops.py drain`, run by the chief and by the autopilot), a row whose blocker is `merged` in the plan or closed on GitHub is re-queued with its kind and blocker dropped, printing `DRAIN_UNBLOCKED=<ref> blocker=<ref>` and writing one journal line (`unblocked: <ref> (blocker <ref> closed)`). A blocker that is open or cannot be read keeps the row parked. The re-queued row then follows the normal queued-row rules (its own brief, its `after` conditions, no owner or validation label, a free slot), and `slots-idle` counts it the same way. `owner` and `umbrella` rows are never changed. It has no setting of its own: the drain switch covers it.
 - A row already parked keeps its kind through `--note` and `--title` edits; a row written before kinds existed loads and can be edited until `skills/_lib/chief/migrate_parked.py` places it (a dry run by default; `--apply` writes the kinds it can place and prints the `owner_check mark` command for an owner row that lacks the label).
 
 ## Reminders
