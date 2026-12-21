@@ -1,6 +1,6 @@
 """Doc references ratchet stage.
 
-Runs the vendored `scripts/doc_refs_ratchet.py` against this repo and fails when
+Runs `fleet_ratchets.doc_refs_ratchet` against this repo and fails when
 `README.md`, `CLAUDE.md` or a `docs/**/*.md` page names a repo path, `python -m`
 module or relative link that does not exist and is not in the committed
 `.ratchets/doc-refs.json`. The output names each doc, the line and the
@@ -19,9 +19,9 @@ from __future__ import annotations
 
 from typing import Tuple
 
-from acceptance.shared import REPO, run_ratchet_script
+from acceptance.shared import run_ratchet_module
 
-SCRIPT = REPO / "scripts" / "doc_refs_ratchet.py"
+MODULE = "fleet_ratchets.doc_refs_ratchet"
 
 # Well under a second over this tree's docs. The bound only turns a hung child
 # into NOT CONFIRMED.
@@ -43,4 +43,4 @@ def classify_exit(code: int) -> Tuple[bool, str]:
 
 
 def _doc_refs_ratchet_check() -> Tuple[int, int]:
-    return run_ratchet_script(SCRIPT, RUN_TIMEOUT_S, classify_exit)
+    return run_ratchet_module(MODULE, RUN_TIMEOUT_S, classify_exit)

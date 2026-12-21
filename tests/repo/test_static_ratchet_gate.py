@@ -66,7 +66,7 @@ def _ratchet_python() -> Optional[str]:
 
 def _ratchet(python: str, root: Path, *args: str, env: Optional[dict[str, str]] = None) -> tuple[int, str]:
     proc = subprocess.run(
-        [python, str(gate.SCRIPT), "--root", str(root), *args],
+        [python, "-m", gate.MODULE, "--root", str(root), *args],
         capture_output=True, text=True, encoding="utf-8", errors="replace",
         stdin=subprocess.DEVNULL, env=env, timeout=600,
     )

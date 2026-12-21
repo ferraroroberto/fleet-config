@@ -20,6 +20,8 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/acceptance/test_
 
 from __future__ import annotations
 
+import importlib
+import importlib.metadata
 import importlib.util
 import json
 import sys
@@ -44,12 +46,8 @@ _h = CheckHarness()
 check = _h.check
 
 
-def _load(rel: str):
-    spec = importlib.util.spec_from_file_location(Path(rel).stem, REPO / rel)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
+def _source_of(module) -> Path:
+    return Path(module.__file__)
 
 
 # ---- 1. the map ----
@@ -58,15 +56,15 @@ _BUCKETS = {"duplication", "stale", "claude-md-drift", "maintainability", "slop"
 check(set(enforced.CHECKS) == set(reader.RATCHETS), "CHECKS: one entry per ratchet table the reader knows")
 check({b for pairs in enforced.CHECKS.values() for b, _ in pairs} | {b for b, _ in enforced.CONVENTIONS.values()}
       <= _BUCKETS | {"glossary"}, "CHECKS: every bucket is a /codebase-audit bucket label, or the glossary its ratchet owns")
-_conv = _load("scripts/conventions_ratchet.py")
-check(set(enforced.CONVENTIONS) == set(_conv.RULES), f"CONVENTIONS: matches the vendored rules {_conv.RULES}")
-_instr = _load("scripts/instruction_ratchet.py")
+_conv = importlib.import_module("fleet_ratchets.conventions_ratchet")
+check(set(enforced.CONVENTIONS) == set(_conv.RULES), f"CONVENTIONS: matches the packaged rules {_conv.RULES}")
+_instr = importlib.import_module("fleet_ratchets.instruction_ratchet")
 check(tuple(sorted(_instr.RULES)) == enforced.INSTRUCTION_RULES,
-      f"INSTRUCTION_RULES: exactly the vendored instruction ratchet's RULES, got {sorted(_instr.RULES)}")
+      f"INSTRUCTION_RULES: exactly the packaged instruction ratchet's RULES, got {sorted(_instr.RULES)}")
 check(set(enforced.INSTRUCTION_RULES) <= set(pa.LINT_RULES) and not set(enforced.INSTRUCTION_RULES) & set(_instr.NOT_ENFORCED),
       "INSTRUCTION_RULES: all lint-tier prompt-audit rules, none the ratchet leaves to the audit")
-_declared = set(enforced._RULE_KEY.findall((REPO / "scripts" / "instruction_ratchet.py").read_text(encoding="utf-8")))
-check(_declared == set(_instr.RULES), f"_RULE_KEY: reads exactly the RULES keys from the vendored source, got {sorted(_declared)}")
+_declared = set(enforced._RULE_KEY.findall(_source_of(_instr).read_text(encoding="utf-8")))
+check(_declared == set(_instr.RULES), f"_RULE_KEY: reads exactly the RULES keys from the ratchet source, got {sorted(_declared)}")
 
 
 # ---- 2. instruction-ratchet scope ----
@@ -87,7 +85,9 @@ def _baseline(entries: list) -> str:
     return json.dumps({"version": 1, "entries": entries})
 
 
-_INSTR_SRC = (REPO / "scripts" / "instruction_ratchet.py").read_text(encoding="utf-8")
+_INSTR_SRC = _source_of(_instr).read_text(encoding="utf-8")
+_PIN = "fleet-ratchets @ https://example.invalid/releases/download/ratchets-v{v}/fleet_ratchets-{v}-py3-none-any.whl\n"
+_INSTALLED = importlib.metadata.version("fleet-ratchets")
 _FULL_TOML = ("[static_ratchet]\nenabled = true\n[dead_code_ratchet]\nenabled = true\n"
               "[conventions_ratchet]\nenabled = true\nrules = [\"no-window\"]\n"
               "[instruction_ratchet]\nenabled = true\nskill_dirs = [\"skills\"]\n")
@@ -153,7 +153,15 @@ try:
     unvendored = _repo(_tmp, "unvendored", {".fleet.toml": _FULL_TOML})
     _u = enforced.read_gate(str(unvendored))
     check(_u["state"] == "unknown" and "instruction_ratchet.py" in _u["reason"],
-          f"read_gate: an enabled instruction ratchet with no vendored copy on origin is unknown, got {_u}")
+          f"read_gate: an enabled instruction ratchet with no vendored copy and no pin on origin is unknown, got {_u}")
+    pinned = _repo(_tmp, "pinned", {".fleet.toml": _FULL_TOML, "requirements.txt": _PIN.format(v=_INSTALLED)})
+    _pg = enforced.read_gate(str(pinned))
+    check(_pg["state"] == "adopted" and _pg["prompt"]["rules"] == list(enforced.INSTRUCTION_RULES),
+          f"read_gate: a repo pinning the installed fleet-ratchets takes its rules from the package, got {_pg}")
+    stale_pin = _repo(_tmp, "stale-pin", {".fleet.toml": _FULL_TOML, "requirements.txt": _PIN.format(v="0.0.1")})
+    _sp = enforced.read_gate(str(stale_pin))
+    check(_sp["state"] == "unknown" and "0.0.1" in _sp["reason"] and _sp["prompt"] is None,
+          f"read_gate: a pin that differs from the installed package is unknown, never guessed, got {_sp}")
 
     # ---- 4. consumers ----
     _d = dcl.leads(adopted)

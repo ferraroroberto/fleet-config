@@ -219,7 +219,7 @@ def _another_copy_check(): ...
 def _docs_scan_check(): ...
 ```
 
-Reference: `scripts/test_value_ratchet.py`, vendored from project-scaffolding (project-scaffolding's `test-value-ratchet` guide covers adoption); index entry in [ratchets.md](ratchets.md).
+Reference: `fleet_ratchets.test_value_ratchet`, from the pinned `fleet-ratchets` package (project-scaffolding's `test-value-ratchet` guide covers adoption); index entry in [ratchets.md](ratchets.md).
 
 ### Other ratchets in the family
 

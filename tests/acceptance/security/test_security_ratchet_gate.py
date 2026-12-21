@@ -78,7 +78,7 @@ try:
 
     fleet.write_text(TABLE.format(tools='"ruff", "pip-audit"'), encoding="utf-8")
     proc = subprocess.run(
-        [sys.executable, str(gate.SCRIPT), "--root", str(tmp)],
+        [sys.executable, "-m", gate.MODULE, "--root", str(tmp)],
         capture_output=True, text=True, encoding="utf-8", errors="replace",
         stdin=subprocess.DEVNULL, timeout=120, env=_without_scanner("pip-audit"),
     )

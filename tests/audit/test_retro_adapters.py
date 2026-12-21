@@ -256,8 +256,7 @@ check(got == ["structure_ratchet:file-length", "docs_ratchet:-"],
       f"each failing ratchet recorded, a passing one and hook markers not (got {got})")
 
 # The structure ratchet prints its warning band before its verdict; the band is never the failure.
-sys.path.insert(0, str(REPO / "scripts"))
-from structure_band import warning_lines  # noqa: E402
+from fleet_ratchets.structure_band import warning_lines  # noqa: E402
 
 band = warning_lines({"files": ["a.py: 950 lines"], "functions": [], "dirs": [], "unknown": ["b.js"]}, 0.9)
 got = sig.ratchet_rules("\n".join((*band, "structure ratchet: 1 finding(s) above the baseline:",

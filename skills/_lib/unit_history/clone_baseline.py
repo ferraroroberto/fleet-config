@@ -37,7 +37,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import importlib.util
+import importlib
 import json
 import shutil
 import subprocess
@@ -177,14 +177,8 @@ def new_entries(old: Mapping[str, int], clone: Mapping[str, int], high: Mapping[
 
 
 def load_ratchet() -> ModuleType:
-    """The vendored test-value ratchet, loaded by path: its capture rules stay the single source."""
-    path = REPO / "scripts" / "test_value_ratchet.py"
-    spec = importlib.util.spec_from_file_location("test_value_ratchet", path)
-    if spec is None or spec.loader is None:
-        raise ImportError(f"{path} is missing")
-    module = sys.modules[spec.name] = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    """The pinned package's test-value ratchet: its capture rules stay the single source."""
+    return importlib.import_module("fleet_ratchets.test_value_ratchet")
 
 
 def _settings(repo: Path) -> dict:

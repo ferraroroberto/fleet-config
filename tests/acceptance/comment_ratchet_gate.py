@@ -1,6 +1,6 @@
 """Comment ratchet stage.
 
-Runs the vendored `scripts/comment_ratchet.py` against this repo and fails when a
+Runs `fleet_ratchets.comment_ratchet` against this repo and fails when a
 file's count of `#NNN` issue references inside comments rises above its entry in
 the committed `.ratchets/comment.json`, or a file not in the baseline
 carries any. The output names each file with every reference and its line.
@@ -17,9 +17,9 @@ from __future__ import annotations
 
 from typing import Tuple
 
-from acceptance.shared import REPO, run_ratchet_script
+from acceptance.shared import run_ratchet_module
 
-SCRIPT = REPO / "scripts" / "comment_ratchet.py"
+MODULE = "fleet_ratchets.comment_ratchet"
 
 # One tokenizer pass per source file: about a second on this tree. The bound only
 # turns a hung child into NOT CONFIRMED.
@@ -41,4 +41,4 @@ def classify_exit(code: int) -> Tuple[bool, str]:
 
 
 def _comment_ratchet_check() -> Tuple[int, int]:
-    return run_ratchet_script(SCRIPT, RUN_TIMEOUT_S, classify_exit)
+    return run_ratchet_module(MODULE, RUN_TIMEOUT_S, classify_exit)

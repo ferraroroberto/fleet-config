@@ -1,4 +1,4 @@
-"""Tests for the test-value ratchet (scripts/test_value_ratchet.py, fleet-config#2120).
+"""Tests for the test-value ratchet (`fleet_ratchets.test_value_ratchet`, fleet-config#2120).
 
 Each rule is driven through the script's own `main()` against a throwaway git repo, a fake unit ledger
 and fake live reports:
@@ -33,9 +33,9 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent.parent
-sys.path[:0] = [str(REPO / "scripts"), str(REPO / "tests" / "_lib")]
-import test_value_ratchet as tvr  # noqa: E402
+sys.path[:0] = [str(REPO / "tests" / "_lib")]
 from check_harness import CheckHarness  # noqa: E402
+from fleet_ratchets import test_value_ratchet as tvr  # noqa: E402
 from git_fixtures import init_repo  # noqa: E402
 from throwaway_dir import remove_dir  # noqa: E402
 

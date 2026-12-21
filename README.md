@@ -208,16 +208,14 @@ fleet-config/
 ├── tests/run_acceptance.py         # drives each hook with a sample stdin payload
 ├── tests/run_weekly_units.py       # the burn, load and wall-clock units the gate leaves out, run weekly by `/weekly-burst`
 ├── .ratchets/                      # one baseline per ratchet, `<name>.json`: the debt each gate burns down to zero — index: docs/ratchets.md
-├── scripts/                        # the ratchet scripts and their helpers, vendored byte-for-byte from project-scaffolding (`.fleet.toml` [vendored]) and run by `tests/run_acceptance.py`, each against its `.ratchets/<name>.json` — index: docs/ratchets.md
-│   ├── test_value_ratchet.py  # vendored from project-scaffolding: new-test-value (the one rule the merge gate runs), plus spawn-budget, flake-ledger (read weekly as a trend) and the weekly hermetic rule over the unit ledger
-│   ├── test_value/test_value_mutants.py  # vendored from project-scaffolding: the sole-kill mutant step `test_value_ratchet.py` loads
+├── scripts/                        # this repo's own shell and tray scripts; the ratchets are not here: they run from the pinned `fleet-ratchets` package (`requirements.txt`) through `tests/run_acceptance.py`, each against its `.ratchets/<name>.json` — index: docs/ratchets.md
 │   ├── tray/tray_lifecycle.ps1     # this repo's own: junctioned via scripts/tray/ → ~/.claude/tray — the master copy; where fleet-config is installed every sister tray.bat calls this file by path, else its vendored copy from project-scaffolding
 │   └── shell/claude-otel-project.ps1  # this repo's own (not vendored): dot-sourced from $PROFILE — wraps `claude` to auto-tag OTEL_RESOURCE_ATTRIBUTES with the repo name (docs/otel-project-attribution.md)
 │       fleet_home.ps1            # dot-sourced by install.ps1 and uninstall.ps1: the ~/.fleet ownership, link and -HomeRoot helpers (docs/install.md)
 ├── src/                            # the security convention's helpers (`safe_outbound.py`, `webhook_replay.py`), vendored byte-for-byte from project-scaffolding; every repo shape lists a root src/
 ├── tests/security/                 # the security convention's contract check (`_security_contract.py`) and its template, vendored from project-scaffolding
 ├── tests/_lib/cpu_burn.py          # red-under-load proofs: burners + command under proof at below-normal priority, so a burn can't starve scheduled jobs; holds the box load lock exclusively so it never overlaps a gate (`skills/_lib/box_lock.py`, shared by the acceptance run)
-├── requirements.txt                # dev tools only (`ruff`, pinned) — the runtime stays stdlib-only; the ratchet stage needs ruff in the venv
+├── requirements.txt                # dev tools only (`ruff`, `fleet-ratchets`, pinned) — the runtime stays stdlib-only; the ratchet stage needs both in the venv
 ├── settings.template.json          # the `hooks` block to merge into your ~/.claude/settings.json (Claude)
 └── codex-hooks.json                # exposed as ~/.codex/hooks.json (symlink) — Codex hook wiring (direct Python commands)
 ```

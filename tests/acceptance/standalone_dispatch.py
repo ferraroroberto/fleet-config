@@ -95,7 +95,7 @@ _NOT_STANDALONE: Dict[str, str] = {
     "acceptance/test_value/test_value_ratchet_gate.py":
         "its own gate stage, which fails exit 3 as NOT CONFIRMED where a suite's exit 3 would read as a skip",
     "security/test_security_contract.py":
-        "a pytest module (the vendored contract checks import pytest, which the gate's stdlib venv lacks); run it with `python -m pytest tests/security`",
+        "a pytest module (the package's contract checks import pytest, which the gate's stdlib venv lacks); run it with `python -m pytest tests/security`",
     "fixtures/": "target files of the design-review browser fixture, not suites of this repo",
 }
 # The weekly suites are run by the burst (tests/run_weekly_units.py), never on every change.

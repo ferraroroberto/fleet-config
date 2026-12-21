@@ -1,6 +1,6 @@
 """Dead-code ratchet stage.
 
-Runs the vendored `scripts/dead_code_ratchet.py` against this repo and fails when a
+Runs `fleet_ratchets.dead_code_ratchet` against this repo and fails when a
 function, class or method that nothing in the tracked tree refers to is not in the
 committed `.ratchets/dead-code.json`. The output names each file, the line
 and the definition.
@@ -18,9 +18,9 @@ from __future__ import annotations
 
 from typing import Tuple
 
-from acceptance.shared import REPO, run_ratchet_script
+from acceptance.shared import run_ratchet_module
 
-SCRIPT = REPO / "scripts" / "dead_code_ratchet.py"
+MODULE = "fleet_ratchets.dead_code_ratchet"
 
 # About a second over this tree. The bound only turns a hung child into NOT CONFIRMED.
 RUN_TIMEOUT_S = 120
@@ -41,4 +41,4 @@ def classify_exit(code: int) -> Tuple[bool, str]:
 
 
 def _dead_code_ratchet_check() -> Tuple[int, int]:
-    return run_ratchet_script(SCRIPT, RUN_TIMEOUT_S, classify_exit)
+    return run_ratchet_module(MODULE, RUN_TIMEOUT_S, classify_exit)

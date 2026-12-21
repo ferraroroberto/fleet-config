@@ -53,12 +53,12 @@ assert_check_function(gate, "_conventions_ratchet_check", check, finding="src/a.
 # ---- 3. end to end, the real script on a throwaway git tree ----
 
 def _ratchet_here(root: Path) -> tuple[int, str]:
-    done = gate.run_here([sys.executable, str(gate.SCRIPT), "--root", str(root)])
+    done = gate.run_here([sys.executable, "-m", gate.MODULE, "--root", str(root)])
     return done.returncode, done.stdout
 
 def _ratchet(root: Path, *args: str) -> tuple[int, str]:
     proc = subprocess.run(
-        [sys.executable, str(gate.SCRIPT), "--root", str(root), *args],
+        [sys.executable, "-m", gate.MODULE, "--root", str(root), *args],
         capture_output=True, text=True, encoding="utf-8", errors="replace",
         stdin=subprocess.DEVNULL, creationflags=NO_WINDOW, timeout=120,
     )

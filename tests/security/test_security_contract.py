@@ -5,13 +5,14 @@ The repo serves no HTTP route and no WebSocket, so only the outbound side applie
 drives it. Run it with `python -m pytest tests/security` from the repo root (the acceptance run's
 standalone dispatch skips it, because it imports pytest; the security ratchet reads this file
 without collecting it). Contract: docs/security-ratchet.md ("Safe remote control"); the checks:
-tests/security/_security_contract.py.
+the `fleet_ratchets.security_contract` helper.
 """
 
 from __future__ import annotations
 
+from fleet_ratchets.security_contract import assert_redirect_to_metadata_refused
+
 from src.safe_outbound import OutboundRefused, fetch
-from tests.security._security_contract import assert_redirect_to_metadata_refused
 
 
 def test_a_redirect_to_the_metadata_address_is_refused() -> None:

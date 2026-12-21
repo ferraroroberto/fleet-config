@@ -2,10 +2,9 @@
 
 Both pages are the one place a reader finds every check and every skill without
 reading source, so a page that lags the tree reads as "this does not exist".
-The ratchet index is compared with the `[*_ratchet]` tables and `[vendored]`
-entries in `.fleet.toml`, the `*_ratchet_gate.py` files, each baseline's entry
-count, and the rule registries of the vendored conventions and instruction
-scripts. The skills index is compared with every skill directory under
+The ratchet index is compared with the `[*_ratchet]` tables in `.fleet.toml`,
+the `*_ratchet_gate.py` files, each baseline's entry count, and the rule
+registries of the packaged conventions and instruction ratchets. The skills index is compared with every skill directory under
 `skills/` and `.claude/skills/`. Each comparison is a pure function over
 collected facts, so the self-tests below prove a drifted input is reported.
 The conventions rule list has the one owner `docs/ratchets.md`: a rule table or
@@ -15,6 +14,7 @@ from __future__ import annotations
 
 import ast
 import copy
+import importlib.util
 import json
 import re
 import tomllib
@@ -56,13 +56,16 @@ def _ticked(cell: str) -> Set[str]:
     return set(re.findall(r"`([^`]+)`", cell))
 
 
-def _literal(path: Path, name: str) -> Any:
-    """A module-level literal from a vendored script, read without importing it."""
-    for node in ast.parse(path.read_text(encoding="utf-8")).body:
+def _packaged_literal(module: str, name: str) -> Any:
+    """A module-level literal from a `fleet-ratchets` module, read without importing it."""
+    spec = importlib.util.find_spec(f"fleet_ratchets.{module}")
+    if spec is None or not spec.origin:
+        raise LookupError("fleet-ratchets is not installed in this venv; run pip install -r requirements.txt")
+    for node in ast.parse(Path(spec.origin).read_text(encoding="utf-8")).body:
         targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, ast.AnnAssign) else []
         if any(isinstance(t, ast.Name) and t.id == name for t in targets):
             return ast.literal_eval(node.value)
-    raise LookupError(f"{name} not found in {path.relative_to(REPO).as_posix()}")
+    raise LookupError(f"{name} not found in fleet_ratchets.{module}")
 
 
 def _is_gate_test(path: Path) -> bool:
@@ -83,17 +86,14 @@ def collect_ratchet_facts(repo: Path = REPO) -> Dict[str, Any]:
                         else int(data.get("flake_count", 0)) + len(data.get("hermetic", [])))
     gates = {p.stem[: -len("_gate")]: p.relative_to(repo).as_posix()
              for p in (repo / "tests" / "acceptance").rglob("*_ratchet_gate.py") if not _is_gate_test(p)}
-    instruction = repo / "scripts" / "instruction_ratchet.py"
-    vendored = {k for k in fleet.get("vendored", {}) if k.endswith("_ratchet")}
     return {
         "tables": tables,
-        "vendored": vendored,
         "counts": counts,
         "gates": gates,
-        "conventions_known": set(_literal(repo / "scripts" / "conventions_ratchet.py", "RULES")),
-        "instruction_enforced": set(_literal(instruction, "RULES")) - ADVISORY_RULES,
+        "conventions_known": set(_packaged_literal("conventions_ratchet", "RULES")),
+        "instruction_enforced": set(_packaged_literal("instruction_ratchet", "RULES")) - ADVISORY_RULES,
         "instruction_advisory": set(ADVISORY_RULES),
-        "instruction_audit": set(_literal(instruction, "NOT_ENFORCED")),
+        "instruction_audit": set(_packaged_literal("instruction_ratchet", "NOT_ENFORCED")),
     }
 
 
@@ -121,7 +121,7 @@ def _conventions_problems(doc: str, facts: Dict[str, Any]) -> List[str]:
     enabled = set(facts["tables"].get("conventions_ratchet", {}).get("rules", []))
     listed_on = {r for r, c in rows.items() if len(c) > 1 and c[1] == "on"}
     out = [f"conventions rule {r} is not in the index" for r in sorted(known - set(rows))]
-    out += [f"conventions rule {r} is indexed but the vendored script has no such rule" for r in sorted(set(rows) - known)]
+    out += [f"conventions rule {r} is indexed but the packaged ratchet has no such rule" for r in sorted(set(rows) - known)]
     if listed_on != enabled:
         out.append(f"conventions rules marked on {sorted(listed_on)} != .fleet.toml rules {sorted(enabled)}")
     out += [f"conventions rule {r} has no reason" for r, c in rows.items() if len(c) < 3 or not c[2].strip("— ")]
@@ -137,7 +137,7 @@ def _instruction_problems(doc: str, facts: Dict[str, Any]) -> List[str]:
     for key, want in wanted:
         got = set(re.findall(r"R-\d+", lines[key]))
         if got != want:
-            out.append(f"instruction rules '{key}' list {sorted(got)} != vendored script {sorted(want)}")
+            out.append(f"instruction rules '{key}' list {sorted(got)} != packaged ratchet {sorted(want)}")
     return out
 
 
@@ -145,7 +145,7 @@ def ratchet_index_problems(doc: str, facts: Dict[str, Any]) -> List[str]:
     """Every way `docs/ratchets.md` disagrees with the collected facts."""
     rows = _rows(_section(doc, "Index"))
     sources = {"index rows": set(rows), ".fleet.toml tables": set(facts["tables"]),
-               "gate files": set(facts["gates"]), "[vendored] entries": facts["vendored"]}
+               "gate files": set(facts["gates"])}
     everything = set().union(*sources.values())
     out = [f"{name}: missing from {where}" for name in sorted(everything)
            for where, names in sources.items() if name not in names]
@@ -209,13 +209,13 @@ def _self_tests(check: _Checker, doc: str, facts: Dict[str, Any], skills_doc: st
     """Each drift a scratch edit can introduce is reported, or a green above proves nothing."""
     mutations = {
         "a conventions rule turned on in .fleet.toml": lambda f: f["tables"]["conventions_ratchet"]["rules"].append("secret-compare"),
-        "a new rule in a vendored script": lambda f: f["conventions_known"].add("new-rule"),
+        "a new rule in the packaged ratchet": lambda f: f["conventions_known"].add("new-rule"),
         "a new [*_ratchet] table": lambda f: f["tables"].__setitem__("new_ratchet", {"enabled": True, "baseline": "x"}),
         "a new option key": lambda f: f["tables"]["docs_ratchet"].__setitem__("exclude", []),
         "a baseline burned down": lambda f: f["counts"].__setitem__("runtime_write_ratchet", f["counts"]["runtime_write_ratchet"] - 1),
         "a new instruction rule": lambda f: f["instruction_enforced"].add("R-99"),
         "an advisory instruction rule listed as enforced": lambda f: f["instruction_advisory"].clear(),
-        "a vendored ratchet dropped from [vendored]": lambda f: f["vendored"].discard("test_value_ratchet"),
+        "a ratchet gate file with no index row": lambda f: f["gates"].__setitem__("new_ratchet", "tests/acceptance/new_ratchet_gate.py"),
     }
     for label, mutate in mutations.items():
         drifted = copy.deepcopy(facts)

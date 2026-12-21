@@ -13,7 +13,7 @@ re-run compares like with like:
   skipped, never guessed; spans under 20 lines are not recorded.
 
 Flat directories and `src`->`app` imports use the structure ratchet's own definitions
-(`scripts/structure_ratchet.py`), so the census and the gate agree on what they count.
+(`fleet_ratchets.structure_ratchet`), so the census and the gate agree on what they count.
 """
 
 from __future__ import annotations
@@ -21,13 +21,11 @@ from __future__ import annotations
 import ast
 import bisect
 import re
-import sys
 import warnings
-from pathlib import Path, PurePosixPath
+from pathlib import PurePosixPath
 from typing import Optional
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
-import structure_ratchet  # noqa: E402
+from fleet_ratchets import structure_ratchet  # noqa: E402
 
 CODE_EXT = frozenset({
     ".py", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".vue", ".ps1", ".psm1",

@@ -10,6 +10,7 @@ per-concern split possible without duplicating the plumbing five times.
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import shutil
@@ -246,34 +247,39 @@ class _Checker:
             print(f"        | {line}")
 
 
-def run_ratchet_script(
-    script: Path, timeout_s: int, classify: Callable[[int], Tuple[bool, str]],
+def run_ratchet_module(
+    module: str, timeout_s: int, classify: Callable[[int], Tuple[bool, str]],
     args: Tuple[str, ...] = (),
     run: Optional[Callable[..., subprocess.CompletedProcess]] = None,
 ) -> Tuple[int, int]:
-    """Run one vendored ratchet script and report it as one check.
+    """Run one ratchet of the pinned `fleet-ratchets` package (`python -m <module>`) as one check.
 
     `args` are passed through (a mode flag such as `--probe FILE`); `classify`
     maps the exit code to `(ok, label)`. A run that times out or
     cannot start is exit 3 (NOT CONFIRMED), the state the ratchets use for "the
-    facts could not be established", so it fails and is never a skip. `run`
-    stands in for `subprocess.run` for a stage that runs its script in-process.
+    facts could not be established", so it fails and is never a skip; so does a
+    venv the package is missing from, which would otherwise read as exit 1 (a rise).
+    `run` stands in for `subprocess.run` for a stage that runs the ratchet in-process.
     """
     check = _Checker()
-    try:
-        proc = (run or subprocess.run)(
-            [sys.executable, str(script), *args],
-            cwd=REPO, capture_output=True, text=True, encoding="utf-8",
-            errors="replace", stdin=subprocess.DEVNULL, creationflags=NO_WINDOW,
-            timeout=timeout_s, check=False,
-        )
-        code, output = proc.returncode, (proc.stdout or "") + (proc.stderr or "")
-    except subprocess.TimeoutExpired:
-        code, output = 3, f"{script.name} did not finish in {timeout_s}s"
-    except OSError as exc:
-        code, output = 3, f"{script.name} could not start: {exc}"
+    name = module.rsplit(".", 1)[-1]
+    if importlib.util.find_spec(module.split(".", 1)[0]) is None:
+        code, output = 3, "fleet-ratchets is not installed in this venv; run pip install -r requirements.txt"
+    else:
+        try:
+            proc = (run or subprocess.run)(
+                [sys.executable, "-m", module, *args],
+                cwd=REPO, capture_output=True, text=True, encoding="utf-8",
+                errors="replace", stdin=subprocess.DEVNULL, creationflags=NO_WINDOW,
+                timeout=timeout_s, check=False,
+            )
+            code, output = proc.returncode, (proc.stdout or "") + (proc.stderr or "")
+        except subprocess.TimeoutExpired:
+            code, output = 3, f"{name} did not finish in {timeout_s}s"
+        except OSError as exc:
+            code, output = 3, f"{name} could not start: {exc}"
     ok, label = classify(code)
-    check(f"{script.stem}: {label}", ok, output)
+    check(f"{name}: {label}", ok, output)
     return check.failures, check.total
 
 
@@ -335,7 +341,9 @@ def _run_suite(path: Path) -> subprocess.CompletedProcess:
     """
     dump_dir = Path(tempfile.mkdtemp(prefix="suite-stacks-"))
     dump = dump_dir / "stacks.txt"
-    proc = subprocess.Popen([PYTHON, str(path)], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    # The gate's own interpreter, not the hooks one: a suite imports the dev tools `requirements.txt` installs in
+    # this venv (`fleet_ratchets`), which the system interpreter that times the hooks does not have.
+    proc = subprocess.Popen([sys.executable, str(path)], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                             text=True, encoding="utf-8", errors="replace",
                             env={**os.environ, STACK_DUMP_ENV: str(dump)})
     try:

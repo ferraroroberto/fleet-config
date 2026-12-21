@@ -1,6 +1,6 @@
 """Test-value ratchet stage.
 
-Runs `scripts/test_value_ratchet.py` with the one per-change rule that gates a merge, `new-test-value`,
+Runs `fleet_ratchets.test_value_ratchet` with the one per-change rule that gates a merge, `new-test-value`,
 against this run's live unit report, the unit ledger and the weekly coverage map. `spawn-budget` and
 `flake-ledger` measure cost and trend, not correctness, so they are not run here: the weekly burst reports
 them (`skills/_lib/unit_history/trend.py`). The reports exist only when the gate runs through
@@ -18,9 +18,9 @@ from typing import Tuple
 
 from unit_history import ledger
 
-from acceptance.shared import REPO, run_ratchet_script
+from acceptance.shared import run_ratchet_module
 
-SCRIPT = REPO / "scripts" / "test_value_ratchet.py"
+MODULE = "fleet_ratchets.test_value_ratchet"
 RULES = "new-test-value"
 
 # A few seconds over the ledger, plus what new-test-value may run for a new unit: one coverage run and the
@@ -55,4 +55,4 @@ def ratchet_args() -> Tuple[str, ...]:
 
 
 def _test_value_ratchet_check() -> Tuple[int, int]:
-    return run_ratchet_script(SCRIPT, RUN_TIMEOUT_S, classify_exit, ratchet_args())
+    return run_ratchet_module(MODULE, RUN_TIMEOUT_S, classify_exit, ratchet_args())

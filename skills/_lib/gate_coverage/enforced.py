@@ -21,6 +21,8 @@ Usage: `enforced.py <repo>` prints the `GATE=`, `gate-enforced-bucket:` and `gat
 from __future__ import annotations
 
 import argparse
+import importlib.metadata
+import importlib.util
 import json
 import re
 import sys
@@ -90,6 +92,10 @@ CONVENTIONS: dict[str, tuple[str, str]] = {
     "env-ignored": ("claude-md-drift", "a .env the repo's own .gitignore leaves unignored, or a committed one"),
     "launcher-tmp-ignored": ("claude-md-drift", "a .gitignore that leaves App Launcher's .launcher-tmp/ unignored"),
     "hub-client-id": ("claude-md-drift", "local LLM hub calls and clients that send no X-Client-Id"),
+    "sleep-poll": ("claude-md-drift", "tests that wait on background work by looping on a sleep instead of joining it"),
+    "state-monkeypatch": ("claude-md-drift", "tests patching an attribute of an application State with setattr"),
+    "no-constant-getter": ("claude-md-drift", "get_ functions that take arguments, ignore them and return a literal"),
+    "static-mount": ("claude-md-drift", "web pages' static files served outside the vendored stamped static mount"),
 }
 # The prompt-audit lint rules the vendored instruction ratchet enforces (its `RULES`). R-13 and
 # R-37 stay with the weekly audit: the ratchet cannot decide them from one tree.
@@ -98,6 +104,8 @@ INSTRUCTION_RULES = ("R-01", "R-02", "R-03", "R-04", "R-05", "R-06", "R-07", "R-
 INSTRUCTION_DEFAULT_DEST = "scripts/instruction_ratchet.py"
 # The ratchet's own default `skill_dirs`.
 INSTRUCTION_DEFAULT_SKILL_DIRS = (".claude/skills",)
+# The version a repo's requirements pin `fleet-ratchets` to: the release wheel URL or a `==` pin.
+_PACKAGE_PIN = re.compile(r"^\s*fleet-ratchets\s*(?:@\s*\S*ratchets-v|==\s*)(\d+\.\d+\.\d+)", re.M)
 # A key of the vendored ratchet's `RULES` dict (`"R-01": ("anthropic", ...)`); `NOT_ENFORCED`
 # maps to strings, so its keys never match.
 _RULE_KEY = re.compile(r'^\s*"(R-\d+)":\s*\(', re.M)
@@ -110,8 +118,28 @@ def _str_list(table: dict, key: str, default: tuple[str, ...]) -> tuple[str, ...
     return tuple(value)
 
 
+def _packaged_instruction_source(repo: Path, ref: str) -> str:
+    """The installed `fleet-ratchets` instruction ratchet's source, once the repo pins exactly that version.
+
+    A different pin could declare other rules than the installed copy, so it is unknown, never a guess.
+    """
+    pinned = _PACKAGE_PIN.search(read_ref_file(repo, ref, "requirements.txt") or "")
+    if pinned is None:
+        raise Unknown(f"the instruction ratchet scripts/instruction_ratchet.py is not on {ref} and requirements.txt pins no fleet-ratchets")
+    try:
+        installed = importlib.metadata.version("fleet-ratchets")
+    except importlib.metadata.PackageNotFoundError:
+        raise Unknown("fleet-ratchets is not installed here, so the pinned instruction ratchet's rules cannot be read") from None
+    if installed != pinned.group(1):
+        raise Unknown(f"the repo pins fleet-ratchets {pinned.group(1)} but {installed} is installed here")
+    spec = importlib.util.find_spec("fleet_ratchets.instruction_ratchet")
+    if spec is None or not spec.origin:
+        raise Unknown("the installed fleet-ratchets has no instruction ratchet")
+    return Path(spec.origin).read_text(encoding="utf-8")
+
+
 def _instruction(repo: Path, ref: str, data: dict) -> dict:
-    """The instruction ratchet's rules and file scope, the rules narrowed to what this repo's vendored copy declares."""
+    """The instruction ratchet's rules and file scope, the rules narrowed to what the repo's copy or pinned package declares."""
     table = data.get("instruction_ratchet") or {}
     vendored = (data.get("vendored") or {}).get("instruction_ratchet")
     dest = vendored.get("dest", INSTRUCTION_DEFAULT_DEST) if isinstance(vendored, dict) else INSTRUCTION_DEFAULT_DEST
@@ -119,7 +147,7 @@ def _instruction(repo: Path, ref: str, data: dict) -> dict:
         raise Unknown(f"{fleet_toml.FILENAME} [vendored] instruction_ratchet dest is not a string")
     text = read_ref_file(repo, ref, dest)
     if text is None:
-        raise Unknown(f"the vendored instruction ratchet {dest} is not on {ref}")
+        text = _packaged_instruction_source(repo, ref)
     declared = set(_RULE_KEY.findall(text))
     return {"rules": [r for r in INSTRUCTION_RULES if r in declared],
             "skill_dirs": list(_str_list(table, "skill_dirs", INSTRUCTION_DEFAULT_SKILL_DIRS)),

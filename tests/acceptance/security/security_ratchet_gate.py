@@ -1,6 +1,6 @@
 """Security ratchet stage.
 
-Runs the vendored `scripts/security_ratchet.py` against this repo: ruff's bandit codes, Semgrep
+Runs `fleet_ratchets.security_ratchet` against this repo: ruff's bandit codes, Semgrep
 (the registry packs plus `scripts/security_rules.yaml`) and pip-audit, keyed into one finding
 list. It fails on a new High finding anywhere, or a new finding in a file the change touches,
 beyond the committed `.ratchets/security.json`. The output names the tool, rule, file and line,
@@ -13,9 +13,9 @@ from __future__ import annotations
 
 from typing import Tuple
 
-from acceptance.shared import REPO, run_ratchet_script
+from acceptance.shared import run_ratchet_module
 
-SCRIPT = REPO / "scripts" / "security_ratchet.py"
+MODULE = "fleet_ratchets.security_ratchet"
 
 # A full run takes under a minute, most of it Semgrep fetching its registry packs over the
 # network. The bound only turns a hung scanner into NOT CONFIRMED.
@@ -38,4 +38,4 @@ def classify_exit(code: int) -> Tuple[bool, str]:
 
 # test-value-exempt: wiring of a vendored ratchet; the detection rules are tested in the scaffold
 def _security_ratchet_check() -> Tuple[int, int]:
-    return run_ratchet_script(SCRIPT, RUN_TIMEOUT_S, classify_exit)
+    return run_ratchet_module(MODULE, RUN_TIMEOUT_S, classify_exit)

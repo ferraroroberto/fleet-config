@@ -91,7 +91,7 @@ def assert_check_function(gate: object, fn_name: str, check: Callable[[bool, str
 def run_ratchet(gate: object, root: Path, *args: str) -> tuple[int, str]:
     """The stage's real script against `root`, a throwaway tree: `(exit code, output)`."""
     proc = subprocess.run(
-        [sys.executable, str(gate.SCRIPT), "--root", str(root), *args],
+        [sys.executable, "-m", gate.MODULE, "--root", str(root), *args],
         capture_output=True, text=True, encoding="utf-8", errors="replace",
         stdin=subprocess.DEVNULL, timeout=120,
     )
