@@ -186,6 +186,22 @@ check(got["launcher.reachable"].status == doctor.FAIL and got["mailbox.doorbell"
       "an unreachable launcher fails reachability and leaves the doorbell unknown")
 doctor.launcher._request = real_request
 
+# ---- settings ------------------------------------------------------------------------------
+
+for reply, value in (({"settings": {"chief_ask_when_lane_free": True}}, "on"),
+                     ({"settings": {"chief_ask_when_lane_free": False}}, "off"),
+                     ({"settings": {}}, "off")):
+    doctor.launcher._request = lambda base, path, reply=reply: reply
+    got = d.check_ask_when_lane_free()
+    check(got.status == doctor.PASS and got.detail == {"value": value}
+          and got.line() == f"CHECK setting.ask_when_lane_free=pass value={value}",
+          f"the ask-when-a-lane-is-free setting shows as {value} for {reply}")
+doctor.launcher._request = lambda base, path: {}
+check(d.check_ask_when_lane_free().status == doctor.UNKNOWN, "a reply without settings is unknown, never off")
+doctor.launcher._request = _down
+check(d.check_ask_when_lane_free().status == doctor.UNKNOWN, "an unreachable launcher leaves the setting unknown")
+doctor.launcher._request = real_request
+
 waiters = _STATE / "chief-waiters"
 waiters.mkdir()
 now = datetime(2026, 1, 1, tzinfo=timezone.utc)

@@ -39,6 +39,9 @@ os.environ.pop(co.LAUNCHER_SESSION_ID_ENV_VAR, None)
 
 # ---- cmd_drain end to end against a fake launcher ------------------------------------
 
+_ABSENT = object()  # a setting value that leaves the key out of the launcher's reply
+
+
 class FakeLauncher:
     def __init__(self, settings, cards=(), start_exc=None, cap=3, lag=False, late_cards=()):
         self.settings = settings
@@ -59,7 +62,10 @@ class FakeLauncher:
             if isinstance(self.settings, Exception):
                 raise self.settings
             # Scope `all`: every live card holds a slot, so the cap is decided by the fake board alone.
-            return {"settings": {"worker_cap": self.cap, "worker_cap_scope": "all", **self.settings}}
+            # Asking is on here so the idle-slot lines below are the count; the off default has its own checks.
+            merged = {"worker_cap": self.cap, "worker_cap_scope": "all", "chief_ask_when_lane_free": True,
+                      **self.settings}
+            return {"settings": {key: value for key, value in merged.items() if value is not _ABSENT}}
         if path == co.launcher.FRESH_BOARD_PATH:
             self.fresh_reads += 1
             return {"columns": {"claude_turn": list(self.cards), "your_turn": []},
@@ -507,6 +513,13 @@ check(_idle_lines(out) == ["SLOTS_IDLE=2 reason=no-eligible-rows"] and not _last
 fake, out, doc = _hand(chief_plan.empty_plan(), settings={"auto_drain": False})
 check(not _idle_lines(out), "a drain that is switched off reports no idle slots")
 
+# Ask when a lane is free: not a literal true turns idle slots with nothing to start into `off` (pure cases: test_drain_intake.py).
+_ASK_OFF, _RAW = "SLOTS_IDLE=off reason=ask-off", "SLOTS_IDLE=2 reason=no-eligible-rows"
+for label, value in (("false", False), ("missing", _ABSENT), ("not a boolean", "true")):
+    fake, out, doc = _hand(chief_plan.empty_plan(), cards=[_busy_card], settings={"chief_ask_when_lane_free": value})
+    check(_idle_lines(out) == [_ASK_OFF] and "DRAIN=done" in out, f"asking {label}: free slots print {_ASK_OFF} (got {_idle_lines(out)})")
+    check(json.loads(_last.read_text(encoding="utf-8"))["line"] == _RAW, f"asking {label}: the recorded line stays the raw count")
+
 
 # ---- the admission queue (fleet-config#2587) --------------------------------------------
 # With the heavy slots full a heavy row waits and drain goes on to the light row behind it; held slots
@@ -607,6 +620,19 @@ rc, lines, _ = _slots(FakeLauncher(urllib.error.URLError("refused")))
 check(lines == ["SLOTS_IDLE=unknown reason=settings-unreadable"], f"an unreachable launcher is unknown (got {lines})")
 rc, lines, _ = _slots(FakeLauncher({"auto_drain": False}))
 check(lines == ["SLOTS_IDLE=off reason=switch-off"], f"auto_drain off is not a hold (got {lines})")
+
+# Ask when a lane is free: false or missing is `off`, true is today's count, unreadable settings change nothing.
+for label, value in (("false", False), ("missing", _ABSENT)):
+    _off = {"chief_ask_when_lane_free": value}
+    rc, lines, _ = _slots(FakeLauncher({"auto_drain": True, **_off}, cards=[_busy_card]))
+    check(lines == [_ASK_OFF], f"slots-idle, asking {label}: the live count reads off (got {lines})")
+    rc, lines, _ = _slots(_NoLauncher(_off), last=(30, "SLOTS_IDLE=2 reason=all-after-unmet no_lane_blocked=busy"))
+    check(lines == [_ASK_OFF], f"slots-idle, asking {label}: a recorded count reads off too (got {lines})")
+rc, lines, _ = _slots(_NoLauncher({"chief_ask_when_lane_free": True}), last=(30, _RAW))
+check(lines == [_RAW], f"slots-idle, asking on: today's line (got {lines})")
+rc, lines, _ = _slots(FakeLauncher({"auto_drain": True, "chief_ask_when_lane_free": False}),
+                      plan=_hand_plan(("app-a#1", {"brief": _brief})))
+check(lines == ["SLOTS_IDLE=3 reason=dispatchable-rows"], f"asking off: a row drain has not started still holds (got {lines})")
 
 # An open ask named slots-idle covers the idle slots; any other ask does not.
 rc, lines, _ = _slots(FakeLauncher({"auto_drain": True}, cards=[_busy_card]), plan=_ask_plan("slots-idle"))

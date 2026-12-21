@@ -11,6 +11,8 @@ line per fact, then ``DOCTOR=pass|fail|unknown fails=<n> unknowns=<n>``:
 * verbs: each read verb the chief uses runs as a child, with its expected line and its time;
 * mailbox: pending and claimed-but-unacked events with the oldest age of each, whether the
   launcher's doorbell switch agrees with ``wake``, and the waiter heartbeats;
+* settings: the chief settings the launcher serves that change what the chief does (today
+  ``chief_ask_when_lane_free``);
 * logs: errors and tracebacks of the last 24 hours (``doctor_logs.py``).
 
 A check that cannot establish its fact is ``unknown``, never ``pass``. Doctor writes
@@ -41,7 +43,7 @@ from fleet_core import hooks_state
 from git_run import run_git
 from no_window import NO_WINDOW
 
-from . import doctor_logs, launcher, mailbox, rails, timings, waiter_heartbeat
+from . import doctor_logs, launcher, mailbox, rails, switches, timings, waiter_heartbeat
 
 PASS, FAIL, UNKNOWN = "pass", "fail", "unknown"
 CHIEF_OPS = Path(__file__).resolve().parents[1] / "chief_ops.py"
@@ -378,6 +380,18 @@ class Doctor:
             detail["note"] = "a corrupt heartbeat never counts as armed"
         return Check("mailbox", "waiters", PASS, detail)
 
+    # --- settings -----------------------------------------------------------------------------
+
+    def check_ask_when_lane_free(self) -> Check:
+        """Whether the chief may ask the owner about idle slots; off is the default, so a missing value reads off."""
+        try:
+            value = switches.ask_when_lane_free(launcher._request(self.base_url, timings.SETTINGS_PATH))
+        except (urllib.error.URLError, ValueError, TimeoutError, OSError) as exc:
+            return Check("setting", "ask_when_lane_free", UNKNOWN, {"reason": f"launcher unreadable: {type(exc).__name__}"})
+        if value is None:
+            return Check("setting", "ask_when_lane_free", UNKNOWN, {"reason": "no settings object"})
+        return Check("setting", "ask_when_lane_free", PASS, {"value": "on" if value else "off"})
+
     # --- logs ---------------------------------------------------------------------------------
 
     def check_logs(self) -> Tuple[List[Check], List[doctor_logs.Group]]:
@@ -410,6 +424,7 @@ class Doctor:
         checks.append(self.check_mailbox(timings.fetch(self.base_url)["chief_reoffer_minutes"].seconds))
         checks += self.check_doorbell()
         checks.append(self.check_waiters())
+        checks.append(self.check_ask_when_lane_free())
         log_checks, groups = self.check_logs()
         return checks + log_checks, groups
 
