@@ -21,8 +21,6 @@ depends_on = ["project-scaffolding", "local-llm-hub", "app-launcher"]
 # [vendored] -- components copied byte-for-byte from project-scaffolding, with the
 # scaffold commit each came from. Re-vendor through /propagate-vendored, never by hand.
 [vendored]
-webhook_replay = { src = "src/webhook_replay.py", sha = "d62181f28cf36ca676f8a3b424271c5c3a728487", dest = "src/webhook_replay.py" }
-safe_outbound = { src = "src/safe_outbound.py", sha = "d62181f28cf36ca676f8a3b424271c5c3a728487", dest = "src/safe_outbound.py" }
 synthetic_host = { src = "tests/host/_synthetic_host.py", sha = "160b54e2e0bcf76541d0a5f9bb4d6265dd493c31", dest = "tests/host/_synthetic_host.py" }
 paced_browser = { src = "tests/e2e/_paced_browser.py", sha = "ba5188e179daeb5032a0141cad6375731ed4fd5a", dest = "tests/e2e/_paced_browser.py" }
 unit_ledger = { src = "scripts/unit_ledger.py", sha = "d775560589d869555cd021475145f7e175a274d5", dest = "skills/_lib/unit_history/unit_ledger.py" }
@@ -449,3 +447,12 @@ forge      = "github"
 remote     = "origin"
 base       = "main"
 gate       = ["{python}", "-m", "fleet_ratchets.run_ratchets"]
+
+# Bumps the fleet-helpers pin; project-scaffolding's docs/helpers-package.md.
+[helpers_update]
+enabled    = true
+auto_merge = false
+forge      = "github"
+remote     = "origin"
+base       = "main"
+gate       = ["{python}", "tests/run_acceptance.py"]

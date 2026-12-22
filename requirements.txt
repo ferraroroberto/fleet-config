@@ -1,4 +1,6 @@
 ruff==0.17.1
 vulture==2.16
 pytest==9.2.0
-fleet-ratchets @ https://github.com/ferraroroberto/project-scaffolding/releases/download/ratchets-v1.0.0/fleet_ratchets-1.0.0-py3-none-any.whl
+fleet-ratchets @ https://github.com/ferraroroberto/project-scaffolding/releases/download/ratchets-v1.1.0/fleet_ratchets-1.1.0-py3-none-any.whl
+# The shared src/ helpers (project-scaffolding docs/helpers-package.md); src/__init__.py puts them on `src`.
+fleet-helpers @ https://github.com/ferraroroberto/project-scaffolding/releases/download/helpers-v1.0.0/fleet_helpers-1.0.0-py3-none-any.whl
