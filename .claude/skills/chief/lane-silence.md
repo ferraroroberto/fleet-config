@@ -10,6 +10,11 @@ triggers intervention in a run that halts on residue, a missed one wastes
 hours of an unattended night. Work these in order — cheap deterministic
 checks first, the process probe last.
 
+**A turn end that says "the gate is running, I'm waiting" is not a stall:**
+the `lane_background` `Stop` hook holds that turn and the lane keeps polling.
+Check `chief_ops.py sessions` a minute later, and steer only a lane that is
+`awaiting-input` with no new output after the gate should have finished.
+
 1. **Read the clock correctly before measuring any silence.** The `[h:mm:ss]`
    prefix in `E:\automation\app-launcher\webapp\jobs\<job>\<run_id>\output.log`
    is **elapsed since the run started**, not wall-clock

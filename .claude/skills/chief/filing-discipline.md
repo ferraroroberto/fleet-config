@@ -1,4 +1,11 @@
-# Doubting your own filings: the #633 incident and checklist
+# Filing: what goes with it, and doubting your own
+
+## What a filing carries with it
+
+- **Lite parity.** A defect or feature filed for one of app-launcher and app-launcher-lite (for chief machinery, fleet-config's chief) is checked against the other in the same turn, and its counterpart filed and cross-linked. Skip only what is specific to one of them, and say why. Never Lite: the voice connector, the Security/tunnel section, Antigravity (Neon) lanes. Lite only: forcing one sub-agent model.
+- **Porting.** After a batch of app-launcher merges, queue a `/upstream-sync` lane on app-launcher-lite, never while another Lite lane is live.
+
+## Doubting your own filings (fleet-config#633)
 
 Loaded on demand from the `/chief` skill (`SKILL.md`, "Verify before you trust a worker's report"), which keeps the rule itself.
 

@@ -1,4 +1,10 @@
-# Weekly proposals
+# Proposals
+
+## Any report that proposes changes
+
+Render it through the shared scored page with one Board ask per suggestion ([proposal reports](E:/automation/fleet-config/docs/proposal-reports.md)). Nothing is filed or built until the owner picks it. When he asks for a "LUMA impact/effort" ranking, he means the relative ranking technique (importance against difficulty), not the Luna model: rank the items against each other with no ties, importance first, then difficulty, about 10-12 items.
+
+## Weekly proposals
 
 Loaded on demand from the `/chief` skill (`SKILL.md`, same section name).
 
