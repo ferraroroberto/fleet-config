@@ -455,4 +455,4 @@ auto_merge = false
 forge      = "github"
 remote     = "origin"
 base       = "main"
-gate       = ["{python}", "tests/run_acceptance.py"]
+gate       = ["{python}", "-m", "pytest", "-q", "tests/security"]
