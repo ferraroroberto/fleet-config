@@ -91,7 +91,9 @@ A drained lane differs from a hand-briefed one only by what
    through `untrack_guard.py fast-forward` (never a bare pull); runs each
    affected app's restart recipe (the hub :8000, whisper and TTS included) and
    confirms the new build sha; runs `install.ps1` when the change moved
-   anything it links and checks its output; applies the matching steps on
+   anything it links (by the
+   checkout's `E:` drive path: the `C:` spelling raises a UAC prompt and
+   stops) and checks its output; applies the matching steps on
    satellites over the existing passwordless SSH (never another credential);
    repoints a Job whose script it moved with `PUT /api/jobs/{id}` carrying only
    `script_path` (read it back); moves its own untracked leftovers by name
@@ -130,6 +132,8 @@ needs to unblock its own step stays in that lane.
 **A lane that keeps the plan gate on purpose (`dispatch --plan-gate`) gets this in place of rule 8:**
 
 > The plan gate applies to this run, overriding any earlier waiver in this brief. Follow `/issue-start`'s own rule for the issue's type: a `bug`, `chore` or `documentation` issue builds straight away, an `enhancement` stops with its plan for the owner's answer.
+
+**A brief for a Lite change that touches HTTPS, certificates, serve modes, passkeys, the PWA or service worker, or remote access** says the self-signed path (browser warning, "Advanced > Proceed", no installed certificate, no Tailscale) must keep working, and asks for proof. Never make a trusted certificate or Tailscale a requirement.
 
 **A brief for a UI-touching issue adds one line, never a re-explanation:**
 "UI proof per `/issue-finish` step 3b: capture before and after, `ui_proof build`
