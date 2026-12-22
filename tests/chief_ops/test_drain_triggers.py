@@ -178,14 +178,18 @@ check(any("schedules-unreadable" in line for line in _collect(
 
 # ---- red CI ---------------------------------------------------------------------------
 
+_WORKFLOW_IDS = {"gate": 11, "docs": 12, "lint": 13}
+
+
 def _run(rid, conclusion, workflow="gate", status="completed"):
-    return {"databaseId": rid, "workflowName": workflow, "status": status, "conclusion": conclusion,
+    return {"databaseId": rid, "workflowName": workflow, "workflowDatabaseId": _WORKFLOW_IDS[workflow],
+            "status": status, "conclusion": conclusion,
             "url": f"https://github.com/o/r/actions/runs/{rid}"}
 
 
 _streak = [_run(9, None, status="in_progress"), _run(8, "failure"), _run(7, "cancelled"), _run(6, "failure"),
            _run(5, "success"), _run(4, "failure"), _run(3, "success", workflow="docs")]
-check(triggers.red_streaks(_streak) == [{"workflow": "gate", "run_id": 6, "url": _streak[3]["url"]}],
+check(triggers.red_streaks(_streak) == [{"workflow": "gate", "workflow_id": 11, "run_id": 6, "url": _streak[3]["url"]}],
       f"a streak starts at its first red run after the last green one (got {triggers.red_streaks(_streak)})")
 check(triggers.red_streaks([_run(2, "success"), _run(1, "failure")]) == [], "a workflow green again has no streak")
 check(triggers.red_streaks([]) == [], "no runs, no streak")
@@ -196,7 +200,9 @@ check(_title == "main is red: gate" and "gate" in _body and _streak[3]["url"] in
 
 
 class _Ci:
-    def __init__(self, runs=None, fail_repos=(), repos=None, open_fails=False):
+    def __init__(self, runs=None, fail_repos=(), repos=None, open_fails=False, states=None):
+        # Workflow id -> the state GitHub reports; an exception makes that read fail.
+        self.states = states or {}
         self.runs = runs or {}
         self.fail_repos = set(fail_repos)
         self.repos = repos
@@ -215,6 +221,14 @@ class _Ci:
             raise RuntimeError("HTTP 502")
         return self.runs.get(repo, [])
 
+    def run_gh(self, args, **_):
+        """The workflow-state read, `gh api repos/<owner>/<repo>/actions/workflows/<id>`."""
+        assert args[0] == "api", f"unexpected gh call: {args}"
+        state = self.states.get(int(args[1].rsplit("/", 1)[-1]), "active")
+        if isinstance(state, Exception):
+            return argparse.Namespace(returncode=1, stdout="", stderr=str(state))
+        return argparse.Namespace(returncode=0, stdout=json.dumps({"state": state}), stderr="")
+
     def open_issue(self, repo, branch, streak):
         if self.open_fails:
             raise RuntimeError("label refused")
@@ -224,8 +238,12 @@ class _Ci:
 
 def _ci(ci, open_issues=(), taken=None, seen=(), last=None, now=_NOW, dry_run=False):
     picked = triggers.Picked()
-    triggers.select_ci({triggers._ref(i).lower(): i for i in open_issues}, dict(taken or {}), set(seen), {"site"},
-                       last, now, dry_run, picked, ci.list_repos, ci.runs_of, ci.open_issue)
+    prior, triggers.git_run.run_gh = triggers.git_run.run_gh, ci.run_gh
+    try:
+        triggers.select_ci({triggers._ref(i).lower(): i for i in open_issues}, dict(taken or {}), set(seen), {"site"},
+                           last, now, dry_run, picked, ci.list_repos, ci.runs_of, ci.open_issue)
+    finally:
+        triggers.git_run.run_gh = prior
     return picked
 
 
@@ -274,6 +292,27 @@ ci = _Ci(repos=RuntimeError("gh down"))
 picked = _ci(ci)
 check(not picked.adds and not picked.marks and any("DRAIN_TRIGGER_CI=unknown reason=repos-unreadable" in l for l in picked.lines),
       "an unreadable repo list is unknown, queues nothing and keeps the read time")
+
+
+# A red streak counts only while its workflow is still active (fleet-config#2734).
+for _state in ("deleted", "disabled_manually", "disabled_inactivity", "disabled_fork"):
+    ci = _Ci({"app-a": _red}, states={11: _state})
+    picked = _ci(ci)
+    check(not ci.opened and not picked.adds and not picked.events
+          and dict(picked.skips).get("app-a:gate") == f"workflow-{_state} trigger=ci",
+          f"a {_state} workflow's red streak opens no issue (got {ci.opened}, {picked.skips})")
+
+for _state in (RuntimeError("HTTP 502"), "something_new", None):
+    ci = _Ci({"app-a": _red}, states={11: _state})
+    picked = _ci(ci)
+    check(not ci.opened and not picked.adds and not picked.events
+          and dict(picked.skips).get("app-a:gate", "").startswith("workflow-state-unknown"),
+          f"a workflow state of {_state!r} is unknown, not active-red (got {ci.opened}, {picked.skips})")
+
+ci = _Ci({"app-a": [_run(3, "failure", workflow="lint"), _run(2, "failure"), _run(1, "success")]},
+         states={13: "deleted"})
+picked = _ci(ci)
+check(ci.opened == [("app-a", "main", "gate")], f"a dead workflow does not hide an active red one (got {ci.opened})")
 
 
 # ---- the ledger keeps events and marks; old schedule events are pruned ---------------

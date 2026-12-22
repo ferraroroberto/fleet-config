@@ -7,7 +7,7 @@ state). Each trigger runs only behind `auto_drain` and its own switch in
 
 - **label** (`trigger_label`): an open issue carrying `trigger_label_name`.
 - **ci** (`trigger_ci`): a workflow on a repo's default branch whose latest finished run is
-  red, when the repo has no open `ci-red-main` issue and no red row in the plan. The
+  red and the workflow is still active, when the repo has no open `ci-red-main` issue and no red row in the plan. The
   drain opens one such issue per red streak (public-safe text: workflow name and run
   link only) and queues it. CI is read at most every `CI_READ_EVERY`; the time sits in
   the ledger.
@@ -52,6 +52,8 @@ CI_READ_EVERY = timedelta(minutes=15)
 CI_RUN_LIMIT = 30
 RED_CONCLUSIONS = frozenset({"failure", "timed_out", "startup_failure"})
 GREEN_CONCLUSIONS = frozenset({"success"})
+# GitHub keeps a retired workflow's runs, so its last red one would stay the latest for good.
+DEAD_WORKFLOW_STATES = frozenset({"deleted", "disabled_fork", "disabled_inactivity", "disabled_manually"})
 # A drain that was off for a month queues each entry once, not once per missed day.
 SCHEDULE_LOOKBACK_DAYS = 8
 # A schedule event can never come round again once the pass time is past it.
@@ -216,12 +218,13 @@ def red_streaks(runs: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     A cancelled or skipped run neither ends nor starts a streak. A streak older than the
     runs read starts at the oldest red run read.
     """
-    by_workflow: Dict[str, List[Dict[str, Any]]] = {}
+    # Keyed by id too: a replacement workflow may reuse a retired one's name.
+    by_workflow: Dict[Tuple[str, Optional[int]], List[Dict[str, Any]]] = {}
     for run in runs:
         if run.get("status") == "completed" and run.get("workflowName"):  # state-literal-exempt: GitHub's own run status
-            by_workflow.setdefault(run["workflowName"], []).append(run)
+            by_workflow.setdefault((run["workflowName"], run.get("workflowDatabaseId")), []).append(run)
     streaks = []
-    for workflow, rows in by_workflow.items():
+    for (workflow, workflow_id), rows in by_workflow.items():
         first: Optional[Dict[str, Any]] = None
         for run in rows:
             conclusion = run.get("conclusion")
@@ -230,7 +233,8 @@ def red_streaks(runs: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
             if conclusion in RED_CONCLUSIONS:
                 first = run
         if first is not None and rows and _latest_decided(rows) in RED_CONCLUSIONS:
-            streaks.append({"workflow": workflow, "run_id": first.get("databaseId"), "url": first.get("url") or ""})
+            streaks.append({"workflow": workflow, "workflow_id": workflow_id, "run_id": first.get("databaseId"),
+                            "url": first.get("url") or ""})
     return streaks
 
 
@@ -267,11 +271,26 @@ def list_repo_branches() -> Dict[str, str]:
 def fetch_runs(repo: str, branch: str) -> List[Dict[str, Any]]:
     """The newest runs on `branch`, newest first; raises on a failed read."""
     proc = git_run.run_gh(["run", "list", "--repo", f"{OWNER}/{repo}", "--branch", branch, "--limit",
-                           str(CI_RUN_LIMIT), "--json", "databaseId,workflowName,status,conclusion,url"],
+                           str(CI_RUN_LIMIT), "--json", "databaseId,workflowName,workflowDatabaseId,status,conclusion,url"],
                           timeout=GH_TIMEOUT_SECONDS)
     if proc.returncode != 0:
         raise RuntimeError((proc.stderr or proc.stdout or "gh run list failed").strip().splitlines()[0])
     return json.loads(proc.stdout)
+
+
+def fetch_workflow_state(repo: str, workflow_id: int) -> str:
+    """GitHub's state for one workflow (`deleted` included); raises on a failed read.
+
+    Read by id: `gh workflow list` leaves deleted workflows out, so absence there proves nothing.
+    """
+    proc = git_run.run_gh(["api", f"repos/{OWNER}/{repo}/actions/workflows/{workflow_id}"],
+                          timeout=GH_TIMEOUT_SECONDS)
+    if proc.returncode != 0:
+        raise RuntimeError((proc.stderr or proc.stdout or "gh api failed").strip().splitlines()[0])
+    state = json.loads(proc.stdout).get("state")
+    if not isinstance(state, str) or not state:
+        raise RuntimeError("workflow reply has no state")
+    return state
 
 
 def open_red_issue(repo: str, branch: str, streak: Dict[str, Any]) -> Dict[str, Any]:
@@ -294,6 +313,21 @@ def open_red_issue(repo: str, branch: str, streak: Dict[str, Any]) -> Dict[str, 
 
 
 # ---- the CI pass ----------------------------------------------------------------
+
+def _inactive_reason(repo: str, streak: Dict[str, Any]) -> Optional[str]:
+    """Why this streak's workflow may not open an issue; None only when GitHub says it is active."""
+    if streak["workflow_id"] is None:
+        return "workflow-state-unknown (run has no workflow id)"
+    try:
+        state = fetch_workflow_state(repo, streak["workflow_id"])
+    except (RuntimeError, ValueError, OSError) as exc:
+        return f"workflow-state-unknown ({exc})"
+    if state == "active":  # state-literal-exempt: GitHub's own workflow state
+        return None
+    if state in DEAD_WORKFLOW_STATES:
+        return f"workflow-{state}"
+    return f"workflow-state-unknown (state {state})"
+
 
 def _red_repos(open_issues: Dict[str, Dict[str, Any]], taken_kinds: Dict[str, str]) -> Set[str]:
     """Repos that already have an open `ci-red-main` issue or a red row in the plan, lowercased."""
@@ -341,7 +375,7 @@ def select_ci(open_issues: Dict[str, Dict[str, Any]], taken_kinds: Dict[str, str
             elif repo.lower() in no_ship:
                 reason = "auto-ship-off"
             else:
-                reason = None
+                reason = _inactive_reason(repo, streak)
             if reason:
                 picked.skips.append((f"{repo}:{streak['workflow']}", f"{reason} trigger=ci"))
                 continue
