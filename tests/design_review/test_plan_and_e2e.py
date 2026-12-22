@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+import time
 from pathlib import Path
 
 from _suite import STATE, _h, check  # noqa: E402
@@ -282,6 +283,18 @@ _fail = capture.SyntheticInstance(sys.executable, _synthetic_target(["synthetic_
 _fs = _fail.start()
 check(_fs["url"] is None and "exited (3) before printing URL=" in str(_fs["error"]) and _fail.stop() == "stopped",
       f"a launcher that exits first is reported with its exit code, never a URL -- {_fs}")
+
+
+def _port_closes(url, within_s=10.0):
+    # A tree kill is waited on through the parent only; the process holding the socket can exit a moment later.
+    deadline = time.monotonic() + within_s
+    while _port_open(url):
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.05)
+    return True
+
+
 _saved_stop = capture.SYNTHETIC_STOP_S
 capture.SYNTHETIC_STOP_S = 1.0
 try:
@@ -291,7 +304,7 @@ try:
     _hh = _hang.stop()
 finally:
     capture.SYNTHETIC_STOP_S = _saved_stop
-check(_hs["url"] and _hh == "killed" and not _port_open(_hs["url"]),
+check(_hs["url"] and _hh == "killed" and _port_closes(_hs["url"]),
       f"a launcher that ignores stdin EOF is tree-killed after the grace (#995) -- {_hh}")
 
 _doc_s = _doc("compliant")
