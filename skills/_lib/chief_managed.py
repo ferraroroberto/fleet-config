@@ -1,7 +1,8 @@
 """Chief-managed session marker.
 
 `chief_ops.py dispatch` writes a marker here immediately after spawning a
-worker session, so the hooks can tell a chief-dispatched worker apart from a
+worker session, and the launcher writes or removes one when the owner hands a
+session to the chief or releases it, so the hooks can tell a chief-dispatched worker apart from a
 human-started one, and the chief's commands can count it against the repo it
 was dispatched for. A different concern from `active_issue.py`'s
 issue-branch lifecycle (this is session identity, keyed by session id, not
@@ -94,16 +95,37 @@ def mark(
     return row
 
 
+def unmark(sid: str, *, path: Optional[Path] = None) -> bool:
+    """Remove `sid`'s marker; whether there was one. Other rows stay as they are.
+
+    An unreadable file raises `ValueError` and is left alone, unlike `mark`, which
+    replaces it: "could not read" must never pass for "no longer managed".
+    """
+    if not sid.strip():
+        raise ValueError("sid must not be empty")
+    target = path or state_file()
+    with state_rows.state_lock(target):
+        rows, error = state_rows.read_rows_checked(target)
+        if rows is None:
+            raise ValueError(error)
+        if sid not in rows:
+            return False
+        del rows[sid]
+        state_rows.write_rows(target, rows)
+    return True
+
+
 def _main(argv: Optional[list[str]] = None) -> int:
     """Minimal CLI so a caller outside this tree (app-launcher, a different
     repo) can write a marker via subprocess instead of importing across the
     repo boundary -- the same hooks/skills_lib tree-independence convention
     the module docstring describes for the read side.
 
-    ``mark <sid> <repo> <number>`` is the only subcommand; it mirrors
-    `chief_ops.py cmd_dispatch`'s existing best-effort call so both the CLI
-    dispatch path and a direct launcher-endpoint dispatch land in the same
-    state file the same way.
+    ``mark <sid> <repo> <number>`` mirrors `chief_ops.py cmd_dispatch`'s
+    existing best-effort call so both the CLI dispatch path and a direct
+    launcher-endpoint dispatch land in the same state file the same way.
+    ``unmark <sid>`` prints ``UNMARKED`` or, with no such row, ``NOT_MARKED``
+    (exit 0 both); an unreadable file is ``ERROR=`` and exit 1.
     """
     import argparse
 
@@ -113,11 +135,16 @@ def _main(argv: Optional[list[str]] = None) -> int:
     mark_parser.add_argument("sid")
     mark_parser.add_argument("repo")
     mark_parser.add_argument("number", type=int)
+    unmark_parser = sub.add_parser("unmark", help="remove sid's chief-managed mark")
+    unmark_parser.add_argument("sid")
     args = parser.parse_args(argv)
 
     try:
+        if args.cmd == "unmark":
+            print(f"{'UNMARKED' if unmark(args.sid) else 'NOT_MARKED'} sid={args.sid}")
+            return 0
         mark(args.sid, args.repo, args.number)
-    except ValueError as exc:
+    except (ValueError, OSError) as exc:
         print(f"ERROR={exc}", file=sys.stderr)
         return 1
     print(f"MARKED sid={args.sid} repo={args.repo} number={args.number}")
