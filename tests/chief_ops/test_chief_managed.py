@@ -12,6 +12,8 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/chief_ops/test_c
 
 from __future__ import annotations
 
+import contextlib
+import io
 import os
 import subprocess
 import sys
@@ -132,12 +134,11 @@ try:
         check(notify_on_idle.chief_managed_state() == MANAGED,
               "CLI mark -> reader (default path) recognises the sid as managed")
         for expected in ("UNMARKED sid=sid-cli", "NOT_MARKED sid=sid-cli"):
-            done = subprocess.run(
-                [sys.executable, str(REPO / "skills" / "_lib" / "chief_managed.py"), "unmark", "sid-cli"],
-                capture_output=True, text=True, env=cli_env,
-            )
-            check(done.returncode == 0 and done.stdout.strip() == expected,
-                  f"CLI unmark prints {expected!r} (exit {done.returncode}, got {done.stdout.strip()!r})")
+            printed = io.StringIO()
+            with contextlib.redirect_stdout(printed):
+                code = cm._main(["unmark", "sid-cli"])
+            check(code == 0 and printed.getvalue().strip() == expected,
+                  f"CLI unmark prints {expected!r} (exit {code}, got {printed.getvalue().strip()!r})")
         check(notify_on_idle.chief_managed_state() == NOT_DISPATCHED,
               "CLI unmark -> reader (default path): not dispatched")
     finally:
