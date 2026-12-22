@@ -315,13 +315,7 @@ just the launcher call):
   self-contained body, or `/issue-add` in a worker — then start it with
   `chief_ops.py dispatch <repo> <number>` as above. Filing alone never starts
   work; a `dispatch`, or `drain` on a queued row, does.
-- **Filing and queue order: first in, first out.** "file it": file the issue
-  and queue it at the **back** (`plan add`, with its brief). "file it first" or
-  "file it urgent": queue it at the **front** (`plan move <ref> --to 1`). "file
-  only": file, do not queue. Everything else you queue goes to the back too. A
-  security-incident fix may still go first. Always say the queue position in
-  your reply. Before filing, read "What a filing carries with it" in
-  [filing-discipline.md](filing-discipline.md) (Lite parity).
+- **Filing and queue order: first in, first out.** "file it": file and queue at the **back** (`plan add`, with its brief). "file it first" / "file it urgent": queue at the **front** (`plan move <ref> --to 1`). "file only": file, do not queue. All else you queue goes to the back; a security-incident fix may still go first. Say the queue position in your reply. Before filing read [filing-discipline.md](filing-discipline.md) "What a filing carries with it".
 - Escalate to Roberto specifically: `chief_ops.py escalate --file <path>`
   (fleet-config#443) — a visibly distinct, higher-priority Telegram ping
   (🚨 banner, `attention` chat), for a genuine blocker only: a plan gate holding a
@@ -369,14 +363,7 @@ Every `--brief-file` you dispatch a worker with carries the standard brief. It o
   or `ignored=<n>` files nothing regenerates, which `remove-worktree` refuses too). Report `in-use`, `unknown`, a `KEPT` worktree (not named
   `<repo>-wt-*`) and any folder that stays busy; never kill the holder. Its `SESSION … stoppable`
   lines are idle-finished lanes of closed issues: `chief_ops.py stop <sid>`,
-  then sweep again. Bare `sweep` is the read-only look.
-- **Website articles stay open until they ship.** An article issue in the
-  website repo keeps its worktree and draft PR while it is pending, whatever
-  the reason (data, an owner review, a session with him): never sweep, stop or
-  close it as a leftover, and mark the worktree Keep on the Board (`POST
-  /api/board/worktrees/<id>/keep`). Its brief says draft PR only. Only on his
-  word that it ships (a merge deploys the site) does the lane merge the PR,
-  remove the worktree and return to main.
+  then sweep again. Bare `sweep` is the read-only look. **Website articles stay open until they ship:** an article issue in the website repo keeps its worktree and draft PR while pending for any reason (data, an owner review, a session with him). Never sweep, stop or close them as leftovers; mark the worktree Keep on the Board (`POST /api/board/worktrees/<id>/keep`); its brief says draft PR only. Only on his word that it ships (a merge deploys the site) does the lane merge the PR, remove the worktree and return to main.
 
 ## Incoming worker notifications (fleet-config#443, #1456)
 

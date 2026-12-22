@@ -91,9 +91,9 @@ A drained lane differs from a hand-briefed one only by what
    through `untrack_guard.py fast-forward` (never a bare pull); runs each
    affected app's restart recipe (the hub :8000, whisper and TTS included) and
    confirms the new build sha; runs `install.ps1` when the change moved
-   anything it links (as
-   `E:/automation/fleet-config/install.ps1`: the `C:` spelling raises a UAC
-   prompt and stops) and checks its output; applies the matching steps on
+   anything it links (by the
+   checkout's `E:` drive path: the `C:` spelling raises a UAC prompt and
+   stops) and checks its output; applies the matching steps on
    satellites over the existing passwordless SSH (never another credential);
    repoints a Job whose script it moved with `PUT /api/jobs/{id}` carrying only
    `script_path` (read it back); moves its own untracked leftovers by name
