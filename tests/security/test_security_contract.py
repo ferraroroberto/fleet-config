@@ -20,5 +20,5 @@ def test_a_redirect_to_the_metadata_address_is_refused() -> None:
     assert_redirect_to_metadata_refused(lambda url: fetch(url, allow_loopback=True), refused=OutboundRefused)
 
 
-# security-contract-exempt: replay: the repo receives no webhook; it serves no HTTP route, and src/webhook_replay.py is vendored with no caller here
+# security-contract-exempt: replay: the repo receives no webhook; it serves no HTTP route, and src.webhook_replay has no caller here
 # security-contract-exempt: ticket: the repo opens no WebSocket and mints no ticket; it serves no socket route

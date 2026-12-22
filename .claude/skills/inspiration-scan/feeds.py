@@ -22,11 +22,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, List, Optional
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from sources import Source  # noqa: E402
 
-import safe_outbound  # noqa: E402 -- the vendored door lives in src/, which goes on the path first
+from src import safe_outbound  # noqa: E402 -- src/__init__.py resolves it from the pinned fleet-helpers package
 
 STATUS_OK = "ok"
 STATUS_NOT_READ = "not-read"
