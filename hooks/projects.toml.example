@@ -310,7 +310,7 @@ cwd_prefix            = "E:/automation/fleet-database"  # user-path-exempt: the 
 webapp_port           = 8457
 browser_scheme        = "http"
 gate_cmd              = "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -File scripts/verify-before-ship.ps1"
-restart_cmd           = '''& .\.venv\Scripts\python.exe -c "from src.service import main; raise SystemExit(main(['restart']))"'''
+restart_cmd           = '& .\.venv\Scripts\python.exe -m src.service restart'
 api_version_path      = "/api/version"
 # The ignored data/ folder holds raw research that exists nowhere else. It is past the bulk limit,
 # and its one archive file is past the size cap and of a denied type.
