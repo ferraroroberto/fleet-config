@@ -524,6 +524,20 @@ def _fix_filed_lines(event: Dict[str, Any]) -> List[str]:
     return [head, f"  title: {_fix_filed_title(event)}", f"  url={field('url')}"]
 
 
+def _lane_handover_lines(event: Dict[str, Any]) -> List[str]:
+    """A `lane-handed` or `lane-released` event's head line.
+
+    The owner moved a running session into or out of the chief's care, so the line
+    carries the full session id: `plan lane --session` stores it.
+    """
+    def field(name: str) -> str:
+        value = event.get(name)
+        return "-" if value in (None, "") else str(value)
+
+    what = "lane handed to chief" if event.get("kind") == "lane-handed" else "lane released from chief"
+    return [f"- {what} {field('repo')}#{field('number')} ({field('agent')}) session={field('launcher_sid')}"]
+
+
 def _grokbot_audit_lines(event: Dict[str, Any]) -> List[str]:
     """A `grokbot-audit` event: owner turns in Grok Bot that no relay `ask` followed, or a check that could not run.
 
@@ -559,6 +573,8 @@ def _kind_lines(event: Dict[str, Any]) -> Optional[List[str]]:
         return _reminder_lines(event)
     if kind == "fix-filed":
         return _fix_filed_lines(event)
+    if kind in ("lane-handed", "lane-released"):
+        return _lane_handover_lines(event)
     if kind == "grokbot-audit":
         return _grokbot_audit_lines(event)
     return None

@@ -12,6 +12,8 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/chief_ops/test_c
 
 from __future__ import annotations
 
+import contextlib
+import io
 import os
 import subprocess
 import sys
@@ -95,6 +97,22 @@ try:
         empty_sid_raised = True
     check(empty_sid_raised, "mark raises on an empty sid")
 
+    # unmark: the owner takes a session back from the chief.
+    cm.mark("sid-4", "example-app", 9, now=stale_now, path=target)
+    check(cm.unmark("sid-3", path=target) is True, "unmark reports the row it removed")
+    check(reader_state("sid-3", target) == NOT_DISPATCHED, "unmark -> reader: not dispatched")
+    check(reader_state("sid-4", target) == MANAGED, "unmark leaves another sid's row alone")
+    check(cm.unmark("sid-3", path=target) is False, "unmark of an unmarked sid says there was no row")
+    broken = tmp / "broken.json"
+    broken.write_text("{not json", encoding="utf-8")
+    try:
+        cm.unmark("sid-3", path=broken)
+        unreadable_raised = False
+    except ValueError:
+        unreadable_raised = True
+    check(unreadable_raised and broken.read_text(encoding="utf-8") == "{not json",
+          "unmark raises on an unreadable file and leaves it as it was")
+
     # CLI entry point (fleet-config#474) -- the shape an out-of-tree caller
     # (app-launcher's board.py, a different repo) shells out to, since it
     # cannot import this module directly across the repo boundary. The reader
@@ -115,6 +133,14 @@ try:
         os.environ[LAUNCHER_ENV] = "sid-cli"
         check(notify_on_idle.chief_managed_state() == MANAGED,
               "CLI mark -> reader (default path) recognises the sid as managed")
+        for expected in ("UNMARKED sid=sid-cli", "NOT_MARKED sid=sid-cli"):
+            printed = io.StringIO()
+            with contextlib.redirect_stdout(printed):
+                code = cm._main(["unmark", "sid-cli"])
+            check(code == 0 and printed.getvalue().strip() == expected,
+                  f"CLI unmark prints {expected!r} (exit {code}, got {printed.getvalue().strip()!r})")
+        check(notify_on_idle.chief_managed_state() == NOT_DISPATCHED,
+              "CLI unmark -> reader (default path): not dispatched")
     finally:
         if prior_state_dir is None:
             os.environ.pop("CLAUDE_HOOKS_STATE_DIR", None)
