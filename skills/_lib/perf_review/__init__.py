@@ -10,7 +10,8 @@ Two legs, two interpreters (the `/design-review` split):
             iPhone (WebKit) cold, Android (Chromium, CDP-throttled to the
             phone profile) cold and warm — ready time, boot-data time,
             requests, bytes on the wire, cache hits, and each `/api/` path's
-            poll interval.
+            poll interval. Then `tab_walk.py` opens each nav tab once and
+            times what it waits for.
   http      `http_probe.py`, stdlib in this repo's venv: `/` plus every
             query-less `/api/` GET the page made, each timed at its own poll
             spacing (p50/p95, cold apart), and whether `/` is compressed and
@@ -31,6 +32,8 @@ Optional `[perf.review]` keys in the target's `.fleet.toml`:
     exclude          = ["/api/location"]    # path prefixes never timed (outside calls, costly reads)
     endpoints        = ["/api/extra"]       # timed even when the boot did not request them
     api_version_path = "/api/version"       # where the live build's git_sha is read
+    [perf.review.tab_ready]                 # tab = selector that must be visible; falls back to [design.review.tab_ready]
+    machines = "#machinesList .machine-row"
     [perf.review.cadence]                   # seconds between two GETs of one path (floor 5)
     "/api/units" = 30
     [perf.review.budgets.warm]              # any budgets.toml key

@@ -4,7 +4,7 @@ Spawned by `cli.py` under the **target repo's** `.venv` (where Playwright
 lives — this repo's venv is stdlib-only), the same split `/design-review`
 uses. Self-contained on purpose: it imports nothing from fleet-config.
 
-Three legs, written to `<out>/load.json`:
+Three legs and a tab walk, written to `<out>/load.json`:
 
   iphone_cold   WebKit, "iPhone 15 Pro Max", fresh context. WebKit cannot be
                 throttled and cannot map a hostname, so it reports cold only.
@@ -19,8 +19,13 @@ the warm leg and lists every cold "ready" in `android_cold.ready_samples_ms`;
 `/perf-review` scores their median, because one cold load right after an
 app restart can read ~3 s on an app that loads in ~370 ms.
 
-Read-only by construction: navigate and wait, nothing else — no click, no
-fill. Two traps it must not fall into (both measured):
+  tabs          `tab_walk.py`: each primary view opened once, after the warm
+                leg (with `--tabs-first`, before every other leg: the first
+                visit after a restart the caller has just made).
+
+Read-only by construction: the load legs navigate and wait, nothing else — no
+click, no fill; the walk clicks only the nav's tabs, with every non-GET request
+dropped inside the page. Two traps it must not fall into (both measured):
 
   * **No request interception.** Playwright turns the HTTP cache off for a
     page or context with any `route()` installed, so a non-GET guard built
@@ -48,6 +53,9 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from fleet_core import runtime_files  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import tab_walk  # noqa: E402
 
 PAINT_JS = """() => {
   const nav = performance.getEntriesByType('navigation')[0] || {};
@@ -223,9 +231,8 @@ class CdpLeg:
         self.base, self.rows = base, {}
         self.cdp = ctx.new_cdp_session(page)
         self.cdp.send("Network.enable")
-        self.cdp.send("Network.emulateNetworkConditions", {
-            "offline": False, "latency": a.rtt_ms,
-            "downloadThroughput": a.down_mbps * 1_000_000 / 8, "uploadThroughput": a.up_mbps * 1_000_000 / 8})
+        self.cdp.send("Network.emulateNetworkConditions",
+                      tab_walk.throttle_conditions(a.rtt_ms, a.down_mbps, a.up_mbps))
         self.cdp.on("Network.requestWillBeSent", self._sent)
         self.cdp.on("Network.requestServedFromCache", lambda ev: self._row(ev).update(cached=True))
         self.cdp.on("Network.responseReceived", self._received)
@@ -284,6 +291,20 @@ def _cold_sample(browser, pw, ctx_url: str, ctx_base: str, a, trusted: bool) -> 
         ctx.close()
 
 
+def _walk_tabs(browser, pw, ctx, url: str, base: str, a, trusted: bool) -> dict:
+    """The tab walk in `ctx`; with no `ctx`, in a fresh one of its own (`--tabs-first`)."""
+    own = ctx is None
+    if own:
+        ctx = browser.new_context(ignore_https_errors=not trusted, **pw.devices["Pixel 7"])
+    try:
+        got = tab_walk.walk(ctx, url, base, tab_walk.throttle_conditions(a.rtt_ms, a.down_mbps, a.up_mbps),
+                            json.loads(a.tab_ready))
+    finally:
+        if own:
+            ctx.close()
+    return {**got, "first_visit": "after-restart" if a.tabs_first else "warm-server"}
+
+
 def chromium_legs(pw, url: str, base: str, a) -> dict:
     trusted = bool(a.tls_name)
     args = [f"--host-resolver-rules=MAP {a.tls_name} 127.0.0.1"] if trusted else []
@@ -294,10 +315,14 @@ def chromium_legs(pw, url: str, base: str, a) -> dict:
             parts = urlsplit(url)
             ctx_url = urlunsplit(parts._replace(netloc=f"{a.tls_name}:{parts.port}"))
             ctx_base = urlunsplit(parts._replace(netloc=f"{a.tls_name}:{parts.port}", path="", query=""))
-        ctx = browser.new_context(ignore_https_errors=not trusted, **pw.devices["Pixel 7"])
-        page = ctx.new_page()
-        cold = CdpLeg(ctx, page, ctx_base, a)
         try:
+            # before the cold leg: the first visit after a restart is gone once anything has read the app
+            tabs = _walk_tabs(browser, pw, None, ctx_url, ctx_base, a, trusted) if a.tabs_first else None
+            if tabs and tabs["status"] == "error" and trusted:
+                raise PwError(tabs["error"])
+            ctx = browser.new_context(ignore_https_errors=not trusted, **pw.devices["Pixel 7"])
+            page = ctx.new_page()
+            cold = CdpLeg(ctx, page, ctx_base, a)
             page.goto(ctx_url, wait_until="commit")
         except PwError:
             if not trusted:
@@ -318,7 +343,8 @@ def chromium_legs(pw, url: str, base: str, a) -> dict:
                                     **warm.summary(a.boot_window_ms, selector_ready(legs["android_warm"])))
         legs["android_cold"]["ready_samples_ms"] = [legs["android_cold"]["ready_ms"]] + [
             _cold_sample(browser, pw, ctx_url, ctx_base, a, trusted) for _ in range(max(a.cold_samples, 1) - 1)]
-        return {"legs": legs, "api": api}
+        tabs = tabs or _walk_tabs(browser, pw, ctx, ctx_url, ctx_base, a, trusted)
+        return {"legs": legs, "api": api, "tabs": tabs}
     finally:
         browser.close()
 
@@ -336,6 +362,8 @@ def main(argv=None) -> int:
     ap.add_argument("--boot-window-ms", type=int, default=8000)
     ap.add_argument("--cold-samples", type=int, default=3)
     ap.add_argument("--skip-webkit", action="store_true")
+    ap.add_argument("--tab-ready", default="{}", help="JSON {tab: selector that must be visible for the tab to be drawn}")
+    ap.add_argument("--tabs-first", action="store_true", help="walk the tabs before any other load (app just restarted)")
     a = ap.parse_args(argv)
     url = a.url.rstrip("/") + "/"
     base = a.url.rstrip("/")
@@ -353,7 +381,7 @@ def main(argv=None) -> int:
                 doc["legs"][name] = got
             else:
                 doc["legs"].update(got["legs"])
-                doc["api"] = got["api"]
+                doc["api"], doc["tabs"] = got["api"], got["tabs"]
     runtime_files.make_dirs(Path(a.out), parents=True, exist_ok=True)
     runtime_files.save_text(Path(a.out) / "load.json", json.dumps(doc, indent=1), encoding="utf-8")
     return 0

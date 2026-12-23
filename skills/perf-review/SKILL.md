@@ -19,7 +19,8 @@ It assigns no status of its own.
 **Read-only, always.**
 - The probe only sends GETs, each path no more often than the app itself
   polls it (floor 5 s).
-- The page load navigates and waits. It never clicks or types.
+- The page load navigates and waits. It never types, and the tab walk clicks only the nav's tabs, with every
+  non-GET request dropped inside the page (so no write reaches the app, its usage log included).
 - It never starts, restarts or kills the app. A dead port is reported as
   `unmeasured`, never fixed.
 - Run output stays local, under `~/.claude/hooks/state/perf-review/<repo>/`; the results ledger is `~/.claude/hooks/state/perf-review/ledger.jsonl`.
@@ -108,6 +109,17 @@ What it measures:
     listed beside the check and not scored, so an app that paints saved data
     need not delay its refresh past the boot window. With no selector, every
     boot read counts.
+- **Tab walk** (Playwright, same profile): each vendored nav tab but the landing one, opened once. A tab is
+  drawn when every GET it started has finished, none has started for 1 s, its pane shows no visible
+  `aria-busy` and its `tab_ready` selector (if declared) is visible. One `tab.<name>.ready_ms` check each,
+  one `TAB` line with the slowest request it waited for. A tab that never gets there within 30 s is
+  `unsettled` (`unmeasured`, with the pending paths), never a pass; so is one that needs a POST (dropped),
+  had a request fail, or was not reached inside the walk's 60 s. A view that draws a placeholder and only
+  asks again more than 1 s later reads as drawn: declare its `tab_ready` selector. An app with no vendored
+  nav has no tab check.
+- **First visit after a restart** is `not_measured` unless you pass `--after-restart`: only when the app was
+  just restarted by its own recipe (by whoever may restart it, never this skill) and nothing has read it
+  since. The walk then runs before the load legs and its checks are `tab.<name>.first_visit_ms`.
 - **HTTP leg** (stdlib):
   - `/` plus every query-less `/api/` GET the boot made, each at the poll
     interval the page was seen using.
@@ -268,6 +280,8 @@ Declare any of these in the target's `.fleet.toml` under `[perf.review]`:
   service.
 - `endpoints`: extra paths to time.
 - `cadence`: seconds between two GETs of one path.
+- `tab_ready`: `tab = selector` that must be visible before that tab counts as drawn; an app's
+  `[design.review.tab_ready]` is used too, this one winning.
 - `budgets`: any `budgets.toml` key.
 
 The full schema is in `skills/_lib/perf_review/__init__.py`.
