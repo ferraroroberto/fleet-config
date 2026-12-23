@@ -306,7 +306,7 @@ api_version_path    = "/api/version"
 cwd_prefix = "E:/automation/social-media-analytics"
 
 [fleet-database]
-cwd_prefix            = "E:/automation/fleet-database"
+cwd_prefix            = "E:/automation/fleet-database"  # user-path-exempt: the checkout path the membership check matches on
 webapp_port           = 8457
 browser_scheme        = "http"
 gate_cmd              = "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -File scripts/verify-before-ship.ps1"
