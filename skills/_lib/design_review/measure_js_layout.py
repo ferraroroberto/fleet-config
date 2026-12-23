@@ -451,7 +451,7 @@ MEASURE_JS_LAYOUT = r"""  // ---- layout
   // catalog every control is `unknown`, never `bespoke`, and `unmeasured` says why. A text role comes from structure --
   // tag, ARIA role, a part class (`*-title`, `*-meta`, `*-chip`, `*-overline`), the nearest one up from the run -- never
   // from its size, because size is what is compared. Labels are masked (digit runs become `#`, so dates and times
-  // do too) and truncated: no captured text reaches a report. Entries are sorted and carry nothing positional or timed.
+  // do too, a time's AM or PM included) and truncated: no captured text reaches a report. Entries are sorted and carry nothing positional or timed.
   section('inventory', () => {
     const INVENTORY_CAP = 200;
     const cat = params.components || null;
@@ -503,7 +503,7 @@ MEASURE_JS_LAYOUT = r"""  // ---- layout
       const ref = [l.getAttribute('class'), l.getAttribute('data-icon'), l.getAttribute('data-lucide')]
         .concat([...l.querySelectorAll('use')].map(u => u.getAttribute('href') || u.getAttribute('xlink:href')));
       return ref.some(r => r && NAV_GLYPH.test(r)); };
-    const mask = (s) => (s || '').replace(/\d+/g, '#').replace(/\s+/g, ' ').trim().slice(0, 40);
+    const mask = (s) => (s || '').replace(/\d+/g, '#').replace(/#\s?[ap](?:m\b|\.m\.)/gi, '#').replace(/\s+/g, ' ').trim().slice(0, 40);
     // The control's name, never a field's value: aria-label, its <label>, a placeholder or title, else (a button) its text.
     const nameOf = (el) => mask(el.getAttribute('aria-label') || (el.labels && el.labels.length ? el.labels[0].innerText : '')
       || el.getAttribute('placeholder') || el.getAttribute('title') || (/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) ? '' : el.innerText));

@@ -14,6 +14,7 @@ from pathlib import Path
 
 from _suite import REPO, STATE, _h, check  # noqa: E402
 from design_review import capture, plan  # noqa: E402
+from design_review.web import measure_web  # noqa: E402
 from design_review_support import (  # noqa: E402
     FIX,
     light_c,
@@ -677,5 +678,27 @@ finally:
             sys.modules[_k] = _v
 check(_pacer is not None and _pacer.port == 8445 and hasattr(_pacer, "wait_for_budget"),
       "load_pacer: with the helper importable it returns a PacedWalk on the target's port")
+
+# ---- a walk killed at its timeout keeps the log that says where the time went ----
+
+_slow_dir = Path(throwaway_dir("design-review-slow-walk-"))
+_slow_walk = _slow_dir / "slow_walk.py"
+_slow_walk.write_text("import sys, time\nprint('TIME_WAIT is 43: pausing', file=sys.stderr, flush=True)\ntime.sleep(60)\n",
+                      encoding="utf-8")
+_real_walks = capture.WALK_PY, measure_web.PAGE_WALK
+capture.WALK_PY = measure_web.PAGE_WALK = _slow_walk
+try:
+    for _name, _spawn in (
+            ("spawn_walk", lambda d: capture.spawn_walk(sys.executable, no_venv, d, ["desktop"], {"script": {}}, "", timeout=3)),
+            ("web _spawn_walk", lambda d: measure_web._spawn_walk(sys.executable, "http://127.0.0.1:1", ["/"], ["desktop"], d, 3, False))):
+        _run = _slow_dir / _name.replace(" ", "-")
+        _run.mkdir()
+        _killed = _spawn(_run)
+        _log = _run / "walk.log"
+        _text = _log.read_text(encoding="utf-8") if _log.is_file() else None
+        check(_killed["timed_out"] is True and _text is not None and "TIME_WAIT is 43: pausing" in _text,
+              f"{_name}: a walk killed at its timeout still writes walk.log -- {_text!r}")
+finally:
+    capture.WALK_PY, measure_web.PAGE_WALK = _real_walks
 
 _h.report_and_exit("test_walk")

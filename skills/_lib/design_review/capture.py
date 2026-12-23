@@ -316,6 +316,14 @@ def envelope(target: Target, rubric: Rubric, run_dir: Path, devices: List[str], 
     }
 
 
+def save_killed_walk_log(run_dir: Path, exc: subprocess.TimeoutExpired) -> str:
+    """Write `walk.log` for a walk killed at its timeout and return its text: it is what shows where the time went."""
+    # POSIX hands the partial output over as bytes even when the spawn asked for text.
+    text = exc.stderr.decode("utf-8", "replace") if isinstance(exc.stderr, bytes) else (exc.stderr or "")
+    runtime_files.save_text(run_dir / "walk.log", text, encoding="utf-8")
+    return text
+
+
 def spawn_walk(python: str, target: Target, run_dir: Path, devices: List[str], params: Dict[str, object],
                scaffold: str, timeout: float = WALK_TIMEOUT_S, synthetic: bool = False) -> Dict[str, object]:
     """Run `walk.py` under the target interpreter; return `{returncode, stderr_tail, timed_out}`."""
@@ -330,9 +338,7 @@ def spawn_walk(python: str, target: Target, run_dir: Path, devices: List[str], p
         proc = subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", errors="replace",
                               timeout=timeout, creationflags=NO_WINDOW)
     except subprocess.TimeoutExpired as exc:
-        tail = (exc.stderr or b"")
-        tail = tail.decode("utf-8", "replace") if isinstance(tail, bytes) else str(tail)
-        return {"returncode": None, "stderr_tail": tail[-2000:], "timed_out": True}
+        return {"returncode": None, "stderr_tail": save_killed_walk_log(run_dir, exc)[-2000:], "timed_out": True}
     runtime_files.save_text(run_dir / "walk.log", proc.stderr or "", encoding="utf-8")
     return {"returncode": proc.returncode, "stderr_tail": (proc.stderr or "")[-2000:], "timed_out": False}
 
