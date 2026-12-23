@@ -305,6 +305,19 @@ api_version_path    = "/api/version"
 [social-media-analytics]
 cwd_prefix = "E:/automation/social-media-analytics"
 
+[fleet-database]
+cwd_prefix            = "E:/automation/fleet-database"
+webapp_port           = 8457
+browser_scheme        = "http"
+gate_cmd              = "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -File scripts/verify-before-ship.ps1"
+restart_cmd           = '& .\.venv\Scripts\python.exe -m src.service restart'
+api_version_path      = "/api/version"
+# The ignored data/ folder holds raw research that exists nowhere else. It is past the bulk limit,
+# and its one archive file is past the size cap and of a denied type.
+backup_include        = ["data"]
+backup_include_globs  = ["snapshot.tar.gz"]
+backup_always_include = ["data/tmp/notion-exit/restore-test/snapshot.tar.gz"]
+
 [folder-explorer]
 cwd_prefix          = "E:/automation/folder-explorer"
 webapp_port         = 8453

@@ -696,9 +696,9 @@ window.CONFIG = {
     }
   ],
   "coverage": {
-    "total": 34,
-    "claude_md": "33/34",
-    "fleet_toml": "34/34"
+    "total": 35,
+    "claude_md": "34/35",
+    "fleet_toml": "35/35"
   },
   "principles": [
     [
