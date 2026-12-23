@@ -29,6 +29,7 @@ flowchart LR
     life_os["🌱 life-os"]
     home_automation["🌡️ home-automation"]
     github_copilot_usage["📊 github-copilot-usage"]
+    fleet_database["🗄️ fleet-database"]
     folder_explorer["🗂️ folder-explorer"]
     parking_manager["🅿️ parking-manager"]
     robertoferraro["🪞 robertoferraro"]
@@ -102,6 +103,7 @@ flowchart LR
   home_automation -.-> local_llm_hub
   home_automation -.-> project_scaffolding
   home_automation -.-> voice_transcriber
+  fleet_database -.-> project_scaffolding
   folder_explorer -.-> project_scaffolding
   parking_manager -.-> fleet_config
   semantic_workbench -.-> app_launcher_lite
