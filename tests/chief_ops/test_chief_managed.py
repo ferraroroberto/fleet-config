@@ -98,7 +98,7 @@ try:
     check(empty_sid_raised, "mark raises on an empty sid")
 
     # unmark: the owner takes a session back from the chief.
-    cm.mark("sid-4", "photo-ocr", 9, now=stale_now, path=target)
+    cm.mark("sid-4", "example-app", 9, now=stale_now, path=target)
     check(cm.unmark("sid-3", path=target) is True, "unmark reports the row it removed")
     check(reader_state("sid-3", target) == NOT_DISPATCHED, "unmark -> reader: not dispatched")
     check(reader_state("sid-4", target) == MANAGED, "unmark leaves another sid's row alone")

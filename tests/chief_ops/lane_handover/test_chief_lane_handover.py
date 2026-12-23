@@ -5,14 +5,17 @@ docs/chief-mailbox.md's "Lane handover events" rules: the head line names the is
 and the full session id, a missing field reads `-`, and the events are counted,
 claimed and acked like every kind. Nothing touches the real `chief-inbox`.
 
-Run: this repo's `.venv` Python on `tests/chief_ops/test_chief_lane_handover.py` (also invoked by tests/run_acceptance.py)
+Run: this repo's `.venv` Python on `tests/chief_ops/lane_handover/test_chief_lane_handover.py` (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations
 
+import sys
 import tempfile
 from pathlib import Path
 
+# The chief_ops suites' shared preamble lives one folder up.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _mailbox_support import publish, run_cli, stamp  # noqa: E402
 from _suite import _h, check, co  # noqa: E402,F401
 from throwaway_dir import remove_dir  # noqa: E402
