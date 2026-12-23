@@ -28,6 +28,26 @@ E:/automation/fleet-config/.venv/Scripts/python.exe E:/automation/fleet-config/s
 
 `run` exits with the command's own code, or 3 (`UNKNOWN box_load_lock`, the command did not run) when the lock was not free in time. `box_lock.py status` lists the live holders.
 
+## Port guard: gates queue for ports
+
+Several lanes gating at once can use up the machine's ephemeral TCP ports, and then every local web app stops answering ([recurring-gotchas.md](../recurring-gotchas.md)). So `gate_evidence.py run` takes a **gate slot** before it hashes the tree and starts the command (`skills/_lib/port_sampler/guard.py`). It waits while either setting is exceeded; both are constants in that file:
+
+| Setting | Value | The gate waits while |
+|---|---|---|
+| `MAX_GATES` (bound) | 2 | that many gates already run through the helper |
+| `PORT_LIMIT_PERCENT` (threshold) | 50 | more than this share of the dynamic TCP range is in use |
+
+The slots use this lock's markers, tickets, arrival order and pid probe, with a counted acquire (`limit`), in their own folder `gate-slots/`. They are not in `box-load-lock/` because an acceptance run started by the helper takes that lock itself: with a burn queued in between, the run would wait for the burn and the burn for the run's own wrapper. A dead holder or waiter is dropped on the next look.
+
+A waiting gate prints a line at once and then every minute, naming the holders or the port reading, so it never looks like a hang. A gate waiting for ports keeps its place in the queue and holds no slot. One state line on stderr ends the wait, and the gate starts in every case:
+
+- `PORT_GUARD=ok`: a slot was free and port use was under the threshold.
+- `PORT_GUARD=unknown`: a slot was free, but port use could not be read (always so off Windows), so only the bound applied.
+- `PORT_GUARD=timeout`: still over a limit after `MAX_WAIT_MINUTES` (45). The gate starts anyway and counts as running for those behind it. A slot folder that cannot be read counts as held and ends here too.
+- `PORT_GUARD=nested`: a gate that already holds a slot started this one (`FLEET_GATE_SLOT`), so it does not wait for its own parent.
+
+The wait never changes the gate's result, is not in its recorded seconds, and does not count against `--timeout-s`. The reading counts distinct local ports in the TCP table, `TIME_WAIT` included, against the range `netsh` reports. It leaves out bound but unconnected sockets, so it is a floor. A run started without the helper is not queued. The guard only reads: it changes no machine setting.
+
 ## Scheduling rule
 
 The lock is the backstop; the chief's dispatch brief is the schedule. A brief that asks for a burn proof also tells the lane to hold the proof while another lane is gating (see the chief skill's `dispatch-brief.md`).

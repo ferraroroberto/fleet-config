@@ -30,6 +30,10 @@ never treated as free. Waiting is bounded; on timeout the caller gets
 means the lock stayed busy, not that the gate failed: ``run`` reports it as an
 ``UNKNOWN`` line with exit 3, and the gate's own verdict is not established.
 
+A **counted** acquire (``limit``) admits at most that many holders at once and
+defers to every older ticket. ``port_sampler/guard.py`` uses it, in a folder of
+its own, to queue whole gates.
+
 The lock is advisory and machine-local. CLI, for gates outside this repo:
 
     python skills/_lib/box_lock.py run --mode shared --repo <name>
@@ -155,17 +159,24 @@ def _conflicts(mode: str, live: List[Dict[str, object]], own: str) -> List[Dict[
     return [h for h in others if h["mode"] == EXCLUSIVE]
 
 
-def _ahead(mode: str, queue: List[Dict[str, object]], ticket: Optional[str]) -> List[Dict[str, object]]:
-    """Queued tickets of a conflicting mode that an acquirer holding ``ticket`` must let go first.
-
-    Without a ticket the acquirer has not queued yet, so every conflicting ticket is older.
-    """
+def _older(queue: List[Dict[str, object]], ticket: Optional[str]) -> List[Dict[str, object]]:
+    """Queued tickets older than ``ticket``: all of them for an acquirer that has not queued yet."""
     older = []
     for entry in queue:
         if entry["name"] == ticket:
             break
         older.append(entry)
-    return _conflicts(mode, older, "")
+    return older
+
+
+def _blockers(mode: str, live: List[Dict[str, object]], queue: List[Dict[str, object]], own: str,
+              ticket: Optional[str], limit: Optional[int]) -> List[Dict[str, object]]:
+    """The holders and older tickets an acquirer must wait for; with ``limit``, mode does not matter."""
+    older = _older(queue, ticket)
+    if limit is None:
+        return _conflicts(mode, live, own) + _conflicts(mode, older, "")
+    others = [h for h in live if h["name"] != own]
+    return (others if len(others) >= limit else []) + older
 
 
 def describe_holders(live: Optional[List[Dict[str, object]]]) -> str:
@@ -178,22 +189,9 @@ def describe_holders(live: Optional[List[Dict[str, object]]]) -> str:
         for h in live)
 
 
-def try_acquire(mode: str, repo: str, folder: Optional[Path] = None,
-                probe: Callable[[int], Optional[bool]] = pid_state,
-                ticket: Optional[str] = None) -> tuple:
-    """One attempt: ``(marker_path, None)`` on success, ``(None, blockers)`` if not.
-
-    ``blockers`` is the conflicting holders plus the older queued tickets this
-    acquirer defers to, or ``None`` for an unreadable lock state. ``ticket`` is
-    the caller's own queue ticket name from ``enqueue``, if it has one. The own
-    marker is written before the look and removed again on a conflict, so a
-    racing acquirer always sees it.
-    """
-    if mode not in MODES:
-        raise ValueError(f"unknown lock mode {mode!r}")
-    folder = folder or lock_dir()
-    name = f"{mode}.{os.getpid()}.{uuid.uuid4().hex}.json"
-    marker = folder / name
+def write_marker(mode: str, repo: str, folder: Path) -> Optional[Path]:
+    """Write this process's holder marker without looking for a conflict; ``None`` if it cannot be written."""
+    marker = folder / f"{mode}.{os.getpid()}.{uuid.uuid4().hex}.json"
     try:
         runtime_files.make_dirs(folder, parents=True, exist_ok=True)
         atomic_write_text(marker, json.dumps({
@@ -201,9 +199,30 @@ def try_acquire(mode: str, repo: str, folder: Optional[Path] = None,
             "started": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         }))
     except OSError:
+        return None
+    return marker
+
+
+def try_acquire(mode: str, repo: str, folder: Optional[Path] = None,
+                probe: Callable[[int], Optional[bool]] = pid_state,
+                ticket: Optional[str] = None, limit: Optional[int] = None) -> tuple:
+    """One attempt: ``(marker_path, None)`` on success, ``(None, blockers)`` if not.
+
+    ``blockers`` is the conflicting holders plus the older queued tickets this
+    acquirer defers to, or ``None`` for an unreadable lock state. ``ticket`` is
+    the caller's own queue ticket name from ``enqueue``, if it has one. The own
+    marker is written before the look and removed again on a conflict, so a
+    racing acquirer always sees it. With ``limit`` the acquire is counted: up to
+    that many holders run together.
+    """
+    if mode not in MODES:
+        raise ValueError(f"unknown lock mode {mode!r}")
+    folder = folder or lock_dir()
+    marker = write_marker(mode, repo, folder)
+    if marker is None:
         return None, None
     scanned = _scan(folder, probe)
-    blockers = None if scanned is None else _conflicts(mode, scanned[0], name) + _ahead(mode, scanned[1], ticket)
+    blockers = None if scanned is None else _blockers(mode, *scanned, marker.name, ticket, limit)
     if blockers == []:
         return marker, None
     with contextlib.suppress(OSError):
@@ -247,31 +266,38 @@ def held(mode: str, repo: str, timeout_minutes: float = DEFAULT_TIMEOUT_MINUTES,
          probe: Callable[[int], Optional[bool]] = pid_state,
          report: Callable[[str], None] = log.info,
          clock: Callable[[], float] = time.monotonic,
-         sleep: Callable[[float], None] = time.sleep) -> Iterator[Path]:
+         sleep: Callable[[float], None] = time.sleep, limit: Optional[int] = None,
+         admit: Callable[[], Optional[str]] = lambda: None, name: str = "box load lock") -> Iterator[Path]:
     """Hold the lock in ``mode`` for the body, waiting at most ``timeout_minutes``.
 
     The first busy look queues a ticket (see the module doc), so the wait is in
     arrival order. Raises ``BoxLockTimeout`` when it is still held (or unreadable)
     at the deadline. ``clock`` and ``sleep`` are injectable so a wait is testable
-    without real time.
+    without real time. ``limit`` makes it a counted acquire. ``admit`` is asked
+    once the lock is free and returns why the caller must still wait, or ``None``;
+    the caller keeps its place in the queue meanwhile. ``name`` labels the lines.
     """
     deadline = clock() + timeout_minutes * 60
     last_report = None
     ticket = None
     try:
         while True:
-            marker, blockers = try_acquire(mode, repo, folder, probe, ticket)
+            marker, blockers = try_acquire(mode, repo, folder, probe, ticket, limit)
+            refusal = None
             if marker is not None:
-                break
+                refusal = admit()
+                if refusal is None:
+                    break
+                release(marker)
+            why = refusal or f"held by {describe_holders(blockers)}"
             if ticket is None:
                 ticket = enqueue(mode, repo, folder)
             now = clock()
             if now >= deadline:
                 raise BoxLockTimeout(
-                    f"box load lock: no {mode} slot after {timeout_minutes:g} min -- "
-                    f"held by {describe_holders(blockers)}")
+                    f"{name}: no {mode} slot after {timeout_minutes:g} min -- {why}")
             if last_report is None or now - last_report >= REPORT_EVERY_SECONDS:
-                report(f"ℹ️ box load lock: waiting for a {mode} slot -- {describe_holders(blockers)}")
+                report(f"ℹ️ {name}: waiting for a {mode} slot -- {why}")
                 last_report = now
             sleep(min(poll_seconds * random.uniform(0.5, 1.5), max(0.0, deadline - now)))
     finally:

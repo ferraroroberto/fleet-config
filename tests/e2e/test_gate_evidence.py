@@ -24,6 +24,7 @@ from unittest import mock
 
 REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "skills" / "_lib"))
+import box_lock  # noqa: E402
 import gate_evidence as ge  # noqa: E402
 from git_run import run_git  # noqa: E402
 from no_window import NO_WINDOW  # noqa: E402
@@ -62,6 +63,8 @@ def index_bytes(repo: Path) -> bytes:
 tmp = Path(tempfile.mkdtemp(prefix="gate_evidence_"))
 # Gate runs are logged for the lane log; keep this suite's out of the real hooks-state folder.
 os.environ["CLAUDE_HOOKS_STATE_DIR"] = str(tmp / "state")
+# Hold a slot of its own, so a bare run of this suite never queues on the live box's port use.
+os.environ[ge.port_guard.SLOT_ENV] = str(box_lock.write_marker(box_lock.SHARED, "suite", tmp / "slots"))
 repo = init_repo(empty_commit=False)
 try:
     (repo / ".gitignore").write_text(".env\n", encoding="utf-8")

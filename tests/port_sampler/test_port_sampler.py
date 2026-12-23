@@ -2,6 +2,8 @@
 
 Grouping and owner memory are driven with synthetic table rows; one real loopback
 connection proves the Windows table is read with the right layout, byte order and owner.
+The gate's port guard (guard.py) is driven with fake holders, an injected port reading and a
+fake clock, so no wait takes real time.
 
 Run: `.venv/Scripts/python.exe tests/port_sampler/test_port_sampler.py`  (also invoked by tests/run_acceptance.py)
 """
@@ -17,11 +19,14 @@ import tempfile
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "skills" / "_lib"))
+import box_lock  # noqa: E402
+import gate_evidence  # noqa: E402
 from port_sampler import cli as ps  # noqa: E402
-from port_sampler import windows
+from port_sampler import guard, windows
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
@@ -50,8 +55,167 @@ def broken_source() -> list:
     raise OSError("table unavailable")
 
 
+HOLDER_PIDS = (900_001, 900_002, 900_003)
+FREE = guard.Reading(10.0, "free")
+FULL = guard.Reading(80.0, "13107 of 16384 dynamic TCP ports in use")
+UNREAD = guard.Reading(None, "table unavailable")
+
+
+def queue_gate(folder: Path, reading, on_sleep=lambda n: None, dead=()):
+    """Take a slot in `folder`; (lines said, fake seconds waited, slot env, holders during the body)."""
+    now, sleeps, lines = [0.0], [0], []
+
+    def sleep(seconds: float) -> None:
+        now[0] += seconds
+        sleeps[0] += 1
+        on_sleep(sleeps[0])
+
+    def alive(pid: int) -> bool:
+        return pid not in dead
+
+    with mock.patch.dict(os.environ):
+        os.environ.pop(guard.SLOT_ENV, None)  # this suite itself runs inside a gate
+        with guard.slot("lane", reading, folder, alive, lines.append, lambda: now[0], sleep) as env:
+            during = box_lock.holders(folder, alive)
+    return lines, now[0], env, during
+
+
+def slots(root: Path, name: str, pids=()) -> Path:
+    folder = root / name
+    folder.mkdir()
+    for pid in pids:
+        (folder / f"{box_lock.SHARED}.{pid}.fake.json").write_text(f'{{"repo": "holder-{pid}"}}', encoding="utf-8")
+    return folder
+
+
+def queue_checks(root: Path) -> None:
+    """What makes a gate wait, and in which order."""
+    one, two, three = HOLDER_PIDS
+
+    # ---- the concurrency bound: a gate waits, names the holders, and starts when one ends ----
+    lines, waited, env, during = queue_gate(slots(root, "under", (one,)), lambda: FREE)
+    check(waited == 0 and len(during) == 2 and len(lines) == 1 and lines[0].startswith("PORT_GUARD=ok"),
+          f"under the bound a gate starts at once and holds a slot -- {lines}")
+    folder = slots(root, "bound", (one, two))
+
+    def first_ends(sleeps: int) -> None:
+        if sleeps == 2:
+            (folder / f"{box_lock.SHARED}.{one}.fake.json").unlink()
+
+    lines, waited, env, during = queue_gate(folder, lambda: FREE, first_ends)
+    check(waited > 0 and f"holder-{one}" in lines[0] and "waiting" in lines[0],
+          f"at the bound a gate waits and names the holders -- {lines}")
+    check(lines[-1].startswith("PORT_GUARD=ok") and len(during) == guard.MAX_GATES,
+          f"it starts once a holder ends, never over the bound -- {lines} {during}")
+    check([p.name for p in folder.iterdir()] == [f"{box_lock.SHARED}.{two}.fake.json"],
+          "its slot and its queue ticket are gone afterwards")
+
+    # ---- arrival order: an older ticket goes first even when a slot is free ----
+    folder = slots(root, "order")
+    ticket = f"{box_lock.QUEUE}.{box_lock.SHARED}.{three}.1.older.json"
+    (folder / ticket).write_text('{"repo": "older-lane"}', encoding="utf-8")
+    lines, waited, _, _ = queue_gate(folder, lambda: FREE, lambda n: (folder / ticket).unlink(missing_ok=True))
+    check(waited > 0 and "queued gate" in lines[0] and "older-lane" in lines[0],
+          f"a newcomer lets an older queued gate go first -- {lines}")
+
+    # ---- port use over the threshold: the gate waits, then starts when it drains ----
+    readings = [FULL, FULL, FREE]
+    folder = slots(root, "ports")
+    seen = []
+    lines, waited, _, _ = queue_gate(folder, lambda: readings.pop(0),
+                                     lambda n: seen.append((len(box_lock.holders(folder)), len(list(folder.iterdir())))))
+    check(waited > 0 and "port use 80%" in lines[0] and lines[-1].startswith("PORT_GUARD=ok") and not readings,
+          f"port use over the limit makes a gate wait and prints the reading -- {lines}")
+    check(seen == [(0, 1), (0, 1)], f"a gate waiting for ports keeps its ticket and holds no slot -- {seen}")
+    limit = guard.Reading(guard.PORT_LIMIT_PERCENT, "at the limit")
+    check(queue_gate(slots(root, "limit"), lambda: limit)[1] == 0, "use at the limit, not over it, does not wait")
+
+    # ---- a dead holder or waiter never blocks ----
+    folder = slots(root, "dead", (one, two))
+    (folder / ticket).write_text("{}", encoding="utf-8")
+    lines, waited, _, during = queue_gate(folder, lambda: FREE, dead=HOLDER_PIDS)
+    check(waited == 0 and len(during) == 1, f"dead holders and tickets are dropped on the first look -- {lines}")
+
+
+def outcome_checks(root: Path) -> None:
+    """How a wait ends, and what it reports."""
+    one, two, _ = HOLDER_PIDS
+
+    # ---- timeout and unknown are their own states, and the gate still starts ----
+    lines, waited, env, during = queue_gate(slots(root, "timeout", (one, two)), lambda: FREE)
+    last = lines[-1]
+    check("PORT_GUARD=timeout" in last and f"holder-{one}" in last and waited >= guard.MAX_WAIT_MINUTES * 60,
+          f"past the overall bound the gate starts and says timeout -- {last}")
+    check(len(during) == 3 and guard.SLOT_ENV in env, "a gate started on timeout still counts as running")
+    check(len(lines) > 10, f"a long wait keeps printing, so it never looks like a hang -- {len(lines)} lines")
+    lines = queue_gate(slots(root, "timeout_ports"), lambda: FULL)[0]
+    check("PORT_GUARD=timeout" in lines[-1] and "port use 80%" in lines[-1], f"a port timeout names the reading -- {lines[-1]}")
+    lines, waited, _, _ = queue_gate(slots(root, "unknown"), lambda: UNREAD)
+    check(waited == 0 and len(lines) == 1 and "PORT_GUARD=unknown" in lines[0] and "table unavailable" in lines[0],
+          f"an unread port use is unknown and does not wait -- {lines}")
+    lines, waited, _, _ = queue_gate(slots(root, "unknown_bound", (one, two)), lambda: UNREAD)
+    check(waited > 0 and "PORT_GUARD=timeout" in lines[-1], "with port use unknown the concurrency bound still applies")
+    check(not any("PORT_GUARD=ok" in line for line in lines), f"neither state is reported as ok -- {lines[-1]}")
+
+    # ---- a gate inside a gate never waits for its own parent ----
+    folder = slots(root, "nested", (one, two))
+    said = []
+    for name, probe, nested in (("live", lambda pid: True, True), ("dead", lambda pid: pid != one, False)):
+        with mock.patch.dict(os.environ, {guard.SLOT_ENV: str(folder / f"{box_lock.SHARED}.{one}.fake.json")}):
+            said.clear()
+            with guard.slot("lane", lambda: FREE, folder, probe, said.append):
+                pass
+        check(("PORT_GUARD=nested" in said[0]) is nested, f"a {name} parent slot: nested is {nested} -- {said}")
+
+
+def reading_checks() -> None:
+    """The dynamic range and the port table become one percentage, or unknown."""
+    netsh = "Bereich\n-----\nStartport      : 50000\nAnzahl Ports   : 100\n"
+    check(guard.parse_range(netsh) == range(50000, 50100), "the range is read by shape, whatever the language")
+    with contextlib.suppress(OSError):
+        guard.parse_range("no numbers here")
+        check(False, "netsh output with no range is an error, not a default")
+    table = [row(TW, 50001, 443), row(EST, 50001, 80), row(LISTEN, 50002), row(TW, 8000, 50003), row(TW, 50100, 443)]
+    with mock.patch.object(guard.sys, "platform", "win32"):
+        reading = guard.port_use(lambda: table, lambda: range(50000, 50100))
+        check(reading.percent == 2.0, f"each dynamic local port in use counts once -- {reading}")
+        broken = guard.port_use(broken_source, lambda: range(50000, 50100))
+        check(broken.percent is None and "table unavailable" in broken.detail, f"a failed read is unknown, not 0% -- {broken}")
+    if sys.platform == "win32":
+        live = guard.port_use()
+        check(live.percent is not None and 0 < live.percent <= 100, f"the real range and table are read -- {live}")
+
+
+def gate_wiring_checks(root: Path) -> None:
+    """gate_evidence.run takes the slot before it hashes the tree or starts the command."""
+    order = []
+
+    @contextlib.contextmanager
+    def fake_slot(repo: str, say):
+        order.append(f"slot {repo}")
+        yield {guard.SLOT_ENV: "mine"}
+        order.append("released")
+
+    def fake_gate(argv, repo, env, timeout_s):
+        order.append(f"gate {env.get(guard.SLOT_ENV)} {'PATH' in {k.upper() for k in env}}")
+        return 0, [], True
+
+    with mock.patch.object(guard, "slot", fake_slot), mock.patch.object(gate_evidence, "_run_gate", fake_gate), \
+            mock.patch.object(gate_evidence, "tree_hash", lambda repo: (order.append("hash"), (None, "x"))[1]), \
+            mock.patch.object(gate_evidence, "git_path", lambda repo, name: None), \
+            mock.patch.dict(os.environ, {"CLAUDE_HOOKS_STATE_DIR": str(root / "state")}):
+        gate_evidence.run(root / "some-repo", "gate", ["x"])
+    check(order == ["slot some-repo", "hash", "gate mine True", "released"],
+          f"the slot is held from before the hash until the gate ends -- {order}")
+
+
 tmp = Path(tempfile.mkdtemp(prefix="port_sampler_"))
 try:
+    queue_checks(tmp)
+    outcome_checks(tmp)
+    reading_checks()
+    gate_wiring_checks(tmp)
+
     # ---- an owner seen while live survives into TIME_WAIT; one never seen stays unknown ----
     names = {10: "server.exe", 20: "client.exe", 30: "other.exe"}
     listener = row(LISTEN, 8000, pid=10)
