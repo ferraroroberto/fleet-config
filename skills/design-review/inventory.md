@@ -22,6 +22,7 @@ Read the fleet lines from `fleet.md` plus:
   - `not_walked` is the open-overlay count the run never opened (`NOT_WALKED`).
   - `repeat` compares the inventory hash with the app's previous inventory sweep. `identical` or `changed` means the same commit. `commit changed` or `first` means nothing was compared. `partial` means the suite stopped after capturing, so nothing was compared and that inventory is not the next sweep's baseline.
   - `unknown` is a state: an app whose count could not be established is never 0.
+  - `unmeasured=TIMEOUT` keeps the run's `walk.log`. Repeated `TIME_WAIT … pausing` lines mean the app's synthetic server closes idle connections: raise its keep-alive in the synthetic launcher, never the walk timeout.
 - `NOT_WALKED_NONZERO=<app:n|unknown,...>|none`: every adopted app should be `none` here.
 - `CLASSIFY=<app> entries= answered= PROMPT= ANSWERS=`: one per app with unclassified controls.
 - `DIVERGENCES=<app:n,...>`

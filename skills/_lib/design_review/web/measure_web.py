@@ -340,7 +340,8 @@ def _spawn_walk(python: str, base_url: str, pages: List[str], devices: List[str]
     try:
         proc = subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", errors="replace",
                               timeout=timeout, creationflags=NO_WINDOW)
-    except subprocess.TimeoutExpired:
+    except subprocess.TimeoutExpired as exc:
+        capture.save_killed_walk_log(run_dir, exc)
         return {"returncode": None, "timed_out": True, "stderr_tail": f"walk exceeded {timeout:g}s"}
     runtime_files.save_text(run_dir / "walk.log", proc.stderr or "", encoding="utf-8")
     return {"returncode": proc.returncode, "timed_out": False, "stderr_tail": (proc.stderr or "")[-600:]}

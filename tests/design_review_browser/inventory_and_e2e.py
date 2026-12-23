@@ -112,6 +112,11 @@ check(_op_by.get("button#navRow", {}).get("navigates") is True and "navigates" n
       and "navigates" not in _op_by.get("button#sendGlyph", {"navigates": 1}),
       f"inventory: a button whose trailing glyph is a chevron navigates; one without a chevron does not -- {_op_why}")
 
+_op_label = {k: _op_by.get(f"button#{k}", {}).get("label") for k in ("stampMorning", "stampEvening", "stampDotted", "ampRating")}
+check(_op_label == {"stampMorning": "Updated #:#. Refresh options", "stampEvening": "Updated #:#. Refresh options",
+                    "stampDotted": "Billing as of # today", "ampRating": "Fuse # amps"},
+      f"inventory: a time's AM/PM is masked with its digits, so a morning and an evening capture agree -- {_op_label}")
+
 # measure --e2e (#1498): a throwaway copy of the fixture target, project-scaffolding's vendored surface() hook
 # copied in as an adopter vendors it; its own pytest suite captures two surfaces (one on a Pixel 7 context).
 _e2e_hook = scaffold / "tests" / "e2e" / "_surface.py"
