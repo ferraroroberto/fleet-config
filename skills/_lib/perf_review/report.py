@@ -26,6 +26,13 @@ from fleet_core import (
 )
 
 from .http_probe import SKIPPED_STREAM  # noqa: E402
+from .tab_checks import (  # noqa: E402,F401  (callers reach them here)
+    add_tab_checks,
+    load_tab_ready,
+    tab_lines,
+    tab_remedy,
+    tab_section,
+)
 
 BUDGETS_PATH = Path(__file__).resolve().parent / "budgets.toml"
 LEDGER_SCHEMA_VERSION = 1
@@ -255,6 +262,8 @@ def verdict(probe: dict, load: dict, budgets: dict) -> dict:
         got = index.get(cid.split(".")[1])
         add(cid, label, want, got, "unmeasured" if got is None else ("pass" if got == want or not want else "fail"))
 
+    add_tab_checks(add, load.get("tabs"), budgets)
+
     endpoints = []
     for path, row in sorted(probe.get("endpoints", {}).items()):
         limit = budgets["endpoints"]["index_p95_ms" if path == "/" else "api_p95_ms"]
@@ -285,7 +294,7 @@ def verdict(probe: dict, load: dict, budgets: dict) -> dict:
     if info is not None:
         info["kb"] = kb(iphone)
     return {"checks": checks, "endpoints": endpoints, "summary": {**counts, "overall": overall},
-            "iphone_cold": info, "budgets_version": budgets.get("version"), "stall": stall,
+            "iphone_cold": info, "budgets_version": budgets.get("version"), "stall": stall, "tabs": load.get("tabs"),
             "ready_by": cold.get("ready_by") if cold.get("status") == "ok" else None}
 
 
@@ -353,6 +362,7 @@ def render_body(v: dict, run_id: str, build: Optional[str]) -> str:
             lines += ["", _background_line(c["background"])]
         if c.get("polls"):
             lines += ["", _poll_line("Warm relaunch" if c["id"].startswith("warm.") else "Cold launch", c["polls"])]
+    lines += tab_section(v.get("tabs"))
     lines += ["", "## Endpoints", "", "| Endpoint | n | p50 ms | p95 ms | cold ms | Budget | |", "|---|---|---|---|---|---|---|"]
     lines += [f"| `{e['path']}` | {e.get('n')} | {_fmt(e.get('p50'))} | {_fmt(e.get('p95'))} | {_fmt(e.get('cold_ms'))} "
               f"| {e['budget']} | {_MARK[e['status']]} |" for e in v["endpoints"]]
@@ -361,7 +371,7 @@ def render_body(v: dict, run_id: str, build: Optional[str]) -> str:
 
 def fixes_section(v: dict) -> str:
     """A seed checklist from the failing checks — only used when the issue has no Fixes section yet."""
-    items = [f"- [ ] {c['label']}: {REMEDY.get(c['id'], 'see the playbook')}" for c in v["checks"] if c["status"] == "fail"]
+    items = [f"- [ ] {c['label']}: {tab_remedy(c['id']) or REMEDY.get(c['id'], 'see the playbook')}" for c in v["checks"] if c["status"] == "fail"]
     return "\n".join(["## Fixes", ""] + (items or ["_Nothing over budget._"]))
 
 

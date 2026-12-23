@@ -1,7 +1,7 @@
 # /perf-review default budgets (fleet-config#1121). A target overrides any key
 # under `[perf.review.budgets]` in its own .fleet.toml, same table shape.
 # Bump `version` whenever a number changes: the ledger diff notes it.
-version = "1"
+version = "2"
 
 # The phone profile the Chromium leg throttles to over CDP: a phone on the
 # tailnet over 4G. The WebKit (iPhone) leg cannot be throttled.
@@ -20,6 +20,10 @@ bytes_kb = 600
 ready_ms = 1000
 data_ms = 1500
 bytes_kb = 100
+
+# Each tab of the nav, opened once: ms from the tap until its data is drawn.
+[tab]
+ready_ms = 1500
 
 # Server-side, GETs at phone-poll spacing, first (cold) request excluded.
 [endpoints]

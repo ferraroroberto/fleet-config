@@ -284,6 +284,7 @@
     "perf_rows": 1,
     "perf_stall": 1,
     "perf_sweep": 1,
+    "perf_tabs": 6,
     "personal_data_ratchet_gate": 15,
     "pi_policy_coverage": 32,
     "port_sampler": 6,

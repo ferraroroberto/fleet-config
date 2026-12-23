@@ -88,13 +88,15 @@ def tls_name(base_url: str) -> str:
     return names[0] if names else ""
 
 
-def run_load(python: str, base_url: str, run_dir: Path, block: dict, budgets: dict, settle_s: int) -> dict:
+def run_load(python: str, base_url: str, run_dir: Path, block: dict, budgets: dict, settle_s: int,
+             tab_ready: Optional[dict] = None, tabs_first: bool = False) -> dict:
     """Spawn `load.py` under the target's interpreter; its `load.json`, or an error leg."""
     phone = budgets["phone"]
     argv = [python, str(LOAD_PY), "--url", base_url, "--out", str(run_dir),
             "--tls-name", tls_name(base_url), "--ready-selector", str(block.get("ready_selector", "")),
             "--rtt-ms", str(phone["rtt_ms"]), "--down-mbps", str(phone["down_mbps"]),
-            "--up-mbps", str(phone["up_mbps"]), "--settle-s", str(settle_s)]
+            "--up-mbps", str(phone["up_mbps"]), "--settle-s", str(settle_s),
+            "--tab-ready", json.dumps(tab_ready or {})] + (["--tabs-first"] if tabs_first else [])
     try:
         proc = subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", errors="replace",
                               timeout=LOAD_TIMEOUT_S, creationflags=NO_WINDOW)
@@ -187,7 +189,9 @@ def cmd_measure(a: argparse.Namespace) -> int:
         if interp["status"] != "ok":
             load["legs"]["android_cold"] = {"status": "error", "error": f"{interp['status']}: {interp['detail']}"}
         else:
-            load = run_load(str(interp["python"]), target.base_url, run_dir, block, budgets, a.settle)
+            load = run_load(str(interp["python"]), target.base_url, run_dir, block, budgets, a.settle,
+                            tab_ready=report.load_tab_ready(target.root, block),
+                            tabs_first=getattr(a, "after_restart", False))
     plan = schedule(load, block, a.min_spacing)
     probe = {"index": http_probe.index_checks(target.base_url), "stamping": stamping.classify(target.root),
              "endpoints": http_probe.time_endpoints(target.base_url, plan, a.duration)}
@@ -209,6 +213,8 @@ def cmd_measure(a: argparse.Namespace) -> int:
             print(f"POLLS {c['id']:<24} poll_requests={c['polls']['requests']} poll_bytes_kb={c['polls']['kb']} (left out of the boot figures)")
         for r in c.get("top_responses", []):
             print(f"TOP {c['id']:<24} {report._top_line(r)}")
+    for line in report.tab_lines(v.get("tabs")):
+        print(line)
     for e in v["endpoints"]:
         print(f"ENDPOINT {e['status']:<10} {e['path']:<28} n={e.get('n')} p50={report._fmt(e.get('p50'))} p95={report._fmt(e.get('p95'))}")
     if v.get("stall"):
@@ -277,6 +283,9 @@ def main(argv: Optional[list] = None) -> int:
     m.add_argument("--min-spacing", type=float, default=MIN_SPACING_S, help="floor between two GETs of one path")
     m.add_argument("--settle", type=int, default=DEFAULT_SETTLE_S, help="seconds the cold page is watched to learn poll intervals")
     m.add_argument("--no-load", action="store_true", help="skip the browser leg (endpoint timing of / only)")
+    m.add_argument("--after-restart", action="store_true",
+                   help="the app was just restarted and nothing has read it: walk the tabs first and score the walk "
+                        "as first visits (this helper never restarts anything)")
     f = sub.add_parser("file", help="open, update or close the managed perf-review issue from the latest run (dry run unless --apply)")
     f.add_argument("repo")
     f.add_argument("--url")
