@@ -26,8 +26,13 @@ from fleet_core import (
 )
 
 from .http_probe import SKIPPED_STREAM  # noqa: E402
-from .tab_checks import add_tab_checks, tab_section  # noqa: E402
-from .tab_checks import tab_lines, tab_remedy, load_tab_ready  # noqa: E402,F401  (callers reach them here)
+from .tab_checks import (  # noqa: E402,F401  (callers reach them here)
+    add_tab_checks,
+    load_tab_ready,
+    tab_lines,
+    tab_remedy,
+    tab_section,
+)
 
 BUDGETS_PATH = Path(__file__).resolve().parent / "budgets.toml"
 LEDGER_SCHEMA_VERSION = 1

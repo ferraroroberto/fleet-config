@@ -159,7 +159,7 @@ with sync_playwright() as pw:
 
 
 def _playwright_python() -> str | None:
-    for cand in [os.environ.get("PERF_REVIEW_PLAYWRIGHT", "")] + [str(p) for p in Path("E:/automation").glob("*/.venv/Scripts/python.exe")]:
+    for cand in [os.environ.get("PERF_REVIEW_PLAYWRIGHT", "")] + [str(p) for p in REPO.parent.glob("*/.venv/Scripts/python.exe")]:
         if cand and Path(cand).is_file():
             if subprocess.run([cand, "-c", "import playwright"], capture_output=True, creationflags=NO_WINDOW).returncode == 0:
                 return cand
