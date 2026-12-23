@@ -22,6 +22,10 @@ Subcommands
         reason=...``. The command's stdout passes through unchanged and is read
         for the probe fake ratchet's ``MAC_NIGHTLY: unverified (...)`` line.
 
+        First it queues for a gate slot (``port_sampler/guard.py``), so lanes gating
+        together do not use up the machine's TCP ports. The wait, bounded, and its
+        ``PORT_GUARD=...`` outcome are reported on stderr and never change the result.
+
         With ``--units`` (implied when the command runs ``run_acceptance.py``) the
         gate also reports each unit's outcome and seconds, and every process spawn
         is counted; one ledger row per unit per run is appended to
@@ -94,6 +98,7 @@ from fleet_core.utf8_stdio import ensure_utf8_stdio  # noqa: E402
 from git_run import run_git  # noqa: E402
 from lane_log import store as lane_store  # noqa: E402
 from no_window import NO_WINDOW  # noqa: E402
+from port_sampler import guard as port_guard  # noqa: E402
 from unit_history import ledger as unit_ledger  # noqa: E402
 
 EVIDENCE_NAME = "gate-evidence.json"
@@ -369,13 +374,24 @@ def _run_gate(argv: List[str], repo: Path, env: Optional[Dict[str, str]],
     return code, list(found), complete
 
 
+def _note(line: str) -> None:
+    print(line, file=sys.stderr, flush=True)
+
+
 def _wants_units(argv: List[str]) -> bool:
     return any(Path(part).name == "run_acceptance.py" for part in argv)
 
 
 def run(repo: Path, label: str, argv: List[str], units: bool = False,
         timeout_s: Optional[float] = None) -> Tuple[int, str]:
-    """Run ``argv`` in ``repo``; ``(exit_code, EVIDENCE=... line)``."""
+    """Queue for a gate slot, then run ``argv`` in ``repo``; ``(exit_code, EVIDENCE=... line)``."""
+    # The in-flight marker covers the wait too: a queued gate must not be compacted away.
+    with inflight_marker(repo, label), port_guard.slot(repo.name, say=_note) as slot_env:
+        return _run_in_slot(repo, label, argv, units, timeout_s, slot_env)
+
+
+def _run_in_slot(repo: Path, label: str, argv: List[str], units: bool, timeout_s: Optional[float],
+                 slot_env: Dict[str, str]) -> Tuple[int, str]:
     before, reason = tree_hash(repo)
     sys.stdout.flush()
     sys.stderr.flush()
@@ -384,9 +400,8 @@ def run(repo: Path, label: str, argv: List[str], units: bool = False,
     probes: List[str] = []
     scanned = False
     try:
-        with inflight_marker(repo, label):
-            env = unit_ledger.unit_env(run_dir, before) if run_dir else None
-            code, probes, scanned = _run_gate(argv, repo, env, timeout_s)
+        env = unit_ledger.unit_env(run_dir, before) if run_dir else os.environ
+        code, probes, scanned = _run_gate(argv, repo, {**env, **slot_env}, timeout_s)
     except OSError as exc:
         print(f"gate_evidence: could not start {argv[0]!r}: {exc}", file=sys.stderr)
         code = 127

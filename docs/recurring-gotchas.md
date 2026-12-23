@@ -118,6 +118,8 @@ Event IDs 4231 (TCP)/4266 (UDP) = "ephemeral port space ... all such ports being
 
 **After the burst has passed:** `skills/_lib/port_sampler/cli.py report --at <utc>` prints the per-minute `TIME_WAIT` counts by process and port around the event. It keeps 24 hours ([port-sampler.md](port-sampler.md)).
 
+**Overlapping lane gates are held back:** `gate_evidence.py run` queues each gate on a concurrency bound and on port use ([box-load-lock.md](skills/box-load-lock.md)). A test run started without it is not queued.
+
 **Known burst causes:** a poller with no backoff, a retry with no backoff, a health check with no session reuse, and an ad-hoc browser capture walk that opens a browser context per screenshot — a fresh context has an empty HTTP cache, so every module and stylesheet is fetched again and each closed connection leaves a `TIME_WAIT` socket on the target port (one such walk left 180–258 on one disposable port and took every local app's outbound sockets down). Count them by port: `netstat -n -p tcp | Select-String TIME_WAIT | Select-String ':<port> '`. The walk's fix is one reused context and page, bounded parallelism, and `TIME_WAIT` on the target port held under about 40 (`tests/e2e/_paced_browser.py` in a repo that vendors it; the rule is the scaffold's `docs/playwright-ui-testing.md`, "One paced, reused browser for every walk"). A worker brief that drives a browser carries that point (`.claude/skills/chief/dispatch-brief.md`).
 
 **Fix hierarchy — cheapest and most targeted first:**
