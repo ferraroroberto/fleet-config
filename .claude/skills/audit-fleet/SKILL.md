@@ -119,7 +119,7 @@ Lead with `accounting.enumerated`; print `broken-ledger:` naming every `broken_l
 
 **Name every skipped repo with its own `reason` string, verbatim from the JSON — never a bare count, never a hardcoded list of expected reasons** (`fleet-config#642`, `#667`). A new reason must reach the operator by name without this file being edited again, so render from the reason returned, never from a vocabulary written here.
 
-If `to_audit` is empty, skip steps 3, 4 and 4b, then run step 5 with an empty result set (digest still goes out).
+If `to_audit` is empty, skip steps 3, 4 and 4b, create the run directory of step 3 anyway, run step 4c with `--audited 0` (it carries the class history forward), then step 5 with an empty result set (digest still goes out).
 
 ### 3. Audit each repo — a bounded window, self-paced against the live session budget
 
