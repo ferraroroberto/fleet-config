@@ -161,7 +161,7 @@ checks, so the app's gate blocks a change that breaks it. `[review]` marks a rul
 that needs an eye: it is read when a screen changes, never on a schedule. A tag
 covers the text back to the previous tag. A `[lint]` rule holds as far as its
 check can read the source; the rendered result still counts. A new rule gets a
-tag in the same change (`tests/design_lint/test_spec_rules.py`). The `review`
+tag in the same change (`tests/design_lint/test_design_lint_spec_rules.py`). The `review`
 rules alone: `design_lint checklist`, narrowed with `--match <term>`.
 
 ## Colors

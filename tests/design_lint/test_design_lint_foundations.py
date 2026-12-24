@@ -1,6 +1,6 @@
 """Unit tests for design_lint's foundation contracts: token values, hardcoded colours, fonts, tile fills, touch panning, browser dialogs, nav tabs and nav fades.
 
-Run: `.venv/Scripts/python.exe tests/design_lint/test_foundation_contracts.py`  (also invoked by tests/run_acceptance.py)
+Run: `.venv/Scripts/python.exe tests/design_lint/test_design_lint_foundations.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations
@@ -86,4 +86,4 @@ status("nav-fades", 'body[data-x="1"]::after { height: 3px; }', "WARN")
 status("nav-fades", 'body[data-x="1"]::before { content: none; }', "PASS")
 status("nav-fades", "body .card::before { height: 3px; }", "PASS")
 
-_h.report_and_exit("test_foundation_contracts")
+_h.report_and_exit("test_design_lint_foundations")

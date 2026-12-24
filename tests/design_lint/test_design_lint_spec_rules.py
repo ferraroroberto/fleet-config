@@ -1,6 +1,6 @@
 """Every rule of design.md and design.dark.md says who holds it: a design_lint check, or a reviewer.
 
-Run: `.venv/Scripts/python.exe tests/design_lint/test_spec_rules.py`  (also invoked by tests/run_acceptance.py)
+Run: `.venv/Scripts/python.exe tests/design_lint/test_design_lint_spec_rules.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ SPECS = {name: (REPO / name).read_text(encoding="utf-8") for name in ("design.md
 # What a gate can hold: the rows it counts, plus the `vendored` lens.
 ENFORCED = {*run_contracts("a { top: 0; }"), "vendored"} - REPORT_ONLY
 TESTED = "\n".join(p.read_text(encoding="utf-8") for p in sorted((REPO / "tests" / "design_lint").glob("test_*.py"))
-                   if p.name != "test_spec_rules.py")
+                   if p.name != "test_design_lint_spec_rules.py")
 
 
 def problems(text: str) -> list[str]:
@@ -88,4 +88,4 @@ check(code == 0 and "# design.md" in text and "# design.dark.md" in text, "check
 code, text = checklist("--surface", "web-page", "--spec", str(REPO / "design.web.md"))
 check(code == 3 and "read the whole file" in text, "an untagged spec is refused, never an empty checklist")
 
-_h.report_and_exit("test_spec_rules")
+_h.report_and_exit("test_design_lint_spec_rules")
