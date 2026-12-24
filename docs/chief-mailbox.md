@@ -116,14 +116,29 @@ An app-launcher Job run that failed is published as one `job-failed` event, so a
 
 | Field | Meaning |
 |---|---|
-| `job_id`, `job_name`, `run_id` | Which Job and which run. One event per failed run. |
-| `exit_code` | The run's exit code; `null` for a reaped run that never reported one. |
-| `outcome` | `failed` or `not-confirmed`, as `src.jobs_outcome.run_outcome` in app-launcher classifies the run. `not-confirmed` is a run whose result could not be established, never folded into `failed`. |
-| `trigger` | `schedule`, `manual`, `chain` or `webhook`. The launcher passes any other trigger its run record holds through unchanged, so a reader renders an unknown value as-is and never rejects the event. |
+| `job_id`, `job_name`, `run_id` | Which Job and which run. One event per failed run, except a [pre-start failure](#pre-start-failures), which publishes once per streak. |
+| `exit_code` | The run's exit code; `null` for a reaped run that never reported one, and for a run that never started. |
+| `outcome` | `failed` or `not-confirmed`, as `src.jobs.run.outcome.run_outcome` in app-launcher classifies the run, or the reason class of a [pre-start failure](#pre-start-failures). `not-confirmed` is a run whose result could not be established, never folded into `failed`. |
+| `trigger` | `schedule`, `manual`, `chain`, `webhook`, or `check` (the [missing-script sweep](#pre-start-failures)). The launcher passes any other trigger its run record holds through unchanged, so a reader renders an unknown value as-is and never rejects the event. |
 | `script_path`, `repo` | The Job's script and the fleet repo that owns it, or `null` when no fleet repo does. |
 | `excerpt`, `excerpt_source` | The last 1,500 characters of the run's `output.log`, with `excerpt_source: "job-output"`. `excerpt` and `excerpt_source` are `null`, with `excerpt_unavailable`, when the log is missing or empty. Job output can hold private data: it is for the chief's eyes only and never copied into an issue. |
 
-The event `id` is the dedupe key, as for every event. Readers render the event as `job <job_name> failed exit=<n> run=<run_id> repo=<repo>` (`-` for a null `exit_code` or `repo`; ` outcome=not-confirmed` appended when `outcome` is not `failed`), then a `job_id=… trigger=… script=…` line, then the excerpt lines.
+The event `id` is the dedupe key, as for every event. Readers render the event as `job <job_name> failed exit=<n> run=<run_id> repo=<repo>` (`-` for a null `exit_code` or `repo`; ` outcome=<x>` appended when `outcome` is not `failed`), then a `job_id=… trigger=… script=…` line, then the excerpt lines.
+
+#### Pre-start failures
+
+A run that fails before its child process exists has a null `exit_code`, and its `outcome` is the reason class:
+
+| `outcome` | What it means |
+|---|---|
+| `script-missing` | The Job's script path does not exist. |
+| `env-missing` | A `$secret:` reference in the Job's `env` cannot be resolved. |
+| `bad-command` | An argv, env value or `--params` payload cannot be used. |
+| `spawn-error` | The process could not be created, or nothing ever picked the run up. |
+
+The launcher publishes it **once per failure streak** (the runs since one last got as far as a child process), so silence after the first event does not mean the Job recovered. A chief that was not running at the first failure gets the event at the next one.
+
+The launcher's coverage sweep also publishes `script-missing` ahead of any run, once per Job per calendar day while the script stays absent: `trigger` is `check` and `run_id` is the synthetic `script-missing-<day>`, with no run record behind it.
 
 ### Job silence events (`kind: "job-silent"`)
 
