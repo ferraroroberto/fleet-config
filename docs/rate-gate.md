@@ -75,7 +75,7 @@ reasoning that no signal is no evidence of a problem. That tradeoff was tested
 in production and lost on **2026-09-10**: the scheduled `codebase-audit-fleet` run ran 54
 minutes on `UNKNOWN`, hit the session limit mid-flight, lost 13
 sub-agents in the same second, delivered no digest, and took
-`design-sweep-fleet` and `cleanup-fleet-all-weekly` down behind it in the chain.
+the design sweep and `cleanup-fleet-all-weekly` down behind it in the chain.
 The reactive rate-limit-signature fallback didn't save it either, because the
 limit killed the sub-agents outright rather than surfacing a per-repo failure.
 

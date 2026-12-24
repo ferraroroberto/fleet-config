@@ -2,7 +2,7 @@
 
 Deliberately the only place that knows about argparse, spec-file locations, and
 the scaffold root: every lens above is importable and unit-tested without it.
-The subcommand names are the public surface /design-sync and /design-sweep
+The subcommand names are the public surface /design-sync
 invoke, so they never change when the internals are rearranged.
 
 `--surface` picks the spec and the lens set: `web-app` (the default) reads

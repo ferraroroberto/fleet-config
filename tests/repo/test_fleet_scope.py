@@ -17,7 +17,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT / "skills" / "_lib"))
-import design_sweep_scan as dss  # noqa: E402
 import fleet_audit_scan as fas  # noqa: E402
 import fleet_status as fst  # noqa: E402
 from fleet_core import fleet_repo_scan as frs  # noqa: E402
@@ -86,14 +85,11 @@ check(names == ["asleep", "awake", "undeclared"], f"include_ignored=True yields 
 names = [d.name for d in frs.iter_fleet_repos(fleet_root, only="asleep", projects_toml=scoped)]
 check(names == ["asleep"], f"an explicit `only` reaches a switched-off repo: {names}")
 
-# ---- the two fleet sweeps obey the switch with no change of their own ----------
+# ---- the fleet sweep obeys the switch with no change of their own ----------
 
 real_override = os.environ.get(frs.PROJECTS_TOML_ENV_VAR)
 os.environ[frs.PROJECTS_TOML_ENV_VAR] = str(scoped)
 try:
-    swept = dss.scan(str(fleet_root))
-    seen = {r["repo"] for b in swept.values() for r in b}
-    check("asleep" not in seen and "awake" in seen, f"/design-sweep's scan skips the switched-off repo: {seen}")
     audited = fas.scan(str(fleet_root), dry_run=True)
     seen = {r["repo"] for r in audited["stale_lock"]}
     check(audited["enumerated"] == 2 and "asleep" not in seen,

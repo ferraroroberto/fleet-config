@@ -1,7 +1,7 @@
 """Shared "enumerate the fleet + resolve a repo's committed default branch"
 logic behind /config-map's and /system-map's `build_data.py`,
 plus the filesystem-crawl half (`is_fleet_repo` / `iter_fleet_repos`) that
-/audit-fleet's and /design-sweep's scanners share.
+/audit-fleet's scanner shares.
 
 It also owns reading the fleet list itself. `hooks/projects.toml` is
 machine-local and gitignored (a tracked `hooks/projects.toml.example` carries
@@ -211,10 +211,6 @@ def iter_fleet_repos(
     `include_ignored` is set or `only` names it: an explicit request runs. An
     undeclared directory is still yielded; the `fleet_membership` acceptance
     check fails it separately.
-
-    `fleet_audit_scan.scan` and `design_sweep_scan.scan` carried this loop
-    copy-pasted verbatim, comment and all, which is why the
-    worktree guard had to be got right twice.
     """
     ignore = frozenset() if (include_ignored or only) else ignored_repos(projects_toml)
     for d in sorted(Path(root).iterdir()):

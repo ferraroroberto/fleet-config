@@ -111,6 +111,6 @@ mandatory human checkpoint in between. Concretely:
   so layering an agent-based validator on top would be redundant with the
   review step that already exists by construction.
 - **Not applicable: scheduled read-only skills** (`/audit-fleet`,
-  `/design-sweep`, `/system-map`, `/config-map`, `/sota-watch`, etc.). These
+  `/system-map`, `/config-map`, `/sota-watch`, etc.). These
   file issues or regenerate data files; they don't merge code changes to a
   repo's `main`, so there is no "ship" step to gate.

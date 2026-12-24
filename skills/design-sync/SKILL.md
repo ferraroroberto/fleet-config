@@ -1,6 +1,6 @@
 ---
 name: design-sync
-description: Check a web app against the fleet design system with the deterministic design_lint helper — token drift (light + dark), component contracts, vendored-component bytes, sibling consistency — then file a deduped design-drift issue for /cleanup-fleet. Skips Streamlit POC spikes. E.g. "/design-sync", "/design-sync app-launcher", "check design drift", "sync this app to design.md", or "/design-sync apply" to write aligned tokens.
+description: Check a web app against the fleet design system with the deterministic design_lint helper — token drift (light + dark), component contracts, vendored-component bytes, sibling consistency — then report the findings (files no issues; the design lint ratchet blocks new drift). Skips Streamlit POC spikes. E.g. "/design-sync", "/design-sync app-launcher", "check design drift", "sync this app to design.md", or "/design-sync apply" to write aligned tokens.
 ---
 
 # design-sync
@@ -20,7 +20,7 @@ LLM judgment only where measurement can't reach, and file exactly one deduped
 comes from `design_lint` (pure, unit-tested); never re-derive a ratio,
 token comparison, or byte-diff by reading CSS. LLM judgment is confined to:
 `unmapped` variable leftovers, the materiality bar, sibling arbitration, and
-writing the issue.
+writing the report.
 
 **One adjacent infra check rides the same population: tailnet-cert
 conformance** (step 1b). A Tailscale-reachable app still provisioning HTTPS
@@ -29,7 +29,7 @@ cert` standard (`ferraroroberto/project-scaffolding#89`) is convention drift —
 filed as a **separate** deduped `cert-drift` issue, never mixed into
 `design-drift`.
 
-**Default mode files issues; it does not edit code.** Only `apply` (step 6)
+**Default mode reports; it files no issues and does not edit code.** Only `apply` (step 6)
 writes — and only CSS; the cert migration is never auto-applied. Never commit,
 push, or restart anything.
 
@@ -41,7 +41,7 @@ push, or restart anything.
 - The word `apply` anywhere in the args (`/design-sync apply`,
   `/design-sync app-launcher apply`) → after reporting, **apply** the spec values
   to the app's CSS in the working tree (step 6). Without it, the run is read-only
-  on code and only files the issue.
+  on code and only reports.
 
 More than one path argument → say only one target is accepted and stop.
 
@@ -63,7 +63,7 @@ In parallel, from the target repo root:
 
 Run this **before** step 2's web-app gate, so a repo that short-circuits on
 "no token CSS" still gets cert-checked. Self-gating: a non-web, LAN-only, or
-already-migrated repo reports clean and files nothing.
+already-migrated repo reports clean.
 
 ```
 E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/skills/_lib/cert_drift.py detect <repo-root>
@@ -193,48 +193,21 @@ its selectors or APIs into checks.
   browsers and belongs to the app's own e2e suite / the shared Playwright
   canon in `project-scaffolding`, not this static lint.
 
-### 5. Dedupe and upsert the `design-drift` issue
+### 5. Report the findings
 
-Exactly one managed `design-drift` issue per repo, reused across runs — identical
-mechanics to `/codebase-audit`'s bucket issues. Never `gh issue create` by hand.
+Print the findings as one report; open nothing on GitHub. Merge nothing from a
+prior run: every run reports the current state.
 
-Same four-step upsert procedure as step 1b's `cert-drift` issue
-([cert-conformance.md](cert-conformance.md): ensure label /
-fetch existing / build the body / upsert with a repo-scoped temp file) — only
-these parameters differ:
-
-- **kind / label:** `design-drift` — ensure the label (idempotent) with
-  `gh label create design-drift --color '006b75' --description 'Web-app CSS tokens drift from the fleet design.md spec' || true`;
-  fetch with `audit_issue.py get --repo <OWNER/REPO> --kind design-drift`
-  (prints `{"number": N|null, "body": "...", "duplicates": [...]}`); upsert
-  with `audit_issue.py upsert --repo <OWNER/REPO> --kind design-drift --label design-drift --title "audit: design-drift findings" --body-file <tmpfile>`.
-- **title:** `audit: design-drift findings` (stable, no count suffix).
-- **temp file:** `E:/tmp/design-sync-<owner>-<repo>-<short-sha>.md` — same
-  repo-scoped, unique-per-run convention as `cert-drift`'s, never a fixed
-  shared name.
-- **body merge — richer than `cert-drift`'s plain preserve-and-append:** fresh
-  → the template below; existing → preserve every ticked `- [x]` verbatim,
-  match findings by `file` + token role (update the moved line, keep the
-  checkbox), keep items not re-surfaced (flag them in the run log). An
-  item `filing` no longer lists stays as it is. An
-  unticked item the lint now reports `ACCEPTED` moves to the Contracts section
-  and the run log says so. It is not a finding to keep. Never tick
-  or close anything yourself, never add `Closes #`. Append a dated bullet to
-  `## Drift run log`.
-
-**Body shape** for a fresh issue (no hard-wrapped paragraphs — the global
-CLAUDE.md rendered-markdown rule applies; the helper prepends the marker):
+**Report shape** (the final report in step 7 follows it):
 
 ```markdown
-Surfaced by `/design-sync`, kept up to date across runs. Spec: `~/.claude/design.md` (+ `design.dark.md`). Measured by `skills/_lib/design_lint/` (deterministic); judgment items marked.
-
 ## Findings
 
-- [ ] **<file>:<line>** — `--<var>` (role `<spec token>`, <light|dark>): app `<value>` ≠ spec `<value>`. Fix: set to `<spec value>`.
-- [ ] **<file>** — missing dark theme block; spec defines `design.dark.md`. Fix: add `[data-theme="dark"]` with the spec's dark values.
-- [ ] **<contract-id> FAIL** — <detail from the lint>. Fix: <align to the design.md v2 contract / adopt the vendored component>.
-- [ ] **_vendored/<component>/<file> FORKED** — the vendored copy diverges from project-scaffolding's canonical bytes. Fix: re-vendor verbatim (or upstream the change to the scaffold first).
-- [ ] **<file>** — bottom nav re-implemented, diverges from the spec contract (or still carries the superseded fixed-inset `.app` scroller). Fix: adopt the vendored nav from `project-scaffolding` verbatim, with the `black-translucent` status-bar page head — one piece, never re-authored.
+- **<file>:<line>** — `--<var>` (role `<spec token>`, <light|dark>): app `<value>` ≠ spec `<value>`. Fix: set to `<spec value>`.
+- **<file>** — missing dark theme block; spec defines `design.dark.md`. Fix: add `[data-theme="dark"]` with the spec's dark values.
+- **<contract-id> FAIL** — <detail from the lint>. Fix: <align to the design.md v2 contract / adopt the vendored component>.
+- **_vendored/<component>/<file> FORKED** — the vendored copy diverges from project-scaffolding's canonical bytes. Fix: re-vendor verbatim (or upstream the change to the scaffold first).
+- **<file>** — bottom nav re-implemented, diverges from the spec contract (or still carries the superseded fixed-inset `.app` scroller). Fix: adopt the vendored nav from `project-scaffolding` verbatim, with the `black-translucent` status-bar page head — one piece, never re-authored.
 
 ## Token adoption
 
@@ -264,13 +237,10 @@ Surfaced by `/design-sync`, kept up to date across runs. Spec: `~/.claude/design
 ## Context
 
 <One short paragraph: the overall shape of the drift (e.g. "navy palette, not the GitHub true-black look"), and anything the next fixer should know.>
-
-## Drift run log
-
-- <YYYY-MM-DD> @ <short-sha>: initial.
 ```
 
-Titles are **stable** — `audit: design-drift findings`, no count suffix.
+An item `filing` no longer lists is not a finding. An `ACCEPTED` contract goes
+under Contracts, never Findings.
 
 ### 6. Optionally apply (only when `apply` was passed)
 
@@ -304,7 +274,7 @@ Print one summary and stop:
   vendored: <n> identical · <n> forked · <n> not adopted
   siblings: <n> duplicate names (<top names>)
   nav contract: <ok | drifted: ...>
-  cert: <ok | drift, filed #N>   (tailnet-cert conformance, step 1b)
+  cert: <ok | drift (evidence)>   (tailnet-cert conformance, step 1b)
   filed: https://github.com/<owner>/<repo>/issues/<N>   (design-drift)
   applied: <n files changed | not applied (report-only)>
 ```
@@ -351,12 +321,9 @@ even on a clean app).
 
 ## Notes
 
-- This is the per-repo detector; the fleet-wide weekly sweep that runs it across
-  every web app is `/design-sweep` (fleet-only tier), with the `design-drift`
-  bucket surfaced in the `/audit-fleet` digest (`fleet-config#180`). The step-1b
-  cert check rides that sweep. Run this skill directly for a single repo.
-- `design-drift` and `cert-drift` are both first-class audit buckets
-  (`audit_issue.py` `KINDS`) — `/cleanup-fleet` fans out fixers for each.
+- This is the on-demand per-repo detector. New drift is blocked where it is
+  made, by project-scaffolding's design lint ratchet
+  (`docs/design-lint-ratchet.md` there); run this skill for a repo-level reading.
 - The cert convention lives in `project-scaffolding#89`; the heuristic in the
   pure, unit-tested `skills/_lib/cert_drift.py`. The lint lenses live in
   `skills/_lib/design_lint/` (unit-tested, wired into `run_acceptance.py`);

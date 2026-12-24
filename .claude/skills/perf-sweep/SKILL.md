@@ -73,5 +73,5 @@ Call out, in one sentence each: apps with a regression or a slower p95 since the
 
 ## Notes
 
-- **The per-app engine is `/perf-review`** (global `skills/`); this is its fleet-wide orchestrator, in the fleet-only `.claude/skills/` tier like `/design-sweep`.
+- **The per-app engine is `/perf-review`** (global `skills/`); this is its fleet-wide orchestrator, in the fleet-only `.claude/skills/` tier.
 - **The weekly job** lives in app-launcher (`config/jobs.json`) and calls this folder's `run-weekly.bat`. Schedule it at a quiet hour away from the other weekly jobs.
