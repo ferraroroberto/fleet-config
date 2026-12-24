@@ -7,7 +7,7 @@ Loaded on demand from `/issue-finish` step 3b when `ux_surface.py check .` print
     ratchet holds the `[lint: …]` ones, so read only the `[review]` pile, narrowed
     to the components the diff touches (no `--match` → all of it):
     ```
-    E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/skills/_lib/design_lint checklist --match <component> --match <component>
+    <fleet-config .venv Python> $HOME/.claude/skills/_lib/design_lint checklist --match <component> --match <component>
     ```
     `SPEC_KIND=web-page` → read `~/.claude/design.web.md` instead (it is not
     tagged). No enabled `[design_lint_ratchet]` in the repo's `.fleet.toml` →

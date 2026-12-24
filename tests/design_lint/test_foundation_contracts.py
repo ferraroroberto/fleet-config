@@ -1,6 +1,6 @@
 """Unit tests for design_lint's foundation contracts: token values, hardcoded colours, fonts, tile fills, touch panning, browser dialogs, nav tabs and nav fades.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/design_lint/test_foundation_contracts.py`  (also invoked by tests/run_acceptance.py)
+Run: `.venv/Scripts/python.exe tests/design_lint/test_foundation_contracts.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

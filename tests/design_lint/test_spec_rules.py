@@ -1,6 +1,6 @@
 """Every rule of design.md and design.dark.md says who holds it: a design_lint check, or a reviewer.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/design_lint/test_spec_rules.py`  (also invoked by tests/run_acceptance.py)
+Run: `.venv/Scripts/python.exe tests/design_lint/test_spec_rules.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

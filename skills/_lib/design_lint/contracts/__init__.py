@@ -55,7 +55,11 @@ from .icons import (
     _check_icon_set,
     _check_icon_sizes,
 )
-from .modal import _check_browser_dialog, _check_editor_modal_contract, _check_native_dialog
+from .modal import (
+    _check_browser_dialog,
+    _check_editor_modal_contract,
+    _check_native_dialog,
+)
 from .nav import (
     _check_nav_contract,
     _check_nav_fades,
