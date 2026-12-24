@@ -268,7 +268,7 @@ def run_git_checked(args: Sequence[str]) -> str:
     `run_git` — most fleet code doesn't want to inspect `.returncode` itself,
     it wants "give me the output or blow up with a clear message." Was
     `audit_issue.py`'s private `_git`, promoted here so
-    `design_sweep_scan.py` / `fleet_audit_scan.py` reach a real public entry
+    `fleet_audit_scan.py` reaches a real public entry
     point instead of a sibling module's underscore-prefixed name.
     """
     r = run_git(args)

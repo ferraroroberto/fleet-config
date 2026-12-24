@@ -158,7 +158,7 @@ MERGED_PR_FETCH_LIMIT = 100
 
 def gh(args: list[str], *, _retried: bool = False) -> str:
     """The `gh` shell-out — public: sibling helpers
-    (`design_sweep_scan.py`, `fleet_audit_scan.py`) already call across
+    (`fleet_audit_scan.py`) already call across
     module boundaries for the git half via `git_run.run_git_checked`; this
     is the `gh` equivalent, promoted out of the module-private `_gh` so a
     future cross-module call site has a real entry point instead of reaching

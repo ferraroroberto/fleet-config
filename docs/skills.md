@@ -42,7 +42,6 @@ The trio and `/handoff-commit` are specified by their own `SKILL.md`, whose alwa
 - [`/upstream-sync`](skills/upstream-sync.md) — port an outside source repo's merged work past the `[upstream]` watermark, one `/issue-yolo` lane per item
 - [`/downstream-sync`](skills/upstream-sync.md#handing-work-back-downstream-sync) — hand local-only features back to that source as code-free specs, each filed only after a per-item OK
 - [`/audit-fleet`](skills/audit-fleet.md) — scatter-gather `/codebase-audit` across every repo, one monthly digest with the trend per finding class
-- [`/design-sweep`](skills/design-sweep.md) — fleet-wide unattended `/design-sync`
 - [`/perf-sweep`](skills/perf-sweep.md) — weekly `/perf-review` over every web app, one digest
 - [`/cleanup-fleet`](skills/cleanup-fleet.md) — fix one audit bucket across every repo, one agent per repo
 - [`/cleanup-fleet-all`](skills/cleanup-fleet-all.md) — unattended all-bucket cleanup, seriality rules, deferred repos, independent-review shape

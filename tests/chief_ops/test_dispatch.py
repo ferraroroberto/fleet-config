@@ -611,8 +611,8 @@ _JOBS_CLEANUP_RUNNING = {"jobs": [
 check(co.running_fleet_jobs(_JOBS_CLEANUP_RUNNING) == ["cleanup-fleet-all-weekly"],
       "#1078 running_fleet_jobs: only running fleet-wide jobs, never a per-repo one")
 check(co.running_fleet_jobs({"jobs": [_job(j, True) for j in (
-          "codebase-audit-fleet", "design-sweep-fleet", "prompt-audit-fleet", "cleanup-fleet-docs")]})
-      == ["codebase-audit-fleet", "design-sweep-fleet", "prompt-audit-fleet", "cleanup-fleet-docs"],
+          "codebase-audit-fleet", "prompt-audit-fleet", "cleanup-fleet-docs")]})
+      == ["codebase-audit-fleet", "prompt-audit-fleet", "cleanup-fleet-docs"],
       "#1078 running_fleet_jobs: every fleet-wide id the issue names, cleanup-fleet-* included")
 check(co.running_fleet_jobs({"jobs": []}) == [],
       "#1078 running_fleet_jobs: no jobs running is an empty list")

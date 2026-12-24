@@ -23,7 +23,7 @@ The two files must declare the same repo tables. A new repo, or a new key on one
 | Route | Used by | Treatment |
 |---|---|---|
 | `fleet_repo_scan.fleet_repos()` | `/system-map`, `/config-map`, `/context-audit`'s skill scan, `/prompt-audit`, scoped discovery, `/propagate-vendored` | drops dormant repos |
-| `fleet_repo_scan.iter_fleet_repos()` | `/audit-fleet`, `/design-sweep`, `/fleet-10x` | drops dormant repos; a repo named through `only` (`--only`) still runs |
+| `fleet_repo_scan.iter_fleet_repos()` | `/audit-fleet`, `/fleet-10x` | drops dormant repos; a repo named through `only` (`--only`) still runs |
 | `fleet_repos(include_ignored=True)` | `chief_ops.py` repo-name resolution | keeps them: a repo the user names must resolve |
 | `iter_fleet_repos(include_ignored=True)` | the `fleet_membership` acceptance check | keeps them: a dormant repo is still declared |
 | `fleet_repo_tables()` | `/design-review <repo>` target resolution | unfiltered: it answers what a repo declares, not whether a run reaches it |

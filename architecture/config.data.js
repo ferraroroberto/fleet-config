@@ -258,11 +258,6 @@ window.CONFIG = {
       "sched": true
     },
     {
-      "nm": "design-sweep",
-      "ds": "Run /design-sync across every FastAPI + static-PWA web app in the E:\\automation fleet in one pass, emitting one combined digest (…",
-      "sched": true
-    },
-    {
       "nm": "fleet-10x",
       "ds": "Ask every active fleet repo \"how could this app be 10x better, even at twice the effort?\" — one read-only Sonnet researcher per r…",
       "sched": false

@@ -89,7 +89,6 @@ CHANNEL_SESSION_LABEL_PREFIX = "telegram:"
 FLEET_JOB_PATTERNS = (
     "cleanup-fleet-*",
     "codebase-audit-fleet",
-    "design-sweep-fleet",
     "prompt-audit-fleet",
 )
 # A brief that itself fans out across the fleet.
