@@ -1,6 +1,6 @@
 ---
 name: audit-fleet
-description: Run /codebase-audit across every repo in the E:\automation fleet in one pass, for security gaps and bugs only: a class that repeats becomes one proposed ratchet rule, and one monthly digest (GitHub comment + Telegram ping) shows the trend per class. Whole-fleet sweep — e.g. "/audit-fleet", "audit the whole fleet", "monthly codebase audit across all repos". Also runs unattended monthly.
+description: Run /codebase-audit across every repo in the E:\automation fleet in one pass, for security gaps and bugs only. A class that repeats becomes one proposed ratchet rule; one monthly digest (GitHub comment + Telegram ping) shows the trend per class. Whole-fleet sweep — e.g. "/audit-fleet", "audit the whole fleet", "monthly codebase audit across all repos". Also runs unattended monthly.
 ---
 
 # audit-fleet
