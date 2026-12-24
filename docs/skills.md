@@ -27,7 +27,7 @@ The trio and `/handoff-commit` are specified by their own `SKILL.md`, whose alwa
 ## Skills
 
 - [`/screen`](skills/screen.md) — attach recent screenshots by count or by minutes and answer the question about them
-- [`/codebase-audit`](skills/codebase-audit.md) — quality sweep of a resting codebase that proposes gate rules and files no cleanup issue; ledger issue, skip rules, vulture dead-code pre-pass
+- [`/codebase-audit`](skills/codebase-audit.md) — security and bug audit of a resting codebase; repeat classes become rule proposals, one bug issue per repo at most; ledger issue, skip rules
 - [`/design-sync`](skills/design-sync.md) — web-app design-conformance detector against the fleet design system
 - [`/design-review`](skills/design-review.md) — rendered-design review: live measurement, rubric score, judge, ledger, report
 - [`/perf-review`](skills/perf-review.md) — phone-profile load timing against versioned budgets
@@ -41,7 +41,7 @@ The trio and `/handoff-commit` are specified by their own `SKILL.md`, whose alwa
 - [`/propagate-vendored`](skills/propagate-vendored.md) — byte-for-byte re-vendor of a scaffolding component to every adopter
 - [`/upstream-sync`](skills/upstream-sync.md) — port an outside source repo's merged work past the `[upstream]` watermark, one `/issue-yolo` lane per item
 - [`/downstream-sync`](skills/upstream-sync.md#handing-work-back-downstream-sync) — hand local-only features back to that source as code-free specs, each filed only after a per-item OK
-- [`/audit-fleet`](skills/audit-fleet.md) — scatter-gather `/codebase-audit` across every repo, one monthly digest of proposed rules
+- [`/audit-fleet`](skills/audit-fleet.md) — scatter-gather `/codebase-audit` across every repo, one monthly digest with the trend per finding class
 - [`/design-sweep`](skills/design-sweep.md) — fleet-wide unattended `/design-sync`
 - [`/perf-sweep`](skills/perf-sweep.md) — weekly `/perf-review` over every web app, one digest
 - [`/cleanup-fleet`](skills/cleanup-fleet.md) — fix one audit bucket across every repo, one agent per repo

@@ -2,14 +2,13 @@
 
 Four layers:
   1. The map itself, pure -- every ratchet table has an entry, every bucket is a
-     `/codebase-audit` label, the conventions rules match the vendored ratchet's, and the
+     known finding kind, the conventions rules match the vendored ratchet's, and the
      instruction rules are exactly the vendored instruction ratchet's `RULES`, all lint-tier.
   2. `in_instruction_scope`, pure -- the files the instruction ratchet scans.
   3. `read_gate` on throwaway git repos -- an adopted repo claims its checks and prompt rules,
      narrowed to what its own vendored copy declares; a non-adopted repo and an unreadable one
      (`unknown`) claim nothing, so the audits scan every check there.
-  4. The consumers -- `dead_code_leads` skips vulture under `[dead_code_ratchet]` and scans
-     when the gate is unknown; prompt-audit's lint drops the enforced rules only for an
+  4. The consumer -- prompt-audit's lint drops the enforced rules only for an
      adopted, in-scope file and its digest labels them.
 
 Lives under tests/acceptance/ because the flat tests/ directory is baselined in
@@ -34,7 +33,6 @@ sys.path.insert(0, str(REPO / "tests" / "_lib"))
 sys.path.insert(0, str(REPO / ".claude" / "skills" / "prompt-audit"))
 import prompt_audit as pa  # noqa: E402
 from check_harness import CheckHarness  # noqa: E402
-from dead_code import dead_code_leads as dcl  # noqa: E402
 from gate_coverage import enforced, reader  # noqa: E402
 from git_fixtures import make_upstream_and_clone, run_git  # noqa: E402
 from prompt_audit import cli as pa_cli  # noqa: E402
@@ -52,10 +50,10 @@ def _source_of(module) -> Path:
 
 # ---- 1. the map ----
 
-_BUCKETS = {"duplication", "stale", "claude-md-drift", "maintainability", "slop", "bug", "documentation"}
+_BUCKETS = {"duplication", "stale", "claude-md-drift", "maintainability", "bug", "documentation", "security"}
 check(set(enforced.CHECKS) == set(reader.RATCHETS), "CHECKS: one entry per ratchet table the reader knows")
 check({b for pairs in enforced.CHECKS.values() for b, _ in pairs} | {b for b, _ in enforced.CONVENTIONS.values()}
-      <= _BUCKETS | {"glossary"}, "CHECKS: every bucket is a /codebase-audit bucket label, or the glossary its ratchet owns")
+      <= _BUCKETS | {"glossary"}, "CHECKS: every check carries a known finding kind")
 _conv = importlib.import_module("fleet_ratchets.conventions_ratchet")
 check(set(enforced.CONVENTIONS) == set(_conv.RULES), f"CONVENTIONS: matches the packaged rules {_conv.RULES}")
 _instr = importlib.import_module("fleet_ratchets.instruction_ratchet")
@@ -126,12 +124,10 @@ try:
           "read_gate: each claim carries its ratchet's baselined debt")
     check(_g["prompt"]["rules"] == list(enforced.INSTRUCTION_RULES) and _g["prompt"]["skill_dirs"] == ["skills"],
           f"read_gate: the instruction ratchet's rules and declared skill_dirs, got {_g['prompt']}")
-    check(enforced.enforces(_g, "dead_code_ratchet") and enforced.enforces(_g, "instruction_ratchet")
-          and not enforced.enforces(_g, "docs_ratchet"), "enforces: true only for an enabled ratchet")
     _lines = enforced.report_lines(_g, "adopted")
     check(_lines[0].startswith("GATE=adopted|state=adopted") and any(
-        ln.startswith("gate-enforced: stale: functions, classes and methods") for ln in _lines),
-          f"report_lines: a GATE header and a gate-enforced line per check, got {_lines}")
+        ln.startswith("gate-enforced: bug: ruff bug findings") for ln in _lines) and not any("stale:" in ln for ln in _lines),
+          f"report_lines: a GATE header and a line per security or bug check, no other kind, got {_lines}")
 
     _old = _INSTR_SRC.replace('    "R-45": (', '    "R-99": (')
     older = _repo(_tmp, "older", {".fleet.toml": _FULL_TOML, "scripts/instruction_ratchet.py": _old})
@@ -163,20 +159,7 @@ try:
     check(_sp["state"] == "unknown" and "0.0.1" in _sp["reason"] and _sp["prompt"] is None,
           f"read_gate: a pin that differs from the installed package is unknown, never guessed, got {_sp}")
 
-    # ---- 4. consumers ----
-    _d = dcl.leads(adopted)
-    check(_d["state"] == "skipped" and "[dead_code_ratchet]" in _d["reason"] and _d["hits"] == [],
-          f"dead_code_leads: the vulture pass is skipped under an enabled [dead_code_ratchet], got {_d}")
-    check(dcl.main(["leads", str(adopted)]) == 0, "dead_code_leads: a skipped verdict exits 0")
-    _dr = dcl.leads(adopted, with_ruff=True)["ruff"]
-    check(_dr["state"] == "skipped", f"dead_code_leads: ruff is skipped under [static_ratchet] read from origin, got {_dr}")
-    if importlib.util.find_spec("vulture") is not None:
-        for _repo_path, _label in ((plain, "not adopted"), (broken, "unknown")):
-            _v = dcl.leads(_repo_path)
-            check(_v["state"] == "ok" and _v["gate"]["state"] in ("not_adopted", "unknown")
-                  and "dead_fn" in {h["name"] for h in _v["hits"]},
-                  f"dead_code_leads: a {_label} gate is scanned, got {_v['state']} {_v['reason']}")
-
+    # ---- 4. the consumer ----
     def _entry(repo_dir: Path, name: str, rel: str) -> Entry:
         return Entry(key=f"{name}/{rel}", path=repo_dir / rel, repo=name, kind="claude-md", repo_dir=repo_dir)
 
