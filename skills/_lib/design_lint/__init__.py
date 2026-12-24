@@ -17,7 +17,8 @@ Subcommands (all print JSON):
                      on-color, native checkboxes, disclosure box, native
                       <dialog>, nav rules, icon-size strays, PWA icon family,
                      tokens a declared vendored component reads but the app
-                     never defines).
+                     never defines, token values, hardcoded colours, fonts off
+                     the scale or stack, browser dialogs, nav tab count).
                      A repo's `[[design.accepted]]` exceptions mark matching
                      findings ACCEPTED.
   vendored  <root>   byte-compare the app's _vendored/ copies against
@@ -26,6 +27,8 @@ Subcommands (all print JSON):
                      (the 7x-duplicated `schedule(ms)` case).
   all       <root>   every section in one JSON document, plus `filing`: the
                      contract rows and vendored files to file.
+  checklist          the design rules no check enforces, as Markdown (the only
+                     subcommand that is not JSON); `--match <term>` narrows it.
 
 Spec files are read from `~/.claude/design.md` + `design.dark.md` (junctioned
 there by install.ps1); override with --spec/--spec-dark for tests. The
@@ -43,6 +46,7 @@ every time design.md gains a rule and a single file only grows one way):
 
   files.py       which files a lens reads; which are third-party; path spelling
   spec.py        design.md frontmatter → a flat token dict
+  spec_rules.py  the spec's own `[lint: id]` / `[review]` tags, and the review checklist
   css.py         comment stripping, @media flattening, custom props, declaration regexes
   markup.py      HTML/JS structural scans (app shell, nav nesting, emoji + glyph-icon sites, editor modals)
   selectors.py   CSS selector splitting / compounding / scope resolution
@@ -93,6 +97,7 @@ from .markup import (
 )
 from .siblings import siblings
 from .spec import parse_spec
+from .spec_rules import review_checklist, spec_rules
 from .tokens import ALIASES, OPTIONAL_ROLES, map_tokens
 from .vendored import compare_icon_sprite, vendored
 
@@ -119,7 +124,9 @@ __all__ = [
     "read_text",
     "rel",
     "repo_files",
+    "review_checklist",
     "siblings",
+    "spec_rules",
     "standalone_bar_anchor_present",
     "standalone_shell_present",
     "strip_comments",

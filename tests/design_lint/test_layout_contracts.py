@@ -44,6 +44,15 @@ finally:
     remove_dir(_nn)
 
 
+# ---- disclosure-box (design.md disclosure: closed height, summary padding, open divider) ----
+
+DISCLOSURE = "summary { height: 52px; padding: 0 14px; } details[open] > summary { border-bottom: 1px solid var(--line); }"
+check(run_contracts(DISCLOSURE)["disclosure-box"]["status"] == "PASS", "the full disclosure box -> PASS")
+no_divider = run_contracts(DISCLOSURE.split(" details")[0], "<details><summary>T</summary></details>")["disclosure-box"]
+check(no_divider["status"] == "FAIL" and "open divider" in no_divider["detail"], "a missing divider -> FAIL, named")
+check(run_contracts("a { top: 0; }")["disclosure-box"]["status"] == "NA", "no disclosure -> NA")
+
+
 # ---- row-height-scale (design.md rows scale, fleet-config#284/app-launcher#365) ----
 
 rh_bad = run_contracts(".list-row { height: 47px; }")

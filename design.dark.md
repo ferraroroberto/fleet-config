@@ -8,7 +8,7 @@ description: >
   lives at `~/.claude/design.md`. True-black-ish canvas, elevated dark cards,
   one brighter blue accent, large radii, and the same floating bottom-tab pill.
   Streamlit POC spikes are exempt.
-colors:
+colors:   # hex values and mixes [lint: token-values]; P3 twins [review]
   canvas:        "#0d1117"   # page background (GitHub dark canvas)
   canvas-subtle: "#010409"   # inset / off-card surfaces (true black)
   card:          "#161b22"   # elevated card surface
@@ -52,7 +52,7 @@ colors:
   tile-purple-p3: "oklch(0.58 0.23 296)"
   tile-orange-p3: "oklch(0.57 0.17 45)"
   tile-yellow-p3: "oklch(0.57 0.13 75)"
-typography:
+typography:   # sizes [lint: token-values, font-scale]; weights, line heights and case [review]
   heading-xl: { fontFamily: "system-ui, -apple-system, Segoe UI, sans-serif", fontSize: 2rem,    fontWeight: 700, lineHeight: 1.15, letterSpacing: "-0.02em" }
   heading-lg: { fontFamily: "system-ui, sans-serif", fontSize: 1.5rem,  fontWeight: 700, lineHeight: 1.2 }
   heading-md: { fontFamily: "system-ui, sans-serif", fontSize: 1.25rem, fontWeight: 700, lineHeight: 1.25 }   # 20px — section / group title between body and heading-lg
@@ -61,70 +61,70 @@ typography:
   label:      { fontFamily: "system-ui, sans-serif", fontSize: 0.875rem, fontWeight: 600, lineHeight: 1.1 }   # 14px — field and control labels, button text
   caption:    { fontFamily: "system-ui, sans-serif", fontSize: 0.75rem, fontWeight: 600, lineHeight: 1.1 }   # 12px — chips, badges and timestamps only
   overline:   { fontFamily: "system-ui, sans-serif", fontSize: 0.75rem, fontWeight: 600, lineHeight: 1.1, letterSpacing: "0.06em", textTransform: uppercase }   # 12px — list group headers only (date groups); the one legal caps use, never a Settings group label
-rounded:
+rounded:   # [lint: token-values]
   sm:   8px
   md:   12px
   lg:   16px
   pill: 9999px
   nav:  30px      # the floating bottom-tab bar
-spacing:
+spacing:   # [lint: token-values]
   xs: 4px
   sm: 8px
   md: 16px
   lg: 24px
   xl: 32px
   gutter: 12px    # uniform gap between cards/tiles and from the page edges
-rows:
+rows:   # [lint: row-height-scale]
   sm: 44px        # compact row (inline control lockstep) — structural, identical to Light
   md: 52px        # standard list-row / disclosure closed height
   lg: 60px        # spacious row — meta line + action rail
 components:
-  card:           { backgroundColor: "{colors.card}", textColor: "{colors.fg}", rounded: "{rounded.lg}", padding: "{spacing.md}" }
-  button-primary: { backgroundColor: "{colors.accent-fill}", textColor: "{colors.accent-fg}", borderColor: "{colors.accent-border-strong}", rounded: "{rounded.md}", typography: "{typography.label}", height: 48px }
-  button-tint:     { backgroundColor: "{colors.accent-soft}", textColor: "{colors.accent-text}", borderColor: "{colors.accent-border-soft}", rounded: "{rounded.md}", fontWeight: 700, height: 48px }   # secondary emphasis — structural, identical to Light (see design.md)
-  button-ghost:    { backgroundColor: transparent, borderColor: "{colors.border}", textColor: "{colors.fg-muted}", rounded: "{rounded.md}" }   # ghost = TRANSPARENT fill on a hairline border — structural, identical to Light
-  button-surface:  { backgroundColor: "{colors.border-muted}", borderColor: "{colors.border}", textColor: "{colors.fg}", rounded: "{rounded.md}", height: "{components.control.height}" }   # LABELLED utility/toolbar button at the control height — a glyph-only control is the icon-button; dark fill is the control fill (border-muted #21262d), not true black, and the label is fg (12.88:1; fg-muted would be 4.08:1) (fleet-config#1375)
-  button-disabled: { backgroundColor: "{colors.border-muted}", borderColor: "{colors.border}", textColor: "{colors.fg-muted}" }   # ONE disabled recipe for every tier, both themes (home-automation#362); dark fill is the control fill (border-muted #21262d), not true black (fleet-config#1368)
-  icon-button:    { backgroundColor: transparent, borderColor: transparent, shadow: none, textColor: "{colors.fg-muted}", hoverColor: "{colors.fg}", pressedColor: "{colors.accent-text}", glyph: "{icons.size.inline}", target: "{components.hit-target.min}" }   # a glyph on nothing — structural, identical to Light (see design.md)
-  control:        { height: 36px, rounded: "{rounded.md}", backgroundColor: "{colors.border-muted}", borderColor: "{colors.control-border}", textColor: "{colors.fg}" }   # shared height for inline select / input so a row of controls lines up; dark fill is border-muted (#21262d), the same value as the disabled button, never canvas-subtle (fleet-config#1368)
-  switch:         { width: 44px, height: 26px, rounded: "{rounded.pill}", thumbSize: 20px, trackOff: "{colors.control-border}", trackOn: "{colors.accent-fill}", thumbColor: "{colors.accent-fg}" }   # shadcn Switch — no text label; on = the app's accent (fleet-config#1200), never green
-  nav-bar:        { backgroundColor: "{colors.card}", rounded: "{rounded.nav}", height: 61px, margin: 21px, maxTabs: 5 }
-  nav-tab:        { textColor: "{colors.fg-muted}", rounded: "{rounded.pill}", height: 53px }
-  nav-tab-active: { backgroundColor: "{colors.accent-soft}", borderColor: "{colors.accent-border-soft}", textColor: "{colors.accent-text}" }   # accent-soft tint, not canvas-subtle — the inset surface (true black here) reads as a black hole (project-scaffolding#159)
-  chip:           { backgroundColor: "{colors.neutral-soft}", textColor: "{colors.fg}", rounded: "{rounded.pill}", padding: "2px {spacing.sm}", typography: "{typography.caption}" }   # neutral chip / filter pill — structural, identical to Light (see design.md)
-  reference-pill: { backgroundColor: "{colors.accent-soft}", textColor: "{colors.accent-text}", borderColor: "{colors.accent-border-soft}", rounded: "{rounded.pill}", padding: "{components.chip.padding}", typography: "{components.chip.typography}" }   # a link to something openable — structural, identical to Light (see design.md)
-  code-inline:    { backgroundColor: "{colors.neutral-soft}", textColor: "{colors.fg}", rounded: 6px, padding: "1px 6px", fontFamily: mono, fontSize: 0.875em }   # structural, identical to Light (see design.md)
-  file-chip:      { backgroundColor: "{colors.accent-soft}", textColor: "{colors.accent-text}", borderColor: "{colors.accent-border-soft}", rounded: "{components.code-inline.rounded}", padding: "0 5px", fontFamily: mono, fontSize: "{components.code-inline.fontSize}", glyph: file }   # structural, identical to Light (see design.md)
-  code-listing:   { backgroundColor: "{colors.card}", borderColor: "{colors.border}", rounded: "{rounded.md}", fontFamily: mono, fontSize: 13px, lineHeight: 1.5, header: "{typography.caption}", headerColor: "{colors.fg-muted}", headerMinHeight: "{components.hit-target.min}" }   # structural, identical to Light (see design.md)
-  chat-turn:      { promptFill: "{colors.accent-soft}", promptBorder: "{colors.accent-border-soft}", promptText: "{colors.fg}", promptMaxWidth: "min(85%, 560px)", promptRounded: "{rounded.lg} {rounded.lg} 4px {rounded.lg}", headerMinHeight: "{rows.sm}", stepLineMinHeight: "{rows.sm}", stepLine: "{typography.body-sm}", stepLineColor: "{colors.fg-muted}", partsGap: 12px }   # structural, identical to Light (see design.md)
-  disclosure:     { align: left, chevron: right, closedHeight: 52px, summaryPadding: "0 14px", bodyPadding: "12px 14px 14px" }   # collapsible details/summary header — structural, identical to Light (see design.md)
-  modal:          { rounded: "{rounded.lg}", closeSize: 34px, rowPadding: "12px 0", primaryButton: "{components.button-primary}" }   # editor <dialog> — structural, identical to Light (see design.md)
-  list-row:       { rowPadding: "{components.modal.rowPadding}", divider: "{colors.border-muted}" }   # repeating entries inside a card — structural, identical to Light (see design.md)
-  settings-group: { pageInset: 20px, rounded: 20px, border: none, contentPadding: "0 {spacing.md}", labelSize: 1rem, labelWeight: 700, labelColor: "{colors.fg-muted}", labelCase: sentence }   # the full Settings page: inset groups — structural, identical to Light (see design.md)
-  action-row:     { minHeight: "{rows.md}", title: "{typography.body}", titleWeight: 600, meta: "{typography.body-sm}", metaColor: "{colors.fg-muted}", leadingToggles: 1, trailingAccessories: 1, extraVisibleActions: 1, accessorySize: "{components.hit-target.min}", destructiveColor: "{colors.danger-text}", filterAboveRows: 12, filterHeight: 44px, filterBorder: "{colors.control-border}", filterSheetAt: 2 }   # tap the row = primary action — structural, identical to Light (see design.md)
-  empty-state:    { iconSize: "{icons.size.feature}", gap: "{spacing.sm}", padding: "{spacing.xl} {spacing.md}", actionMinWidth: 96px, textColor: "{colors.fg-muted}" }   # icon + one-line reason + optional action, centered
-  icon-tile:      { rounded: "{rounded.md}", iconSize: "{icons.size.feature}", iconColor: "{colors.accent-fg}" }   # Home-screen rounded-square — one tile-* fill, centered Lucide glyph
-  page-header:    { minHeight: "{rows.md}", padding: "0 14px", title: "{typography.body}", titleWeight: 700, context: "{typography.body-sm}", contextColor: "{colors.fg-muted}", trailingActions: 2, statusReadout: 1, actionSize: "{components.hit-target.min}" }   # every pane's first element — structural, identical to Light (see design.md)
-  hit-target:     { min: 44px }   # minimum effective pointer-target square — structural, identical to Light (see design.md Touch targets)
-  avatar:         { size: 36px, rounded: "{rounded.md}", backgroundColor: "{colors.neutral-soft}", glyph: "{icons.size.nav-tab}", badgeSize: 12px, badgeRing: "{colors.card}", badgeAlive: "{colors.success}", badgeDown: "{colors.danger}" }   # a row's leading squircle, alive/down badge — structural, identical to Light (see design.md)
-  meter:          { height: 6px, rounded: "{rounded.pill}", track: "{colors.neutral-soft}", fillUnderPace: "{colors.accent}", fillAheadOfPace: "{colors.attention}", fillCritical: "{colors.danger}", criticalAt: 90%, paceTick: 2px, allocationAttentionAt: 75% }   # a usage bar coloured by pace, an allocation bar by headroom — structural, identical to Light (see design.md)
-  segmented:      { height: "{components.control.height}", target: 44px, inset: 3px, rounded: "{rounded.md}", track: "{colors.neutral-soft}", selectedFill: "color-mix(in srgb, var(--fg-muted) 30%, var(--card))", label: "{colors.fg}" }   # structure identical to Light (see design.md); the selected fill is NOT card here: over a card the track is #262c34 and card #161b22 is darker, so card reads pressed in. 30% fg-muted over card = #353b43, a step above the track, fg on it 9.6:1 (fleet-config#1396)
-  history-mark:   { size: 6px, success: "{colors.fg-muted}", failure: "{colors.danger}", inFlight: "{colors.accent}", unconfirmed: "{colors.attention}", deferred: hollow, unknown: dash, dashHeight: 2px }   # structural, identical to Light (see design.md)
-  row-swipe:      { deadZone: 8px, axisRatio: 1.5, edgeGuard: 24px, paneWidth: 88px, restOpenAt: 44px, commitAt: 55%, flickVelocity: 0.5px/ms, flickDistance: 30%, leading: "{colors.accent}" }   # structural, identical to Light (see design.md)
-  row-menu:       { backgroundColor: "{colors.border-muted}", borderColor: "{colors.border}", rounded: "{rounded.md}", itemRounded: "{rounded.sm}", padding: "{spacing.xs}", minWidth: 200px, itemHeight: "{rows.sm}", itemTypography: "{typography.body}", itemWeight: 500, glyph: "{icons.size.inline}", textColor: "{colors.fg}", disabledColor: "{colors.fg-muted}", destructiveColor: "{colors.danger-text}", headerTypography: "{typography.body-sm}", headerColor: "{colors.fg}", viewportInset: "{spacing.sm}", aboveNavGap: "{spacing.sm}", anchorGap: 2px, zIndex: 200 }   # the surface is the one value that differs: `border-muted` (#21262d), a step above the `card`, where light uses `canvas-subtle`; everything else structural, identical to Light (see design.md)
-focus:            { outline: "2px solid {colors.accent}", offset: 2px }   # one tokenized :focus-visible ring app-wide — identical behavior to Light, brighter accent value
-layout:                           # desktop placement (Layout) — theme-independent
+  card:           { backgroundColor: "{colors.card}", textColor: "{colors.fg}", rounded: "{rounded.lg}", padding: "{spacing.md}" }   # [review]
+  button-primary: { backgroundColor: "{colors.accent-fill}", textColor: "{colors.accent-fg}", borderColor: "{colors.accent-border-strong}", rounded: "{rounded.md}", typography: "{typography.label}", height: 48px }   # · token fill [lint: button-tiers]; the rest [review]
+  button-tint:     { backgroundColor: "{colors.accent-soft}", textColor: "{colors.accent-text}", borderColor: "{colors.accent-border-soft}", rounded: "{rounded.md}", fontWeight: 700, height: 48px }   # secondary emphasis — structural, identical to Light (see design.md) · token fill and accent text [lint: button-tiers]; the rest [review]
+  button-ghost:    { backgroundColor: transparent, borderColor: "{colors.border}", textColor: "{colors.fg-muted}", rounded: "{rounded.md}" }   # ghost = TRANSPARENT fill on a hairline border — structural, identical to Light · transparent fill [lint: button-tiers]; the rest [review]
+  button-surface:  { backgroundColor: "{colors.border-muted}", borderColor: "{colors.border}", textColor: "{colors.fg}", rounded: "{rounded.md}", height: "{components.control.height}" }   # LABELLED utility/toolbar button at the control height — a glyph-only control is the icon-button; dark fill is the control fill (border-muted #21262d), not true black, and the label is fg (12.88:1; fg-muted would be 4.08:1) (fleet-config#1375) · token fill [lint: button-tiers]; the rest [review]
+  button-disabled: { backgroundColor: "{colors.border-muted}", borderColor: "{colors.border}", textColor: "{colors.fg-muted}" }   # ONE disabled recipe for every tier, both themes (home-automation#362); dark fill is the control fill (border-muted #21262d), not true black (fleet-config#1368) [review]
+  icon-button:    { backgroundColor: transparent, borderColor: transparent, shadow: none, textColor: "{colors.fg-muted}", hoverColor: "{colors.fg}", pressedColor: "{colors.accent-text}", glyph: "{icons.size.inline}", target: "{components.hit-target.min}" }   # a glyph on nothing — structural, identical to Light (see design.md) · unpainted header toggles and close [lint: icon-button-unpainted]; the rest [review]
+  control:        { height: 36px, rounded: "{rounded.md}", backgroundColor: "{colors.border-muted}", borderColor: "{colors.control-border}", textColor: "{colors.fg}" }   # shared height for inline select / input so a row of controls lines up; dark fill is border-muted (#21262d), the same value as the disabled button, never canvas-subtle (fleet-config#1368) · height and dark fill [lint: token-values, dark-fill-token]; the rest [review]
+  switch:         { width: 44px, height: 26px, rounded: "{rounded.pill}", thumbSize: 20px, trackOff: "{colors.control-border}", trackOn: "{colors.accent-fill}", thumbColor: "{colors.accent-fg}" }   # shadcn Switch — no text label; on = the app's accent (fleet-config#1200), never green · on-track [lint: switch-on-accent]; the rest [review]
+  nav-bar:        { backgroundColor: "{colors.card}", rounded: "{rounded.nav}", height: 61px, margin: 21px, maxTabs: 5 }   # · maxTabs [lint: nav-tabs]; the rest [review]
+  nav-tab:        { textColor: "{colors.fg-muted}", rounded: "{rounded.pill}", height: 53px }   # [review]
+  nav-tab-active: { backgroundColor: "{colors.accent-soft}", borderColor: "{colors.accent-border-soft}", textColor: "{colors.accent-text}" }   # accent-soft tint, not canvas-subtle — the inset surface (true black here) reads as a black hole (project-scaffolding#159) [review]
+  chip:           { backgroundColor: "{colors.neutral-soft}", textColor: "{colors.fg}", rounded: "{rounded.pill}", padding: "2px {spacing.sm}", typography: "{typography.caption}" }   # neutral chip / filter pill — structural, identical to Light (see design.md) [review]
+  reference-pill: { backgroundColor: "{colors.accent-soft}", textColor: "{colors.accent-text}", borderColor: "{colors.accent-border-soft}", rounded: "{rounded.pill}", padding: "{components.chip.padding}", typography: "{components.chip.typography}" }   # a link to something openable — structural, identical to Light (see design.md) [review]
+  code-inline:    { backgroundColor: "{colors.neutral-soft}", textColor: "{colors.fg}", rounded: 6px, padding: "1px 6px", fontFamily: mono, fontSize: 0.875em }   # structural, identical to Light (see design.md) [review]
+  file-chip:      { backgroundColor: "{colors.accent-soft}", textColor: "{colors.accent-text}", borderColor: "{colors.accent-border-soft}", rounded: "{components.code-inline.rounded}", padding: "0 5px", fontFamily: mono, fontSize: "{components.code-inline.fontSize}", glyph: file }   # structural, identical to Light (see design.md) [review]
+  code-listing:   { backgroundColor: "{colors.card}", borderColor: "{colors.border}", rounded: "{rounded.md}", fontFamily: mono, fontSize: 13px, lineHeight: 1.5, header: "{typography.caption}", headerColor: "{colors.fg-muted}", headerMinHeight: "{components.hit-target.min}" }   # structural, identical to Light (see design.md) [review]
+  chat-turn:      { promptFill: "{colors.accent-soft}", promptBorder: "{colors.accent-border-soft}", promptText: "{colors.fg}", promptMaxWidth: "min(85%, 560px)", promptRounded: "{rounded.lg} {rounded.lg} 4px {rounded.lg}", headerMinHeight: "{rows.sm}", stepLineMinHeight: "{rows.sm}", stepLine: "{typography.body-sm}", stepLineColor: "{colors.fg-muted}", partsGap: 12px }   # structural, identical to Light (see design.md) [review]
+  disclosure:     { align: left, chevron: right, closedHeight: 52px, summaryPadding: "0 14px", bodyPadding: "12px 14px 14px" }   # collapsible details/summary header — structural, identical to Light (see design.md) · closed box and chevron [lint: disclosure-box, chevron-placement]; the rest [review]
+  modal:          { rounded: "{rounded.lg}", closeSize: 34px, rowPadding: "12px 0", primaryButton: "{components.button-primary}" }   # editor <dialog> — structural, identical to Light (see design.md) · close button and primary [lint: modal-header, modal-footer]; the rest [review]
+  list-row:       { rowPadding: "{components.modal.rowPadding}", divider: "{colors.border-muted}" }   # repeating entries inside a card — structural, identical to Light (see design.md) [review]
+  settings-group: { pageInset: 20px, rounded: 20px, border: none, contentPadding: "0 {spacing.md}", labelSize: 1rem, labelWeight: 700, labelColor: "{colors.fg-muted}", labelCase: sentence }   # the full Settings page: inset groups — structural, identical to Light (see design.md) [review]
+  action-row:     { minHeight: "{rows.md}", title: "{typography.body}", titleWeight: 600, meta: "{typography.body-sm}", metaColor: "{colors.fg-muted}", leadingToggles: 1, trailingAccessories: 1, extraVisibleActions: 1, accessorySize: "{components.hit-target.min}", destructiveColor: "{colors.danger-text}", filterAboveRows: 12, filterHeight: 44px, filterBorder: "{colors.control-border}", filterSheetAt: 2 }   # tap the row = primary action — structural, identical to Light (see design.md) [review]
+  empty-state:    { iconSize: "{icons.size.feature}", gap: "{spacing.sm}", padding: "{spacing.xl} {spacing.md}", actionMinWidth: 96px, textColor: "{colors.fg-muted}" }   # icon + one-line reason + optional action, centered [review]
+  icon-tile:      { rounded: "{rounded.md}", iconSize: "{icons.size.feature}", iconColor: "{colors.accent-fg}" }   # Home-screen rounded-square — one tile-* fill, centered Lucide glyph [review]
+  page-header:    { minHeight: "{rows.md}", padding: "0 14px", title: "{typography.body}", titleWeight: 700, context: "{typography.body-sm}", contextColor: "{colors.fg-muted}", trailingActions: 2, statusReadout: 1, actionSize: "{components.hit-target.min}" }   # every pane's first element — structural, identical to Light (see design.md) [review]
+  hit-target:     { min: 44px }   # minimum effective pointer-target square — structural, identical to Light (see design.md Touch targets) [lint: hit-target]
+  avatar:         { size: 36px, rounded: "{rounded.md}", backgroundColor: "{colors.neutral-soft}", glyph: "{icons.size.nav-tab}", badgeSize: 12px, badgeRing: "{colors.card}", badgeAlive: "{colors.success}", badgeDown: "{colors.danger}" }   # a row's leading squircle, alive/down badge — structural, identical to Light (see design.md) [review]
+  meter:          { height: 6px, rounded: "{rounded.pill}", track: "{colors.neutral-soft}", fillUnderPace: "{colors.accent}", fillAheadOfPace: "{colors.attention}", fillCritical: "{colors.danger}", criticalAt: 90%, paceTick: 2px, allocationAttentionAt: 75% }   # a usage bar coloured by pace, an allocation bar by headroom — structural, identical to Light (see design.md) [review]
+  segmented:      { height: "{components.control.height}", target: 44px, inset: 3px, rounded: "{rounded.md}", track: "{colors.neutral-soft}", selectedFill: "color-mix(in srgb, var(--fg-muted) 30%, var(--card))", label: "{colors.fg}" }   # structure identical to Light (see design.md); the selected fill is NOT card here: over a card the track is #262c34 and card #161b22 is darker, so card reads pressed in. 30% fg-muted over card = #353b43, a step above the track, fg on it 9.6:1 (fleet-config#1396) [review]
+  history-mark:   { size: 6px, success: "{colors.fg-muted}", failure: "{colors.danger}", inFlight: "{colors.accent}", unconfirmed: "{colors.attention}", deferred: hollow, unknown: dash, dashHeight: 2px }   # structural, identical to Light (see design.md) [review]
+  row-swipe:      { deadZone: 8px, axisRatio: 1.5, edgeGuard: 24px, paneWidth: 88px, restOpenAt: 44px, commitAt: 55%, flickVelocity: 0.5px/ms, flickDistance: 30%, leading: "{colors.accent}" }   # structural, identical to Light (see design.md) [review]
+  row-menu:       { backgroundColor: "{colors.border-muted}", borderColor: "{colors.border}", rounded: "{rounded.md}", itemRounded: "{rounded.sm}", padding: "{spacing.xs}", minWidth: 200px, itemHeight: "{rows.sm}", itemTypography: "{typography.body}", itemWeight: 500, glyph: "{icons.size.inline}", textColor: "{colors.fg}", disabledColor: "{colors.fg-muted}", destructiveColor: "{colors.danger-text}", headerTypography: "{typography.body-sm}", headerColor: "{colors.fg}", viewportInset: "{spacing.sm}", aboveNavGap: "{spacing.sm}", anchorGap: 2px, zIndex: 200 }   # the surface is the one value that differs: `border-muted` (#21262d), a step above the `card`, where light uses `canvas-subtle`; everything else structural, identical to Light (see design.md) [review]
+focus:            { outline: "2px solid {colors.accent}", offset: 2px }   # one tokenized :focus-visible ring app-wide — identical behavior to Light, brighter accent value; [lint: focus-visible-ring]
+layout:                           # desktop placement (Layout) — theme-independent; measure [lint: desktop-measure]; wide layout [review]
   measure:     772px              # centered content column below the wide breakpoint
   wide:        1100px             # (min-width: 1100px) and (pointer: fine): left rail + master-detail
   rail:        80px               # wide-layout nav rail — icon over a short label, never icon-only
   list-pane:   1fr                # master-detail split: list : detail
   detail-pane: 1.5fr
-text-size:                        # the user's zoom-lock escape (Layout, "Text size") — theme-independent
+text-size:                        # the user's zoom-lock escape (Layout, "Text size") — theme-independent; key and stamp [lint: text-size]; step values [review]
   key-suffix: ".textsize"         # localStorage key `<app>.textsize`, stamped pre-paint as html[data-textsize]
   small:   93.75%                 # root font-size per step; rem-based type scales, px geometry stays fixed
   default: 100%
   large:   112.5%
-icons:
+icons:   # sizes and set [lint: icon-sizes, icon-set]; grid and stroke [review]
   size:                           # theme-independent; the full icon spec (set/grid/stroke/license) is in design.md
     inline:  16px                 # inline with body text / row affordances
     title:   18px                 # section-title & disclosure leading glyph
@@ -148,20 +148,20 @@ near-black (`#0d1117`); `canvas-subtle` drops to true black (`#010409`) for inse
 `card` is the one elevated surface (`#161b22`). One brighter blue accent does all
 interactive emphasis; status colors signal state only; the five `tile-*` fills are
 the only saturated surfaces. Every saturated color ships a `*-p3` `oklch()` twin
-under the same token name — consume it behind `@media (color-gamut: p3)`.
+under the same token name — consume it behind `@media (color-gamut: p3)`. `[review]`
 
 The fill-versus-text split in `design.md` (Colors) applies unchanged:
 `*-text` for text on a tint, `accent-fill` for the solid primary,
 `control-border` for input boundaries, `neutral-soft` + `fg` for chips. Dark
 needs it most. A chip, text field, surface button or disabled button on `canvas-subtle`
 (`#010409`) inside a `#161b22` card is the black hole this file already
-rejects for the active tab; fields, surface buttons and disabled buttons fill with
-`border-muted` (`#21262d`) instead.
+rejects for the active tab; `[review]` fields, surface buttons and disabled buttons fill with
+`border-muted` (`#21262d`) instead. `[lint: dark-fill-token, dark-fill-selector]`
 The dark `tile-*` fills are GitHub's emphasis step, darker than the base hues,
-so a white glyph holds 4.6:1. The brighter base hues gave 2.5–3.4:1.
+so a white glyph holds 4.6:1. The brighter base hues gave 2.5–3.4:1. `[review]`
 
 **The dark palette, in full.** Nothing outside this list exists; reuse a value
-before proposing a new one.
+before proposing a new one. `[lint: token-values, hardcoded-color]`
 
 - **Greys, one per role** (8 solids + 1 mix): `canvas` `#0d1117` page;
   `canvas-subtle` `#010409` the true-black inset, for off-card wells only and
@@ -171,11 +171,11 @@ before proposing a new one.
   `#30363d` the card hairline; `control-border` `#6e7681` a field's boundary
   and the switch off-track; `fg-muted` `#7d8590` secondary text, placeholder
   and disabled text; `fg` `#e6edf3` primary text. `neutral-soft` is the one
-  mix (`fg-muted` at 16%), the chip and filter-pill fill.
+  mix (`fg-muted` at 16%), the chip and filter-pill fill. `[review]`
 - **Blues, one per role** (3 solids): `accent` `#2f81f7` links, focus ring and
   icons; `accent-fill` `#1f6feb` the solid primary fill (also `tile-blue`);
   `accent-text` `#58a6ff` text on an accent tint. `accent-soft`,
-  `accent-border-soft` and `accent-border-strong` are mixes of `accent`.
+  `accent-border-soft` and `accent-border-strong` are mixes of `accent`. `[review]`
 
 Measured on the control fill `#21262d` (fleet-config#1368): `fg` 12.88:1 (clears
 4.5); `control-border` 3.31:1 (clears WCAG 1.4.11's 3:1); `fg-muted` 4.08:1,
@@ -188,21 +188,21 @@ its label is `fg` (12.88:1), not `fg-muted`, since a real label cannot take the
 placeholder's 4.08:1 shortfall. `border` against the fill is the same 1.25:1.
 The unselected choice of a range-tab row (the vendored `range-tab`) is the same
 kind of labelled surface on a card and takes the same fill and `fg` label, never
-`canvas-subtle`.
+`canvas-subtle`. `[review]`
 
 The user-selectable theme-switching contract (pre-paint boot script, persisted
 sun/moon toggle, dual `theme-color` metas) is defined in the
 [Light theme](design.md) and applies unchanged; this theme's `canvas`
-(`#0d1117`) is the dark `theme-color` meta value. So does the text-size
-contract (Layout, "Text size"): the same `<app>.textsize` key and
+(`#0d1117`) is the dark `theme-color` meta value. `[lint: theme-toggle, color-scheme-theme]` So does the text-size
+contract (Layout, "Text size"): `[review]` the same `<app>.textsize` key and
 `html[data-textsize]` stamp, stamped by the same boot script, whichever theme
-is showing.
+is showing. `[lint: text-size]`
 
 ## Typography
 
-Unchanged from the Light theme: the same system font stack, the same eight
+Unchanged from the Light theme: `[review]` the same system font stack, the same eight
 roles on the same whole-pixel scale, and the same caps rule (`overline` group
-headers only).
+headers only). `[lint: font-stack, font-scale, uppercase-role]`
 
 ## Layout
 
@@ -210,7 +210,7 @@ Unchanged from the Light theme. Reserve bottom padding equal to the nav height +
 safe-area inset so the fixed bar never covers content. The wide layout
 (`layout.wide`, 1100px and fine pointer: left rail + master-detail, width
 by the shape of the view) applies unchanged. The rail is a `card` surface, so in dark it
-sits one step above the canvas like any other card.
+sits one step above the canvas like any other card. `[review]`
 
 ## Elevation & Depth
 
@@ -218,19 +218,19 @@ This is where dark differs most: depth comes from **surface lightness**, not
 shadow. `card` reads as elevated because it is lighter than `canvas`, reinforced
 by the `border` hairline. Shadows are nearly invisible on a black canvas, so the
 floating bottom-nav bar leans on its backdrop blur + a faint border rather than a
-drop shadow to separate from content.
+drop shadow to separate from content. `[review]`
 
 ## Shapes
 
 Unchanged from the Light theme: `rounded.lg` cards, `rounded.md` buttons/inputs,
-`rounded.pill` chips and active tab, `rounded.nav` nav bar, squircle icon tiles.
+`rounded.pill` chips and active tab, `rounded.nav` nav bar, squircle icon tiles. `[review]`
 
 ## Motion
 
 Unchanged from the Light theme: motion is functional, not decorative, and
 `@media (prefers-reduced-motion: reduce)` collapses every authored transition and
 animation to near-instant (`0.01ms`) while leaving functional timing delays
-alone. See `design.md` for the full note.
+alone. See `design.md` for the full note. `[review]`
 
 ## Navigation & interaction (fleet contract — the part that must feel identical)
 
@@ -250,7 +250,7 @@ at `layout.wide` (1100px) and up. The dark theme changes the
 *colors* of these elements (the focus ring uses the brighter dark `accent`; the
 bar tokens are `--tabbar-bg` `rgba(42,45,52,0.55)`, `--tabbar-border`
 `rgba(255,255,255,0.14)`, `--tabbar-pill` `rgba(255,255,255,0.14)` and
-`--tabbar-shadow` `0 10px 30px -6px rgba(0,0,0,0.6)`), never their *behavior*.
+`--tabbar-shadow` `0 10px 30px -6px rgba(0,0,0,0.6)`), never their *behavior*. `[review]`
 
 ## Components
 
@@ -263,10 +263,10 @@ flat disabled fill with its label in `ink` (12.88:1) rather than `muted`
 `control`, `switch`, `nav-bar`, `nav-tab`, `disclosure`, plus the `modal`,
 `page-header`, `list-row`, `action-row`, glance card, `avatar`, status chip, `meter`, settings group, `segmented`, `history-mark`, `row-swipe`, `empty-state`, `icon-tile`, `icon-button`, `reference-pill`, `code-inline` / `file-chip`, `code-listing`, `chat-turn`, `toast` and `row-menu` **Component contracts** and the `icons.size` steps
 defined in `design.md` — all with the vendored snippets from
-`project-scaffolding` reused verbatim. Only values change for dark: the `switch`
+`project-scaffolding` reused verbatim. Only values change for dark: the `switch` `[review]`
 on-track is the **accent (`accent-fill`)**, at the dark `accent-fill` value
-(never green); the `toast` is the same neutral frosted glass over the dark
-nav-bar fill, and only a real error tints; the `avatar` badge is the dark
+(never green); `[lint: switch-on-accent]` the `toast` is the same neutral frosted glass over the dark
+nav-bar fill, `[review]` and only a real error tints; `[lint: toast-neutral]` the `avatar` badge is the dark
 `success` / `danger` ringed in the dark `card`, and the status chip tones,
 the page-header's exceptions line and the `meter` fill take the dark
 `*-text` and base hues, with the same pace rule (and the same headroom
@@ -302,15 +302,15 @@ skinned with the (dark) tokens. The **Async data & feedback**, **Touch
 targets**, and **Charts** contracts and the **dense collection** composition
 in `design.md` are behavioral and **theme-invariant** — they apply here
 unchanged (`hit-target.min` is the same 44px in both themes); only the colours
-they reference resolve to the dark values.
+they reference resolve to the dark values. `[review]`
 
 ## Do's and Don'ts
 
-- **Do** keep behavior byte-for-byte identical to the Light theme — only values change.
-- **Do** lean on surface lightness, not shadow, for elevation on the dark canvas.
-- **Do** reserve bottom padding for the fixed nav so content is never occluded.
-- **Do** use the authored disabled recipe for disabled controls, never the browser default (which drops sub-AA); its measured ratio is above, and disabled text is exempt from 1.4.3.
-- **Don't** fill a field, chip, surface button or disabled button with `canvas-subtle` inside a card, or invent a grey: the palette above is closed.
-- **Don't** introduce a second accent or per-app navigation variants.
-- **Don't** use status colors decoratively — they signal state only.
-- **Don't** apply this spec to Streamlit POC spikes.
+- **Do** keep behavior byte-for-byte identical to the Light theme — only values change. `[review]`
+- **Do** lean on surface lightness, not shadow, for elevation on the dark canvas. `[review]`
+- **Do** reserve bottom padding for the fixed nav so content is never occluded. `[review]`
+- **Do** use the authored disabled recipe for disabled controls, never the browser default (which drops sub-AA); its measured ratio is above, and disabled text is exempt from 1.4.3. `[review]`
+- **Don't** fill a field, chip, surface button or disabled button with `canvas-subtle` inside a card, or invent a grey: the palette above is closed. `[lint: dark-fill-token, dark-fill-selector, hardcoded-color]`
+- **Don't** introduce a second accent or per-app navigation variants. `[review]`
+- **Don't** use status colors decoratively — they signal state only. `[review]`
+- **Don't** apply this spec to Streamlit POC spikes. `[review]`

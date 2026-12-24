@@ -3,7 +3,7 @@
 `contracts()` is a thin orchestrator — it builds the shared `_ContractsCtx`
 once and runs `_CONTRACT_CHECKS` in numbered order. Each check lives in the
 per-concern module its subject belongs to (a11y, controls, modal, nav, icons,
-charts, states, typography, vendored_tokens, page_foot, color_scheme, dark_fills), so adding a design.md rule
+charts, states, typography, vendored_tokens, page_foot, color_scheme, dark_fills, foundations), so adding a design.md rule
 means editing one small file and adding one row to the tuple below, not
 growing a single 1200-line section.
 """
@@ -41,14 +41,28 @@ from .controls import (
 )
 from .dark_fills import _check_dark_control_fill
 from .feedback import _check_toast_neutral
+from .foundations import (
+    _check_font_scale,
+    _check_font_stack,
+    _check_hardcoded_color,
+    _check_tile_fill_scope,
+    _check_token_values,
+    _check_touch_action,
+)
 from .icons import (
     _check_app_icon_family,
     _check_glyph_icons,
     _check_icon_set,
     _check_icon_sizes,
 )
-from .modal import _check_editor_modal_contract, _check_native_dialog
-from .nav import _check_nav_contract, _check_status_bar_style, _check_viewport_lock
+from .modal import _check_browser_dialog, _check_editor_modal_contract, _check_native_dialog
+from .nav import (
+    _check_nav_contract,
+    _check_nav_fades,
+    _check_nav_tabs,
+    _check_status_bar_style,
+    _check_viewport_lock,
+)
 from .page_foot import _check_page_foot
 from .states import _check_async_lifecycle
 from .typography import (
@@ -96,6 +110,15 @@ _CONTRACT_CHECKS: Tuple[Callable[["_ContractsCtx"], List[dict]], ...] = (
     _check_page_foot,
     _check_color_scheme_follows_theme,
     _check_dark_control_fill,
+    _check_token_values,
+    _check_hardcoded_color,
+    _check_font_scale,
+    _check_font_stack,
+    _check_tile_fill_scope,
+    _check_touch_action,
+    _check_browser_dialog,
+    _check_nav_tabs,
+    _check_nav_fades,
 )
 
 
@@ -146,6 +169,7 @@ def build_ctx(
         index_files=index_files,
         vendored_root=find_vendored_root(root),
         modals=_editor_modals(root, html_files),
+        css_files=css_files,
     )
 
 

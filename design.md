@@ -9,7 +9,7 @@ description: >
   Modelled on the GitHub mobile app: a quiet canvas, elevated cards, one blue
   accent, large radii, and a single floating bottom-tab pill. Streamlit POC
   spikes are exempt.
-colors:
+colors:   # hex values and mixes [lint: token-values]; P3 twins [review]
   canvas:        "#ffffff"   # page background
   canvas-subtle: "#f6f8fa"   # inset / off-card surfaces
   card:          "#ffffff"   # elevated card surface
@@ -53,7 +53,7 @@ colors:
   tile-purple-p3: "oklch(0.55 0.22 295)"
   tile-orange-p3: "oklch(0.56 0.16 50)"
   tile-yellow-p3: "oklch(0.66 0.13 85)"
-typography:
+typography:   # sizes [lint: token-values, font-scale]; weights, line heights and case [review]
   heading-xl: { fontFamily: "system-ui, -apple-system, Segoe UI, sans-serif", fontSize: 2rem,    fontWeight: 700, lineHeight: 1.15, letterSpacing: "-0.02em" }
   heading-lg: { fontFamily: "system-ui, sans-serif", fontSize: 1.5rem,  fontWeight: 700, lineHeight: 1.2 }
   heading-md: { fontFamily: "system-ui, sans-serif", fontSize: 1.25rem, fontWeight: 700, lineHeight: 1.25 }   # 20px — section / group title between body and heading-lg
@@ -62,71 +62,71 @@ typography:
   label:      { fontFamily: "system-ui, sans-serif", fontSize: 0.875rem, fontWeight: 600, lineHeight: 1.1 }   # 14px — field and control labels, button text
   caption:    { fontFamily: "system-ui, sans-serif", fontSize: 0.75rem, fontWeight: 600, lineHeight: 1.1 }   # 12px — chips, badges and timestamps only
   overline:   { fontFamily: "system-ui, sans-serif", fontSize: 0.75rem, fontWeight: 600, lineHeight: 1.1, letterSpacing: "0.06em", textTransform: uppercase }   # 12px — list group headers only (date groups); the one legal caps use, never a Settings group label (that is `settings-group.label*`)
-rounded:
+rounded:   # [lint: token-values]
   sm:   8px
   md:   12px
   lg:   16px
   pill: 9999px
   nav:  30px      # the floating bottom-tab bar
-spacing:
+spacing:   # [lint: token-values]
   xs: 4px
   sm: 8px
   md: 16px
   lg: 24px
   xl: 32px
   gutter: 12px    # uniform gap between cards/tiles and from the page edges
-rows:
+rows:   # [lint: row-height-scale]
   sm: 44px        # compact row (inline control lockstep)
   md: 52px        # standard list-row / disclosure closed height
   lg: 60px        # spacious row — meta line + action rail
 components:
-  card:           { backgroundColor: "{colors.card}", textColor: "{colors.fg}", rounded: "{rounded.lg}", padding: "{spacing.md}" }
-  button-primary: { backgroundColor: "{colors.accent-fill}", textColor: "{colors.accent-fg}", borderColor: "{colors.accent-border-strong}", rounded: "{rounded.md}", typography: "{typography.label}", height: 48px }
-  button-tint:     { backgroundColor: "{colors.accent-soft}", textColor: "{colors.accent-text}", borderColor: "{colors.accent-border-soft}", rounded: "{rounded.md}", fontWeight: 700, height: 48px }   # secondary emphasis — the accent-tinted action (home-automation .big-btn)
-  button-ghost:    { backgroundColor: transparent, borderColor: "{colors.border}", textColor: "{colors.fg-muted}", rounded: "{rounded.md}" }   # quiet tertiary action — ghost = TRANSPARENT fill on a hairline border, never a tinted fill
-  button-surface:  { backgroundColor: "{colors.canvas-subtle}", borderColor: "{colors.border}", textColor: "{colors.fg-muted}", rounded: "{rounded.md}", height: "{components.control.height}" }   # LABELLED utility/toolbar button at the control height — a glyph-only control is the icon-button, never this tier
-  button-disabled: { backgroundColor: "{colors.canvas-subtle}", borderColor: "{colors.border}", textColor: "{colors.fg-muted}" }   # ONE disabled recipe for every tier, both themes (home-automation#362) — never opacity on a solid fill
-  icon-button:    { backgroundColor: transparent, borderColor: transparent, shadow: none, textColor: "{colors.fg-muted}", hoverColor: "{colors.fg}", pressedColor: "{colors.accent-text}", glyph: "{icons.size.inline}", target: "{components.hit-target.min}" }   # a glyph on nothing (fleet-config#1259) — no fill, border or shadow at rest; hover/press move the glyph colour only; the 44px target is invisible
-  control:        { height: 36px, rounded: "{rounded.md}", backgroundColor: "{colors.canvas-subtle}", borderColor: "{colors.control-border}", textColor: "{colors.fg}" }   # shared height for inline select / input so a row of controls lines up
-  switch:         { width: 44px, height: 26px, rounded: "{rounded.pill}", thumbSize: 20px, trackOff: "{colors.control-border}", trackOn: "{colors.accent-fill}", thumbColor: "{colors.accent-fg}" }   # shadcn Switch — no text label; on = the app's accent (fleet-config#1200), never green
-  nav-bar:        { backgroundColor: "{colors.card}", rounded: "{rounded.nav}", height: 61px, margin: 21px, maxTabs: 5 }
-  nav-tab:        { textColor: "{colors.fg-muted}", rounded: "{rounded.pill}", height: 53px }
-  nav-tab-active: { backgroundColor: "{colors.accent-soft}", borderColor: "{colors.accent-border-soft}", textColor: "{colors.accent-text}" }   # accent-soft tint, not canvas-subtle — the inset surface reads as a black hole in dark mode (project-scaffolding#159)
-  chip:           { backgroundColor: "{colors.neutral-soft}", textColor: "{colors.fg}", rounded: "{rounded.pill}", padding: "2px {spacing.sm}", typography: "{typography.caption}" }   # neutral chip / filter pill — never canvas-subtle inside a card (the dark black hole again)
-  reference-pill: { backgroundColor: "{colors.accent-soft}", textColor: "{colors.accent-text}", borderColor: "{colors.accent-border-soft}", rounded: "{rounded.pill}", padding: "{components.chip.padding}", typography: "{components.chip.typography}" }   # a link to something openable (folder, AI conversation, issue, URL) — the chip geometry, never resized into a control box (fleet-config#1259)
-  code-inline:    { backgroundColor: "{colors.neutral-soft}", textColor: "{colors.fg}", rounded: 6px, padding: "1px 6px", fontFamily: mono, fontSize: 0.875em }   # inline code in rendered prose (a reply, a doc): mono at 0.875em of the text around it, never caption-sized; never canvas-subtle inside a card (the dark black hole)
-  file-chip:      { backgroundColor: "{colors.accent-soft}", textColor: "{colors.accent-text}", borderColor: "{colors.accent-border-soft}", rounded: "{components.code-inline.rounded}", padding: "0 5px", fontFamily: mono, fontSize: "{components.code-inline.fontSize}", glyph: file }   # code-inline that opens something (a file's diff): the reference-pill colours on the code chip's geometry; the 1px hairline replaces 1px of padding so both chips sit the same height in a line
-  code-listing:   { backgroundColor: "{colors.card}", borderColor: "{colors.border}", rounded: "{rounded.md}", fontFamily: mono, fontSize: 13px, lineHeight: 1.5, header: "{typography.caption}", headerColor: "{colors.fg-muted}", headerMinHeight: "{components.hit-target.min}" }   # a fenced block or a diff: the card surface on a hairline, a small header (language, copy as an unpainted `icon-button`); 13px is the one sanctioned off-scale size, for mono listings only
-  chat-turn:      { promptFill: "{colors.accent-soft}", promptBorder: "{colors.accent-border-soft}", promptText: "{colors.fg}", promptMaxWidth: "min(85%, 560px)", promptRounded: "{rounded.lg} {rounded.lg} 4px {rounded.lg}", headerMinHeight: "{rows.sm}", stepLineMinHeight: "{rows.sm}", stepLine: "{typography.body-sm}", stepLineColor: "{colors.fg-muted}", partsGap: 12px }   # one exchange with an agent: prompt bubble, then the agent's turn as one block on the canvas (no card)
-  disclosure:     { align: left, chevron: right, closedHeight: 52px, summaryPadding: "0 14px", bodyPadding: "12px 14px 14px" }   # collapsible details/summary header — the summary owns height+padding; the card's own padding is zeroed so cards align when closed
-  modal:          { rounded: "{rounded.lg}", closeSize: 34px, rowPadding: "12px 0", primaryButton: "{components.button-primary}" }   # editor <dialog> — heading-lg title + × close, label/value rows on a top-border divider, one full-width primary
-  list-row:       { rowPadding: "{components.modal.rowPadding}", divider: "{colors.border-muted}" }   # repeating entries inside a card — flat rows spanning the card's width on a top hairline, never nested canvas-subtle cards (photo-ocr .history-item, post-photo-ocr#73)
-  settings-group: { pageInset: 20px, rounded: 20px, border: none, contentPadding: "0 {spacing.md}", labelSize: 1rem, labelWeight: 700, labelColor: "{colors.fg-muted}", labelCase: sentence }   # the full Settings page: iOS-style inset groups, label outside and above each card (the vendored settings-group, project-scaffolding#850)
-  action-row:     { minHeight: "{rows.md}", title: "{typography.body}", titleWeight: 600, meta: "{typography.body-sm}", metaColor: "{colors.fg-muted}", leadingToggles: 1, trailingAccessories: 1, extraVisibleActions: 1, accessorySize: "{components.hit-target.min}", destructiveColor: "{colors.danger-text}", filterAboveRows: 12, filterHeight: 44px, filterBorder: "{colors.control-border}", filterSheetAt: 2 }   # a list row that does something: tap the row = primary action, one trailing kebab/chevron, destructive only in the menu
-  empty-state:    { iconSize: "{icons.size.feature}", gap: "{spacing.sm}", padding: "{spacing.xl} {spacing.md}", actionMinWidth: 96px, textColor: "{colors.fg-muted}" }   # icon + one-line reason + optional action, centered
-  icon-tile:      { rounded: "{rounded.md}", iconSize: "{icons.size.feature}", iconColor: "{colors.accent-fg}" }   # Home-screen rounded-square — one tile-* fill, centered Lucide glyph
-  page-header:    { minHeight: "{rows.md}", padding: "0 14px", title: "{typography.body}", titleWeight: 700, context: "{typography.body-sm}", contextColor: "{colors.fg-muted}", trailingActions: 2, statusReadout: 1, actionSize: "{components.hit-target.min}" }   # every pane's first element — the vendored home-head: tab title, one context line, trailing theme toggle + Settings gear, always both, on every tab, plus at most one status readout
-  toast:          { backgroundColor: "{colors.card}", textColor: "{colors.fg}", borderColor: "{colors.border}", rounded: "{rounded.md}", padding: "12px 18px", typography: "{typography.label}", fontWeight: 700, maxWidth: 560px, offsetAboveNav: 8px }   # neutral frosted toast (fleet-config#1200) — the nav-bar glass, centred above the nav; only a real error tints (danger), success never does
-  hit-target:     { min: 44px }   # minimum effective pointer-target square, app-wide — see Touch targets
-  avatar:         { size: 36px, rounded: "{rounded.md}", backgroundColor: "{colors.neutral-soft}", glyph: "{icons.size.nav-tab}", badgeSize: 12px, badgeRing: "{colors.card}", badgeAlive: "{colors.success}", badgeDown: "{colors.danger}" }   # a row's leading squircle; the corner badge means alive (up) or down (should be up), nothing else (fleet-config#1332)
-  meter:          { height: 6px, rounded: "{rounded.pill}", track: "{colors.neutral-soft}", fillUnderPace: "{colors.accent}", fillAheadOfPace: "{colors.attention}", fillCritical: "{colors.danger}", criticalAt: 90%, paceTick: 2px, allocationAttentionAt: 75% }   # a usage bar coloured by pace, not raw percent (fleet-config#1332); an allocation bar by headroom (fleet-config#1386)
-  segmented:      { height: "{components.control.height}", target: 44px, inset: 3px, rounded: "{rounded.md}", track: "{colors.neutral-soft}", selectedFill: "{colors.card}", label: "{colors.fg}" }   # one choice among 2–5 peers; the raised selected segment IS the state, never a colour (fleet-config#1334)
-  history-mark:   { size: 6px, success: "{colors.fg-muted}", failure: "{colors.danger}", inFlight: "{colors.accent}", unconfirmed: "{colors.attention}", deferred: hollow, unknown: dash, dashHeight: 2px }   # a row's run/outcome strip: the healthy mark muted, colour only for the exception, unknown a dash (fleet-config#1392)
-  row-swipe:      { deadZone: 8px, axisRatio: 1.5, edgeGuard: 24px, paneWidth: 88px, restOpenAt: 44px, commitAt: 55%, flickVelocity: 0.5px/ms, flickDistance: 30%, leading: "{colors.accent}" }   # one swipe action per side, also the row menu's first item (fleet-config#1392)
-  row-menu:       { backgroundColor: "{colors.canvas-subtle}", borderColor: "{colors.border}", rounded: "{rounded.md}", itemRounded: "{rounded.sm}", padding: "{spacing.xs}", minWidth: 200px, itemHeight: "{rows.sm}", itemTypography: "{typography.body}", itemWeight: 500, glyph: "{icons.size.inline}", textColor: "{colors.fg}", disabledColor: "{colors.fg-muted}", destructiveColor: "{colors.danger-text}", headerTypography: "{typography.body-sm}", headerColor: "{colors.fg}", viewportInset: "{spacing.sm}", aboveNavGap: "{spacing.sm}", anchorGap: 2px, zIndex: 200 }   # the kebab's floating action list (fleet-config#1393) — one raised surface a step above the card it opens over, 44px rows, danger last; the surface is the one value that differs in dark
-focus:            { outline: "2px solid {colors.accent}", offset: 2px }   # one tokenized :focus-visible ring app-wide (a control overrides only where it draws a custom ring)
-layout:                           # desktop placement (Layout) — theme-independent
+  card:           { backgroundColor: "{colors.card}", textColor: "{colors.fg}", rounded: "{rounded.lg}", padding: "{spacing.md}" }   # [review]
+  button-primary: { backgroundColor: "{colors.accent-fill}", textColor: "{colors.accent-fg}", borderColor: "{colors.accent-border-strong}", rounded: "{rounded.md}", typography: "{typography.label}", height: 48px }   # · token fill [lint: button-tiers]; the rest [review]
+  button-tint:     { backgroundColor: "{colors.accent-soft}", textColor: "{colors.accent-text}", borderColor: "{colors.accent-border-soft}", rounded: "{rounded.md}", fontWeight: 700, height: 48px }   # secondary emphasis — the accent-tinted action (home-automation .big-btn) · token fill and accent text [lint: button-tiers]; the rest [review]
+  button-ghost:    { backgroundColor: transparent, borderColor: "{colors.border}", textColor: "{colors.fg-muted}", rounded: "{rounded.md}" }   # quiet tertiary action — ghost = TRANSPARENT fill on a hairline border, never a tinted fill · transparent fill [lint: button-tiers]; the rest [review]
+  button-surface:  { backgroundColor: "{colors.canvas-subtle}", borderColor: "{colors.border}", textColor: "{colors.fg-muted}", rounded: "{rounded.md}", height: "{components.control.height}" }   # LABELLED utility/toolbar button at the control height — a glyph-only control is the icon-button, never this tier · token fill [lint: button-tiers]; the rest [review]
+  button-disabled: { backgroundColor: "{colors.canvas-subtle}", borderColor: "{colors.border}", textColor: "{colors.fg-muted}" }   # ONE disabled recipe for every tier, both themes (home-automation#362) — never opacity on a solid fill [review]
+  icon-button:    { backgroundColor: transparent, borderColor: transparent, shadow: none, textColor: "{colors.fg-muted}", hoverColor: "{colors.fg}", pressedColor: "{colors.accent-text}", glyph: "{icons.size.inline}", target: "{components.hit-target.min}" }   # a glyph on nothing (fleet-config#1259) — no fill, border or shadow at rest; hover/press move the glyph colour only; the 44px target is invisible · unpainted header toggles and close [lint: icon-button-unpainted]; the rest [review]
+  control:        { height: 36px, rounded: "{rounded.md}", backgroundColor: "{colors.canvas-subtle}", borderColor: "{colors.control-border}", textColor: "{colors.fg}" }   # shared height for inline select / input so a row of controls lines up · height and dark fill [lint: token-values, dark-fill-token]; the rest [review]
+  switch:         { width: 44px, height: 26px, rounded: "{rounded.pill}", thumbSize: 20px, trackOff: "{colors.control-border}", trackOn: "{colors.accent-fill}", thumbColor: "{colors.accent-fg}" }   # shadcn Switch — no text label; on = the app's accent (fleet-config#1200), never green · on-track [lint: switch-on-accent]; the rest [review]
+  nav-bar:        { backgroundColor: "{colors.card}", rounded: "{rounded.nav}", height: 61px, margin: 21px, maxTabs: 5 }   # · maxTabs [lint: nav-tabs]; the rest [review]
+  nav-tab:        { textColor: "{colors.fg-muted}", rounded: "{rounded.pill}", height: 53px }   # [review]
+  nav-tab-active: { backgroundColor: "{colors.accent-soft}", borderColor: "{colors.accent-border-soft}", textColor: "{colors.accent-text}" }   # accent-soft tint, not canvas-subtle — the inset surface reads as a black hole in dark mode (project-scaffolding#159) [review]
+  chip:           { backgroundColor: "{colors.neutral-soft}", textColor: "{colors.fg}", rounded: "{rounded.pill}", padding: "2px {spacing.sm}", typography: "{typography.caption}" }   # neutral chip / filter pill — never canvas-subtle inside a card (the dark black hole again) [review]
+  reference-pill: { backgroundColor: "{colors.accent-soft}", textColor: "{colors.accent-text}", borderColor: "{colors.accent-border-soft}", rounded: "{rounded.pill}", padding: "{components.chip.padding}", typography: "{components.chip.typography}" }   # a link to something openable (folder, AI conversation, issue, URL) — the chip geometry, never resized into a control box (fleet-config#1259) [review]
+  code-inline:    { backgroundColor: "{colors.neutral-soft}", textColor: "{colors.fg}", rounded: 6px, padding: "1px 6px", fontFamily: mono, fontSize: 0.875em }   # inline code in rendered prose (a reply, a doc): mono at 0.875em of the text around it, never caption-sized; never canvas-subtle inside a card (the dark black hole) [review]
+  file-chip:      { backgroundColor: "{colors.accent-soft}", textColor: "{colors.accent-text}", borderColor: "{colors.accent-border-soft}", rounded: "{components.code-inline.rounded}", padding: "0 5px", fontFamily: mono, fontSize: "{components.code-inline.fontSize}", glyph: file }   # code-inline that opens something (a file's diff): the reference-pill colours on the code chip's geometry; the 1px hairline replaces 1px of padding so both chips sit the same height in a line [review]
+  code-listing:   { backgroundColor: "{colors.card}", borderColor: "{colors.border}", rounded: "{rounded.md}", fontFamily: mono, fontSize: 13px, lineHeight: 1.5, header: "{typography.caption}", headerColor: "{colors.fg-muted}", headerMinHeight: "{components.hit-target.min}" }   # a fenced block or a diff: the card surface on a hairline, a small header (language, copy as an unpainted `icon-button`); 13px is the one sanctioned off-scale size, for mono listings only [review]
+  chat-turn:      { promptFill: "{colors.accent-soft}", promptBorder: "{colors.accent-border-soft}", promptText: "{colors.fg}", promptMaxWidth: "min(85%, 560px)", promptRounded: "{rounded.lg} {rounded.lg} 4px {rounded.lg}", headerMinHeight: "{rows.sm}", stepLineMinHeight: "{rows.sm}", stepLine: "{typography.body-sm}", stepLineColor: "{colors.fg-muted}", partsGap: 12px }   # one exchange with an agent: prompt bubble, then the agent's turn as one block on the canvas (no card) [review]
+  disclosure:     { align: left, chevron: right, closedHeight: 52px, summaryPadding: "0 14px", bodyPadding: "12px 14px 14px" }   # collapsible details/summary header — the summary owns height+padding; the card's own padding is zeroed so cards align when closed · closed box and chevron [lint: disclosure-box, chevron-placement]; the rest [review]
+  modal:          { rounded: "{rounded.lg}", closeSize: 34px, rowPadding: "12px 0", primaryButton: "{components.button-primary}" }   # editor <dialog> — heading-lg title + × close, label/value rows on a top-border divider, one full-width primary · close button and primary [lint: modal-header, modal-footer]; the rest [review]
+  list-row:       { rowPadding: "{components.modal.rowPadding}", divider: "{colors.border-muted}" }   # repeating entries inside a card — flat rows spanning the card's width on a top hairline, never nested canvas-subtle cards (photo-ocr .history-item, post-photo-ocr#73) [review]
+  settings-group: { pageInset: 20px, rounded: 20px, border: none, contentPadding: "0 {spacing.md}", labelSize: 1rem, labelWeight: 700, labelColor: "{colors.fg-muted}", labelCase: sentence }   # the full Settings page: iOS-style inset groups, label outside and above each card (the vendored settings-group, project-scaffolding#850) [review]
+  action-row:     { minHeight: "{rows.md}", title: "{typography.body}", titleWeight: 600, meta: "{typography.body-sm}", metaColor: "{colors.fg-muted}", leadingToggles: 1, trailingAccessories: 1, extraVisibleActions: 1, accessorySize: "{components.hit-target.min}", destructiveColor: "{colors.danger-text}", filterAboveRows: 12, filterHeight: 44px, filterBorder: "{colors.control-border}", filterSheetAt: 2 }   # a list row that does something: tap the row = primary action, one trailing kebab/chevron, destructive only in the menu [review]
+  empty-state:    { iconSize: "{icons.size.feature}", gap: "{spacing.sm}", padding: "{spacing.xl} {spacing.md}", actionMinWidth: 96px, textColor: "{colors.fg-muted}" }   # icon + one-line reason + optional action, centered [review]
+  icon-tile:      { rounded: "{rounded.md}", iconSize: "{icons.size.feature}", iconColor: "{colors.accent-fg}" }   # Home-screen rounded-square — one tile-* fill, centered Lucide glyph [review]
+  page-header:    { minHeight: "{rows.md}", padding: "0 14px", title: "{typography.body}", titleWeight: 700, context: "{typography.body-sm}", contextColor: "{colors.fg-muted}", trailingActions: 2, statusReadout: 1, actionSize: "{components.hit-target.min}" }   # every pane's first element — the vendored home-head: tab title, one context line, trailing theme toggle + Settings gear, always both, on every tab, plus at most one status readout [review]
+  toast:          { backgroundColor: "{colors.card}", textColor: "{colors.fg}", borderColor: "{colors.border}", rounded: "{rounded.md}", padding: "12px 18px", typography: "{typography.label}", fontWeight: 700, maxWidth: 560px, offsetAboveNav: 8px }   # neutral frosted toast (fleet-config#1200) — the nav-bar glass, centred above the nav; only a real error tints (danger), success never does · no green [lint: toast-neutral]; the rest [review]
+  hit-target:     { min: 44px }   # minimum effective pointer-target square, app-wide — see Touch targets [lint: hit-target]
+  avatar:         { size: 36px, rounded: "{rounded.md}", backgroundColor: "{colors.neutral-soft}", glyph: "{icons.size.nav-tab}", badgeSize: 12px, badgeRing: "{colors.card}", badgeAlive: "{colors.success}", badgeDown: "{colors.danger}" }   # a row's leading squircle; the corner badge means alive (up) or down (should be up), nothing else (fleet-config#1332) [review]
+  meter:          { height: 6px, rounded: "{rounded.pill}", track: "{colors.neutral-soft}", fillUnderPace: "{colors.accent}", fillAheadOfPace: "{colors.attention}", fillCritical: "{colors.danger}", criticalAt: 90%, paceTick: 2px, allocationAttentionAt: 75% }   # a usage bar coloured by pace, not raw percent (fleet-config#1332); an allocation bar by headroom (fleet-config#1386) [review]
+  segmented:      { height: "{components.control.height}", target: 44px, inset: 3px, rounded: "{rounded.md}", track: "{colors.neutral-soft}", selectedFill: "{colors.card}", label: "{colors.fg}" }   # one choice among 2–5 peers; the raised selected segment IS the state, never a colour (fleet-config#1334) [review]
+  history-mark:   { size: 6px, success: "{colors.fg-muted}", failure: "{colors.danger}", inFlight: "{colors.accent}", unconfirmed: "{colors.attention}", deferred: hollow, unknown: dash, dashHeight: 2px }   # a row's run/outcome strip: the healthy mark muted, colour only for the exception, unknown a dash (fleet-config#1392) [review]
+  row-swipe:      { deadZone: 8px, axisRatio: 1.5, edgeGuard: 24px, paneWidth: 88px, restOpenAt: 44px, commitAt: 55%, flickVelocity: 0.5px/ms, flickDistance: 30%, leading: "{colors.accent}" }   # one swipe action per side, also the row menu's first item (fleet-config#1392) [review]
+  row-menu:       { backgroundColor: "{colors.canvas-subtle}", borderColor: "{colors.border}", rounded: "{rounded.md}", itemRounded: "{rounded.sm}", padding: "{spacing.xs}", minWidth: 200px, itemHeight: "{rows.sm}", itemTypography: "{typography.body}", itemWeight: 500, glyph: "{icons.size.inline}", textColor: "{colors.fg}", disabledColor: "{colors.fg-muted}", destructiveColor: "{colors.danger-text}", headerTypography: "{typography.body-sm}", headerColor: "{colors.fg}", viewportInset: "{spacing.sm}", aboveNavGap: "{spacing.sm}", anchorGap: 2px, zIndex: 200 }   # the kebab's floating action list (fleet-config#1393) — one raised surface a step above the card it opens over, 44px rows, danger last; the surface is the one value that differs in dark [review]
+focus:            { outline: "2px solid {colors.accent}", offset: 2px }   # one tokenized :focus-visible ring app-wide (a control overrides only where it draws a custom ring); [lint: focus-visible-ring]
+layout:                           # desktop placement (Layout) — theme-independent; measure [lint: desktop-measure]; wide layout [review]
   measure:     772px              # centered content column below the wide breakpoint
   wide:        1100px             # (min-width: 1100px) and (pointer: fine): left rail + master-detail
   rail:        80px               # wide-layout nav rail — icon over a short label, never icon-only
   list-pane:   1fr                # master-detail split: list : detail
   detail-pane: 1.5fr
-text-size:                        # the user's zoom-lock escape (Layout, "Text size") — theme-independent
+text-size:                        # the user's zoom-lock escape (Layout, "Text size") — theme-independent; key and stamp [lint: text-size]; step values [review]
   key-suffix: ".textsize"         # localStorage key `<app>.textsize`, stamped pre-paint as html[data-textsize]
   small:   93.75%                 # root font-size per step; rem-based type scales, px geometry stays fixed
   default: 100%
   large:   112.5%
-icons:
+icons:   # sizes and set [lint: icon-sizes, icon-set]; grid and stroke [review]
   set:     "Lucide"               # canonical fleet icon set — https://lucide.dev
   url:     "https://lucide.dev"
   grid:    24px                   # 24×24 viewBox
@@ -138,7 +138,7 @@ icons:
     title:   18px                 # section-title & disclosure leading glyph
     feature: 24px                 # empty-state, icon tiles, large standalone (== grid)
     nav-tab: 20px                 # bottom-nav tab glyph (--bottom-tabs-icon — phone-validated geometry, home-automation#118)
-app-icon:
+app-icon:   # [lint: app-icon-family]
   generator: brand_gen            # project-scaffolding/scripts/brand_gen.py — one Lucide master, no bespoke raster drawing
   apple: icon-180.png             # opaque Apple touch icon
   regular-small: icon-192.png     # manifest purpose: any
@@ -156,39 +156,47 @@ identical on phone and desktop web. The point of this spec is that two apps buil
 from it both *look* the same **and** *interact* the same — the navigation contract
 below is as load-bearing as the palette.
 
+**Each rule says who holds it.** `[lint: <check id>]` marks a rule `design_lint`
+checks, so the app's gate blocks a change that breaks it. `[review]` marks a rule
+that needs an eye: it is read when a screen changes, never on a schedule. A tag
+covers the text back to the previous tag. A `[lint]` rule holds as far as its
+check can read the source; the rendered result still counts. A new rule gets a
+tag in the same change (`tests/design_lint/test_spec_rules.py`). The `review`
+rules alone: `design_lint checklist`, narrowed with `--match <term>`.
+
 ## Colors
 
 One accent (blue) does all interactive emphasis. The status colors
-(`success` / `danger` / `attention`) are reserved for state, never decoration.
+(`success` / `danger` / `attention`) are reserved for state, never decoration. `[review]`
 The five `tile-*` fills are the only saturated surfaces, used solely for the
-Home-screen rounded-square icon tiles. Every saturated color ships a `*-p3`
+Home-screen rounded-square icon tiles. `[lint: tile-fill-scope]` Every saturated color ships a `*-p3`
 `oklch()` twin with the identical token name in `design.dark.md`; consume it
 behind `@media (color-gamut: p3)` so wide-gamut displays render the richer color
 and sRGB displays fall back to the hex value. Neutrals (canvas, card, border,
-text) are sRGB-only by design — they gain nothing from wide gamut.
+text) are sRGB-only by design — they gain nothing from wide gamut. `[review]`
 
 **A hue used as text and as a fill needs two tokens.** A base hue cannot be
 both a fill and legible text on its own 16% tint — the tint lifts the
-background and the pair drops under AA in both themes. So:
+background and the pair drops under AA in both themes. So: `[review]`
 
 - **Text on a tint** uses the `*-text` token: `accent-text` for `button-tint`
   and `nav-tab-active`, `success-text` / `danger-text` / `attention-text` for
   a badge, banner or destructive tint. Every pairing clears 4.5:1 in both
   themes. The base `accent` stays for links, the focus ring and icons;
-  `success` / `danger` / `attention` stay for fills, dots and borders.
+  `success` / `danger` / `attention` stay for fills, dots and borders. `[review]`
 - **The solid primary fill** uses `accent-fill`, not `accent`. It equals
-  `accent` in light; in dark it steps down so white text holds AA.
+  `accent` in light; in dark it steps down so white text holds AA. `[review]`
 - **Control boundaries** (input, select, the switch's off-track) use
   `control-border`, which clears WCAG 1.4.11's 3:1 against `card`. Card
   hairlines and dividers keep the quieter `border` / `border-muted`. Nav tabs
   take no `control-border`: unselected tabs are exempt (see the Navigation
-  contract's unselected-tab rule).
+  contract's unselected-tab rule). `[review]`
 - **Chips** fill with `neutral-soft` and set their text in `fg`; `fg-muted`
   on it falls under AA. A **reference pill** (a chip that links somewhere)
-  is `accent-text` on `accent-soft`, the `button-tint` pairing.
+  is `accent-text` on `accent-soft`, the `button-tint` pairing. `[review]`
 
 **The light palette, in full.** Nothing outside this list exists; reuse a value
-before proposing a new one (`design.dark.md` lists the dark twin).
+before proposing a new one (`design.dark.md` lists the dark twin). `[lint: token-values, hardcoded-color]`
 
 - **Greys, one per role** (8 solids + 1 mix): `canvas` `#ffffff` page;
   `canvas-subtle` `#f6f8fa` the inset and the **control fill** (text input,
@@ -197,20 +205,20 @@ before proposing a new one (`design.dark.md` lists the dark twin).
   the card hairline; `control-border` `#818b98` a field's boundary and the
   switch off-track; `fg-muted` `#656d76` secondary text, placeholder and
   disabled text; `fg` `#1f2328` primary text. `neutral-soft` is the one mix
-  (`fg-muted` at 16%), the chip and filter-pill fill.
+  (`fg-muted` at 16%), the chip and filter-pill fill. `[review]`
 - **Blues, one per role** (3 solids): `accent` `#0969da` links, focus ring and
   icons; `accent-fill` `#0969da` the solid primary fill (also `tile-blue`);
   `accent-text` `#0550ae` text on an accent tint. `accent-soft`,
-  `accent-border-soft` and `accent-border-strong` are mixes of `accent`.
+  `accent-border-soft` and `accent-border-strong` are mixes of `accent`. `[review]`
 
 Measured on the control fill `#f6f8fa`: `fg` 14.84:1, `fg-muted` 4.93:1 (both
-clear 4.5), `control-border` 3.24:1 (clears WCAG 1.4.11's 3:1).
+clear 4.5), `control-border` 3.24:1 (clears WCAG 1.4.11's 3:1). `[review]`
 
 The `*-text`, `control-border` and `neutral-soft` roles are sRGB-only on
 purpose: each holds a verified ratio, and a wide-gamut variant would move it.
 `accent-fill` does ship a `-p3` twin, at the same lightness, so the fix holds
 on P3 displays. Icon-tile glyphs are graphics, so they need 3:1 against the
-tile fill (WCAG 1.4.11), not 4.5:1.
+tile fill (WCAG 1.4.11), not 4.5:1. `[review]`
 
 ### Theme switching (user-selectable)
 
@@ -219,30 +227,30 @@ Every app ships **both** themes, user-selectable — never dark-only or OS-only.
 per-app localStorage key ending **`.theme`** (e.g. `app-launcher.theme`),
 falling back to `prefers-color-scheme` — before first paint, so no flash of the
 wrong theme. A **persisted sun/moon Lucide icon-button toggle reachable from
-the main view** flips it and writes the same key. The glyph shows the *action*
+the main view** flips it and writes the same key. `[lint: theme-toggle]` The glyph shows the *action*
 (sun = switch to light, moon = switch to dark), realized either as a JS glyph
 swap or as both glyphs shipped and CSS-keyed on `[data-theme]` — both
 canonical, as are `dataset.theme` and `setAttribute('data-theme', …)` for the
-stamp. Ship **dual `theme-color` metas**, media-gated on `prefers-color-scheme`:
-light = `canvas` `#ffffff`, dark = the dark theme's `canvas` `#0d1117`.
+stamp. `[review]` Ship **dual `theme-color` metas**, media-gated on `prefers-color-scheme`:
+light = `canvas` `#ffffff`, dark = the dark theme's `canvas` `#0d1117`. `[lint: theme-toggle]`
 The page's **`color-scheme` follows the chosen theme**, not the OS: `:root` is
 `light dark` only as the fallback before `data-theme` is stamped,
 `:root[data-theme="light"]` is `light` and `:root[data-theme="dark"]` is
-`dark`. Native UI (a `<select>` option list, date and time pickers,
+`dark`. `[lint: color-scheme-theme]` Native UI (a `<select>` option list, date and time pickers,
 scrollbars) is drawn from `color-scheme`. Key the rules to `:root[data-theme]`
 (specificity 0,2,0) so they beat an app's bare `:root` rule whatever the load
 order. The vendored `color-scheme/color-scheme.css` ships exactly these three
 rules, and `base/base.css` carries them too: an app that vendors `base` needs
 nothing more; an app without `base` vendors `color-scheme/`.
 Reference impls: home-automation `app/webapp/static/index.html` + `main.js`
-(JS swap); app-launcher `app/webapp/static/index.html` + `main.js` (CSS swap).
+(JS swap); app-launcher `app/webapp/static/index.html` + `main.js` (CSS swap). `[review]`
 
 ## Typography
 
-System font stack everywhere (no web-font payload, instant first paint). Bold,
-tight headings; relaxed body. The scale is whole pixels at a 16px root —
+System font stack everywhere (no web-font payload, instant first paint). `[lint: font-stack, form-font-inherit]` Bold,
+tight headings; relaxed body. `[review]` The scale is whole pixels at a 16px root —
 12 / 14 / 16 / 20 / 24 / 32 — and the eight roles cover every text need: don't
-introduce ad-hoc sizes.
+introduce ad-hoc sizes. `[lint: font-scale]`
 
 - **Secondary lines use `body-sm`** (14px, regular): paths, status lines,
   "last run", the meta line under a row title. Helper copy is `body-sm` in
@@ -252,9 +260,9 @@ introduce ad-hoc sizes.
   a value is computed, what a section means, a standing caveat) goes behind
   an ⓘ `icon-button` beside the group's title that opens it in a sheet; only
   a **live exception** (this value is stale, this host is unreachable) stays
-  visible as a line (fleet-config#1386).
+  visible as a line (fleet-config#1386). `[review]`
 - **`caption` (12px) is for chips, badges and timestamps only**, never for a
-  line people read.
+  line people read. `[review]`
 - **Code is mono at two sizes.** Inline code is the `code-inline` chip at
   0.875em of the text around it (14px in body), never `caption`: a 12px chip
   reads as a timestamp, not as code. A listing (a fenced block, a diff) is
@@ -263,14 +271,14 @@ introduce ad-hoc sizes.
   than the system face, so 14px fits too few columns on a 390px phone and
   12px is too small to read a diff on it. Use the stack `ui-monospace,
   SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace`. Both sizes
-  and the dark fill are measured as `COMP-17` (fleet-config#1342).
+  and the dark fill are measured as `COMP-17` (fleet-config#1342). `[review]`
 - **`label`** carries field and control labels and button text;
   **`heading-md`** titles a section or group inside a view. A heading is never
   rendered smaller than the body text it introduces (measured as `TYPE-07`,
-  fleet-config#1341).
-- **Caps are legal in one place.** `text-transform: uppercase` goes through
+  fleet-config#1341). `[review]`
+- **Caps are legal in one place.** `[review]` `text-transform: uppercase` goes through
   the `overline` role only, and only for list group headers (e.g. date
-  groups). Chips and badges are sentence case. Numbers and units are never
+  groups). `[lint: uppercase-role]` Chips and badges are sentence case. Numbers and units are never
   transformed: "3M 33S" reads as mega, not minutes. Everywhere else, use
   weight, not case, for hierarchy. The rule is about how the label reads,
   not how it is made: a button, tab or heading whose characters are already
@@ -283,39 +291,39 @@ introduce ad-hoc sizes.
   wrote (a task title on a row's open button) is no casing choice of the app:
   put `data-user-content` on the element holding it, or on an ancestor inside
   the control, and the casing measure skips it. The marker exempts `TYPE-05`
-  and `TYPE-06` only, never size, contrast or touch rules.
+  and `TYPE-06` only, never size, contrast or touch rules. `[review]`
 
 ## Layout
 
-Card grid on a quiet canvas. Content column max ~480px on phones, centered. On
+Card grid on a quiet canvas. Content column max ~480px on phones, centered. `[review]` On
 wider viewports the same column stays **centered at `max-width: 772px`
 (`layout.measure`, `margin: 0 auto`)** rather than stretching full-bleed — the
-phone-first proportions hold on desktop, so an app reads the same at any width.
+phone-first proportions hold on desktop, so an app reads the same at any width. `[lint: desktop-measure]`
 
 **Wide layout — `(min-width: 1100px) and (pointer: fine)` (`layout.wide`).**
 At 1440px a lone 772px column leaves almost half the window empty, and a
 detail view opened from a list covers the list it came from. So on a wide,
 fine-pointer window the same app changes placement only. Components, tokens
-and behavior stay the same:
+and behavior stay the same: `[review]`
 
 - **The nav becomes a left rail** (`layout.rail`, 80px, full height, `card`
   surface with a `border` hairline on its right edge). It shows the same tabs
   as a vertical stack, each an icon over a short label, never icon-only. The
   single active tab, `aria-selected`, persistence and the accent-soft +
   `accent-text` active state are unchanged. The floating pill and its bottom
-  padding reservation do not apply here.
+  padding reservation do not apply here. `[review]`
 - **Master-detail.** A tab whose list opens a detail (a session, a job, a
   run) shows the list and the detail side by side (`layout.list-pane` :
   `layout.detail-pane`, 1 : 1.5, each a `minmax(0, …)` track). The detail
   replaces the overlay it uses on a phone. The selected row keeps the
   accent-soft tint. A tab with no detail keeps the centered 772px measure in
-  the space right of the rail.
+  the space right of the rail. `[review]`
 - **The page header** heads the list pane. A pane scrolls on its own; the
-  window does not.
+  window does not. `[review]`
 - **A modal is centred beside the rail.** A `modal` dialog is centred in the
   space right of the rail, not on the window, and is capped a `spacing.gutter`
   clear of the rail and of the window's edge. Over the full-screen Settings
-  page, which covers the rail, it stays centred on the window.
+  page, which covers the rail, it stays centred on the window. `[review]`
 - **Width follows the shape of the view, per view, never per app.** A view
   whose content is one-dimensional (prose, a form, settings, a single list, a
   card list, a detail pane) keeps the centred measure. A view whose content is
@@ -333,11 +341,11 @@ and behavior stay the same:
   detail pane docked outside the pane: a pane holding two regions side by
   side, each at least a fifth of the window wide and half of it tall, is not
   read as a stretched column (fleet-config#1361). Declaring it in
-  `wide_views` stays right, and a declared view still has to fill the window.
+  `wide_views` stays right, and a declared view still has to fill the window. `[review]`
 
 Below 1100px, or on a coarse pointer at any width, nothing changes: the
 772px measure and the tab placement described in the Navigation contract
-apply.
+apply. `[review]`
 
 A
 single **`spacing.gutter` (12px)** sets every gap — between cards/tiles *and* from
@@ -346,25 +354,25 @@ the page edges — so the spacing reads uniform in every direction.
 below it, the gutter and the safe-area inset: 115px plus the inset) so the
 fixed bar never covers the last row.
 On a phone, the `.app` top padding is the safe area plus the 4px top fade, with
-no gutter (a Navigation contract rule, below).
+no gutter (a Navigation contract rule, below). `[review]`
 Installable PWAs lock to a fixed scale: viewport
 `maximum-scale=1, user-scalable=no` + `touch-action: manipulation` on the body —
-no pinch, no double-tap zoom.
+no pinch, no double-tap zoom. `[lint: viewport-lock, touch-action]`
 **Text size — the escape that makes the zoom lock acceptable.** Locking the
 viewport fails WCAG 1.4.4 (Resize Text) unless the app offers its own way to
-enlarge text, so every app ships one, the same way it ships the theme toggle:
+enlarge text, `[review]` so every app ships one, the same way it ships the theme toggle: `[lint: text-size]`
 
 - **Control:** a persisted **Text size** setting with three steps (Small /
-  Default / Large) in the app's Settings, as a segmented control.
+  Default / Large) in the app's Settings, as a segmented control. `[review]`
 - **Persistence:** a per-app `localStorage` key ending **`.textsize`**
-  (`text-size.key-suffix`, e.g. `app-launcher.textsize`), values `small`,
-  `default` or `large`.
+  (`text-size.key-suffix`, e.g. `app-launcher.textsize`) `[lint: text-size]`, values `small`,
+  `default` or `large`. `[review]`
 - **Pre-paint stamp:** the **same inline `<head>` boot script** that stamps
   `data-theme` also stamps `html[data-textsize]` from that key, before first
-  paint, so the page never reflows.
+  paint, so the page never reflows. `[lint: text-size]`
 - **What scales:** the root `font-size` takes the step (`text-size.small`
   93.75% / `default` 100% / `large` 112.5%), so every rem-based type role
-  scales with it.
+  scales with it. `[review]`
 - **What does not scale:** geometry stays in px — the nav pill, `rows`,
   `hit-target`, the `control` height and the `icons.size` steps. Never
   express geometry in rem, or the Large step would reflow the nav and the
@@ -377,7 +385,7 @@ must declare `grid-template-columns: minmax(0, 1fr)`, never a bare
 implicit or bare track inherits the widest descendant's min-content and the
 page grows past the viewport — the child's own `overflow-x: auto` never
 engages because its container already widened (grocery `0a68b0a`,
-fleet-config#294).
+fleet-config#294). `[review]`
 
 ## Elevation & Depth
 
@@ -385,98 +393,98 @@ Cards sit one step above the canvas via surface color + a hairline border, not
 heavy shadows. The bottom-nav bar is the *only* element with a real shadow +
 backdrop blur, because it is the only thing that floats over scrolling content.
 The one transient exception is the `toast`, which reuses the nav-bar's glass
-treatment so the two floating layers read as one family.
+treatment so the two floating layers read as one family. `[review]`
 
 ## Shapes
 
 `rounded.lg` (16px) for cards, `rounded.md` (12px) for buttons and inputs,
 `rounded.pill` for chips and the active nav tab, `rounded.nav` (30px) for the nav
-bar itself. Icon tiles are squircles at `rounded.md`.
+bar itself. Icon tiles are squircles at `rounded.md`. `[review]`
 
 ## Motion
 
 Motion is functional, not decorative: a short transition on a state change (a
 switch flipping, a tab activating, a disclosure opening), never ambient
-animation. **Honor the OS "reduce motion" preference** — under
+animation. `[review]` **Honor the OS "reduce motion" preference** `[lint: reduced-motion]` — under
 `@media (prefers-reduced-motion: reduce)`, collapse every authored transition
 and animation to near-instant (`0.01ms`, not `0` — some engines skip the
 `transitionend`/`animationend` event at `0s`, and code that waits on it would
 hang). Leave *functional* delays untouched: a wait that lets the viewport settle
 before revealing the nav is a timing dependency, not decoration, so it is not
-motion to reduce.
+motion to reduce. `[review]`
 
 ## Async data & feedback
 
 Every data-backed surface declares exactly one of **five lifecycle states** —
 `loading` / `ready` / `empty` / `stale` / `error` — and that five-word set is
-the whole `data-state` vocabulary for async surfaces (home-automation#409):
+the whole `data-state` vocabulary for async surfaces (home-automation#409): `[lint: async-lifecycle]`
 
 - **loading** says what it is reading (`Reading security status…`) via the
-  canonical `empty-state` block — never a blank pane.
+  canonical `empty-state` block — never a blank pane. `[review]`
 - **empty** is the *true-empty* message ("no schedules yet"), also the
-  `empty-state` block — visually distinct from loading and from failure.
+  `empty-state` block — visually distinct from loading and from failure. `[review]`
 - **stale** (a background refresh failed *after* a good read) **preserves the
   last-known content**, labels it inline
   `Last updated <time> · live data unavailable`, and **disables
   freshness-sensitive actions** — stale state is never actionable (an
-  arm/disarm button acting on stale data is a hazard, not a convenience).
+  arm/disarm button acting on stale data is a hazard, not a convenience). `[review]`
 - **error** (no good data yet) is an `empty-state` block with a Lucide glyph,
-  a one-line reason, and **at most one** concise Retry action.
+  a one-line reason, and **at most one** concise Retry action. `[review]`
 
 Feedback stays at the right altitude: **passive/background status renders
 inline beside the affected surface; a global toast is reserved for
 user-initiated command progress/results, rendered as the one neutral frosted
-`toast`.** Announce state changes through a
-`role="status"` live region (`aria-live="polite"`, `assertive` only for
+`toast`.** `[review]` Announce state changes through a
+`role="status"` live region `[lint: async-lifecycle]` (`aria-live="polite"`, `assertive` only for
 errors) without moving focus. Failure copy is sanitized — no hostnames, URLs,
 exception classes, or timeout internals in user-facing text (logs keep the
 detail) — and repeated background failures dedupe to one notice per
-healthy→failing transition.
+healthy→failing transition. `[review]`
 
-**Long-running calls** (an LLM through the hub, a transcription) get a budget of minutes, not the library default: assume up to 10 minutes. While one runs, show a live elapsed timer next to the real backend phase (`<phase> · <elapsed>`, the phase streamed from the worker rather than a generic spinner), and always offer a Cancel that aborts the request, so a slow or hung call never traps the UI.
+**Long-running calls** (an LLM through the hub, a transcription) get a budget of minutes, not the library default: assume up to 10 minutes. While one runs, show a live elapsed timer next to the real backend phase (`<phase> · <elapsed>`, the phase streamed from the worker rather than a generic spinner), and always offer a Cancel that aborts the request, so a slow or hung call never traps the UI. `[review]`
 
 ## Touch targets
 
 **Every non-navigation pointer target presents an effective hit area of at
 least `components.hit-target.min` (44×44px)** — the nav contract's 44px
-floor, generalized app-wide. Two canonical ways to reach it:
+floor, generalized app-wide. `[lint: hit-target]` Two canonical ways to reach it: `[review]`
 
 - **Isolated compact control** — keep the compact visual (e.g. a 34×34 icon
   button) and expand the hit area invisibly with one shared utility class
   (canonical name `.hit-target`): `position: relative` on the control plus
   `::before { content: ""; position: absolute; inset: -5px }` (34 + 2×5 = 44).
   Ship the utility once and co-apply the class — never re-inline the
-  expansion per control.
+  expansion per control. `[review]`
 - **Adjacent cluster** — controls that sit side by side (weekday selectors,
   action rows, d-pads) get **real 44px geometry or grid tracks**, because
   expanded rectangles must **never overlap**: an overlap makes taps land on
-  the wrong control, which is worse than a small target.
+  the wrong control, which is worse than a small target. `[review]`
 
 Inline form controls at the `control` height (36px) reach the floor by the
 same two routes. Effective rectangles and non-overlap are rendered-layout
 facts: static lint verifies the authored patterns; only the browser-leg e2e
-harness proves the geometry.
+harness proves the geometry. `[review]`
 
 ## Charts
 
-Charts are responsive citizens of the card grid, never a page-overflow source:
+Charts are responsive citizens of the card grid, never a page-overflow source: `[review]`
 
 - **Viewport-aware tick budget** — cap x-axis labels (`maxTicksLimit` ~4 at
   phone widths / ~8 at desktop) with `autoSkip` and **zero label rotation**
-  (`maxRotation: 0`), recomputed in the chart's own resize hook — no reload.
-- **The canvas never drives horizontal page overflow** — it sizes to its card.
-- **Every colour-distinguished series carries a non-colour second channel**:
+  (`maxRotation: 0`) `[lint: chart-tick-budget]`, recomputed in the chart's own resize hook — no reload. `[review]`
+- **The canvas never drives horizontal page overflow** — it sizes to its card. `[review]`
+- **Every colour-distinguished series carries a non-colour second channel** `[lint: chart-noncolor-cue]`:
   border dash + point style + fill treatment (e.g. solid/circle/area,
   long-dash/diamond/area, dotted/triangle/no-fill), with the legend rendering
-  point styles so the cue is learnable at a glance.
-- **Tooltips remain the precise-value path**; axes give the overview.
+  point styles so the cue is learnable at a glance. `[review]`
+- **Tooltips remain the precise-value path**; axes give the overview. `[review]`
 - Series colours draw from the status/accent tokens — never new decorative
-  colours.
+  colours. `[review]`
 
 ## Navigation & interaction (fleet contract — the part that must feel identical)
 
 This section is the reason the spec exists. Two apps built from it must navigate
-identically; treat every bullet as a hard requirement, not a suggestion.
+identically; treat every bullet as a hard requirement, not a suggestion. `[review]`
 
 - **Primary nav is a fixed floating bottom-tab pill** on touch / coarse pointers
   (`@media (pointer: coarse)`): `position: fixed`, anchored to the *viewport*
@@ -485,7 +493,7 @@ identically; treat every bullet as a hard requirement, not a suggestion.
   with **equal 21px margins on left, right, and bottom** so it reads
   centered and breathes evenly. In a browser tab it is a plain fixed element
   with `bottom` set; in the installed app it is placed from the top instead
-  (see "Installed PWA", below).
+  (see "Installed PWA", below). `[review]`
 - **The bar is clear glass.** A translucent tint (`--tabbar-bg`: light
   `rgba(255,255,255,0.62)`, dark `rgba(42,45,52,0.55)`) under a heavy backdrop
   blur (`blur(24px) saturate(180%)`, on this small capsule only, never on a
@@ -496,19 +504,19 @@ identically; treat every bullet as a hard requirement, not a suggestion.
   tab sits on a capsule (`--tabbar-pill`: light `rgba(0,0,0,0.07)`, dark
   `rgba(255,255,255,0.14)`) that springs to the tapped tab; the capsule token
   is required, because with it undefined the active tab has no capsule. The
-  active tab's icon and label take `accent-text`.
+  active tab's icon and label take `accent-text`. `[review]`
 - **On a phone, the `.app` top padding is the safe area plus the 4px top
   fade.** The vendored nav's phone rule (`@media (pointer: coarse) and
   (max-width: 520px)`) sets `padding-top: calc(env(safe-area-inset-top, 0px) +
   4px)`, with no gutter, so the first card starts directly under the status bar
   in every app. The sides keep their padding and the bottom holds the bar's
   reserve. The vendored nav provides the rule, so a re-vendored app carries no
-  override of its own.
+  override of its own. `[review]`
 - **One active tab at a time.** The active tab takes `accent-text`, over the
   capsule on the phone pill and the accent-soft tint on the desktop control and
   the rail, and sits at `tabindex 0`; the others are `tabindex -1`, with
   `aria-selected` tracked so it is announced correctly. Inactive tabs on the
-  phone pill are in full `fg`, not muted, for the iOS system bar's contrast.
+  phone pill are in full `fg`, not muted, for the iOS system bar's contrast. `[review]`
 - **Unselected tabs carry no boundary (1.4.11 exemption).** An unselected
   tab has no outline, border or fill, in the floating pill and in the wide
   layout's left rail alike. Its icon and text label identify it, which is
@@ -517,22 +525,22 @@ identically; treat every bullet as a hard requirement, not a suggestion.
   inputs does not apply. Only the selected tab is drawn, with the accent-soft
   tint + `accent-text`. Don't add a boundary to unselected tabs, and don't
   let a contrast check flag one for the lack of it (rationale:
-  `docs/design-system.md`, Round 5).
+  `docs/design-system.md`, Round 5). `[review]`
 - **Selection persists** across reloads and PWA relaunch via `localStorage`, so
-  the app reopens on the tab you left.
+  the app reopens on the tab you left. `[review]`
 - **The nav hides whenever a modal/overlay is open** (`body:has(dialog[open])`) so
-  it never floats above a dialog.
-- **Installed PWA: the page head is the other half of the nav's top glass.**
+  it never floats above a dialog. `[lint: nav-contract]`
+- **Installed PWA: the page head is the other half of the nav's top glass.** `[review]`
   The head sets `<meta name="apple-mobile-web-app-status-bar-style"
   content="black-translucent">`, `viewport-fit=auto` in the viewport meta, and
   the dual `theme-color` metas, which follow the page colour and paint the
-  status bar. The vendored nav's top glass is written for exactly this head
+  status bar. `[lint: status-bar-style, viewport-lock, theme-toggle]` The vendored nav's top glass is written for exactly this head
   (the translucent top-bar recipe validated on the installed iPhone app), and
   the nav's own test pins it in the skeleton, the gallery and the README, so an
   app carries the head verbatim. `default` and `viewport-fit=cover` are the
   old values: `design_lint` warns on them. Desktop engines don't reproduce the
   installed app, so the app's e2e smoke test asserts the status-bar style and
-  `viewport-fit=auto`.
+  `viewport-fit=auto`. `[review]`
 - **Installed PWA: the window is the scroller and the bar is placed from the
   top.** There is no fixed-inset `.app` scroller, no element-scroller shell and
   no JS pinning. The document is always 1px taller than the viewport (`html`
@@ -540,12 +548,12 @@ identically; treat every bullet as a hard requirement, not a suggestion.
   installed app shrinks its viewport whenever the document cannot scroll and
   grows it back over a few seconds; the extra pixel keeps every tab, short ones
   included, at the same offset. In the browser tab the bar is a plain fixed
-  element with `bottom` set. In `@media (display-mode: standalone)` it is
-  placed with `top: calc(100lvh - margin - height)` and `bottom: auto`, so it
+  element with `bottom` set. `[review]` In `@media (display-mode: standalone)` it is
+  placed with `top: calc(100lvh - margin - height)` and `bottom: auto`, `[lint: nav-contract]` so it
   never rides the viewport growth after launch. The bar takes no JS translate
   and never moves on a flick or an overscroll. An app-side `scroll-lock.js`
   that pins the body under a `<dialog>` is the plain pin, with no standalone
-  branch and no `scroll-lock:*` events.
+  branch and no `scroll-lock:*` events. `[review]`
 - **Scroll-edge fades.** Rows scroll under the bar and under the status bar,
   so two inert layers (`z-index: 110`, `pointer-events: none`, above `.app`
   and below the bar) dim them in, painted in `canvas` (`--bg`): at the bottom,
@@ -556,25 +564,25 @@ identically; treat every bullet as a hard requirement, not a suggestion.
   starts where the fade ends and is never dimmed.
   `prefers-reduced-transparency: reduce` drops both. CSS only, no transform
   on the bar; the desktop control and the rail carry no layer. They are the
-  nav's own `body::before` and `body::after`, so apps must not style either.
-- **Tap targets ≥ 44px.** Tabs show an icon **and** a short label, never
-  icon-only. The icon is a **Lucide** glyph (see Icons).
-- **At most five primary destinations** (`nav-bar.maxTabs`), per HIG's
+  nav's own `body::before` and `body::after`, `[review]` so apps must not style either. `[lint: nav-fades]`
+- **Tap targets ≥ 44px.** `[review]` Tabs show an icon **and** a short label, never
+  icon-only. `[lint: nav-tabs]` The icon is a **Lucide** glyph (see Icons). `[review]`
+- **At most five primary destinations** (`nav-bar.maxTabs`), `[lint: nav-tabs]` per HIG's
   five-tab ceiling and Material's three to five. Five is what keeps every
   label legible at 320px. A sixth tab forces 11px labels and ~53px tabs, and
-  pushes the nav toward icon-only. **Settings is never a tab**, at any nav
+  pushes the nav toward icon-only. `[review]` **Settings is never a tab** `[lint: nav-tabs]`, at any nav
   size and in any app, however few tabs the app has: it is always the trailing
   gear in the page header (an `icon-button` gear beside the theme toggle),
   on every tab and one tap from each. A gear-only tab, or a "More" tab that
   holds only Settings, is the same violation. The fleet's signature header is
   the title on the left and `[theme toggle] [Settings gear]` on the right
   (fleet-config#1200). Any other rarely used destination may share a fifth
-  "More" tab; it still counts toward the five.
+  "More" tab; it still counts toward the five. `[review]`
 - **Desktop / fine pointers** below `layout.wide` (1100px) may render the
   same tabs inline at the top of the 772px column. At 1100px and wider they
   become the **left rail** of the wide layout (Layout): a vertical stack of
   icon-over-label tabs. The behavior (single active tab, `aria-selected`,
-  persistence) is unchanged; only the placement differs.
+  persistence) is unchanged; only the placement differs. `[review]`
 - **A tab may carry a count badge** when something on another tab needs the
   user (a pending queue). It is `rounded.pill`, `caption` size, 16px minimum
   height in px, `card` text on a fill of one of two tones, on the icon's
@@ -593,14 +601,14 @@ identically; treat every bullet as a hard requirement, not a suggestion.
   poll that already runs everywhere and carries the counts, so the owning
   tab's endpoint is never polled off it. A part whose count cannot be read
   adds nothing: the badge counts what it could read, never a made-up zero
-  (app-launcher#1502, owner decision 1 on #1500).
-- **Focus is visible and identical everywhere.** One tokenized rule —
+  (app-launcher#1502, owner decision 1 on #1500). `[review]`
+- **Focus is visible and identical everywhere.** `[review]` One tokenized rule —
   `:focus-visible { outline: 2px solid {colors.accent}; outline-offset: 2px }` —
   covers *every* interactive element (button, input, switch, summary, tab)
-  app-wide. Do not leave focus to the browser default: on Windows Chrome that
+  app-wide. `[lint: focus-visible-ring]` Do not leave focus to the browser default: on Windows Chrome that
   default is themed off the OS accent, so an unauthored ring renders in the
   wrong color. A control overrides this only where it draws its own custom ring
-  (via `:focus-visible` / `:focus-within` on itself), never by suppressing it.
+  (via `:focus-visible` / `:focus-within` on itself), never by suppressing it. `[review]`
 - **Every surface has a stable id.** A surface is anything a person can land on,
   open or perform as a unit: a screen, drill-in, menu, sheet, dialog, popover,
   Settings row, state, gesture or key. Its id is lowercase, in the e2e capture
@@ -610,7 +618,7 @@ identically; treat every bullet as a hard requirement, not a suggestion.
   element of its own (a gesture, a key) is listed with its reason and carries no
   attribute. The UX surface ratchet in each app's gate enforces the pairing; an
   app that has not adopted the map is not refused. The convention and the entry
-  shape: project-scaffolding's `docs/ux-surface-map.md` (the page generated from that file is never edited).
+  shape: project-scaffolding's `docs/ux-surface-map.md` (the page generated from that file is never edited). `[review]`
 
 ## Components
 
@@ -619,7 +627,7 @@ identically; treat every bullet as a hard requirement, not a suggestion.
 meaning different buttons per app): `button-primary` (solid `accent-fill`) for the
 one main action per view; `button-tint` (accent-soft fill, `accent-text`, soft
 accent border) for secondary emphasis; `button-ghost` for quiet tertiary
-actions — *ghost means transparent* on a hairline border; a tinted fill is a
+actions — `[review]` *ghost means transparent* on a hairline border; `[lint: button-tiers]` a tinted fill is a
 *tint*, never a "ghost"; `button-surface` (subtle surface at the `control`
 height) for labelled toolbar and utility buttons. A glyph-only control is
 none of the four: it is the **icon button** (Component contracts), which
@@ -638,9 +646,9 @@ and `line` border, never opacity on a solid fill, and keeps its label at AA
 is still saying what is happening, unlike a disabled one. It ignores taps
 (`pointer-events: none`) but is **not** `disabled`: focus stays on it and a
 screen reader hears the busy state. Under `prefers-reduced-motion` the ring stops
-turning; the dimmed fill and the open arc still read as working. An app never
+turning; the dimmed fill and the open arc still read as working. `[review]` An app never
 draws its own in-flight look (a `.loading` / `.busy` class, a swapped label, its
-own spinner on a button): `/design-sync` reports it (`button-busy`).
+own spinner on a button): `/design-sync` reports it (`button-busy`). `[lint: button-busy]`
 **`runBusy(button, work, { start, done, fail })`** (the vendored
 `button/busy.js`, which imports the vendored `toast`) owns the whole sequence,
 so a slow action never hand-rolls an in-flight flag: one tap, one run. A second
@@ -659,24 +667,24 @@ every content group; `nav-bar` + `nav-tab` per the contract above. Inline form c
 their boundary in `control-border`. The on/off
 `switch` is the shadcn Switch — a compact track + sliding thumb, **no text
 label** (state is read from thumb position + track color; `role="switch"` +
-`aria-checked` carry it for assistive tech), one canonical size everywhere. Its
-track is the **accent (`accent-fill`) when on**, so a switch sits in the same
+`aria-checked` carry it for assistive tech), one canonical size everywhere. `[review]` Its
+track is the **accent (`accent-fill`) when on** `[lint: switch-on-accent]`, so a switch sits in the same
 palette as the buttons and tabs beside it; green reads as off-palette next to
 the rest of the app (fleet-config#1200 reversed the earlier green-on decision,
 rationale in `docs/design-system.md`). A **state** toggle whose on-state is
 itself an exception (a destructive mode) may substitute a status color
 (`danger` / `attention`) where that state carries its own meaning; a normal
 chosen mode (alarm armed, heating) stays accent, since modes are not alarms
-(status chip). `success` is never a switch's on-colour.
+(status chip). `[review]` `success` is never a switch's on-colour. `[lint: switch-on-accent]`
 Collapsible `details/summary`
-headers (`disclosure`) left-align the icon + title with the chevron pinned right,
+headers (`disclosure`) left-align the icon + title `[review]` with the chevron pinned right, `[lint: chevron-placement]`
 and follow one fixed structural contract so a vertical stack of collapsible
 cards is pixel-identical whether open or closed: the **card's own `padding` is
 zeroed** (it must not double up with the summary's padding — the root cause of
-every past regression), the `summary` owns the closed-state box at
+every past regression), `[review]` the `summary` owns the closed-state box at
 `disclosure.closedHeight` (52px) with `disclosure.summaryPadding` (`0 14px`), the
 open state adds a `border-bottom: 1px solid {colors.border-muted}` on
-`[open] > summary` as the only divider, and the open body content uses
+`[open] > summary` as the only divider `[lint: disclosure-box]`, and the open body content uses
 `disclosure.bodyPadding` (`12px 14px 14px` for a plain content block; drop the
 top value to `0` when the body's first child is a list whose own items already
 carry top padding) so text isn't flush against the left edge while the right
@@ -686,17 +694,17 @@ in the body as a toolbar row, because a near-miss on a control packed into the
 52px header toggles the card instead. Prefer bundling all four rules into **one shared
 modifier class** (e.g. `.card--collapsible`) applied to the card, rather than
 hand-listing every card's selector across separate padding/height/divider rules
-— that per-selector enumeration is exactly how the contract drifts per new card.
-Reuse the **vendored** nav/UI snippets from `project-scaffolding` verbatim — do
+— that per-selector enumeration is exactly how the contract drifts per new card. `[review]`
+Reuse the **vendored** nav/UI snippets from `project-scaffolding` verbatim `[lint: vendored]` — do
 not re-author them per app (the same model as `single_instance.py` /
-`tray_lifecycle.ps1`).
+`tray_lifecycle.ps1`). `[review]`
 
 ### Component contracts
 
 Beyond the nav and the switch/disclosure above, these are the recurring
 composite components — each a fixed contract so the same pattern is
 pixel-identical across apps. All dimensions reference the tokens above; none are
-hand-picked per app.
+hand-picked per app. `[review]`
 
 - **page header** (`page-header`) — **the first element of every tab's pane**,
   so every tab opens the same way. It is one card row at `rows.md` (52px,
@@ -768,24 +776,24 @@ hand-picked per app.
   growing the text; it stops short of the " · ", so a tap between parts does
   nothing, and no target reaches the title, the readout or the icon buttons.
   Its accessible name says where it goes ("Open 2 failing jobs"). The quiet
-  fallback line is never a button (project-scaffolding#1411).
+  fallback line is never a button (project-scaffolding#1411). `[review]`
 - **card** (`card`) — the base content group: `rounded.lg` (16px) surface at
   `spacing.md` padding on a hairline border. Its **header** is one row: a
   leading `icons.size.title` glyph + a bold title (`label`/`body` weight 700),
   optional muted meta (`body-sm`, `fg-muted`), and a right-pinned chevron *or*
   meta value. A card that is collapsible drops its own padding to `0` and
-  delegates to the disclosure contract (above).
-- **editor modal** (`modal`) — a native `<dialog>` for detail/rename/settings
-  editing. **Header:** a `heading-lg` title on the left, a × `icon-button`
-  on the right whose invisible box is `modal.closeSize` (34px), an
-  `icons.size.title` glyph in `fg-muted` on no fill. **Body:** stacked label/value rows, each `modal.rowPadding` (`12px 0`)
-  on a `border-muted` top divider, the value control filling ≥55% of the row.
-  **Footer:** exactly one full-width `button-primary`, the most prominent control
+  delegates to the disclosure contract (above). `[review]`
+- **editor modal** (`modal`) — `[review]` a native `<dialog>` for detail/rename/settings
+  editing. `[lint: native-dialog]` **Header:** a `heading-lg` title on the left, a × `icon-button`
+  on the right `[lint: modal-header]` whose invisible box is `modal.closeSize` (34px), an
+  `icons.size.title` glyph in `fg-muted` on no fill. `[review]` **Body:** stacked label/value rows, `[lint: modal-unstyled-rows, modal-raw-fieldset]` each `modal.rowPadding` (`12px 0`)
+  on a `border-muted` top divider, the value control filling ≥55% of the row. `[review]`
+  **Footer:** exactly one full-width `button-primary`, `[lint: modal-footer]` the most prominent control
   in the dialog: no other footer control is filled or larger than Save, and a
   destructive Delete sits in the body (measured as `COMP-16`; fleet-config#1339). Its **disabled** state
   must clear AA contrast in *both* themes (never the browser default, which
-  drops sub-AA). The nav hides while it is open (`body:has(dialog[open])`), and
-  on mobile the dialog is top-anchored so it never jumps on open/close.
+  drops sub-AA). The nav hides while it is open (`body:has(dialog[open])`), and `[review]`
+  on mobile the dialog is top-anchored so it never jumps on open/close. `[lint: modal-top-anchor]`
   A `<form>` wrapper is **optional** — a JS-managed editor whose Save reads
   bare `input`/`select`/`textarea` fields is equally canonical; what makes a
   dialog an *editor* is the presence of editable fields, not the wrapper.
@@ -795,8 +803,8 @@ hand-picked per app.
   **one detail sheet per kind of thing**, opened from every row on every tab
   that shows that thing, never a per-tab editor or a global Edit mode
   (grocery-shopping-automation#255). It
-  is also the **confirm and rename dialog**: never the browser's own
-  `confirm()`, `prompt()` or `alert()`, which ignore the theme, the type
+  is also the **confirm and rename dialog**: `[review]` never the browser's own
+  `confirm()`, `prompt()` or `alert()`, `[lint: browser-dialog]` which ignore the theme, the type
   scale and the button tiers (fleet-config#1332). **A take or record
   sheet** reads the thing whole (the full text in its own scrolling box,
   reserved before the text arrives), puts one full-width Copy first, and
@@ -810,14 +818,14 @@ hand-picked per app.
   same card is the detail pane**, moved between the dialog and the pane on
   a `matchMedia` change so one renderer and one set of handlers serve
   both. A non-modal `<dialog>` cannot host the pane, because the nav hides
-  whenever any dialog is open (voice-transcriber#266).
+  whenever any dialog is open (voice-transcriber#266). `[review]`
 - **list section** — every list section is **inset**, on a phone and on
   desktop: rounded `card`s inside the page gutter (`spacing.gutter`), never
   rows that run edge to edge of the screen. A full-bleed list section is not
   used. One app or screen going full-bleed while its siblings stay inset was
   the real inconsistency (task-os#723; rationale in `docs/design-system.md`,
   fleet decision project-scaffolding#847). The rows inside the card are the
-  `list-row` / `action-row` below, which span the card's own width.
+  `list-row` / `action-row` below, which span the card's own width. `[review]`
 - **list-row** (`list-row`) — how a card renders a **repeating list** of entries
   (history, activity, request log): flat rows spanning the card's width, `list-row.rowPadding`
   (`12px 0`, shared vocabulary with the modal), separated by a 1px `divider`
@@ -825,12 +833,12 @@ hand-picked per app.
   **never** nested `canvas-subtle` cards with their own border/radius per entry.
   Row internals (meta line, badges) are unconstrained by this rule; a row that
   carries actions follows `action-row` below. Reference impl: photo-ocr `styles.css` `.history-item` — first built as
-  per-entry cards, rejected on-device as too heavy, rebuilt flat (photo-ocr#73).
+  per-entry cards, rejected on-device as too heavy, rebuilt flat (photo-ocr#73). `[review]`
   **Row heights** (list-row, action-rail, and other repeating-row selectors)
   draw from the `rows` 3-step scale (`rows.sm` 44px / `rows.md` 52px /
   `rows.lg` 60px — `disclosure.closedHeight` is `rows.md`) via `var(--row-*)`
-  or a `calc()` derivation, never an ad hoc literal — consolidated from five
-  prior ad hoc heights (30/40/44/52/60px) in app-launcher#365/PR#380.
+  or a `calc()` derivation, never an ad hoc literal `[lint: row-height-scale]` — consolidated from five
+  prior ad hoc heights (30/40/44/52/60px) in app-launcher#365/PR#380. `[review]`
 - **action-row** (`action-row`) — a `list-row` whose entries *do* something
   (launch, run, open). It follows the native list pattern (iOS, Material,
   GitHub Mobile): **tapping the row performs its primary action**, and every
@@ -877,7 +885,7 @@ hand-picked per app.
   (the floor), today tinted `accent-soft`, all text at least 14px; the
   title then says what the day *is* ("Booked", "Holiday") and the one meta
   line gives the reason (parking-manager#113, #114). **Title:** `body` at weight
-  600, one line, truncated with an ellipsis, never broken mid-word. **One
+  600, one line, truncated with an ellipsis, `[review]` never broken mid-word. `[lint: break-all]` **One
   line on every width**, a kanban lane card included: the full title lives
   in the detail view or drawer and in the `title` attribute, and a
   two-line clamp counts as a wrap under COMP-07 (task-os#396; owner
@@ -983,7 +991,7 @@ hand-picked per app.
   never needs full-bleed (task-os#723; project-scaffolding#847). Reference impl:
   app-launcher session rows (app-launcher#1025, tap the row + one kebab;
   every tab on the one anatomy since app-launcher#1432; swipe since
-  app-launcher#1503).
+  app-launcher#1503). `[review]`
 - **glance card** — the **first card under the page header** answers the
   tab's main question without a tap ("can I launch?", "what runs next?",
   "what is running?"). At most ~5 rows; its detail opens one tap away in the
@@ -1004,7 +1012,7 @@ hand-picked per app.
   last run, exceptions as chips, no "OK" badge on any row, and a follow-up
   row only while one is pending (whatsapp-radar#374). A tab with no such question has no glance card
   rather than a decorative one, and a fact whose home is another tab is
-  never a glance card here (one home per fact).
+  never a glance card here (one home per fact). `[review]`
 - **avatar** (`avatar`) — an action-row's leading squircle: `avatar.size`
   (36px), `rounded.md`, `neutral-soft` fill, one `icons.size.nav-tab` glyph
   (an agent, kind or job glyph). Its corner badge (`avatar.badgeSize`, ringed
@@ -1019,7 +1027,7 @@ hand-picked per app.
   dots, "running" pills and coloured meta text. A source whose state could
   not be read (a failed poll) shows no badge and the word "Unknown", never
   alive (voice-transcriber#265). An app may swap the dot for
-  one role glyph (a crown for a coordinating session) on the same corner.
+  one role glyph (a crown for a coordinating session) on the same corner. `[review]`
 - **status chip** — the `chip` geometry in **one tone map,
   for exceptions only**; a normal state gets no chip. **Neutral**
   (`neutral-soft`, `fg`): a plain fact (detached, paused, stale). **Accent**
@@ -1046,7 +1054,7 @@ hand-picked per app.
   app a no-op is `attention` too (parking-manager#113, #114; owner
   decision 6 on parking-manager#112). A holiday or day off is expected, so
   it is neutral with no chip and no colour. The `neutral` entry's "paused"
-  above means one item paused, not the app.
+  above means one item paused, not the app. `[review]`
 - **day marks** — a month or two-week strip of days (parking-manager#115)
   draws each day as its number over **one small shape mark** for its state
   (booked, will book, extra day, looking, not booked on purpose); **state is
@@ -1058,7 +1066,7 @@ hand-picked per app.
   explained by the day's own sheet, which keeps the legend short (eight
   swatches, two of them the same fill, became five marks). Each mark is
   distinct in shape alone, so no state is told by colour only. A day
-  opens the **detail sheet** (`modal`), the pane at `layout.wide`.
+  opens the **detail sheet** (`modal`), the pane at `layout.wide`. `[review]`
 - **history marks** (`history-mark`) — a row's strip of its recent runs or outcomes is
   **quiet for the healthy outcome and coloured only for the exception**:
   each mark a 6px dot, success in `fg-muted`, failure in `danger`, in
@@ -1067,7 +1075,7 @@ hand-picked per app.
   not map) differs from the healthy one **by shape, not only colour**: a
   muted 2px dash, never a dot. Every mark's `title` names its exact
   outcome, so no state is told by colour alone (app-launcher#1505, owner
-  decision 7 on #1500).
+  decision 7 on #1500). `[review]`
 - **meter** (`meter`) — a usage bar: a `meter.height` (6px) `rounded.pill`
   track in `neutral-soft` with a fill coloured **by pace, not raw
   percent**: `accent` while usage ≤ the period's elapsed share,
@@ -1081,7 +1089,7 @@ hand-picked per app.
   has no period, so it draws **no pace tick** and colours by headroom:
   `accent` below `meter.allocationAttentionAt` (75%), `attention` from it,
   `danger` at `meter.criticalAt` (90%) or more. A gauge for the same resource
-  uses the same two levels (fleet-config#1386).
+  uses the same two levels (fleet-config#1386). `[review]`
 - **capture control** — the one big button that starts a recording or a
   capture is **`accent` at rest and `danger` only while it is live**
   (the mic is open): "Record" in sentence case, then a danger "Stop" with
@@ -1099,7 +1107,7 @@ hand-picked per app.
   running: the timer alone, never reported as silent). Red at rest
   is status colour as decoration ("modes are not alarms", the status chip).
   Its mode toggles (Append, Incognito) are labelled pills beside or under
-  it, never glyph-only (voice-transcriber#262, owner decision 1 on #260).
+  it, never glyph-only (voice-transcriber#262, owner decision 1 on #260). `[review]`
 - **settings group** (`settings-group`) — Settings is a **full page** opened
   from the header gear, never a small pop-up (its back/close sits in the
   header). On a phone it fills the screen; on desktop it is a centred column
@@ -1147,7 +1155,7 @@ hand-picked per app.
   removed card (task-os#397, grocery-shopping-automation#261). A **compact
   numeric field** (minutes, watts, a ratio, a coordinate) may keep its own
   width instead of the modal's 55% value column when the 55% column would
-  wrap its label at 390px; text and select values keep the 55% rule.
+  wrap its label at 390px; text and select values keep the 55% rule. `[review]`
 - **segmented control** (`segmented`) — one control for a choice among 2–5
   peers that the user switches between in place: a mode (alarm off /
   partial / full, AC mode, fan), a period (day / week / month), a view
@@ -1177,10 +1185,10 @@ hand-picked per app.
   as the first group of the list's filter sheet, and an order that only
   applies in one state (Relevance, while a search is typed) shows only
   then (app-launcher#1501, the judge's J-05 on #1500). Reference impl:
-  home-automation `.segmented` (home-automation#879). **`range-tab` is
+  home-automation `.segmented` (home-automation#879). `[review]` **`range-tab` is
   retired in favour of `segmented`**: a tinted, accent-outlined selected
   button is the one state shape the fleet no longer draws, and `design_lint`
-  flags any `.range-tab(s)` outside `_vendored/` (fleet-config#1407).
+  flags any `.range-tab(s)` outside `_vendored/` (fleet-config#1407). `[lint: range-tab]`
 - **dense collection** — how a card renders **saved automation/settings
   items** (schedules, pairings, overrides): each item is a flat `list-row`
   **summary row** — a compact human-readable summary line + the entry's
@@ -1192,7 +1200,7 @@ hand-picked per app.
   stays independent of presentation — this is presentation-only composition.
   Reference impl: home-automation security schedules / scene pairings /
   overrides (home-automation#409), which replaced always-expanded inline
-  forms with summary rows + dialogs and changed no backend payloads.
+  forms with summary rows + dialogs and changed no backend payloads. `[review]`
 - **empty-state block** (`empty-state`) — for any list/grid that can legitimately
   render zero items: a centered column of a `icons.size.feature` (24px) muted
   glyph + a one-line reason (`body`, `fg-muted`) + an *optional* single action
@@ -1207,11 +1215,11 @@ hand-picked per app.
   expanded section (an open `details`, or the panel an expanded trigger names
   in `aria-controls`) that shows no text and holds no control is the silent
   empty container this bullet forbids, measured as `COMP-12`
-  (fleet-config#1337); a spinner or skeleton is content in flight, not empty.
+  (fleet-config#1337); a spinner or skeleton is content in flight, not empty. `[review]`
 - **icon tile** (`icon-tile`) — the Home-screen rounded-square (`rounded.md`
   squircle) filled with **one** of the five `tile-*` colors (the only saturated
   surfaces), a centered `icons.size.feature` Lucide glyph in `accent-fg`. The
-  fill signals category, not state; never use a `tile-*` color elsewhere.
+  fill signals category, not state; never use a `tile-*` color elsewhere. `[review]`
 - **icon button** (`icon-button`) — every glyph-only control: a pencil, a
   trash, a calendar, a ×, a mic, the header's theme toggle and Settings gear,
   the modal close, the row kebab. It is its own component, never a
@@ -1233,10 +1241,10 @@ hand-picked per app.
   segmented control). Any other glyph-only control (an
   Incognito toggle, a gallery, a reset) needs a visible text label beside it,
   which in practice means the labelled pill, not an icon button (measured as
-  `COMP-09` on the accessible name; fleet-config#1366). The vendored header toggles and modal close are icon buttons through
-  `--close-bg: transparent` (the scaffold default) and keep the
+  `COMP-09` on the accessible name; fleet-config#1366). `[review]` The vendored header toggles and modal close are icon buttons through
+  `--close-bg: transparent` `[lint: icon-button-unpainted]` (the scaffold default) and keep the
   `icons.size.title` glyph their components ship. Vendor `project-scaffolding`'s
-  `_vendored/icon-button/`. Reference impl: task-os `.icon-btn` (task-os#357).
+  `_vendored/icon-button/`. Reference impl: task-os `.icon-btn` (task-os#357). `[review]`
 - **reference pill** (`reference-pill`) — a link to something the user can
   open (a folder, an AI conversation, an issue, a URL) is one pill: the `chip`
   geometry (`rounded.pill`, `2px` × `spacing.sm` padding, `caption` type) in
@@ -1245,7 +1253,7 @@ hand-picked per app.
   chip geometry, never the `control` height or `rounded.md`. A chip that opens
   nothing stays the neutral `chip`; a status pill keeps its status colours (a
   `*-text` on its tint, a muted closed state) on the same shape. Reference
-  impl: task-os `.chip, .pill` (task-os#357).
+  impl: task-os `.chip, .pill` (task-os#357). `[review]`
 - **code chip** (`code-inline`, and its linked variant `file-chip`) — inline
   code inside rendered prose: mono at 0.875em of the surrounding text, `fg`
   on `neutral-soft`, `1px 6px` padding, a 6px radius. 6px is the chip's own
@@ -1269,7 +1277,7 @@ hand-picked per app.
   floor, so the header is at least 44px tall (`headerMinHeight` reads 44px). A
   listing inside a list item (a numbered setup step) keeps that control: it is
   the listing's, not a row verb (see `action-row`). Reference impl:
-  app-launcher `.tr-md code`, `.tr-file-chip` (app-launcher#1474, #1478).
+  app-launcher `.tr-md code`, `.tr-file-chip` (app-launcher#1474, #1478). `[review]`
 - **chat turn** (`chat-turn`) — how an app renders an exchange with an
   agent. **The prompt is a bubble:** right-aligned, `fg` on `accent-soft`
   with an `accent-border-soft` hairline, at most `min(85%, 560px)` wide, the
@@ -1300,7 +1308,7 @@ hand-picked per app.
   request in the composer ("Undo your edits to `path` from your last turn")
   and sends nothing until the user taps Send, so the agent does it in the
   open. Reference impl: app-launcher `session-transcript.js`,
-  `edited-card.js` (app-launcher#1475–#1479).
+  `edited-card.js` (app-launcher#1475–#1479). `[review]`
 - **toast** (`toast`) — the one transient message for a user-initiated command
   (feedback altitude, Async data & feedback). The **neutral frosted** recipe
   from app-launcher (`styles.css`, "Neutral frosted toast", ported from
@@ -1314,12 +1322,12 @@ hand-picked per app.
   `12px 18px`. **`width: max-content`** with `max-width: min(100vw - 24px,
   560px)` makes it one line whenever the message fits (without it the box
   shrinks to the 50vw left of its anchor and wraps at half the screen);
-  `text-wrap: balance` splits a longer message evenly. **Only a real error
+  `text-wrap: balance` splits a longer message evenly. `[review]` **Only a real error
   tints** — a `danger` 75% mix fill, `danger` border and `accent-fg` text.
   Success, info and warning toasts stay neutral: the message says what
-  happened, colour does not. Announce through a `role="status"` live region
+  happened, colour does not. `[lint: toast-neutral]` Announce through a `role="status"` live region
   (`assertive` for the error). Vendor it from `project-scaffolding` rather than
-  re-authoring it.
+  re-authoring it. `[review]`
 - **row menu** (`row-menu`) — the floating list a row's trailing kebab opens,
   the same in every app (fleet-config#1393; the owner asked for one ⋮ menu with
   one font, one glyph size and one placement). **Rows:** `rows.sm` (44px) tall,
@@ -1370,7 +1378,7 @@ hand-picked per app.
   close a surrounding dialog), a second tap of the anchor, choosing an item and
   Tab, and focus returns to the anchor except after a press outside. Vendor it
   from `project-scaffolding` (`row-menu`), never hand-roll a per-app menu or
-  add per-app placement CSS.
+  add per-app placement CSS. `[review]`
 
 ## Base UI — model components on shadcn
 
@@ -1382,39 +1390,41 @@ behavior) by hand, then skin them with the fleet tokens above (colors, radii,
 spacing, and the `control` / `switch` dimensions). Before hand-rolling any
 control, read its shadcn component page and mirror that structure; don't
 reinvent interaction semantics shadcn already gets right.
-*Why shadcn, and its Radix / Base UI backends: `fleet-config/docs/design-system.md`.*
+*Why shadcn, and its Radix / Base UI backends: `fleet-config/docs/design-system.md`.* `[review]`
 
-Mapping for the controls this fleet uses:
+Mapping for the controls this fleet uses: `[review]`
 
-- **Switch** → shadcn `switch` (the on/off toggle above — track + thumb, no label).
-- **Select** / **Input** → shadcn `select` / `input`, sized to `control` (36px).
-- **Button** → shadcn `button` (`button-primary` is its `default` variant).
-- **Dialog** → shadcn `dialog` (the detail / rename modals).
+- **Switch** → shadcn `switch` (the on/off toggle above — track + thumb, no label). `[review]`
+- **Select** / **Input** → shadcn `select` / `input`, sized to `control` (36px). `[review]`
+- **Button** → shadcn `button` (`button-primary` is its `default` variant). `[review]`
+- **Dialog** → shadcn `dialog` (the detail / rename modals). `[review]`
 - **Tabs** → shadcn `tabs` (rendered as the floating bottom-nav pill on coarse
-  pointers per the Navigation contract).
-- **Tooltip / Checkbox / Radio / Accordion …** → the matching shadcn component.
+  pointers per the Navigation contract). `[review]`
+- **Checkbox** → shadcn `checkbox`: a real checkbox input with the browser's own
+  tick taken off (`appearance: none`) and one of its own. `[lint: no-native-checkbox]`
+- **Tooltip / Radio / Accordion …** → the matching shadcn component. `[review]`
 
 When a new component is needed, model it on the matching shadcn component and apply
-the tokens — that is how every app stays visually *and* behaviorally identical.
+the tokens — that is how every app stays visually *and* behaviorally identical. `[review]`
 
 ## Icons
 
 One icon set, fleet-wide: **Lucide** (<https://lucide.dev>) — plain **SVG** on a
 **24×24** grid with a **2px** outline stroke, no React and no build step, no
 web-font payload.
-*Why Lucide, and the rejected alternative: `fleet-config/docs/design-system.md`.*
+*Why Lucide, and the rejected alternative: `fleet-config/docs/design-system.md`.* `[review]`
 
 Use Lucide everywhere the fleet shows an icon: the bottom-nav **tabs** (icon +
 label, per the Navigation contract), the **disclosure** header glyph (with the
 chevron pinned right), and the Home-screen **icon tiles**. Reach for the matching
-Lucide icon the same way you reach for the matching shadcn component — never mix a
-second icon set or hand-draw a one-off glyph.
+Lucide icon the same way you reach for the matching shadcn component — `[review]` never mix a
+second icon set or hand-draw a one-off glyph. `[lint: icon-set, glyph-icons]`
 
 **Adoption:** vendor only the handful of SVGs an app actually uses into
 `project-scaffolding`'s `app/webapp/static/_vendored/icons/` (an inline Lucide
 sprite + `icons.js` helper) and import them from there — exactly the model used
 for the nav/UI snippets ("Reuse the **vendored** nav/UI snippets from
-`project-scaffolding`" above). Apps do not each pull the whole Lucide library.
+`project-scaffolding`" above). Apps do not each pull the whole Lucide library. `[review]`
 
 **App identity surfaces:** an installable fleet PWA derives its complete icon
 family from one Lucide SVG master through
@@ -1422,55 +1432,55 @@ family from one Lucide SVG master through
 touch icon, 192px + 512px regular manifest icons, separate 512px maskable icon,
 and multi-size favicon; link the Apple touch icon and favicon from `index.html`.
 Regular and maskable manifest entries are distinct — never declare one source as
-both `any` and `maskable`, because the maskable safe-zone padding is deliberately
+both `any` and `maskable`, `[lint: app-icon-family]` because the maskable safe-zone padding is deliberately
 different. The stable monochrome brand tile does not switch with the app's light
 or dark theme. A tray icon may add a state colour (recording, unhealthy, and so
 on), but it keeps the same master silhouette and optical box rather than becoming
 a second app identity. Generated raster assets are per-app outputs, not vendored
-byte-for-byte components.
+byte-for-byte components. `[review]`
 
 ## Do's and Don'ts
 
-- **Do** use the one blue accent for all interactive emphasis.
-- **Do** set text that sits on a tint in the matching `*-text` token, fill the primary with `accent-fill`, and outline inputs and the switch off-track with `control-border`.
-- **Do** model every interactive component on its shadcn component (structure + ARIA), then skin it with the fleet tokens.
-- **Do** draw every icon from **Lucide** — the shadcn-native set — vendored through `project-scaffolding`.
-- **Do** generate every installable app's Apple/PWA/favicon family from one Lucide master through `brand_gen`, with distinct regular and maskable assets.
-- **Do** cap primary navigation at five tabs, put Settings in the page header as the gear beside the theme toggle on every tab (never as a tab), and open every tab with the one `page-header` (the vendored `home-head`), its context line naming only the exceptions, then a glance card that answers the tab's main question.
+- **Do** use the one blue accent for all interactive emphasis. `[review]`
+- **Do** set text that sits on a tint in the matching `*-text` token, fill the primary with `accent-fill`, and outline inputs and the switch off-track with `control-border`. `[review]`
+- **Do** model every interactive component on its shadcn component (structure + ARIA), then skin it with the fleet tokens. `[review]`
+- **Do** draw every icon from **Lucide** — the shadcn-native set — vendored through `project-scaffolding`. `[lint: icon-set]`
+- **Do** generate every installable app's Apple/PWA/favicon family from one Lucide master through `brand_gen`, with distinct regular and maskable assets. `[lint: app-icon-family]`
+- **Do** cap primary navigation at five tabs, `[lint: nav-tabs]` put Settings in the page header as the gear beside the theme toggle on every tab (never as a tab), and open every tab with the one `page-header` (the vendored `home-head`), its context line naming only the exceptions, then a glance card that answers the tab's main question. `[review]`
 - **Do** keep the bottom nav identical across apps — same radius, blur, and
-  persistence behavior.
-- **Do** reserve bottom padding for the fixed nav so content is never occluded.
-- **Do** give every interactive element the one tokenized `:focus-visible` ring — never leave focus to the browser default.
-- **Do** color a switch's on-track in the accent (`accent-fill`) — never green.
-- **Do** show every command result in the one neutral frosted `toast`; only a real error tints.
-- **Do** draw every glyph-only control as the `icon-button`, a glyph on nothing with its 44px target invisible, and every link to something openable as the one `reference-pill`.
-- **Do** size every glyph from the canonical `icons.size` steps (16 / 18 / 20 / 24 — `inline` / `title` / `nav-tab` / `feature`) — don't hand-pick a one-off size.
-- **Do** honor `prefers-reduced-motion` — collapse authored animation to near-instant.
-- **Do** ship the user-selectable theme: pre-paint `data-theme` boot script + persisted sun/moon toggle on the main view — never dark-only or OS-only.
-- **Do** ship the persisted Small / Default / Large text-size setting (`<app>.textsize`, stamped pre-paint as `html[data-textsize]`) — it is what makes the zoom lock acceptable.
-- **Do** render a repeating list of entries (history, activity log) as flat rows spanning their card on a hairline divider — never nested cards per entry.
-- **Do** inset every list section (rounded cards inside the gutter) on phone and desktop, keep swipe actions on those inset rows with the reveal clipped to the card's radius, and put every filter, sort and view toggle of a view with two or more into one **Filters & sort** sheet whose trigger shows the active count.
-- **Do** open Settings as a full page from the header gear: inset groups about 20px in, radius about 20px, no border, with a sentence-case 16px/700 muted label above each card.
-- **Do** make a list row's primary action the row itself, with one leading slot (avatar, toggle or time), one trailing kebab for the rest, one shared renderer per kind of row (a variation is an optional field, never a fork), and a filter field above any list that can exceed ~12 rows.
-- **Do** give every fact one home: other tabs show the same component in a smaller form, or nothing.
-- **Do** pin every single-column stack grid's track to `minmax(0, 1fr)` — never a bare `1fr`/`auto`/implicit track behind a no-wrap or scrollable child.
-- **Do** give every non-navigation pointer target a ≥44×44px *effective* hit area — invisible expansion for isolated compact controls, real geometry for adjacent clusters; expanded rectangles never overlap.
-- **Do** preserve and label last-known data when a background refresh fails (`Last updated … · live data unavailable`) and disable freshness-sensitive actions — stale state is never actionable.
-- **Do** pair every colour-distinguished chart series with a non-colour cue (dash / point style / fill) and a viewport-aware tick budget.
-- **Don't** paint an icon-only button (a fill, border or shadow at rest), paint a verb on a list row, or resize a reference pill into a control box.
-- **Don't** hand-roll a primitive (switch, select, dialog, tabs…) that shadcn already defines.
-- **Don't** show a destructive action as a visible per-row button, split a row into icon columns with vertical rules, or put controls inside a disclosure `summary`.
-- **Don't** mix a second icon set or hand-draw a one-off glyph — use the matching Lucide icon.
-- **Don't** declare one manifest icon as both `any` and `maskable`, or redraw the app identity independently for the tray.
-- **Don't** set a line people read in `caption`, or uppercase anything but an `overline` group header — secondary lines are `body-sm`, and numbers and units are never transformed.
-- **Don't** draw inline code at `caption` size or on `canvas-subtle`, and don't give each fragment of one agent turn its own card and header.
-- **Don't** put a solid accent fill on any button except the view's primary action — secondary emphasis is the tint, never a second solid.
-- **Don't** introduce a second accent or per-app navigation variants.
-- **Don't** run a list section full-bleed (edge to edge), open Settings as a small pop-up, or label a Settings group in all caps.
-- **Don't** stretch a single column full-bleed on desktop — keep the centered 772px measure below 1100px, and use the left rail + master-detail layout above it. Only a view whose content is two-dimensional (board lanes, a many-field table, a tree with attribute columns, calendar days) may span the window, and the app declares it in `wide_views`.
-- **Don't** use status colors decoratively — they signal state only: chip only an exception, in the one status chip tone map (never a chip style per surface, never a `success` chip), and let the avatar badge alone say a process is alive.
-- **Don't** call the browser's `confirm()`, `prompt()` or `alert()` — confirm, rename and detail use the vendored dialog.
-- **Don't** make Settings a tab (or a gear-only tab), tint a success toast, or turn a switch green when on.
-- **Don't** add a third header icon button (the one optional status readout is the only extra, and it opens a sheet), or open a pane reached only from a header button: a pane that has no nav tab is a tab in disguise, so it becomes a tab, a sheet or a Settings row.
-- **Don't** put raw identifiers (hostnames, URLs, exception text or class names, process ids, bare port numbers) in user-facing status or failure copy — sanitize it; a detail sheet or Settings › About may show them, and logs keep the detail. The measure checks the pattern-shaped ones: an IPv4 address, a MAC address or a snake_case token rendered as text outside a `code`, `pre`, `kbd` or `samp` element (`COMP-11`, fleet-config#1336); the rest stays with the judge (J-07).
-- **Don't** apply this spec to Streamlit POC spikes.
+  persistence behavior. `[review]`
+- **Do** reserve bottom padding for the fixed nav so content is never occluded. `[review]`
+- **Do** give every interactive element the one tokenized `:focus-visible` ring — never leave focus to the browser default. `[lint: focus-visible-ring]`
+- **Do** color a switch's on-track in the accent (`accent-fill`) — never green. `[lint: switch-on-accent]`
+- **Do** show every command result in the one neutral frosted `toast`; `[review]` only a real error tints. `[lint: toast-neutral]`
+- **Do** draw every glyph-only control as the `icon-button`, a glyph on nothing with its 44px target invisible, and every link to something openable as the one `reference-pill`. `[review]`
+- **Do** size every glyph from the canonical `icons.size` steps (16 / 18 / 20 / 24 — `inline` / `title` / `nav-tab` / `feature`) — don't hand-pick a one-off size. `[lint: icon-sizes]`
+- **Do** honor `prefers-reduced-motion` — collapse authored animation to near-instant. `[review]`
+- **Do** ship the user-selectable theme: pre-paint `data-theme` boot script + persisted sun/moon toggle on the main view — never dark-only or OS-only. `[lint: theme-toggle]`
+- **Do** ship the persisted Small / Default / Large text-size setting (`<app>.textsize`, stamped pre-paint as `html[data-textsize]`) — it is what makes the zoom lock acceptable. `[lint: text-size]`
+- **Do** render a repeating list of entries (history, activity log) as flat rows spanning their card on a hairline divider — never nested cards per entry. `[review]`
+- **Do** inset every list section (rounded cards inside the gutter) on phone and desktop, keep swipe actions on those inset rows with the reveal clipped to the card's radius, and put every filter, sort and view toggle of a view with two or more into one **Filters & sort** sheet whose trigger shows the active count. `[review]`
+- **Do** open Settings as a full page from the header gear: inset groups about 20px in, radius about 20px, no border, with a sentence-case 16px/700 muted label above each card. `[review]`
+- **Do** make a list row's primary action the row itself, with one leading slot (avatar, toggle or time), one trailing kebab for the rest, one shared renderer per kind of row (a variation is an optional field, never a fork), and a filter field above any list that can exceed ~12 rows. `[review]`
+- **Do** give every fact one home: other tabs show the same component in a smaller form, or nothing. `[review]`
+- **Do** pin every single-column stack grid's track to `minmax(0, 1fr)` — never a bare `1fr`/`auto`/implicit track behind a no-wrap or scrollable child. `[review]`
+- **Do** give every non-navigation pointer target a ≥44×44px *effective* hit area `[lint: hit-target]` — invisible expansion for isolated compact controls, real geometry for adjacent clusters; expanded rectangles never overlap. `[review]`
+- **Do** preserve and label last-known data when a background refresh fails (`Last updated … · live data unavailable`) and disable freshness-sensitive actions — stale state is never actionable. `[review]`
+- **Do** pair every colour-distinguished chart series with a non-colour cue (dash / point style / fill) and a viewport-aware tick budget. `[lint: chart-noncolor-cue, chart-tick-budget]`
+- **Don't** paint an icon-only button (a fill, border or shadow at rest), paint a verb on a list row, or resize a reference pill into a control box. `[review]`
+- **Don't** hand-roll a primitive (switch, select, dialog, tabs…) that shadcn already defines. `[review]`
+- **Don't** show a destructive action as a visible per-row button, split a row into icon columns with vertical rules, or put controls inside a disclosure `summary`. `[review]`
+- **Don't** mix a second icon set or hand-draw a one-off glyph — use the matching Lucide icon. `[lint: icon-set, glyph-icons]`
+- **Don't** declare one manifest icon as both `any` and `maskable`, `[lint: app-icon-family]` or redraw the app identity independently for the tray. `[review]`
+- **Don't** set a line people read in `caption`, `[review]` or uppercase anything but an `overline` group header `[lint: uppercase-role]` — secondary lines are `body-sm`, and numbers and units are never transformed. `[review]`
+- **Don't** draw inline code at `caption` size or on `canvas-subtle`, and don't give each fragment of one agent turn its own card and header. `[review]`
+- **Don't** put a solid accent fill on any button except the view's primary action — secondary emphasis is the tint, never a second solid. `[review]`
+- **Don't** introduce a second accent or per-app navigation variants. `[review]`
+- **Don't** run a list section full-bleed (edge to edge), open Settings as a small pop-up, or label a Settings group in all caps. `[review]`
+- **Don't** stretch a single column full-bleed on desktop — keep the centered 772px measure below 1100px, `[lint: desktop-measure]` and use the left rail + master-detail layout above it. Only a view whose content is two-dimensional (board lanes, a many-field table, a tree with attribute columns, calendar days) may span the window, and the app declares it in `wide_views`. `[review]`
+- **Don't** use status colors decoratively — they signal state only: chip only an exception, in the one status chip tone map (never a chip style per surface, never a `success` chip), and let the avatar badge alone say a process is alive. `[review]`
+- **Don't** call the browser's `confirm()`, `prompt()` or `alert()` `[lint: browser-dialog]` — confirm, rename and detail use the vendored dialog. `[review]`
+- **Don't** make Settings a tab (or a gear-only tab), `[lint: nav-tabs]` tint a success toast, `[lint: toast-neutral]` or turn a switch green when on. `[lint: switch-on-accent]`
+- **Don't** add a third header icon button (the one optional status readout is the only extra, and it opens a sheet), or open a pane reached only from a header button: a pane that has no nav tab is a tab in disguise, so it becomes a tab, a sheet or a Settings row. `[review]`
+- **Don't** put raw identifiers (hostnames, URLs, exception text or class names, process ids, bare port numbers) in user-facing status or failure copy — sanitize it; a detail sheet or Settings › About may show them, and logs keep the detail. The measure checks the pattern-shaped ones: an IPv4 address, a MAC address or a snake_case token rendered as text outside a `code`, `pre`, `kbd` or `samp` element (`COMP-11`, fleet-config#1336); the rest stays with the judge (J-07). `[review]`
+- **Don't** apply this spec to Streamlit POC spikes. `[review]`

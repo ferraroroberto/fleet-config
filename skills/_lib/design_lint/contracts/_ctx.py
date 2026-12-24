@@ -33,6 +33,7 @@ class _ContractsCtx:
     index_files: List[Path]
     vendored_root: Optional[Path]
     modals: List[dict]
+    css_files: List[Path]
 
 
 def _evidence(blob: str, pattern: str, flags: int = 0) -> Optional[str]:
