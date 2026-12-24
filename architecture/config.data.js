@@ -107,7 +107,7 @@ window.CONFIG = {
   "skills_universal": [
     {
       "nm": "codebase-audit",
-      "ds": "Audit a codebase's resting state against its CLAUDE.md and senior-dev standards and propose a deterministic gate rule for each ki…",
+      "ds": "Audit a codebase's resting state for security gaps and bugs only.",
       "scope": "repo"
     },
     {
@@ -224,7 +224,7 @@ window.CONFIG = {
   "skills_fleet": [
     {
       "nm": "audit-fleet",
-      "ds": "Run /codebase-audit across every repo in the E:\\automation fleet in one pass, emitting one monthly digest of proposed gate rules…",
+      "ds": "Run /codebase-audit across every repo in the E:\\automation fleet in one pass, for security gaps and bugs only.",
       "sched": true
     },
     {
