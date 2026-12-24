@@ -22,6 +22,8 @@ from typing import Dict, List, Optional
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import git_run  # noqa: E402
 
+from .files import VENDORED_GROUPS  # noqa: E402
+
 BEHIND, EDITED, DELETED, UNCONFIRMED = "behind", "edited", "deleted", "unconfirmed"
 #: File verdicts of the `vendored` lens that need a state; the others match the scaffold.
 DIFFERING = ("FORKED", "MISSING", "UNREADABLE")
@@ -29,6 +31,7 @@ DIFFERING = ("FORKED", "MISSING", "UNREADABLE")
 SPRITE_SYMBOL_RE = re.compile(
     r'<symbol\b[^>]*\bid=["\']([^"\']+)["\'][^>]*>.*?</symbol>', re.S)
 _GIT_TIMEOUT_S = 60
+_GROUP_RE = re.compile(rf"/_vendored/(?:{'|'.join(VENDORED_GROUPS)})/")
 
 
 class _Unconfirmed(RuntimeError):
@@ -51,10 +54,16 @@ def _lf(data: bytes) -> bytes:
 
 
 def _published_versions(scaffold: Path, path: str) -> List[bytes]:
-    """Every content the scaffold ever committed at `path`, on any ref."""
+    """Every content the scaffold ever committed at `path`, on any ref.
+
+    A component moved into a group keeps the versions it had before the move, so
+    a copy that has not been re-vendored since still reads as behind.
+    """
     if not (scaffold / ".git").exists():
         raise _Unconfirmed(f"{scaffold.name} is not a git checkout -- is it the scaffold checkout?")
-    log = _git(scaffold, "log", "--all", "--no-renames", "--raw", "--no-abbrev", "--format=", "--", path)
+    flat = _GROUP_RE.sub("/_vendored/", path)
+    log = _git(scaffold, "log", "--all", "--no-renames", "--raw", "--no-abbrev", "--format=", "--",
+               *sorted({path, flat}))
     blobs = {parts[3] for parts in (line.split() for line in log.decode("utf-8", "replace").splitlines())
              if len(parts) > 4 and parts[0].startswith(":") and set(parts[3]) != {"0"}}
     if not blobs:

@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Dict, Optional
 
 from .copy_state import DIFFERING, SPRITE_SYMBOL_RE, copy_state
-from .files import find_vendored_root, read_text
+from .files import find_vendored_root, read_text, vendored_components
 
 
 def _sprite_symbols(text: str) -> Dict[str, str]:
@@ -123,14 +123,15 @@ def vendored(root: Path, scaffold: Path, surface: str = "web-app") -> Dict[str, 
     result: Dict[str, object] = {"components": {}, "app_has_vendored_dir": app_dir is not None}
     comps: Dict[str, object] = result["components"]  # type: ignore[assignment]
 
-    for comp in sorted(d for d in ref_dir.iterdir() if d.is_dir()):
-        app_comp = (app_dir / comp.name) if app_dir else None
+    app_comps = vendored_components(app_dir) if app_dir else {}
+    for _, comp in sorted(vendored_components(ref_dir).items()):
+        app_comp = app_comps.get(comp.name)
         if not app_comp or not app_comp.is_dir():
             comps[comp.name] = {"status": "NOT_ADOPTED", "files": {}, "copy_state": {}}
             continue
         entry = _compare_component(comp, app_comp, lf=surface == "web-page")
         entry["copy_state"] = {
-            name: copy_state(root, scaffold, app_comp / name, f"{ref_rel}/{comp.name}/{name}", verdict)
+            name: copy_state(root, scaffold, app_comp / name, f"{ref_rel}/{comp.relative_to(ref_dir).as_posix()}/{name}", verdict)
             for name, verdict in entry["files"].items() if verdict in DIFFERING  # type: ignore[attr-defined]
         }
         comps[comp.name] = entry

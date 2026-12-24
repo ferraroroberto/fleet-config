@@ -9,7 +9,7 @@ from __future__ import annotations
 import subprocess
 import sys
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 # `git_run` is a *sibling top-level module* in skills/_lib, not part of this
 # package — reached the same way the pre-split single-file module reached it.
@@ -102,6 +102,29 @@ def rel(root: Path, path: Path) -> str:
         return path.relative_to(root).as_posix()
     except ValueError:
         return path.as_posix()
+
+
+#: The folders that may group components inside `_vendored/`. A component sits
+#: either directly in `_vendored/` or one group down, and both layouts are read.
+VENDORED_GROUPS = ("controls", "surfaces", "shell", "access", "data")
+
+
+def vendored_components(vendored_root: Path) -> Dict[str, Path]:
+    """Component name -> its folder, for a flat or a grouped `_vendored/`."""
+    found: Dict[str, Path] = {}
+    for child in sorted(d for d in vendored_root.iterdir() if d.is_dir()):
+        if child.name in VENDORED_GROUPS:
+            found.update({d.name: d for d in sorted(child.iterdir()) if d.is_dir()})
+        else:
+            found[child.name] = child
+    return found
+
+
+def find_component(vendored_root: Optional[Path], name: str) -> Optional[Path]:
+    """The folder of component `name`, or None when the app does not carry it."""
+    if vendored_root is None:
+        return None
+    return vendored_components(vendored_root).get(name)
 
 
 def find_vendored_root(root: Path) -> Optional[Path]:
