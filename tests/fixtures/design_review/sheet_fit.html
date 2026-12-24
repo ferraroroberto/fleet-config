@@ -6,13 +6,18 @@
                     with it; it fits the 844px viewport                                            -> fail at 390x664 only
        ?case=fits   the sheet fills from 80px down to the bottom edge, its body scrolls inside it and the footer stays
                     in the flex column                                                              -> pass
-     Three more openers sit on the page, one declared step each in the fits walk:
+     Five more openers sit on the page, one declared step each in the fits walk:
        #open-stacked      a second sheet, `strip.upper` (fits, own Done), opens over `strip.sheet` and covers its Done
                                                        -> pass: the covered layer is not read
        #open-stackedtall  the upper sheet is the too-tall one (box ends at 840, Done cut at 390x664) over the fitting one
                                                        -> fail at 390x664, for `strip.upper` only
        #open-option       a sheet with no footer action, only a scrolling list whose last option, "Add a child", is
                           below the fold               -> pass: the option is not the primary
+       #open-rows         no footer action, a scrolling `div` of plain button rows (no list role) whose last row,
+                          "Add a child", is below the fold, then a one-row `role=list`, "Add a parent"
+                                                       -> pass, primary `none`: a row is content
+       #open-rowsfooter   the same rows over a footer of Cancel and Add buttons
+                                                       -> pass, the footer's Add is the primary
      Asserted by tests/design_review_browser/sheet_fit.py. -->
 <html lang="en">
 <head>
@@ -33,6 +38,7 @@
   .sheet.fits { top: 80px; bottom: 0; display: flex; flex-direction: column; }
   .sheet.fits[hidden] { display: none; }
   .sheet.fits .body { flex: 1; overflow: auto; }
+  .picks .pick { display: block; width: 100%; }
   .sheet.upper { z-index: 2; top: 200px; bottom: 0; display: flex; flex-direction: column; justify-content: space-between; }
   .sheet.upper[hidden] { display: none; }
   .sheet.upper.tall { top: 80px; height: 760px; bottom: auto; }
@@ -47,6 +53,8 @@
     <button type="button" id="open-stacked">People</button>
     <button type="button" id="open-stackedtall">People, tall</button>
     <button type="button" id="open-option">Parent</button>
+    <button type="button" id="open-rows">Move</button>
+    <button type="button" id="open-rowsfooter">Link</button>
   </main>
   <section id="sheet" class="sheet" role="dialog" aria-label="Filters" data-surface="strip.sheet" hidden>
     <div class="body"><h2>Filters</h2><p>Status, project and due window.</p></div>
@@ -61,6 +69,14 @@
       <ul role="listbox"></ul>
     </div>
   </section>
+  <section id="rows" class="sheet fits" role="dialog" aria-label="Move" data-surface="strip.rows" hidden>
+    <div class="body"><h2>Move</h2><div class="picks"></div>
+      <div role="list"><button type="button" role="listitem">Add a parent</button></div></div>
+  </section>
+  <section id="rowsfooter" class="sheet fits" role="dialog" aria-label="Link" data-surface="strip.rowsfooter" hidden>
+    <div class="body"><h2>Link</h2><div class="picks"></div></div>
+    <div class="foot"><button type="button" class="act">Cancel</button><button type="button" class="act go">Add</button></div>
+  </section>
 <script>
   const sheet = document.getElementById("sheet"), upper = document.getElementById("upper"), options = document.getElementById("options");
   sheet.classList.add(new URLSearchParams(location.search).get("case") === "tall" ? "tall" : "fits");
@@ -68,11 +84,18 @@
   for (let i = 1; i <= 30; i++) {
     list.insertAdjacentHTML("beforeend", `<li><button type="button" role="option">${i === 30 ? "Add a child" : "Task " + i}</button></li>`);
   }
+  for (const picks of document.querySelectorAll(".picks")) {
+    for (let i = 1; i <= 30; i++) {
+      picks.insertAdjacentHTML("beforeend", `<button type="button" class="pick">${i === 30 ? "Add a child" : "Task " + i}</button>`);
+    }
+  }
   const opener = (id, show) => document.getElementById(id).addEventListener("click", show);
   opener("open", () => { sheet.hidden = false; });
   opener("open-stacked", () => { sheet.hidden = false; upper.hidden = false; });
   opener("open-stackedtall", () => { sheet.hidden = false; upper.classList.add("tall"); upper.hidden = false; });
   opener("open-option", () => { options.hidden = false; });
+  opener("open-rows", () => { document.getElementById("rows").hidden = false; });
+  opener("open-rowsfooter", () => { document.getElementById("rowsfooter").hidden = false; });
 </script>
 </body>
 </html>
