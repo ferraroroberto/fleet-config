@@ -18,6 +18,8 @@ _STEP = {"tab": "home", "id": "sheet", "click": "#open", "overlay": True, "prima
 _STACKED = {"tab": "home", "id": "stacked", "click": "#open-stacked", "overlay": True, "primary": ".done"}
 _STACKED_TALL = {"tab": "home", "id": "stackedtall", "click": "#open-stackedtall", "overlay": True, "primary": ".done"}
 _OPTION = {"tab": "home", "id": "option", "click": "#open-option", "overlay": True}
+_ROWS = {"tab": "home", "id": "rows", "click": "#open-rows", "overlay": True}
+_ROWSFOOTER = {"tab": "home", "id": "rowsfooter", "click": "#open-rowsfooter", "overlay": True}
 _GHOST = {"tab": "home", "id": "ghost", "click": "#nope", "overlay": True, "wait_ms": 500}
 
 
@@ -51,7 +53,7 @@ def _sheets(screens: list) -> dict:
 
 
 tall = _walk_sheet("tall", [_STEP])
-fits = _walk_sheet("fits", [_STEP, _STACKED, _STACKED_TALL, _OPTION])
+fits = _walk_sheet("fits", [_STEP, _STACKED, _STACKED_TALL, _OPTION, _ROWS, _ROWSFOOTER])
 ghost = _walk_sheet("fits-ghost", [_GHOST])
 
 _expected = {f"{d}-{t}-home-sheet" for d in ("iphone", "android") for t in ("light", "dark")}
@@ -109,3 +111,11 @@ _option_rule = _l11(_only(fits, "option"))
 _option_roots = _roots(fits, "option", "390x664")
 check(_option_rule["status"] == "pass" and not _option_rule["evidence"] and _option_roots["strip.options"]["primary"]["state"] == "none",
       f"LAYOUT-11: a list option titled \"Add a child\" is not taken as the default primary -- {_option_rule['status']} {_option_roots}")
+
+for _viewport in ("390x664", "390x844"):
+    _rows = _roots(fits, "rows", _viewport).get("strip.rows", {}).get("primary")
+    check(_rows is not None and _rows["state"] == "none",
+          f"LAYOUT-11: a row button titled \"Add a child\" in a div list is not the sheet's primary at {_viewport} (fleet-config#2766) -- {_rows}")
+    _foot = _roots(fits, "rowsfooter", _viewport).get("strip.rowsfooter", {}).get("primary")
+    check(_foot is not None and _foot["state"] == "visible" and _foot["sel"] == "button.act",
+          f"LAYOUT-11: a footer button named Add is still found under a list of rows at {_viewport} -- {_foot}")

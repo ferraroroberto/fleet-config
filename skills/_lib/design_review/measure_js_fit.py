@@ -23,9 +23,11 @@ the hit test inside the overlap; a sheet opened over another sheet hides the low
 layer reads `covered`, which is not a finding. Its box and sideways overflow are still read.
 
 A primary is the declared `primary` selector, else the last visible match of `primaryFallback` (the measurement's
-primary selector), else the last visible button named Done, Save, Add, Apply, OK or Confirm that is not a list or menu
-option (a row titled "Add a parent" is content, not the sheet's action). Naming none is `none`, which is not a
-finding: a sheet with no footer action still has its box and its overflow checked.
+primary selector), else the last visible button named Done, Save, Add, Apply, OK or Confirm that is not a content row
+(a row titled "Add a parent" is content, not the sheet's action). A content row sits in a list or menu, or is one of
+three or more same-tag, same-class siblings stacked on their own lines, which is how a picker built from plain `div`s
+looks. Naming none is `none`, which is not a finding: a sheet with no footer action still has its box and its overflow
+checked.
 """
 
 FIT_JS = r"""
@@ -53,7 +55,12 @@ FIT_JS = r"""
   const selOf = (el) => { const cls = (el.getAttribute('class') || '').trim().split(/\s+/).filter(Boolean)[0];
     return el.tagName.toLowerCase() + (el.id ? '#' + el.id : cls ? '.' + cls : ''); };
   const named = /^\s*(done|save|add|apply|ok|confirm)\b/i;
-  const LISTED = '[role=listbox], [role=option], [role=menu], [role=menuitem], [role=menuitemradio], [role=menuitemcheckbox], li';
+  const LISTED = '[role=listbox], [role=option], [role=menu], [role=menuitem], [role=menuitemradio], [role=menuitemcheckbox], [role=list], [role=listitem], li';
+  const stackedRow = (el) => {
+    const like = [...el.parentElement.children].filter(c => c.tagName === el.tagName
+      && c.getAttribute('class') === el.getAttribute('class') && shown(c));
+    return new Set(like.map(c => Math.round(c.getBoundingClientRect().top))).size >= 3;
+  };
   const onTop = (el) => {
     const b = el.getBoundingClientRect(), cx = b.left + b.width / 2, cy = b.top + b.height / 2;
     const inView = b.top >= -TOL && b.bottom <= vh + TOL && b.left >= -TOL && b.right <= vw + TOL;
@@ -71,7 +78,7 @@ FIT_JS = r"""
       el = all.filter(shown).pop() || all[all.length - 1];
     } else {
       el = visibleIn(params.primaryFallback || 'button[type=submit]').pop()
-        || visibleIn('button, [role=button]').filter(b => !b.closest(LISTED)
+        || visibleIn('button, [role=button]').filter(b => !b.closest(LISTED) && !stackedRow(b)
           && named.test(b.textContent || b.getAttribute('aria-label') || '')).pop() || null;
     }
     if (!el) return { state: 'none', sel: null, top: null, bottom: null };
