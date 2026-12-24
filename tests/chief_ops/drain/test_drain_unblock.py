@@ -1,6 +1,6 @@
 """chief_ops drain: a parked `blocked-by` row is re-queued once its blocker is merged in the plan or
 closed on GitHub, and only then (fleet-config#2710). An open or unreadable blocker keeps it parked;
-`owner` and `umbrella` rows are never touched; `slots-idle` counts the row the same way drain would.
+an `owner` row whose label is still on and an `umbrella` row stay parked; `slots-idle` counts the row the same way drain would.
 
 No live launcher, no `gh`: the launcher transport and the issue-state reader are replaced, and every
 state file lives in a throwaway directory.
@@ -26,6 +26,7 @@ from throwaway_dir import remove_dir  # noqa: E402
 # isort: split
 import chief_plan  # noqa: E402
 from chief import drain, journal  # noqa: E402
+from chief.plan_groups import facts  # noqa: E402
 
 _TMP = Path(tempfile.mkdtemp(prefix="chief_drain_unblock_"))
 _TOML = _TMP / "projects.toml"
@@ -93,7 +94,20 @@ def _patched(states, reads):
 
 def _call(fake, states, fn, reads=None):
     reads = [] if reads is None else reads
-    prior = (co.launcher._request, co.launcher.fetch_issue_state, co.chief_managed.mark)
+    prior = (co.launcher._request, co.launcher.fetch_issue_state, co.chief_managed.mark, facts.read_issues)
+
+    def _issues(refs, parents):
+        found = {}
+        for ref in refs:
+            repo, local = chief_plan.split_ref(ref)
+            reads.append((repo, int(local[1:])))
+            state = states.get((repo, int(local[1:]))) or _OPEN
+            if "error" not in state:
+                found[ref.lower()] = facts.Issue(state["state"] == "CLOSED", True,
+                                                 frozenset(label["name"] for label in state["labels"]))
+        return found
+
+    facts.read_issues = _issues
     co.launcher._request = fake.request
     co.launcher.fetch_issue_state = _patched(states, reads)
     co.chief_managed.mark = lambda *a, **k: {}
@@ -101,7 +115,7 @@ def _call(fake, states, fn, reads=None):
         with contextlib.redirect_stdout(io.StringIO()) as out:
             rc = fn()
     finally:
-        co.launcher._request, co.launcher.fetch_issue_state, co.chief_managed.mark = prior
+        co.launcher._request, co.launcher.fetch_issue_state, co.chief_managed.mark, facts.read_issues = prior
     return rc, out.getvalue()
 
 
@@ -132,12 +146,13 @@ _MIXED = _plan(
     _parked("app-a#1", "blocked-by", "app-b#10"),      # blocker closed on GitHub
     _parked("app-a#2", "blocked-by", "app-b#20"),      # blocker still open
     _parked("app-a#3", "blocked-by", "app-b#30"),      # blocker unreadable
-    _parked("app-a#4", "owner"),                       # never touched
-    _parked("app-a#5", "umbrella"),                    # never touched
+    _parked("app-a#4", "owner"),                       # the owner label is still on
+    _parked("app-a#5", "umbrella"),                    # an umbrella never clears itself
     _parked("app-c#6", "blocked-by", "app-b#40"),      # blocker marked merged in the plan
     {"repo": "app-b", "ref": "#40", "title": "the merged blocker", "status": "merged"},
 )
-_STATES = {("app-b", 10): _CLOSED, ("app-b", 30): {"error": "gh error"}, ("app-b", 40): _OPEN}
+_STATES = {("app-b", 10): _CLOSED, ("app-b", 30): {"error": "gh error"}, ("app-b", 40): _OPEN,
+           ("app-a", 4): {"state": "OPEN", "labels": [{"name": "needs-owner"}]}}
 
 fake = FakeLauncher()
 reads = []
@@ -149,13 +164,12 @@ check(rows["app-a#1"]["status"] in ("queued", "building") and "kind" not in rows
       f"a row whose blocker closed is queued, its kind and blocker dropped (got {rows['app-a#1']})")
 check(rows["app-c#6"]["status"] in ("queued", "building") and "blocked_by" not in rows["app-c#6"],
       f"a row whose blocker is merged in the plan is queued (got {rows['app-c#6']})")
-check(("app-b", 40) not in reads, "a blocker the plan already marks merged costs no GitHub read")
 check(rows["app-a#2"]["status"] == "parked" and rows["app-a#2"]["blocked_by"] == "app-b#20",
       f"a row whose blocker is still open stays parked (got {rows['app-a#2']})")
 check(rows["app-a#3"]["status"] == "parked" and rows["app-a#3"]["blocked_by"] == "app-b#30",
       f"a row whose blocker cannot be read stays parked (got {rows['app-a#3']})")
-check(rows["app-a#4"] == _MIXED["queue"][3] and rows["app-a#5"] == _MIXED["queue"][4],
-      "owner and umbrella parked rows are never changed")
+check([(rows[ref]["status"], rows[ref]["kind"]) for ref in ("app-a#4", "app-a#5")]
+      == [("parked", "owner"), ("parked", "umbrella")], "a still-labelled owner row and an umbrella stay parked")
 check("DRAIN_UNBLOCKED=app-a#1 blocker=app-b#10" in out and "DRAIN_UNBLOCKED=app-c#6 blocker=app-b#40" in out
       and "DRAIN_UNBLOCKED=app-a#2" not in out and "DRAIN_UNBLOCKED=app-a#3" not in out,
       f"each promotion prints one DRAIN_UNBLOCKED line (got {out!r})")

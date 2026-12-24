@@ -32,6 +32,7 @@ One JSON object per line, oldest first:
 | `drain` | `dispatched` | each lane it starts, never in `--dry-run` or for a skipped or unconfirmed row; `actor: "autopilot"` when the autopilot ran it |
 | `plan set <ref> --status merged` | `merged` | the row was not already merged |
 | `plan set <ref> --status parked` | `parked` | the row was not already parked |
+| any plan write, `plan show` and `drain` | `merged` or `note` | one per row the plan's rules moved ([chief-plan.md](chief-plan.md#rules-the-writer-enforces)): `merged: …`, `closed, not planned: …`, `unblocked: …` or `dropped from the plan: …` |
 | `plan ask` and `plan wait` | `asked` | always |
 | `plan unwait <key>` | `answered` | one entry per item removed |
 | `plan dismiss <id>` | `dismissed` | the item was waiting and the stamp guard passed |

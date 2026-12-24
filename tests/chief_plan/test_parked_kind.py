@@ -10,7 +10,6 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/chief_plan/test_
 from __future__ import annotations
 
 import json
-import os
 import subprocess
 import sys
 import tempfile
@@ -19,14 +18,18 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "skills" / "_lib"))
 import chief_plan as cp  # noqa: E402
+from chief.plan_groups import facts, holds  # noqa: E402
 from owner_check import github  # noqa: E402
 
 sys.path.insert(0, str(REPO / "skills" / "_lib" / "chief"))
 import migrate_parked as mp  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
+import chief_cli  # noqa: E402
 from check_harness import CheckHarness  # noqa: E402
 from throwaway_dir import remove_dir  # noqa: E402
+
+facts.read_issues = lambda refs, parents: {}  # no `gh`: every issue state is unknown
 
 _h = CheckHarness()
 check = _h.check
@@ -48,8 +51,8 @@ def _doc() -> dict:
 
 
 LABELLED: dict = {}
-real_state = cp.owner_label_state
-cp.owner_label_state = lambda ref: LABELLED.get(ref)
+real_state = holds.owner_label_state
+holds.owner_label_state = lambda ref: LABELLED.get(ref)
 
 # ---- the refusal ---------------------------------------------------------------
 
@@ -61,18 +64,18 @@ check("kind" in _raises(cp.add_item, doc, "life-os#11", "t", status="parked"), "
 
 # ---- umbrella and blocked-by ---------------------------------------------------
 
-cp.set_item(doc, "life-os#10", status="parked", kind="umbrella")
+cp.set_item(doc, "life-os#10", status="parked", kind="umbrella", reason="a wave")
 check(doc["queue"][0]["kind"] == "umbrella" and cp.validate(doc) == [], "umbrella is stored and validates")
 cp.set_item(doc, "life-os#10", note="still open")
 check(doc["queue"][0]["kind"] == "umbrella", "a note edit keeps the kind")
-cp.set_item(doc, "life-os#10", status="parked", kind="blocked-by app-launcher#5")
+cp.set_item(doc, "life-os#10", status="parked", kind="blocked-by z#5")
 row = doc["queue"][0]
-check(row["kind"] == "blocked-by" and row["blocked_by"] == "app-launcher#5" and cp.validate(doc) == [],
+check(row["kind"] == "blocked-by" and row["blocked_by"] == "z#5" and cp.validate(doc) == [],
       "blocked-by stores the blocker ref")
-check("blocking issue" in _raises(cp.parse_kind, "blocked-by"), "blocked-by without an issue is refused")
-check("repo" in _raises(cp.parse_kind, "blocked-by #5"), "blocked-by with a bare #N is refused")
-check("no argument" in _raises(cp.parse_kind, "umbrella extra"), "umbrella takes no argument")
-check("unknown kind" in _raises(cp.parse_kind, "later"), "an unknown kind is refused")
+check("blocking issue" in _raises(holds.parse_kind, "blocked-by"), "blocked-by without an issue is refused")
+check("repo" in _raises(holds.parse_kind, "blocked-by #5"), "blocked-by with a bare #N is refused")
+check("no argument" in _raises(holds.parse_kind, "umbrella extra"), "umbrella takes no argument")
+check("unknown kind" in _raises(holds.parse_kind, "later"), "an unknown kind is refused")
 cp.set_item(doc, "life-os#10", kind="umbrella")
 check("blocked_by" not in doc["queue"][0], "switching kind drops the stale blocker")
 cp.set_item(doc, "life-os#10", status="queued")
@@ -90,7 +93,7 @@ LABELLED["life-os#10"] = None
 check("could not confirm" in _raises(cp.set_item, doc, "life-os#10", status="parked", kind="owner"),
       "an unreadable label is its own refusal, not a pass")
 LABELLED["life-os#10"] = True
-cp.set_item(doc, "life-os#10", status="parked", kind="owner")
+cp.set_item(doc, "life-os#10", status="parked", kind="owner", reason="his step")
 check(doc["queue"][0]["kind"] == "owner" and cp.validate(doc) == [], "owner with the label is stored")
 
 # ---- pre-kind rows still load and can be edited ----------------------------------
@@ -133,26 +136,24 @@ check([(i["repo"], i["number"]) for i in items] == [("a", 1), ("a", 5), ("b", 2)
 
 # ---- CLI -----------------------------------------------------------------------
 
-cp.owner_label_state = real_state
+holds.owner_label_state = real_state
 tmp = Path(tempfile.mkdtemp(prefix="plan-kind-"))
 try:
-    env = {**os.environ, "CLAUDE_HOOKS_STATE_DIR": str(tmp), "PYTHONUTF8": "1"}
 
     def plan(*argv: str) -> subprocess.CompletedProcess:
-        return subprocess.run(
-            [sys.executable, str(REPO / "skills" / "_lib" / "chief_ops.py"), "plan", *argv],
-            capture_output=True, text=True, encoding="utf-8", env=env, stdin=subprocess.DEVNULL, timeout=60)
+        return chief_cli.run("plan", *argv, state_dir=tmp)
 
     r = plan("add", "life-os#1", "x", "--status", "parked")
     check(r.returncode == 2 and "umbrella" in r.stderr, f"CLI add --status parked without --kind exits 2 ({r.stderr.strip()[:80]})")
-    r = plan("add", "life-os#1", "x", "--status", "parked", "--kind", "umbrella")
+    r = plan("add", "life-os#1", "x", "--status", "parked", "--kind", "umbrella",
+             "--reason", "a wave", "--children", "z#3")
     check(r.returncode == 0, f"CLI add --kind umbrella writes ({r.stderr.strip()[:80]})")
     r = plan("add", "life-os#2", "y")
     r = plan("set", "life-os#2", "--status", "parked")
     check(r.returncode == 2 and "kind" in r.stderr, "CLI set --status parked without --kind exits 2")
-    r = plan("set", "life-os#2", "--status", "parked", "--kind", "blocked-by life-os#1")
-    shown = json.loads(plan("show").stdout)["queue"]
-    check(r.returncode == 0 and shown[1].get("blocked_by") == "life-os#1", "CLI --kind 'blocked-by <ref>' stores the blocker")
+    r = plan("set", "life-os#2", "--status", "parked", "--kind", "blocked-by life-os#1", "--reason", "needs it")
+    shown = {row["ref"]: row for row in json.loads(plan("show").stdout)["queue"]}
+    check(r.returncode == 0 and shown["#2"].get("blocked_by") == "life-os#1", "CLI --kind 'blocked-by <ref>' stores the blocker")
 finally:
     remove_dir(tmp)
 

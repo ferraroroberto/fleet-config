@@ -47,15 +47,22 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
+import subprocess
 import sys
 from pathlib import Path
-from typing import Any, Callable, Collection, Dict, List, Tuple
+from typing import AbstractSet, Any, Callable, Collection, Dict, List, Sequence, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import git_run  # noqa: E402
 from fleet_core import fleet_repo_scan  # noqa: E402
 
+logger = logging.getLogger(__name__)
+
 GH_TIMEOUT_SECONDS = 60
+# `fetch_states` runs inside a plan write someone waits on, so it gives up sooner than a bulk list.
+STATES_TIMEOUT_SECONDS = 20
+STATES_PER_CALL = 60
 OWNER = "ferraroroberto"
 ISSUE_FIELDS = "number,title,body,labels,url,createdAt,updatedAt,assignees,author"
 
@@ -85,6 +92,40 @@ def fetch_repo_issues(repo: str, label: str | None) -> List[Dict[str, Any]]:
     if proc.returncode != 0:
         raise RuntimeError((proc.stderr or proc.stdout or "gh issue list failed").strip())
     return json.loads(proc.stdout)
+
+
+def _states_query(refs: Sequence[str], parents: AbstractSet[str]) -> str:
+    """One GraphQL document naming each `repo#N` directly; it never searches."""
+    parts = []
+    for i, ref in enumerate(refs):
+        repo, _, number = ref.partition("#")
+        extra = " body subIssues(first: 100) { nodes { number state repository { name } } }" if ref in parents else ""
+        parts.append(
+            f'r{i}: repository(owner: "{OWNER}", name: "{repo}") {{ item: issueOrPullRequest(number: {int(number)}) {{ '
+            f"__typename ... on Issue {{ state stateReason labels(first: 30) {{ nodes {{ name }} }}{extra} }} "
+            "... on PullRequest { state labels(first: 30) { nodes { name } } } } }")
+    return "query { " + " ".join(parts) + " }"
+
+
+def fetch_states(refs: Sequence[str], parents: AbstractSet[str] = frozenset()) -> Dict[str, Dict[str, Any]]:
+    """`{ref: node}` for each `repo#N` GitHub answered for: state, close reason and labels, plus the
+    body and sub-issues of the ones in `parents`. A ref that could not be read is left out and logged,
+    never reported as closed; `gh` exits 1 when any one ref is unknown and still prints the others."""
+    found: Dict[str, Dict[str, Any]] = {}
+    for start in range(0, len(refs), STATES_PER_CALL):
+        chunk = refs[start:start + STATES_PER_CALL]
+        try:
+            proc = git_run.run_gh(["api", "graphql", "-f", f"query={_states_query(chunk, parents)}"],
+                                  timeout=STATES_TIMEOUT_SECONDS, stdin=subprocess.DEVNULL)
+            data = json.loads(proc.stdout).get("data") or {}
+        except (OSError, subprocess.SubprocessError, ValueError, AttributeError) as exc:
+            logger.warning("⚠️ issue states unread for %d refs (%s)", len(chunk), type(exc).__name__)
+            continue
+        for i, ref in enumerate(chunk):
+            node = (data.get(f"r{i}") or {}).get("item")
+            if node:
+                found[ref] = node
+    return found
 
 
 def aggregate(

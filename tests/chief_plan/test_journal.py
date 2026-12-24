@@ -19,6 +19,7 @@ sys.path.insert(0, str(REPO / "skills" / "_lib"))
 from chief import journal  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
+import chief_cli  # noqa: E402
 from check_harness import CheckHarness  # noqa: E402
 from throwaway_dir import remove_dir  # noqa: E402
 
@@ -31,13 +32,12 @@ NOW = datetime(2026, 11, 14, 9, 0, 0, tzinfo=timezone.utc)
 
 tmp = Path(tempfile.mkdtemp(prefix="chief-journal-"))
 try:
-    env = {**os.environ, "CLAUDE_HOOKS_STATE_DIR": str(tmp), "PYTHONUTF8": "1"}
+    env = {**os.environ, "CLAUDE_HOOKS_STATE_DIR": str(tmp), "PYTHONUTF8": "1", "PATH": ""}  # no `gh` to find
     plan_file = tmp / "chief-plan.json"
     journal_path = tmp / journal.JOURNAL_FILENAME
 
     def ops(*argv: str) -> subprocess.CompletedProcess:
-        return subprocess.run([PYTHON, str(CHIEF_OPS), *argv], capture_output=True, text=True, encoding="utf-8",
-                              env=env, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        return chief_cli.run(*argv, state_dir=tmp)
 
     def rows() -> list:
         return [json.loads(line) for line in journal_path.read_text(encoding="utf-8").splitlines()]
@@ -99,9 +99,10 @@ try:
     plan("set", "demo#7", "--note", "later")
     check(len(rows()) == 3, "editing a merged row's note is not a second merge")
 
-    plan("add", "demo#8", "Wait for it", "--status", "parked", "--kind", "umbrella")
+    plan("add", "demo#8", "Wait for it", "--status", "parked", "--kind", "umbrella", "--reason", "a wave",
+         "--children", "demo#9")
     plan("set", "demo#8", "--status", "queued")
-    plan("set", "demo#8", "--status", "parked", "--kind", "umbrella")
+    plan("set", "demo#8", "--status", "parked", "--kind", "umbrella", "--reason", "a wave")
     parked = [r for r in rows() if r["kind"] == "parked"]
     check(len(parked) == 1 and parked[0]["ref"] == "demo#8" and "umbrella" in parked[0]["text"],
           "plan set --status parked -> one `parked` entry (the same text as the newest is not repeated)")

@@ -181,7 +181,7 @@
     {"key": "skills/_lib/chief/plan_cli.py", "counts": {"term-name": 5}},
     {"key": "skills/_lib/chief/rails.py", "counts": {"user-path": 1, "term-name": 3, "term-app": 2}},
     {"key": "skills/_lib/chief_ops.py", "counts": {"term-name": 2}},
-    {"key": "skills/_lib/chief_plan.py", "counts": {"term-name": 21}},
+    {"key": "skills/_lib/chief_plan.py", "counts": {"term-name": 18}},
     {"key": "skills/_lib/design_lint/__init__.py", "counts": {"user-path": 2, "term-handle": 1}},
     {"key": "skills/_lib/design_lint/cli.py", "counts": {"user-path": 1}},
     {"key": "skills/_lib/design_lint/contracts/__init__.py", "counts": {"term-app": 2}},

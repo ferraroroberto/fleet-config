@@ -10,7 +10,7 @@ Every enum is a `StrEnum`, so the value stored in a manifest, plan file or JSON 
 | `acceptance-audit-state` | `AuditState` in `skills/_lib/acceptance_audit.py` | `audit_state` | the `ACCEPTANCE=` line and exit code `/issue-finish` reads |
 | `steer-delivery` | `DeliveryState` in `skills/_lib/chief/steer_delivery.py` | `finalize_delivery` | `chief_ops say --verify` and its verdict line |
 | `proposal-answer` | `ProposalAnswer` in `skills/_lib/chief/proposals.py` | `effective_answer` | the proposal screen, accept rates and the digest |
-| `chief-queue-row` | `QueueStatus` in `skills/_lib/chief_plan.py` | `validate` | `chief_plan`, `chief/drain.py`, `chief/migrate_parked.py` and the Board |
+| `chief-queue-row` | `QueueStatus` in `skills/_lib/chief/plan_groups/status.py` | — | `chief_plan` (its `validate` refuses any other value), `chief/plan_groups/`, `chief/drain.py`, `chief/migrate_parked.py` and the Board |
 | `probe-status` | `ProbeStatus` in `skills/_lib/discovery_probe.py` | the probe functions that build each report | the probe's exit code |
 | `backup-leg-status` | `LegStatus` in `hooks/backup/config.py` | `leg_status` | the leg manifest, the exit-code aggregation and the freshness check |
 

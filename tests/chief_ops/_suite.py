@@ -28,6 +28,11 @@ sys.path.insert(0, str(REPO / "skills" / "_lib"))
 import chief_ops as co  # noqa: E402
 from chief import folder_trust  # noqa: E402
 from chief import steer_delivery as sd  # noqa: E402
+from chief.plan_groups import facts  # noqa: E402
+
+# Every plan write reads live issue state. A suite reads none unless it says so, which is `unknown`.
+facts.read_issues = lambda refs, parents: {}
+facts.read_machines = lambda: None
 
 
 class InstantClock:

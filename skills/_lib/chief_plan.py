@@ -24,17 +24,20 @@ stdlib only.
 
 from __future__ import annotations
 
-import enum
 import json
 import re
 import sys
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
+from typing import Any, Callable, Collection, Dict, List, Optional, Sequence, Set, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from chief import journal  # noqa: E402
 from chief.models import DISPATCH_MODELS as MODELS  # noqa: E402
+from chief.plan_groups import conditions, facts, holds, reconcile  # noqa: E402
+from chief.plan_groups.holds import PARKED_KINDS  # noqa: E402
+from chief.plan_groups.status import QueueStatus  # noqa: E402
 from fleet_core.hooks_state import state_dir  # noqa: E402
 from fleet_core.state_rows import iso_z, state_lock, utc_now, write_rows  # noqa: E402
 
@@ -44,23 +47,7 @@ VERSION = 1
 LANE_STATUSES = ("building", "gate", "idle", "waiting")
 
 
-class QueueStatus(enum.StrEnum):
-    """Where a queue row stands. The guards that tie a status to a kind or a question live in
-    `_apply_kind` and `_require_question`; the plan file stores the string."""
-
-    QUEUED = "queued"                    # waiting for a free lane
-    BUILDING = "building"                # a lane is working it
-    GATE = "gate"                        # a lane holds the verification gate
-    MERGED = "merged"                    # shipped; prune_items drops it
-    PARKED = "parked"                    # deliberately not dispatched; needs a kind
-    WAITING_ROBERTO = "waiting-roberto"  # blocked on a plan ask answer
-
-
 QUEUE_STATUSES = tuple(status.value for status in QueueStatus)
-# Why a row is `parked`. Only `owner` rows are Roberto's to act on, and they
-# ride the `needs-owner` label into the Board's "Waiting for start".
-PARKED_KINDS = ("owner", "umbrella", "blocked-by")
-
 # "One short line" -- long enough for a real title, short enough for a phone chip row.
 MAX_TEXT = 200
 # A question's prose (question, detail, recommendation) is still one line, but
@@ -72,7 +59,7 @@ MAX_OPTIONS = 4
 TOP_FIELDS = {"version", "updated_at", "lanes", "queue", "waiting_on_roberto"}
 LANE_FIELDS = {"repo", "session", "item", "status", "model"}
 QUEUE_FIELDS = {"repo", "ref", "title", "status", "note", "model", "kind", "blocked_by", "brief", "after",
-                "trigger", "weight"}
+                "trigger", "weight", "reason", "clears", "live", "children"}
 # A row's admission weight (`chief/admission.py`): heavy rows share the heavy slots.
 HEAVY, LIGHT = "heavy", "light"
 WEIGHTS = (HEAVY, LIGHT)
@@ -258,10 +245,20 @@ def _check_kind(errors: List[str], where: str, row: Dict[str, Any]) -> None:
     if "kind" in row and kind not in PARKED_KINDS:
         errors.append(f"{where}.kind: must be one of {', '.join(PARKED_KINDS)}")
     if kind == "blocked-by":
-        if not isinstance(blocker, str) or not _QUALIFIED_REF.fullmatch(blocker):
-            errors.append(f"{where}.blocked_by: must be repo#N when kind is blocked-by")
+        if not conditions.is_gate(blocker):
+            errors.append(f"{where}.blocked_by: must be repo#N, machine:<name> or date:<YYYY-MM-DD> "
+                          "when kind is blocked-by")
     elif "blocked_by" in row:
         errors.append(f"{where}.blocked_by: only allowed when kind is blocked-by")
+    for name in ("reason", "live"):
+        if name in row:
+            _check_text(errors, f"{where}.{name}", row[name], required=True)
+    if "clears" in row and not conditions.is_condition(row["clears"]):
+        errors.append(f"{where}.clears: must be a condition the writer can check")
+    if "children" in row:
+        _check_text(errors, f"{where}.children", row["children"], required=True, limit=MAX_PROSE)
+        if not all(_QUALIFIED_REF.fullmatch(child) for child in str(row["children"]).split()):
+            errors.append(f"{where}.children: must be repo#N refs")
 
 
 def _check_dispatch_fields(errors: List[str], where: str, row: Dict[str, Any]) -> None:
@@ -376,22 +373,56 @@ def update(
     *,
     now: Optional[datetime] = None,
     reset: bool = False,
+    known: Optional[facts.Facts] = None,
+    also: Collection[str] = (),
+    changes: Optional[List[reconcile.Change]] = None,
+    actor: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Apply one mutation under the state lock and publish the result atomically.
+
+    Every write also settles each row against its live state (`plan_groups.reconcile`). That state is
+    read before the lock is taken (`known` when the caller already has it, `also` for refs the mutation
+    is about to add), and the rows are judged again on the document loaded under the lock. Each row
+    moved is journalled as `actor`'s once the plan is written, and appended to `changes`.
 
     Nothing is written unless the mutated document validates. `reset` starts
     from the empty plan instead of loading (the `clear` escape hatch for a
     file this writer cannot parse).
     """
+    if known is None:
+        known = facts.gather(empty_plan() if reset else load(path), also)
     with state_lock(path):
         doc = empty_plan() if reset else load(path)
         mutate(doc)
+        moved = reconcile.reconcile(doc, known)
         doc["updated_at"] = iso_z(now or utc_now())
         problems = validate(doc)
         if problems:
             raise ValueError("; ".join(problems))
         write_rows(path, doc)
+    for change in moved:
+        journal.log_transition(journal.journal_for_plan(path), change.kind, change.text, change.ref, actor=actor)
+    if changes is not None:
+        changes.extend(moved)
     return doc
+
+
+def refresh(path: Path, *, write: bool = True, known: Optional[facts.Facts] = None,
+            actor: Optional[str] = None) -> Tuple[Dict[str, Any], List[reconcile.Change], facts.Facts]:
+    """Settle the plan against its live state with no other change: `(plan, rows moved, facts)`.
+
+    A plan already settled is not rewritten, so `updated_at` still says when it last changed.
+    `write=False` returns the settled plan without storing it.
+    """
+    doc = load(path)
+    known = facts.gather(doc) if known is None else known
+    before = json.dumps(doc)
+    moved = reconcile.reconcile(doc, known)
+    if not write or json.dumps(doc) == before:
+        return doc, moved, known
+    moved = []
+    doc = update(path, lambda _doc: None, known=known, changes=moved, actor=actor)
+    return doc, moved, known
 
 
 # ---- mutations (pure, on a loaded document) ----------------------------------
@@ -511,75 +542,6 @@ def _set_dispatch_fields(row: Dict[str, Any], brief: Optional[str], after: Optio
             row.pop("after", None)
 
 
-def parse_kind(spec: str) -> Tuple[str, str]:
-    """`owner` | `umbrella` | `blocked-by <repo>#<N>` -> (kind, blocked_by or "")."""
-    kind, _, rest = spec.strip().partition(" ")
-    rest = rest.strip()
-    if kind not in PARKED_KINDS:
-        raise ValueError(f"unknown kind {spec!r}; use owner, umbrella or 'blocked-by <repo>#<N>'")
-    if kind == "blocked-by":
-        if not rest:
-            raise ValueError("blocked-by needs the blocking issue: --kind 'blocked-by <repo>#<N>'")
-        repo, local = split_ref(rest)
-        return kind, f"{repo}{local}"
-    if rest:
-        raise ValueError(f"kind {kind!r} takes no argument, got {rest!r}")
-    return kind, ""
-
-
-def owner_label_state(ref: str) -> Optional[bool]:
-    """Whether the issue carries `needs-owner`; None when GitHub could not say.
-
-    One `gh` read per owner-kind write: the label is what puts the item in the
-    Board's "Waiting for start", so a kind that disagrees with it is the drift
-    this check exists to stop. Tests replace this function.
-    """
-    from owner_check import block, github  # lazy: only an owner-kind write needs gh
-    repo, local = split_ref(ref)
-    try:
-        issue = github.fetch_issue(repo, int(local[1:]))
-    except github.GhError:
-        return None
-    return block.LABELS["before-start"] in issue["labels"]
-
-
-def _apply_kind(row: Dict[str, Any], status: str, kind: Optional[str]) -> None:
-    """Stamp or drop a row's parked kind so it always matches its status.
-
-    A `parked` status needs a kind, passed now or already on the row. Leaving
-    `parked` drops it. An `owner` kind is refused unless the issue already carries
-    `needs-owner`, because that label is the Board's only owner list.
-    """
-    if status != QueueStatus.PARKED:
-        if kind:
-            raise ValueError(f"--kind only applies to a parked item, not {status!r}")
-        row.pop("kind", None)
-        row.pop("blocked_by", None)
-        return
-    if not kind and not row.get("kind"):
-        raise ValueError("parked needs a kind: --kind owner (Roberto's step; the issue must carry "
-                         "needs-owner via owner_check mark), --kind umbrella (kept open on purpose) "
-                         "or --kind 'blocked-by <repo>#<N>'")
-    if not kind:
-        return
-    parsed, blocker = parse_kind(kind)
-    if parsed == "owner":
-        ref = f"{row['repo']}{row['ref']}"
-        state = owner_label_state(ref)
-        if state is None:
-            raise ValueError(f"could not confirm {ref} carries needs-owner (GitHub unreadable); "
-                             "not written")
-        if not state:
-            raise ValueError(f"{ref} has no needs-owner label, so it would not reach Waiting for "
-                             f'start: run `owner_check mark {ref} --kind before-start --reason "..." '
-                             '--try "..." --run "<where>: <command|URL|screen>" --expect "..."` first')
-    row["kind"] = parsed
-    if blocker:
-        row["blocked_by"] = blocker
-    else:
-        row.pop("blocked_by", None)
-
-
 def _child_refs(doc: Dict[str, Any], parent: str, children: str) -> List[str]:
     """The qualified refs in `--children`, each checked so the expansion is all-or-nothing."""
     refs: List[str] = []
@@ -606,7 +568,8 @@ def add_item(doc: Dict[str, Any], ref: str, title: str, status: str = QueueStatu
              model: Optional[str] = None, kind: Optional[str] = None,
              brief: Optional[str] = None, after: Optional[str] = None,
              children: Optional[str] = None, trigger: Optional[str] = None,
-             weight: Optional[str] = None) -> None:
+             weight: Optional[str] = None, reason: Optional[str] = None,
+             clears: Optional[str] = None) -> None:
     """Queue `ref`; `at` is a 1-based position (default: the end). `trigger` names the drain
     trigger that queued it (`TRIGGERS`); `weight` is its admission weight (`WEIGHTS`).
 
@@ -619,7 +582,9 @@ def add_item(doc: Dict[str, Any], ref: str, title: str, status: str = QueueStatu
         _require_question(doc, ref)
     child_refs = _child_refs(doc, f"{repo}{local}", children) if children is not None else []
     row: Dict[str, Any] = {"repo": repo, "ref": local, "title": title, "status": status}
-    _apply_kind(row, status, kind)
+    holds.apply_hold(row, status, kind, reason, clears)
+    if child_refs:
+        row["children"] = " ".join(child_refs)
     if note:
         row["note"] = note
     if trigger:
@@ -647,20 +612,25 @@ def set_item(doc: Dict[str, Any], ref: str, status: Optional[str] = None,
              note: Optional[str] = None, title: Optional[str] = None,
              model: Optional[str] = None, kind: Optional[str] = None,
              brief: Optional[str] = None, after: Optional[str] = None,
-             weight: Optional[str] = None) -> None:
+             weight: Optional[str] = None, reason: Optional[str] = None,
+             clears: Optional[str] = None, children: Optional[str] = None) -> None:
     """Change an item in place; an empty `note`, `model`, `brief`, `after` or `weight` clears it.
 
-    Setting `status` to `parked` needs a kind; a row already parked keeps the one
-    it has, which lets a pre-kind row be edited until it is migrated.
+    Setting `status` to `parked` needs a kind and a reason; a row already parked keeps the ones
+    it has, which lets a pre-kind row be edited until it is migrated. `children` records an
+    umbrella's child issues without queueing them.
     """
-    if all(value is None for value in (status, note, title, model, kind, brief, after, weight)):
-        raise ValueError("nothing to set: pass --status, --note, --title, --model, --kind, --brief, --after "
-                         "or --weight")
+    if all(value is None for value in (status, note, title, model, kind, brief, after, weight, reason, clears,
+                                       children)):
+        raise ValueError("nothing to set: pass --status, --note, --title, --model, --kind, --reason, --clears, "
+                         "--children, --brief, --after or --weight")
     row = doc["queue"][_index(doc, ref)]
     if status == QueueStatus.WAITING_ROBERTO:
         _require_question(doc, ref)
-    if status == QueueStatus.PARKED or kind or (status is not None and row["status"] == QueueStatus.PARKED):
-        _apply_kind(row, status or row["status"], kind)
+    if status is not None or kind or reason or clears:
+        holds.apply_hold(row, status or row["status"], kind, reason, clears)
+    if children is not None:
+        row["children"] = " ".join("".join(split_ref(child)) for child in children.replace(",", " ").split())
     _set_model(row, model)
     _set_weight(row, weight)
     _set_dispatch_fields(row, brief, after)
@@ -689,22 +659,6 @@ def move_item(doc: Dict[str, Any], ref: str, to: int) -> None:
 
 def remove_item(doc: Dict[str, Any], ref: str) -> None:
     doc["queue"].pop(_index(doc, ref))
-
-
-def blocked_rows(doc: Dict[str, Any]) -> List[Tuple[str, str]]:
-    """`(row ref, blocker ref)` for each parked `blocked-by` row, in plan order."""
-    return [(f"{row['repo']}{row['ref']}", row["blocked_by"]) for row in doc["queue"]
-            if row["status"] == QueueStatus.PARKED and row.get("kind") == "blocked-by" and row.get("blocked_by")]
-
-
-def requeue_unblocked(doc: Dict[str, Any], ready: Sequence[Tuple[str, str]]) -> List[Tuple[str, str]]:
-    """Queue each `(ref, blocker)` row that is still parked on that same blocker, dropping its kind;
-    returns the pairs queued. A row edited since its blocker was read is left as it now is."""
-    still = set(blocked_rows(doc))
-    done = [pair for pair in ready if pair in still]
-    for ref, _ in done:
-        set_item(doc, ref, status=QueueStatus.QUEUED)
-    return done
 
 
 def prune_items(doc: Dict[str, Any], statuses: Sequence[str] = (QueueStatus.MERGED,)) -> int:
