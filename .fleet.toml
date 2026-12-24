@@ -157,7 +157,7 @@ baseline = ".ratchets/start-here.json"
 enabled  = true
 baseline = ".ratchets/security.json"
 tools    = ["ruff", "semgrep", "pip-audit", "gitleaks"]
-# The contract test (tests/security/test_security_contract.py) is filled: a gap in it fails the stage.
+# The contract test (tests/api/security/test_security_contract.py) is filled: a gap in it fails the stage.
 require_contract = true
 
 [dead_code_ratchet]
@@ -454,4 +454,4 @@ auto_merge = false
 forge      = "github"
 remote     = "origin"
 base       = "main"
-gate       = ["{python}", "-m", "pytest", "-q", "tests/security"]
+gate       = ["{python}", "-m", "pytest", "-q", "tests/api/security"]
