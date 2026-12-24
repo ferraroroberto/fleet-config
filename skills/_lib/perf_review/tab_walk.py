@@ -197,6 +197,7 @@ def walk(ctx, url: str, base: str, throttle: dict, tab_ready: dict) -> dict:
         cdp.send("Network.enable")
         cdp.send("Network.emulateNetworkConditions", throttle)
         rec = Recorder(cdp, base)
+        # security-exempt: the address of the app under review, which the person who runs it names
         page.goto(url, wait_until="load")
         # the landing view's own reads must be over, or the first tab clicked is charged with them
         landing = _settle(page, rec, began, "", "", TAB_TIMEOUT_MS)

@@ -146,6 +146,7 @@ def forget(base_url: str) -> None:
 def _ssl_context() -> ssl.SSLContext:
     ctx = ssl.create_default_context()
     ctx.check_hostname = False
+    # security-exempt: a loopback call to the launcher, whose certificate names the tailnet host
     ctx.verify_mode = ssl.CERT_NONE
     return ctx
 

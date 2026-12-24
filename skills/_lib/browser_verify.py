@@ -114,6 +114,7 @@ def playwright_launch_kwargs(profile_dir: str) -> Dict[str, object]:
         "channel": "chrome",
         "headless": False,
         "viewport": dict(VIEWPORT),
+        # security-exempt: a plan for the repo's own app on this PC, whose certificate names the tailnet host
         "ignore_https_errors": True,
         "ignore_default_args": list(IGNORE_DEFAULT_ARGS),
         "args": list(CHROME_ARGS),

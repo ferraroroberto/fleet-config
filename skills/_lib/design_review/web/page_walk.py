@@ -80,6 +80,7 @@ def goto_with_retry(
     total = len(backoff_s) + 1
     for attempt, delay in enumerate((*backoff_s, None), 1):
         try:
+            # security-exempt: the site preview or public page the person who runs the review names
             return page.goto(url, wait_until=wait_until, timeout=timeout)
         except Exception as exc:  # noqa: BLE001 - Playwright Error is matched by its net:: error code
             if not is_socket_buffer_error(exc) or delay is None:

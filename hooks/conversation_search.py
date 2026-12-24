@@ -463,6 +463,7 @@ def _ranked(conn: sqlite3.Connection, match: str, filters: "list[str]", fparams:
         conn.execute("SELECT 1 FROM conv_fts WHERE conv_fts MATCH ? LIMIT 1", (title_match,))
     except sqlite3.OperationalError:
         title_match = '""'
+    # security-exempt: the variable parts are constant clauses with placeholders; every value is bound
     return conn.execute(sql, [title_match, match, *fparams, limit]).fetchall()
 
 

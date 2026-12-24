@@ -69,6 +69,7 @@ def run_hook(name: str, raw: bytes, verdicts: List[harness_wire.Verdict]) -> boo
     try:
         with contextlib.redirect_stdout(captured_out), contextlib.redirect_stderr(captured_err):
             try:
+                # security-exempt: the module names are the dispatch tables of this folder
                 module = importlib.import_module(name)
                 main = getattr(module, "main")
                 sys.stdin = _stdin_from(raw)

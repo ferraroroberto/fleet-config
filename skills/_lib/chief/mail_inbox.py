@@ -68,6 +68,7 @@ def _tls() -> ssl.SSLContext:
     caller does not verify it (`assert_loopback` runs before anything is sent)."""
     ctx = ssl.create_default_context()
     ctx.check_hostname = False
+    # security-exempt: loopback only: assert_loopback runs before anything is sent
     ctx.verify_mode = ssl.CERT_NONE
     return ctx
 

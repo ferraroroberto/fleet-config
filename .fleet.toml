@@ -46,7 +46,7 @@ test_value_ratchet_doc = { src = "docs/test-value-ratchet.md", sha = "30480d27e8
 # tests/acceptance/docs_index/ holds to these tables.
 fleet_glossary = { src = "docs/fleet-glossary.md", sha = "a43dfb7c90ac6b2d30b70f925bc6d5545a364e34", dest = "docs/fleet-glossary.md" }
 start_here_ratchet_doc = { src = "docs/start-here-ratchet.md", sha = "849acbe6f263a59799079863d6d5d6d1f4b78ba1", dest = "docs/start-here-ratchet.md" }
-security_ratchet_doc = { src = "docs/security-ratchet.md", sha = "2283942d72dab46a26c91cca72d50b053d4e1c19", dest = "docs/security-ratchet.md" }
+security_ratchet_doc = { src = "docs/ratchets/safety/security-ratchet.md", sha = "895aa122f45cb7655427b0e9890beee7d8db6140", dest = "docs/security-ratchet.md" }
 
 [static_ratchet]
 enabled  = true
@@ -150,13 +150,13 @@ enabled  = true
 baseline = ".ratchets/start-here.json"
 
 # [security_ratchet] -- fleet_ratchets.security_ratchet runs ruff's bandit codes, Semgrep (registry packs plus
-# the package's security_rules.yaml) and pip-audit, and fails on a new High finding, or a new finding in a file
-# the change touches, beyond .ratchets/security.json. semgrep and pip-audit are isolated tools on PATH, not
+# the package's security_rules/) and pip-audit, and fails on a new High finding, or a new finding in a file
+# the change touches, beyond .ratchets/security.json. semgrep, pip-audit and gitleaks are isolated tools on PATH, not
 # in this venv; a listed tool that does not run is exit 3 (not confirmed), failing the gate.
 [security_ratchet]
 enabled  = true
 baseline = ".ratchets/security.json"
-tools    = ["ruff", "semgrep", "pip-audit"]
+tools    = ["ruff", "semgrep", "pip-audit", "gitleaks"]
 # The contract test (tests/security/test_security_contract.py) is filled: a gap in it fails the stage.
 require_contract = true
 

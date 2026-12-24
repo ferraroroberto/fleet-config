@@ -262,6 +262,7 @@ def probe_scheme(port: int, timeout: float = 3.0) -> str:
     so no wrong scheme is ever acted on.
     """
     ctx = ssl.create_default_context()
+    # security-exempt: a loopback handshake that only tells https from http; nothing is sent
     ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
     try:
         with socket.create_connection((LOOPBACK, port), timeout=timeout) as raw, ctx.wrap_socket(raw):

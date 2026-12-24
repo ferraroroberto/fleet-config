@@ -74,6 +74,7 @@ def tls_name(base_url: str) -> str:
         return ""
     try:
         ctx = ssl.create_default_context()
+        # security-exempt: reads the certificate itself, to say whether the machine trusts it; nothing is sent
         ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
         with socket.create_connection((parts.hostname, parts.port), timeout=TLS_CONNECT_TIMEOUT_S) as raw, \
                 ctx.wrap_socket(raw) as tls:

@@ -33,7 +33,7 @@ Versioned home for user-scope coding-agent configuration. After `install.ps1`, `
 - `glossary`: `docs/glossary-ratchet.md`
 - `personal_data`: `docs/personal-data-ratchet.md`
 - `start_here`: `docs/start-here-ratchet.md`
-- `security`: `docs/security-ratchet.md`. semgrep and pip-audit run from `PATH` (`uv tool install`), never this venv.
+- `security`: `docs/security-ratchet.md`. semgrep, pip-audit and gitleaks run from `PATH` (`uv tool install`), never this venv.
 
 ## Internal architecture
 
