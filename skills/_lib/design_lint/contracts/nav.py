@@ -11,7 +11,7 @@ import re
 from typing import List
 
 from ..css import strip_comments
-from ..files import read_text, rel
+from ..files import find_component, read_text, rel
 from ..markup import (
     nav_nested_in_app,
     standalone_bar_anchor_present,
@@ -37,7 +37,8 @@ def _check_nav_contract(ctx: _ContractsCtx) -> List[dict]:
     anchor_ok = standalone_bar_anchor_present(css_all)
     old_shell = standalone_shell_present(css_all)
     vendored_root = ctx.vendored_root
-    vendored_nav = vendored_root is not None and (vendored_root / "nav" / "nav-tabs.css").exists()
+    nav_dir = find_component(vendored_root, "nav")
+    vendored_nav = nav_dir is not None and (nav_dir / "nav-tabs.css").exists()
     provenance = "vendored" if vendored_nav else "hand-carried"
     # nav-nesting: nav.tabs must be a <body> sibling of main.app, never a
     # descendant (_vendored/nav/README.md) — a structural

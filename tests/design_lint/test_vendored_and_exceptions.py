@@ -54,6 +54,43 @@ finally:
     remove_dir(approot)
 
 
+# ---- grouped _vendored/: either side may group components, and history follows ----
+
+_gs = Path(throwaway_dir("dl-grpscaf-"))
+_ga = Path(throwaway_dir("dl-grpapp-"))
+try:
+    _old = _gs / "app/webapp/static/_vendored/nav"
+    _old.mkdir(parents=True)
+    (_old / "nav-tabs.css").write_text(".old{}", encoding="utf-8")
+    _git = ["git", "-C", str(_gs), "-c", f"core.hooksPath={_gs / 'no-hooks'}", "-c", "user.name=t", "-c", "user.email=t@example.com"]
+    for _args in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "flat"]):
+        subprocess.run([*_git, *_args], check=True, capture_output=True)
+    _new = _gs / "app/webapp/static/_vendored/shell/nav"
+    _new.parent.mkdir(parents=True)
+    _old.rename(_new)
+    (_new / "nav-tabs.css").write_text(".new{}", encoding="utf-8")
+    for _args in (["add", "-A"], ["commit", "-q", "-m", "grouped"]):
+        subprocess.run([*_git, *_args], check=True, capture_output=True)
+
+    _mine = _ga / "app/webapp/static/_vendored/nav"
+    _mine.mkdir(parents=True)
+    (_mine / "nav-tabs.css").write_text(".old{}", encoding="utf-8")  # the pre-grouping copy
+    subprocess.run(["git", "-C", str(_ga), "init", "-q"], check=True, capture_output=True)
+    _entry = dl.vendored(_ga, _gs)["components"]["nav"]
+    check(_entry["status"] == "FORKED", "a flat app copy is compared with the grouped scaffold one")
+    check(_entry["copy_state"]["nav-tabs.css"]["state"] == "behind",
+          "a copy from before the grouping reads as behind, not edited")
+
+    _grouped = _ga / "app/webapp/static/_vendored/shell/nav"
+    _grouped.parent.mkdir(parents=True)
+    _mine.rename(_grouped)
+    (_grouped / "nav-tabs.css").write_text(".new{}", encoding="utf-8")
+    check(dl.vendored(_ga, _gs)["components"]["nav"]["status"] == "IDENTICAL", "a grouped app copy is found")
+finally:
+    remove_dir(_gs)
+    remove_dir(_ga)
+
+
 # ---- vendored icons-sprite: per-symbol compare, not whole-file (#284 finding 4) ----
 
 _spr_scaf = Path(throwaway_dir("dl-sprscaf-"))

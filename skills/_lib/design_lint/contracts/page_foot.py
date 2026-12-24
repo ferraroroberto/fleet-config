@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import List, Optional, Tuple
 
 from ..css import strip_comments
-from ..files import is_third_party, read_text, rel
+from ..files import find_component, is_third_party, read_text, rel
 from ._ctx import _ContractsCtx, _result
 
 # The footer element's class, as a whole token: the vendored `class="page-foot"` and a JS-built
@@ -61,7 +61,8 @@ def _first(hits: List[_Hit]) -> Optional[str]:
 def _check_page_foot(ctx: _ContractsCtx) -> List[dict]:
     if not ctx.index_files:
         return [_result("page-foot", "NA", "no index.html found")]
-    vendored = bool(ctx.vendored_root and (ctx.vendored_root / "page-foot" / "page-foot.css").is_file())
+    foot_dir = find_component(ctx.vendored_root, "page-foot")
+    vendored = bool(foot_dir and (foot_dir / "page-foot.css").is_file())
     files = _app_markup(ctx)
     mounts = _hits(files, _MOUNT_RE, ctx.root)
     # `buildReadoutText` anywhere in the app's own code is the vendored formatter's call site.

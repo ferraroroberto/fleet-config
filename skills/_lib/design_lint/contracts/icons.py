@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Dict, List
 
 from ..css import _BLOCK_RE, strip_comments
-from ..files import read_text, rel, repo_files
+from ..files import find_component, read_text, rel, repo_files
 from ..markup import find_emoji_sites, find_glyph_icon_sites
 from ..selectors import selector_group
 from ._ctx import _ContractsCtx, _result
@@ -59,8 +59,7 @@ def _check_icon_set(ctx: _ContractsCtx) -> List[dict]:
     #     (markup text nodes or JS string literals) are the anti-pattern; the
     #     lucide-sprite adoption signal is the vendored `icons/` component.
     vendored_root = ctx.vendored_root
-    lucide_adopted = (vendored_root is not None
-                       and (vendored_root / "icons").is_dir())
+    lucide_adopted = find_component(vendored_root, "icons") is not None
     emoji_sites = find_emoji_sites(ctx.root, ctx.html_files, ctx.js_files)
     if emoji_sites and not lucide_adopted:
         return [_result("icon-set", "FAIL",
