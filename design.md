@@ -761,6 +761,14 @@ hand-picked per app.
   from the first paint, so no value arriving later moves the row. A mode
   line must still fit: "Incognito: this take won't be saved" ellipsized on a
   phone and became "Incognito: not saved" (voice-transcriber#275).
+  **A part goes where it points**: a part whose items have a home in the app is
+  a button that opens the one item it counts, or the list of them, and it reads
+  as the same text in the same tone. Its box is the 44px hit target inside the
+  52px row, widened sideways only for a part shorter than 44px and never by
+  growing the text; it stops short of the " · ", so a tap between parts does
+  nothing, and no target reaches the title, the readout or the icon buttons.
+  Its accessible name says where it goes ("Open 2 failing jobs"). The quiet
+  fallback line is never a button (project-scaffolding#1411).
 - **card** (`card`) — the base content group: `rounded.lg` (16px) surface at
   `spacing.md` padding on a hairline border. Its **header** is one row: a
   leading `icons.size.title` glyph + a bold title (`label`/`body` weight 700),
