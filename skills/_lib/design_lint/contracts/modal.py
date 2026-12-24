@@ -22,7 +22,8 @@ from ..markup import (
     _loc_in_modal,
 )
 from ..selectors import _class_scope_status, _selector_hits
-from ._ctx import _ContractsCtx, _evidence, _result
+from ._ctx import _ContractsCtx, _evidence, _loc_at, _result
+from .foundations import in_vendored
 
 
 def _join(sites: List[Tuple[str, str]], sep: str) -> str:
@@ -41,6 +42,32 @@ def _check_native_dialog(ctx: _ContractsCtx) -> List[dict]:
         return [_result("native-dialog", "WARN", "modal/overlay classes without native <dialog> — hand-rolled dialog suspected",
                          _evidence(markup_all, r"class=[\"'][^\"']*(modal|overlay)"))]
     return [_result("native-dialog", "NA", "no dialogs found")]
+
+
+# A bare call, not `dialog.confirm(...)`, and not a function of that name being declared.
+_BROWSER_DIALOG_RE = re.compile(r"(?<![\w.$])(?<!function )(?:window\.)?(confirm|alert|prompt)\(")
+
+
+def _check_browser_dialog(ctx: _ContractsCtx) -> List[dict]:
+    # 7b. confirm, rename and detail use the vendored dialog. A file that declares
+    #     or imports its own function of that name is calling that one.
+    if not ctx.js_files and not ctx.html_files:
+        return [_result("browser-dialog", "NA", "no HTML or JS to scan")]
+    sites: List[str] = []
+    for part in re.split(r"(?=/\*FILE )", ctx.markup_own):
+        for m in _BROWSER_DIALOG_RE.finditer(part):
+            name = m.group(1)
+            own = rf"function\s+{name}\b|\b(?:const|let|var)\s+{name}\b|import\s*\{{[^}}]*\b{name}\b"
+            if in_vendored(part, m.start()):
+                break
+            if m.group(0).startswith("window.") or not re.search(own, part):
+                sites.append(f"{_loc_at(part, m.start())} {name}()")
+    if sites:
+        more = f" (showing 6 of {len(sites)})" if len(sites) > 6 else ""
+        return [_result("browser-dialog", "WARN",
+                         f"{len(sites)} browser dialog call(s); use the vendored dialog "
+                         "(design.md Components, modal): " + "; ".join(sites[:6]) + more)]
+    return [_result("browser-dialog", "PASS", "no confirm(), alert() or prompt() call")]
 
 
 def _check_editor_modal_contract(ctx: _ContractsCtx) -> List[dict]:

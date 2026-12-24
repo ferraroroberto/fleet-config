@@ -138,10 +138,9 @@ Pick the smallest mode that genuinely covers the change:
 
   If `SPEC_APPLIES=yes` and `TOUCHED=yes` (or `TOUCHED=unknown` — the diff
   failed, not evidence the surface was untouched, fleet-config#681): (a)
-  **token check, fix-now** — compare the touched CSS custom properties (light
-  **and** dark) and the nav contract to `~/.claude/design.md` +
-  `design.dark.md`, fix material drift in-branch now (don't file-and-defer;
-  that's `/design-sync`'s periodic job); (b) apply the **design-conformance
+  **design check, fix-now** — walk the spec's `review` rules (`design_lint
+  checklist`) exactly as `/issue-finish`'s `ux-conformance.md` says, fix material
+  drift in-branch now (don't file-and-defer); (b) apply the **design-conformance
   lens** to the screenshot just taken (nav pill, layout, palette per spec);
   (c) the **visual-proof gate**: record and `check` the capture manifest with
   `ui_proof`, exactly as `/issue-finish` step 3b says (a non-fresh proof

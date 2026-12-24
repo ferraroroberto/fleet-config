@@ -3,7 +3,8 @@
 Deliberately the only place that knows about argparse, spec-file locations, and
 the scaffold root: every lens above is importable and unit-tested without it.
 The subcommand names are the public surface /design-sync
-invoke, so they never change when the internals are rearranged.
+invoke, so they never change when the internals are rearranged. `checklist` is
+the one that prints Markdown: the spec's `review` rules, for `/issue-finish`.
 
 `--surface` picks the spec and the lens set: `web-app` (the default) reads
 `design.md` + `design.dark.md`, `web-page` reads `design.web.md`. `--spec`
@@ -16,17 +17,17 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional
 
 from .accepted import apply_accepted
 from .adoption import adoption
 from .contracts import contracts
-from .css import parse_custom_props
-from .files import app_files, read_text, rel
+from .files import app_files, read_text
 from .filing import filing
 from .siblings import siblings
 from .spec import parse_spec
-from .tokens import map_tokens
+from .spec_rules import review_checklist
+from .tokens import app_props, map_tokens
 from .vendored import vendored
 from .web_page import adopted_only, web_contracts, web_tokens, without_build_copies
 
@@ -44,25 +45,27 @@ def _spec_paths(args: argparse.Namespace) -> List[Path]:
             Path(args.spec_dark) if args.spec_dark else home / "design.dark.md"]
 
 
-def _app_props(root: Path, css_files: List[Path]) -> Tuple[Dict[str, Dict[str, Tuple[str, int]]], str]:
-    """Merge custom props across stylesheets; the file with the most wins naming."""
-    merged: Dict[str, Dict[str, Tuple[str, int]]] = {"light": {}, "dark": {}}
-    main_file, main_count = "", -1
-    for path in css_files:
-        themes = parse_custom_props(read_text(path), path.name)
-        count = len(themes["light"]) + len(themes["dark"])
-        if count > main_count:
-            main_file, main_count = rel(root, path), count
-        for theme in ("light", "dark"):
-            for k, v in themes[theme].items():
-                merged[theme].setdefault(k, v)
-    return merged, main_file
+def _print_checklist(args: argparse.Namespace) -> int:
+    """Print the rules that need an eye, per spec file. `design.web.md` is not
+    tagged, so its answer is to read it whole, never an empty checklist."""
+    paths = _spec_paths(args)
+    absent = [str(p) for p in paths if not p.is_file()]
+    if absent:
+        print(f"spec not found: {', '.join(absent)}")
+        return SPEC_NOT_FOUND_EXIT
+    if args.surface == WEB_PAGE:
+        print(f"{paths[0].name} carries no lint/review tags: read the whole file")
+        return SPEC_NOT_FOUND_EXIT
+    for path in paths:
+        listed = review_checklist(read_text(path), args.match)
+        print(f"# {path.name}\n\n{listed or 'no review rule matches'}\n")
+    return 0
 
 
 def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(description="Deterministic design-system lint for /design-sync v2.")
-    ap.add_argument("command", choices=["tokens", "adoption", "contracts", "vendored", "siblings", "all"])
-    ap.add_argument("root", help="target repo root")
+    ap.add_argument("command", choices=["tokens", "adoption", "contracts", "vendored", "siblings", "all", "checklist"])
+    ap.add_argument("root", nargs="?", default=".", help="target repo root (`checklist` reads only the spec)")
     ap.add_argument("--surface", choices=[WEB_APP, WEB_PAGE], default=WEB_APP,
                     help="which spec and lens set: a web app (design.md) or a web page (design.web.md)")
     ap.add_argument("--spec", help="spec file (default: the user-scope copy under ~/.claude)")
@@ -70,7 +73,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     # no-drive-path-exempt: fleet-root default for this machine; a flag or config overrides it
     ap.add_argument("--scaffold", default="E:/automation/project-scaffolding",
                     help="project-scaffolding root for the vendored byte-compare")
+    ap.add_argument("--match", action="append", metavar="TERM",
+                    help="checklist: only the rules that name this term (repeatable)")
     args = ap.parse_args(argv)
+    if args.command == "checklist":
+        return _print_checklist(args)
 
     root = Path(args.root).resolve()
     if not root.is_dir():
@@ -96,7 +103,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         out["surface"] = args.surface
         out["spec"] = [str(p) for p in paths]
     if args.command in ("tokens", "all"):
-        app, main_file = _app_props(root, css_files)
+        app, main_file = app_props(root, css_files)
         out["tokens"] = (web_tokens(texts[0], specs[0], app, main_file) if web_page
                          else map_tokens(specs[0], specs[1], app, main_file))
     if args.command in ("adoption", "all"):

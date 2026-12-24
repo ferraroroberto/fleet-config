@@ -153,7 +153,7 @@ E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/skill
 
 **`TOUCHED=yes`, `TOUCHED=unknown` or a forcing override** → read
 [`ux-conformance.md`](E:/automation/fleet-config/skills/issue-finish/ux-conformance.md)
-now: it holds both legs (token check, visual proof, visual check).
+now: it holds the legs (design check, visual proof, visual check).
 
 **Surface map (every UI diff, any `TOUCHED`).** Ask the one helper whether the
 app's UX surface map still matches its `data-surface` ids:

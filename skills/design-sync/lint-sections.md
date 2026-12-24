@@ -51,6 +51,20 @@ from `docs/`, so it is read. The rule is `design_lint/files.py`'s `app_files`.
     default: PASS. Any fill FAILs, because an icon button is a glyph on nothing
     (#1259). NA when the app neither sets nor reads `--close-bg`. This contract
     owns `--close-bg`, so it is never an `unmapped` leftover for step 4a.
+  - **token values** — every custom property that maps to a spec role carries
+    the spec's value in both themes (a `var()` alias is followed), and every
+    non-optional role has one. Same data as the `tokens` lens, as one gate row.
+  - **hardcoded colour** — no colour literal outside a custom property. A value
+    derived from a token (`rgb(from var(--x) …)`) passes; shadows, filters and
+    masks are not judged.
+  - **font scale / font stack** — a px or rem `font-size` is on the type scale
+    (13px only for mono text), and no web font or non-system family is used.
+  - **tile fill scope** — the five `tile-*` fills appear only on tile selectors.
+  - **touch action** — `touch-action: manipulation` is declared.
+  - **browser dialog** — no `confirm()`, `alert()` or `prompt()` call.
+  - **nav tabs / nav fades** — at most `maxTabs` labelled tabs, Settings never
+    one; no app rule draws on `body::before` / `body::after`.
+  These, unlike the older rows, skip `_vendored/`: the `vendored` lens owns it.
   - **checkboxes** — a checkbox control must be skinned off the browser's
     own tick (`appearance: none`), per design.md's Checkbox -> shadcn
     `checkbox` mapping. A real `<input type=checkbox>` is the shadcn

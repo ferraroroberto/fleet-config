@@ -7,9 +7,11 @@ unmapped comparison the LLM half of /design-sync then reasons about.
 from __future__ import annotations
 
 import re
+from pathlib import Path
 from typing import Dict, List, Tuple
 
-from .css import normalize_value
+from .css import normalize_value, parse_custom_props
+from .files import read_text, rel
 
 # spec role → candidate app custom-property names (without the -- prefix).
 ALIASES: Dict[str, List[str]] = {
@@ -94,6 +96,21 @@ def _spec_refs(value: str, spec_name: Dict[str, str]) -> str:
     where `--muted` is the app's fg-muted — while the spec writes `var(--fg-muted)`.
     """
     return _VAR_REF_RE.sub(lambda m: "var(" + spec_name.get(m.group(1), m.group(1)), value)
+
+
+def app_props(root: Path, css_files: List[Path]) -> Tuple[Dict[str, Dict[str, Tuple[str, int]]], str]:
+    """Merge custom props across stylesheets; the file with the most wins naming."""
+    merged: Dict[str, Dict[str, Tuple[str, int]]] = {"light": {}, "dark": {}}
+    main_file, main_count = "", -1
+    for path in css_files:
+        themes = parse_custom_props(read_text(path), path.name)
+        count = len(themes["light"]) + len(themes["dark"])
+        if count > main_count:
+            main_file, main_count = rel(root, path), count
+        for theme in ("light", "dark"):
+            for k, v in themes[theme].items():
+                merged[theme].setdefault(k, v)
+    return merged, main_file
 
 
 def map_tokens(

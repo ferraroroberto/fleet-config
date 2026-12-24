@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from typing import List
 
-from ..css import strip_comments
+from ..css import _BLOCK_RE, strip_comments
 from ..files import find_component, read_text, rel
 from ..markup import (
     nav_nested_in_app,
@@ -18,7 +18,9 @@ from ..markup import (
     standalone_shell_present,
     status_bar_style,
 )
-from ._ctx import _ContractsCtx, _result
+from ..selectors import _split_top_level_commas, selector_group
+from ._ctx import _ContractsCtx, _loc_at, _result
+from .foundations import in_vendored
 
 
 def _check_nav_contract(ctx: _ContractsCtx) -> List[dict]:
@@ -123,3 +125,56 @@ def _check_viewport_lock(ctx: _ContractsCtx) -> List[dict]:
                          "contract): " + ", ".join(wrong_fit))]
     return [_result("viewport-lock", "PASS",
                      f"zoom lock (user-scalable=no, maximum-scale=1, viewport-fit=auto) on {len(index_files)} index.html")]
+
+
+_NAV_TABS_RE = re.compile(r"<nav\b[^>]*\bclass=[\"'][^\"']*\btabs\b[^>]*>(.*?)</nav>", re.S | re.I)
+_NAV_TAB_RE = re.compile(r"<(button|a)\b([^>]*)>(.*?)</\1>", re.S | re.I)
+_DATA_TAB_RE = re.compile(r"\bdata-tab=[\"']([^\"']*)", re.I)
+
+
+def _check_nav_tabs(ctx: _ContractsCtx) -> List[dict]:
+    # The primary nav holds at most `nav-bar.maxTabs` tabs, each with a text
+    # label, and Settings is never one of them.
+    limit_m = re.fullmatch(r"\d+", ctx.spec_light.get("components.nav-bar.maxTabs", ""))
+    navs = [(rel(ctx.root, p), m.group(1)) for p in ctx.index_files
+            for m in _NAV_TABS_RE.finditer(strip_comments(read_text(p), "html"))]
+    if not navs or not limit_m:
+        return [_result("nav-tabs", "NA", "no <nav class=\"tabs\"> in index.html, or the spec sets no maxTabs")]
+    limit, problems = int(limit_m.group(0)), []
+    for where, inner in navs:
+        tabs = _NAV_TAB_RE.findall(inner)
+        if len(tabs) > limit:
+            problems.append(f"{where} has {len(tabs)} tabs, the ceiling is {limit}")
+        for _tag, attrs, body in tabs:
+            label = " ".join(re.sub(r"<[^>]+>", " ", body).split())
+            key = _DATA_TAB_RE.search(attrs)
+            name = key.group(1) if key else label
+            if not label:
+                problems.append(f"{where} tab {name or '?'} has no text label")
+            if "settings" in (label.lower(), name.lower()):
+                problems.append(f"{where} makes Settings a tab")
+    if problems:
+        return [_result("nav-tabs", "FAIL", "primary nav breaks the tab contract (design.md Navigation): "
+                         + "; ".join(problems))]
+    return [_result("nav-tabs", "PASS", f"at most {limit} labelled tabs, none of them Settings")]
+
+
+_FADE_OFF_RE = re.compile(r"(?:content|display)\s*:\s*none\s*;?")
+
+
+def _check_nav_fades(ctx: _ContractsCtx) -> List[dict]:
+    # `body::before` and `body::after` are the vendored nav's scroll-edge fades. A rule
+    # that only switches one off (a full-screen sheet over the bar) draws nothing.
+    css, sites = ctx.css_own, []
+    if not css.strip():
+        return [_result("nav-fades", "NA", "no CSS found")]
+    for m in _BLOCK_RE.finditer(css):
+        if in_vendored(css, m.start(2)) or _FADE_OFF_RE.fullmatch(m.group(2).strip()):
+            continue
+        if any(re.search(r"(?:^|\s)body(?:[.\[][^\s>+~]*)?::?(?:before|after)$", sel.strip())
+               for sel in _split_top_level_commas(selector_group(m.group(1)))):
+            sites.append(_loc_at(css, m.start(2)))
+    if sites:
+        return [_result("nav-fades", "WARN", f"{len(sites)} app rule(s) style body::before or body::after, the "
+                         "vendored nav's scroll-edge fades (design.md Navigation): " + "; ".join(sites[:6]))]
+    return [_result("nav-fades", "PASS", "the app leaves body::before and body::after to the vendored nav")]
