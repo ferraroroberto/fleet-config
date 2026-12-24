@@ -11,10 +11,10 @@ visual identity in `~/.claude/design.md` (light) + `~/.claude/design.dark.md`
 mapping + drift (light **and** dark), per-family adoption ratios, component
 contracts (including the PWA app-icon family), vendored-component
 byte-verification, sibling duplicates — apply
-LLM judgment only where measurement can't reach, and file exactly one deduped
-`design-drift` issue per repo (the same audit→bucket→cleanup machinery as
-`/codebase-audit`, cleared later by `/cleanup-fleet design-drift`). With
-`apply`, also write the aligned token values into the working tree for review.
+LLM judgment only where measurement can't reach, and report the findings. It
+files no issues: project-scaffolding's design lint ratchet baselines today's
+drift and fails a change that adds one, so new drift never ships to be queued.
+With `apply`, also write the aligned token values into the working tree for review.
 
 **Measure with the helper, never by eye.** Everything mechanically checkable
 comes from `design_lint` (pure, unit-tested); never re-derive a ratio,
@@ -26,8 +26,7 @@ writing the report.
 conformance** (step 1b). A Tailscale-reachable app still provisioning HTTPS
 via a self-signed CA + `/install-ca` trust dance instead of the `tailscale
 cert` standard (`ferraroroberto/project-scaffolding#89`) is convention drift —
-filed as a **separate** deduped `cert-drift` issue, never mixed into
-`design-drift`.
+reported on its own `cert:` line, never mixed into the design findings.
 
 **Default mode reports; it files no issues and does not edit code.** Only `apply` (step 6)
 writes — and only CSS; the cert migration is never auto-applied. Never commit,
@@ -56,8 +55,7 @@ In parallel, from the target repo root:
   "Not inside a git repository."
 - `git rev-parse --show-toplevel` — capture the repo root.
 - `gh repo view --json nameWithOwner -q .nameWithOwner` — capture `OWNER/REPO`.
-  If it fails, stop: "No GitHub remote — this skill files issues, can't run
-  without one."
+  If it fails, stop: "No GitHub remote — can't resolve the repo."
 
 ### 1b. Tailnet-cert conformance (independent of the CSS check)
 
@@ -71,11 +69,9 @@ E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/skill
 
 It prints `CERT_DRIFT=yes|no`, `REASON=...` and `file:line` evidence from a
 fixed, deterministic truth table — not a judgment call. `CERT_DRIFT=no` → note
-"cert: ok" for the final report and move on. `CERT_DRIFT=yes` → file a
-**separate** deduped `cert-drift` issue (never folded into `design-drift`) by
-following [cert-conformance.md](cert-conformance.md): the truth table, the
-`.fleet.toml` `[cert]` opt-out, and the canonical four-step `audit_issue.py`
-upsert procedure step 5 reuses, with its fresh-body template and stable title.
+"cert: ok" for the final report and move on. `CERT_DRIFT=yes` → report
+it on the `cert:` line with its evidence; [cert-conformance.md](cert-conformance.md)
+holds the truth table and the `.fleet.toml` `[cert]` opt-out.
 
 ### 2. Detect the surface — else skip
 
@@ -275,18 +271,14 @@ Print one summary and stop:
   siblings: <n> duplicate names (<top names>)
   nav contract: <ok | drifted: ...>
   cert: <ok | drift (evidence)>   (tailnet-cert conformance, step 1b)
-  filed: https://github.com/<owner>/<repo>/issues/<N>   (design-drift)
   applied: <n files changed | not applied (report-only)>
 ```
 
 The `cert:` line always appears (the step-1b check runs on every target). If there
 is no drift and `filing` lists no FAIL row and no vendored file (what it leaves
 out, and `ACCEPTED` rows, still print on the `contracts:` line), say
-`In sync with design.md — no drift.` and still no-op the design-drift issue
-(don't file an empty one; if a prior issue exists with all boxes now
-satisfiable, leave it for the user to close) — the cert verdict and the
-adoption ratios are reported regardless (ratios are the trend signal for #180
-even on a clean app).
+`In sync with design.md — no drift.` — the cert verdict and the adoption
+ratios are reported regardless.
 
 ## Hard rules
 
@@ -297,14 +289,11 @@ even on a clean app).
   contract nuances).
 - **Default mode never edits code.** Only `apply` writes files, and even then it
   never commits, pushes, or restarts.
-- **One managed issue per repo per kind — the helper owns identity.** Always go
-  through `skills/_lib/audit_issue.py` (`get` then `upsert`) — `--kind design-drift`
-  for CSS, `--kind cert-drift` for the step-1b cert finding. Never hand-roll a
-  `gh issue create` — that is what spawns duplicates.
-- **Keep cert-drift out of design-drift.** The tailnet-cert finding is its own
-  bucket/issue (so `/cleanup-fleet cert-drift` targets it cleanly and it points at
-  `project-scaffolding#89`); never fold a cert finding into the CSS `design-drift`
-  issue, and never auto-apply the cert migration.
+- **Files no issue.** Report on the terminal only; never `gh issue create`,
+  never `audit_issue.py upsert`. The design lint ratchet blocks new drift.
+- **Keep the cert finding apart.** The tailnet-cert verdict is its own `cert:`
+  line, never folded into the design findings, and the cert migration is never
+  auto-applied.
 - **Skip Streamlit POC spikes** — never report or apply against them.
 - **Never re-author navigation/components.** Reuse the vendored snippets from
   `project-scaffolding` verbatim (the same model as `single_instance.py` /
@@ -314,10 +303,7 @@ even on a clean app).
   a hand-rolled nav are.
 - **Citations or it didn't happen.** Every finding points at a real `file:line`
   (or `file` for a whole-block finding) and names the spec token it diverges from.
-- **Never auto-tick or auto-close** the issue — it's a living backlog; closing is
-  the user's call via `/issue-finish`.
-- **No AI attribution; no hard-wrapped issue-body paragraphs** (per global
-  CLAUDE.md).
+- **No AI attribution.**
 
 ## Notes
 
@@ -333,6 +319,5 @@ even on a clean app).
 - The spec, not this skill, owns *what* the look should be — refine
   `design.md` / `design.dark.md` to change the identity; this skill only
   measures and (optionally) applies conformance.
-- All structural findings (contracts, vendored forks, siblings) fold into the
-  same `design-drift` issue as token drift — separate finding types, not
-  separate buckets/labels (fleet-config#231).
+- Structural findings (contracts, vendored forks, siblings) report alongside
+  token drift as separate finding types.
