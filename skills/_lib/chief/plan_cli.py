@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import sys
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -33,6 +34,7 @@ from chief_plan import (
     parse_stamp,
     plan_file,
     prune_plan_file,
+    refresh,
     remove_item,
     set_item,
     set_lane,
@@ -42,6 +44,9 @@ from chief_plan import (
 from fleet_core.state_rows import utc_now
 
 from chief import admission, journal, lane_rows, reminders, slots_dismiss
+from chief.plan_groups import audit, conditions, facts
+from chief.plan_groups.reconcile import RECORD_LABELS, Change
+from chief.plan_groups.status import FINAL
 
 logger = logging.getLogger(__name__)
 
@@ -107,7 +112,7 @@ def _set_mutation(args: argparse.Namespace, events: List[JournalEvent],
         row = next((r for r in doc["queue"] if r["repo"] == repo and r["ref"] == local), None)
         prior = row["status"] if row else None
         set_item(doc, args.ref, args.status, args.note, args.title, args.model, args.kind,
-                 args.brief, args.after, args.weight)  # raises for a ref that is not in the queue
+                 args.brief, args.after, args.weight, args.reason, args.clears, args.children)  # raises for a ref that is not in the queue
         if args.status in (QueueStatus.MERGED, QueueStatus.PARKED):
             # A lane row says a worker is on the repo; the item it was on is done or shelved.
             dropped = lane_rows.drop_for_item(doc, repo, local)
@@ -153,7 +158,7 @@ def _mutation(action: str, args: argparse.Namespace, added: List[str],
         repo, local = split_ref(args.ref)
         weight = args.weight or admission.default_weight(repo, admission.brief_text(args.brief))
         add_item(doc, args.ref, args.title, args.status, args.note, args.at, args.model, args.kind,
-                 args.brief, args.after, args.children, weight=weight)
+                 args.brief, args.after, args.children, weight=weight, reason=args.reason, clears=args.clears)
         events.append(("filed", f"filed: {args.title}", f"{repo}{local}"))
 
     simple: Dict[str, Callable[[Dict[str, Any]], None]] = {
@@ -254,6 +259,85 @@ def _fire(path: Path, args: argparse.Namespace) -> int:
     return 1 if result.unknown else 0
 
 
+def _written_refs(args: argparse.Namespace) -> List[str]:
+    """Every issue an `add` or `set` command names, so its state is read with the rest of the plan."""
+    gates = [str(args.kind or "").removeprefix("blocked-by").strip(), str(args.clears or "").strip()]
+    named = [args.ref.strip(), *str(args.after or "").replace(",", " ").split(),
+             *str(args.children or "").replace(",", " ").split(), *gates]
+    return [ref for ref in named if conditions.is_ref(ref)]
+
+
+def _refuse_untrue(args: argparse.Namespace, doc: Dict[str, Any], known: facts.Facts, notes: List[str]) -> None:
+    """Refuse a record on the plan, and an umbrella with no child issue."""
+    ref = args.ref.strip()
+    issue = known.issue(ref)
+    records = sorted(issue.labels & RECORD_LABELS) if issue else []
+    if args.plan_action == "add" and records:
+        raise ValueError(f"{ref} is labelled {records[0]}: a record is read, not built, so it never sits on the plan")
+    if args.plan_action == "add" and issue is None:
+        notes.append(f"PLAN_UNKNOWN={ref} reason=issue-unread (labels not checked; the next write checks them)")
+    if "umbrella" not in (args.kind, conditions.kind_spec(str(args.clears or ""))):
+        return
+    row = next((r for r in doc["queue"] if facts.row_ref(r) == ref), {})
+    if args.children or row.get("children") or (issue and issue.children):
+        return
+    if issue is None:
+        raise ValueError(f"could not confirm {ref} has a child issue (GitHub unreadable); pass --children or retry")
+    raise ValueError(f"{ref} links no child issue, so it is not an umbrella: pass --children <repo>#<N>,... "
+                     "or park it with another --kind")
+
+
+def _guarded_facts(path: Path, args: argparse.Namespace, notes: List[str]) -> facts.Facts:
+    """The plan's live state plus this command's own refs, after the checks that need it."""
+    doc = load(path)
+    named = _written_refs(args)
+    wants_machine = conditions.MACHINE in f"{args.kind} {args.clears}"
+    known = facts.gather(doc, named, parents=named[:1], machines=wants_machine)
+    _refuse_untrue(args, doc, known, notes)
+    return known
+
+
+def _show(path: Path) -> int:
+    """`plan show`: settle the plan, then print it. stdout is the plan alone, so it stays parseable."""
+    try:
+        doc, moved, known = refresh(path)
+    except OSError as exc:  # a busy lock: what is stored can still be shown, said to be unsettled
+        print(f"PLAN_SETTLED=unknown reason={exc}", file=sys.stderr)
+        print(render(load(path)))
+        return 0
+    for change in moved:
+        print(change.line("PLAN"), file=sys.stderr)
+    unread = [ref for row in doc["queue"] if row["status"] not in FINAL
+              and known.issue(ref := facts.row_ref(row)) is None]
+    if unread:
+        print(f"PLAN_UNKNOWN={','.join(unread)} reason=issue-unread", file=sys.stderr)
+    print(render(doc))
+    return 0
+
+
+def _audit(path: Path, migrate: bool) -> int:
+    """`plan audit`: exit 1 on any violation, 3 when none was found but a row could not be read."""
+    if migrate:
+        filled: List[str] = []
+        moved: List[Change] = []
+        update(path, lambda d: filled.extend(audit.migrate(d)), changes=moved)
+        for change in moved:
+            print(change.line("PLAN"))
+        print(f"PLAN_MIGRATED={len(moved)} reasons_from_notes={len(filled)}")
+    doc = load(path)
+    known = facts.gather(doc)
+    violations, unread = audit.audit(doc, known)
+    for line in violations:
+        print(f"PLAN_VIOLATION {line}")
+    for ref in unread:
+        print(f"PLAN_UNKNOWN={ref} reason=state-unread")
+    for ref in audit.close_outs(doc, known):
+        print(f"PLAN_CLOSE_OUT={ref} every child issue is closed")
+    verdict = "violations" if violations else "unknown" if unread else "clean"
+    print(f"PLAN_AUDIT={verdict} violations={len(violations)} unknown={len(unread)}")
+    return {"violations": 1, "unknown": 3, "clean": 0}[verdict]
+
+
 def _run(args: argparse.Namespace) -> int:
     path = Path(args.plan_file) if args.plan_file else plan_file()
     action = args.plan_action
@@ -264,8 +348,9 @@ def _run(args: argparse.Namespace) -> int:
     if action == "dismiss":
         return _dismiss(path, args)
     if action == "show":
-        print(render(load(path)))
-        return 0
+        return _show(path)
+    if action == "audit":
+        return _audit(path, args.migrate)
     if action == "prune":
         pruned = prune_plan_file(path, args.status or (QueueStatus.MERGED,))
         print(f"PRUNED={pruned} " + _summary(load(path)))
@@ -273,7 +358,11 @@ def _run(args: argparse.Namespace) -> int:
     added: List[str] = []
     events: List[JournalEvent] = []
     notes: List[str] = []
-    doc = update(path, _mutation(action, args, added, events, notes), reset=action == "clear")
+    moved: List[Change] = []
+    known = _guarded_facts(path, args, notes) if action in ("add", "set") else None
+    doc = update(path, _mutation(action, args, added, events, notes), reset=action == "clear", known=known,
+                 changes=moved)
+    notes += [change.line("PLAN") for change in moved]
     # The plan is already written; a journal failure must not turn it into a failed command.
     for kind, text, ref in events:
         journal.log_transition(journal.journal_for_plan(path), kind, text, ref)
@@ -288,7 +377,17 @@ _AFTER_HELP = ("conditions `drain` waits for, space-separated: <repo>#<N> (merge
                "and no-lane:<repo>; \"\" clears it")
 _WEIGHT_HELP = ("heavy | light: heavy rows share the admission queue's heavy slots (chief/admission.py); "
                 "add defaults it from the repo and brief")
-_KIND_HELP = "why it is parked (needed with --status parked): owner | umbrella | 'blocked-by <repo>#<N>'"
+_KIND_HELP = ("why it is parked (needed with --status parked unless --clears says it): owner | umbrella | "
+              "'blocked-by <repo>#<N>'")
+_REASON_HELP = "one line: why it is held (needed with --status parked)"
+_CLEARS_HELP = ("what clears it: <repo>#<N> | machine:<name> (online) | date:<YYYY-MM-DD> | owner-check | children; "
+                "implied by --kind owner, umbrella and 'blocked-by ...'")
+
+
+def _add_hold_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--kind", default=None, help=_KIND_HELP)
+    parser.add_argument("--reason", default=None, help=_REASON_HELP)
+    parser.add_argument("--clears", default=None, help=_CLEARS_HELP)
 
 
 def add_cli(parser: argparse.ArgumentParser) -> None:
@@ -296,7 +395,11 @@ def add_cli(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--plan-file", default=None, help="override the plan path (tests); default hooks/state/chief-plan.json")
     acts = parser.add_subparsers(dest="plan_action", required=True)
 
-    acts.add_parser("show", help="print the current plan")
+    acts.add_parser("show", help="settle the plan against live issue state, then print it")
+
+    audit_p = acts.add_parser("audit", help="list every row that breaks a plan rule; exit 1 on any, 3 when unread")
+    audit_p.add_argument("--migrate", action="store_true",
+                         help="first settle the plan and copy each held row's note into its missing reason")
 
     lane = acts.add_parser("lane", help="set the lane for a repo (upsert)")
     lane.add_argument("repo")
@@ -315,7 +418,7 @@ def add_cli(parser: argparse.ArgumentParser) -> None:
     add.add_argument("--note", default=None)
     add.add_argument("--at", type=int, default=None, help="1-based position (default: end)")
     add.add_argument("--model", default=None, help="|".join(MODELS))
-    add.add_argument("--kind", default=None, help=_KIND_HELP)
+    _add_hold_args(add)
     add.add_argument("--brief", default=None, help=_BRIEF_HELP)
     add.add_argument("--after", default=None, help=_AFTER_HELP)
     add.add_argument("--weight", default=None, choices=WEIGHTS, help=_WEIGHT_HELP)
@@ -329,7 +432,8 @@ def add_cli(parser: argparse.ArgumentParser) -> None:
     set_p.add_argument("--note", default=None, help='"" clears it')
     set_p.add_argument("--title", default=None)
     set_p.add_argument("--model", default=None, help=f"{'|'.join(MODELS)}; \"\" clears it")
-    set_p.add_argument("--kind", default=None, help=_KIND_HELP)
+    _add_hold_args(set_p)
+    set_p.add_argument("--children", default=None, help="record an umbrella's child issues, <repo>#<N>,...; queues none")
     set_p.add_argument("--brief", default=None, help=_BRIEF_HELP)
     set_p.add_argument("--after", default=None, help=_AFTER_HELP)
     set_p.add_argument("--weight", default=None, help=_WEIGHT_HELP + "; \"\" clears it")

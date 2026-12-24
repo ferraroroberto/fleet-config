@@ -176,7 +176,7 @@ check(rc == 0 and "STOPPED sid=" in out and "PLAN_LANE=unknown" in out,
 def _plan_set(ref, status):
     parser = co.cli.build_parser("x")
     args = parser.parse_args(["plan", "--plan-file", str(_PLAN), "set", ref, "--status", status,
-                              *(["--kind", "umbrella"] if status == "parked" else [])])
+                              *(["--kind", "blocked-by z#1", "--reason", "waits"] if status == "parked" else [])])
     with contextlib.redirect_stdout(io.StringIO()) as out:
         rc = plan_cli._run(args)
     return rc, out.getvalue()

@@ -40,13 +40,17 @@ The contract between the fleet chief, which writes the plan, and app-launcher's 
 | `lanes[].status` | `building` \| `gate` \| `idle` \| `waiting`. |
 | `queue[]` | The chief's intended order, first to last: `repo`, `ref`, `title` and `status` required; `note`, `brief` and `after` optional. `repo` + `ref` is unique. |
 | `queue[].ref` | `#N`, local to `repo`. |
-| `queue[].status` | `queued` \| `building` \| `gate` \| `merged` \| `parked` \| `waiting-roberto`. |
+| `queue[].status` | `queued` \| `building` \| `gate` \| `merged` \| `closed` (its issue was closed as not planned) \| `parked` \| `waiting-roberto`. |
 | `queue[].note` | Free text, one short line. |
 | `queue[].brief` | Path to the lane brief file for this issue (the chief writes it before queueing). `chief_ops.py drain` hands it to the lane it starts; a `queued` row without one is never drained. One line, at most 200 characters. |
 | `queue[].weight` | `heavy` or `light`, read by the admission queue (`skills/_lib/chief/admission.py`): heavy rows share the heavy slots. `plan add` stores a default (heavy for a repo with a `tests/e2e` tier or a `/propagate-vendored`/`/cleanup-fleet` brief, else light; drain's `documentation` audit rows are light); `plan set --weight` overrides it. A row with none gets the same default at dispatch, where a `documentation` label also makes it light. |
 | `queue[].after` | Conditions `drain` waits for before starting the row, single-space separated, all must hold: `<repo>#<N>` (that issue is `merged` in the plan, or closed on GitHub) and `no-lane:<repo>` (no live worker session in that repo). The writer normalizes commas to spaces and refuses anything else. |
 | `queue[].kind` | Why a `parked` row is parked: `owner` (Roberto's step; the issue carries `needs-owner`, which is what lists it in the Board's "Waiting for start"), `umbrella` (kept open on purpose) or `blocked-by`. Optional so older files load; the writer sets it and drops it when the row leaves `parked`. |
-| `queue[].blocked_by` | `repo#N` the row waits on; present exactly when `kind` is `blocked-by`. |
+| `queue[].blocked_by` | What the row waits on: `repo#N`, `machine:<name>` or `date:<YYYY-MM-DD>`; present exactly when `kind` is `blocked-by`. |
+| `queue[].reason` | One line: why the row is held. Every newly parked row has one; optional so older files load. |
+| `queue[].clears` | What releases the row: `repo#N` closed or merged, `machine:<name>` online on Tailscale, `date:<YYYY-MM-DD>` reached (UTC), `owner-check` (the `needs-owner` label is gone) or `children` (never by itself). On a parked row the writer keeps it in step with `kind`; on a row waiting for an answer it is an optional extra gate. |
+| `queue[].live` | Why the row is held right now, read from what holds it and rewritten on every plan write (`<ref> is open`, `<name> is offline`, `3 of 8 child issues open`). It starts with `unknown` when that state could not be read. |
+| `queue[].children` | An umbrella's child issues as single-space separated `repo#N` refs, stored from `--children`. |
 | `lanes[].model` / `queue[].model` | The model the lane or build item runs on: any name `dispatch --model` accepts (`skills/_lib/chief/models.py`), picked per task by `docs/model-tiers.md`. Optional, so older files stay valid. |
 | `waiting_on_roberto[]` | `text` required: the short card line. `ref` optional and qualified (`repo#N`). Everything below is optional too. |
 | `waiting_on_roberto[].id` | Stable, unique within the list: a lowercase letter, then up to 31 letters, digits or hyphens. The writer assigns the next `q<N>` when none is given. Older files may have items without one. |
@@ -107,13 +111,27 @@ Three triggers can also add a row (`skills/_lib/chief/triggers.py`). Each needs 
 
 A label or schedule issue must be authored by the owner, because these repos are public and a stranger's text must never become a lane's instructions. It must also carry no owner-check label. Label and schedule rows with no brief of their own get `drain_run_issue.md`, which carries the standard no-plan-gate rule. The ledger's `events` mapping records each event (`label:<ref>`, `ci:<repo>:<workflow>:<first red run>`, `schedule:<ref>:<local time>`), so a removed row is never re-added by the same event. An unreadable or missing setting prints `DRAIN_TRIGGER_<NAME>=off reason=…`.
 
+## Rules the writer enforces
+
+The Board groups the queue by these rows, so the rules live in code (`skills/_lib/chief/plan_groups/`). `chief_plan.update` applies 1, 2 and 4 on every write, whoever makes it, and `plan show` and `drain` apply them even when they change nothing else. Issue and machine state is read before the plan lock is taken, and each row is judged on the document loaded under it. A state that cannot be read changes no row: it is reported as `unknown`, never as closed or cleared.
+
+1. **A closed issue leaves the open groups.** Its row becomes `merged` (closed as completed, or a merged pull request) or `closed` (not planned).
+2. **A held row releases itself when its gate clears.** That covers `blocked-by`, `owner`, a row waiting for an answer that carries `clears`, and an issue in `after`, which is removed once it closes. A row blocked by one that is itself queued or in a lane moves to `queued` with that issue added to its `after`: it leaves Blocked and still starts only once the blocker ships.
+3. **Only an issue with child issues is an umbrella.** A child is a GitHub sub-issue, the first issue a task-list item (`- [ ]`) of the body names, or a ref given with `--children`. An umbrella whose children are all closed is reported for a person to close (`PLAN_CLOSE_OUT=`, `DRAIN_CLOSE_OUT=`), never moved.
+4. **Records never sit on the plan.** `plan add` refuses an issue labelled `adr` or `meta`, and a write drops one already there. When the labels cannot be read, `plan add` writes the row and prints `PLAN_UNKNOWN=<ref>`; the next write checks it.
+5. **Every parked row stores its reason and what clears it.** `--status parked` is refused without `--reason`, and without a condition the writer can check: `--clears`, or a `--kind` that implies it. A condition in free text is refused; use a `date:` to look again.
+
+Each row moved writes one journal line and prints `PLAN_CLOSED=`, `PLAN_UNBLOCKED=` or `PLAN_DROPPED=` (`DRAIN_…` in `drain`, `DRAIN_WOULD_…` in a dry run). `plan show` prints those lines on stderr, so its stdout stays the plan alone.
+
+`plan audit` lists every row that breaks a rule as `PLAN_VIOLATION rule=<n> …` with the command that fixes it, and changes nothing. It ends with `PLAN_AUDIT=clean` (exit 0), `violations` (exit 1) or `unknown` (exit 3: nothing wrong was found, but some state was not read). `plan audit --migrate` first settles the plan and copies a held row's note into its missing reason; what it still lists needs a person's word.
+
 ## Parked rows
 
 The Board's "Waiting for start" is the open questions plus every issue carrying `needs-owner`, newest first with a date. A parked row that does not say why would hide an owner step among umbrellas and blocked work, so the writer refuses `--status parked` without a kind:
 
 - `--kind owner` also reads the issue and refuses unless it carries `needs-owner` (put it there with `owner_check mark`); an unreadable issue is refused as not confirmed, never passed.
 - `--kind umbrella` is an issue kept open on purpose. `--kind "blocked-by <repo>#<N>"` is work waiting on another issue. Neither is on the owner's list.
-- A `blocked-by` row goes back to `queued` by itself. In each drain pass (`chief_ops.py drain`, run by the chief and by the autopilot), a row whose blocker is `merged` in the plan or closed on GitHub is re-queued with its kind and blocker dropped, printing `DRAIN_UNBLOCKED=<ref> blocker=<ref>` and writing one journal line (`unblocked: <ref> (blocker <ref> closed)`). A blocker that is open or cannot be read keeps the row parked. The re-queued row then follows the normal queued-row rules (its own brief, its `after` conditions, no owner or validation label, a free slot), and `slots-idle` counts it the same way. `owner` and `umbrella` rows are never changed. It has no setting of its own: the drain switch covers it.
+- A released row goes back to `queued` with its kind, reason and blocker dropped. It then follows the normal queued-row rules (its own brief, its `after` conditions, no owner or validation label, a free slot), and `slots-idle` counts it the same way.
 - A row already parked keeps its kind through `--note` and `--title` edits; a row written before kinds existed loads and can be edited until `skills/_lib/chief/migrate_parked.py` places it (a dry run by default; `--apply` writes the kinds it can place and prints the `owner_check mark` command for an owner row that lacks the label).
 
 ## Reminders
@@ -149,9 +167,10 @@ Adding a field to v1 is backwards-compatible, because readers ignore what they d
 Each update is one line. Queue items are addressed as `<repo>#<N>`.
 
 ```text
-chief_ops.py plan show
-chief_ops.py plan add app-launcher#1273 "Code tab: Chat by default" [--status gate] [--note "…"] [--at 1] [--model sonnet] [--kind K] [--brief PATH] [--after "fleet-config#1911 no-lane:fleet-config"] [--children repo#N,repo#N] [--weight heavy|light]   # --children: also queue each child straight after this row, after no-lane:<its repo>, with this row's --brief and --model (all-or-nothing; a child already queued is refused)
-chief_ops.py plan set app-launcher#1273 --status merged [--note "4190488"] [--title "…"] [--model opus] [--kind K] [--brief PATH] [--after "…"] [--weight heavy|light]   # --note "" / --model "" / --brief "" / --after "" / --weight "" clear; --status parked needs --kind (owner | umbrella | "blocked-by <repo>#<N>")
+chief_ops.py plan show                          # settles the plan, then prints it
+chief_ops.py plan audit [--migrate]             # every row that breaks a rule
+chief_ops.py plan add app-launcher#1273 "Code tab: Chat by default" [--status gate] [--note "…"] [--at 1] [--model sonnet] [--kind K] [--reason "…"] [--clears C] [--brief PATH] [--after "fleet-config#1911 no-lane:fleet-config"] [--children repo#N,repo#N] [--weight heavy|light]   # --children: also queue each child straight after this row, after no-lane:<its repo>, with this row's --brief and --model (all-or-nothing; a child already queued is refused)
+chief_ops.py plan set app-launcher#1273 --status merged [--note "4190488"] [--title "…"] [--model opus] [--kind K] [--reason "…"] [--clears C] [--children repo#N,repo#N] [--brief PATH] [--after "…"] [--weight heavy|light]   # --note "" / --model "" / --brief "" / --after "" / --weight "" clear; --status parked needs --reason and either --kind (owner | umbrella | "blocked-by <gate>") or --clears; --children records an umbrella's children and queues none
 chief_ops.py plan move app-launcher#1273 --to 1
 chief_ops.py plan remove app-launcher#1273
 chief_ops.py plan prune [--status merged …]     # drop every queue row with a status (default merged); lanes and waiting items stay

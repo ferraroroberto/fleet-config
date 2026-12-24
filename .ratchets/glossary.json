@@ -50,7 +50,7 @@
     {"key": "skills/_lib/chief/waiter_heartbeat.py", "counts": {"avoided-word": 1}},
     {"key": "skills/_lib/chief_managed.py", "counts": {"avoided-word": 1}},
     {"key": "skills/_lib/chief_ops.py", "counts": {"avoided-word": 1}},
-    {"key": "skills/_lib/chief_plan.py", "counts": {"avoided-word": 2}},
+    {"key": "skills/_lib/chief_plan.py", "counts": {"avoided-word": 1}},
     {"key": "skills/_lib/cleanup_workflow.cjs", "counts": {"avoided-word": 1}},
     {"key": "skills/_lib/fleet_core/fleet_gate.py", "counts": {"avoided-word": 1}},
     {"key": "skills/_lib/grokbot/attention.py", "counts": {"avoided-word": 1}},

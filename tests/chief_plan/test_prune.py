@@ -7,7 +7,6 @@ Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/chief_plan/test_
 from __future__ import annotations
 
 import json
-import os
 import subprocess
 import sys
 import tempfile
@@ -16,10 +15,14 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "skills" / "_lib"))
 import chief_plan as cp  # noqa: E402
+from chief.plan_groups import facts  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
+import chief_cli  # noqa: E402
 from check_harness import CheckHarness  # noqa: E402
 from throwaway_dir import remove_dir  # noqa: E402
+
+facts.read_issues = lambda refs, parents: {}  # no `gh`: every issue state is unknown
 
 _h = CheckHarness()
 check = _h.check
@@ -31,7 +34,7 @@ def _doc() -> dict:
     cp.add_item(doc, "app-launcher#1", "done one", status="merged")
     cp.add_item(doc, "app-launcher#2", "in flight", status="building")
     cp.add_item(doc, "life-os#3", "done two", status="merged")
-    cp.add_item(doc, "life-os#4", "parked one", status="parked", kind="umbrella")
+    cp.add_item(doc, "life-os#4", "parked one", status="parked", kind="umbrella", reason="a wave")
     cp.set_lane(doc, "life-os", "gate", item="#3", session="sid-1")
     cp.add_waiting(doc, "Remember the last tab?", ref="app-launcher#2")
     return doc
@@ -82,14 +85,9 @@ try:
         check(path.read_bytes() == before, "a corrupt plan file is refused and left byte-identical")
 
     plan_file = tmp / "cli.json"
-    env = {**os.environ, "PYTHONUTF8": "1"}
 
     def plan(*argv: str) -> subprocess.CompletedProcess:
-        return subprocess.run(
-            [sys.executable, str(REPO / "skills" / "_lib" / "chief_ops.py"), "plan",
-             "--plan-file", str(plan_file), *argv],
-            capture_output=True, text=True, encoding="utf-8", env=env, stdin=subprocess.DEVNULL, timeout=60,
-            creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0)
+        return chief_cli.run("plan", "--plan-file", str(plan_file), *argv, state_dir=tmp)
 
     cp.update(plan_file, lambda d: d.update(_doc()))
     r = plan("prune")

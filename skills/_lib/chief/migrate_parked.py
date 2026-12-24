@@ -31,6 +31,8 @@ import chief_plan as cp  # noqa: E402
 from fleet_core.utf8_stdio import ensure_utf8_stdio  # noqa: E402
 from owner_check import block, github  # noqa: E402
 
+from chief.plan_groups.holds import PARKED_KINDS, parse_kind  # noqa: E402
+
 # The short repo names the chief's notes use.
 SHORT = {"al": "app-launcher", "ps": "project-scaffolding", "fc": "fleet-config",
          "cm": "content-management", "llh": "local-llm-hub"}
@@ -121,7 +123,7 @@ def apply_plan(path: Path, plan: List[Dict[str, Any]]) -> Tuple[int, List[str]]:
         for row in doc["queue"]:
             ref = f"{row['repo']}{row['ref']}"
             if ref in written and row["status"] == cp.QueueStatus.PARKED:
-                kind, blocker = cp.parse_kind(by_ref[ref]["spec"])
+                kind, blocker = parse_kind(by_ref[ref]["spec"])
                 row["kind"] = kind
                 if blocker:
                     row["blocked_by"] = blocker
@@ -145,7 +147,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         ref, sep, kind = spec.partition("=")
         if not sep:
             parser.error(f"--set needs REPO#N=KIND, got {spec!r}")
-        cp.parse_kind(kind)
+        parse_kind(kind)
         overrides[ref.strip()] = kind.strip()
     try:
         rows = [r for r in cp.load(path)["queue"] if r["status"] == cp.QueueStatus.PARKED and not r.get("kind")]
@@ -156,7 +158,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     for item in plan:
         print(describe(item))
     tally = {k: sum(1 for i in plan if (i["spec"] or "").split(" ")[0] == k)
-             for k in cp.PARKED_KINDS}
+             for k in PARKED_KINDS}
     print(f"PARKED={len(plan)} owner={tally['owner']} umbrella={tally['umbrella']} "
           f"blocked-by={tally['blocked-by']} unclassified={sum(1 for i in plan if i['spec'] is None)} "
           f"owner-missing-label={sum(1 for i in plan if i['label'] == 'missing')}")

@@ -26,10 +26,14 @@ REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "skills" / "_lib"))
 import chief_plan as cp  # noqa: E402
 from chief.plan_cli import add_cli  # noqa: E402
+from chief.plan_groups import facts  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
+import chief_cli  # noqa: E402
 from check_harness import CheckHarness  # noqa: E402
 from throwaway_dir import remove_dir  # noqa: E402
+
+facts.read_issues = lambda refs, parents: {}  # no `gh`: every issue state is unknown
 
 _h = CheckHarness()
 check = _h.check
@@ -101,7 +105,7 @@ check("at least one" in _raises(cp.parse_after, " , "), "an after with no condit
 
 doc = cp.empty_plan()
 doc["updated_at"] = "2026-09-26T14:40:00Z"
-cp.add_item(doc, "project-scaffolding#630", "baseline burn-down", status="parked", kind="umbrella",
+cp.add_item(doc, "project-scaffolding#630", "baseline burn-down", status="parked", kind="umbrella", reason="agreed",
             model="sonnet", brief="E:/tmp/F_burn.md", note="agreed 11-08",
             children="workflow-audit#540, video-tools#407,app-launcher#2218")
 rows = {f"{r['repo']}{r['ref']}": r for r in doc["queue"]}
@@ -118,8 +122,8 @@ check(all(r["after"] == f"no-lane:{r['repo']}" and r["brief"] == "E:/tmp/F_burn.
           for r in kids) and len(kids) == 3,
       f"each child is queued after its own repo's lane, with the parent's brief and model (got {kids})")
 doc = cp.empty_plan()
-cp.add_item(doc, "a#1", "wave", status="parked", kind="umbrella", at=1, children="b#2")
-cp.add_item(doc, "c#3", "wave two", status="parked", kind="umbrella", at=1, children="d#4,e#5")
+cp.add_item(doc, "a#1", "wave", status="parked", kind="umbrella", reason="r", at=1, children="b#2")
+cp.add_item(doc, "c#3", "wave two", status="parked", kind="umbrella", reason="r", at=1, children="d#4,e#5")
 check([f"{r['repo']}{r['ref']}" for r in doc["queue"]] == ["c#3", "d#4", "e#5", "a#1", "b#2"],
       "with --at the children follow their parent, not the end of the queue")
 before = json.dumps(doc, sort_keys=True)
@@ -432,12 +436,9 @@ try:
 
     # ---- CLI legs through chief_ops.py -----------------------------------------
     cli_dir = tmp / "cli"
-    env = {**os.environ, "CLAUDE_HOOKS_STATE_DIR": str(cli_dir), "PYTHONUTF8": "1"}
 
     def plan(*argv: str) -> subprocess.CompletedProcess:
-        return subprocess.run(
-            [sys.executable, str(REPO / "skills" / "_lib" / "chief_ops.py"), "plan", *argv],
-            capture_output=True, text=True, encoding="utf-8", env=env, stdin=subprocess.DEVNULL, timeout=60)
+        return chief_cli.run("plan", *argv, state_dir=cli_dir)
 
     r = plan("add", "app-launcher#1273", "Code tab: Chat by default")
     check(r.returncode == 0 and "PLAN=written" in r.stdout and "queue=1" in r.stdout,
@@ -505,7 +506,6 @@ try:
     check(r.returncode == 2 and "pick is already used" in r.stderr, "CLI ask refuses a duplicate --id")
     r = plan("unwait", "q2")
     check(r.returncode == 0 and "waiting=2" in r.stdout, "CLI unwait removes an item by id")
-    # In-process, not spawned: the spawn budget holds this unit's subprocess count.
     def plan_here(*argv: str) -> str:
         parser = argparse.ArgumentParser()
         add_cli(parser)
@@ -570,7 +570,7 @@ try:
     row = next((x for x in json.loads(plan("show").stdout)["queue"] if x["ref"] == "#9"), {})
     check(r.returncode == 0 and "brief" not in row, "CLI set --brief '' clears the brief")
     r = plan("add", "project-scaffolding#630", "burn", "--status", "parked", "--kind", "umbrella",
-             "--brief", "E:/tmp/F_burn.md", "--children", "workflow-audit#540,video-tools#407")
+             "--reason", "one wave", "--brief", "E:/tmp/F_burn.md", "--children", "workflow-audit#540,video-tools#407")
     queue = json.loads(plan("show").stdout)["queue"]
     check(r.returncode == 0 and [f"{x['repo']}{x['ref']}" for x in queue[-3:]]
           == ["project-scaffolding#630", "workflow-audit#540", "video-tools#407"]
@@ -578,7 +578,7 @@ try:
           f"CLI add --children writes the parent and one queued row per child ({r.stderr.strip()[:120]})")
     before = (cli_dir / "chief-plan.json").read_bytes()
     r = plan("add", "project-scaffolding#631", "burn two", "--status", "parked", "--kind", "umbrella",
-             "--children", "workflow-audit#540")
+             "--reason", "one wave", "--children", "workflow-audit#540")
     check(r.returncode == 2 and "already" in r.stderr and (cli_dir / "chief-plan.json").read_bytes() == before,
           "CLI add --children refuses a duplicate child and writes nothing")
     r = plan("clear")

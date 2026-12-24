@@ -366,12 +366,13 @@ def _mark_plan_merged(plan_path: Path, ref: str) -> Optional[str]:
     """`plan set <ref> --status merged`, journalled as the autopilot's; None also when no row."""
     events: List[Tuple[str, str, Optional[str]]] = []
     ns = argparse.Namespace(ref=ref, status=chief_plan.QueueStatus.MERGED.value, note=None, title=None,
-                            model=None, kind=None, brief=None, after=None, weight=None)
+                            model=None, kind=None, brief=None, after=None, weight=None,
+                            reason=None, clears=None, children=None)
     try:
         doc = chief_plan.load(plan_path)
         if not any(f"{row['repo']}{row['ref']}".lower() == ref.lower() for row in doc["queue"]):
             return None
-        chief_plan.update(plan_path, plan_cli._set_mutation(ns, events, []))
+        chief_plan.update(plan_path, plan_cli._set_mutation(ns, events, []), actor=ACTOR)
     except (ValueError, OSError) as exc:
         return f"plan not updated ({type(exc).__name__}: {exc})"
     for kind, text, event_ref in events:

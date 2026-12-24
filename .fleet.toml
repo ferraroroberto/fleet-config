@@ -222,13 +222,12 @@ module = "skills/_lib/chief/proposals.py"
 type   = "ProposalAnswer"
 derive = "effective_answer"
 
-# A chief plan queue row's status; chief_plan guards each move (a question, a kind) and validate()
-# refuses any value outside the set.
+# A chief plan queue row's status; chief_plan guards each move (a question, a kind, a reason) and its
+# validate() refuses any value outside the set.
 [[state_machines]]
 name   = "chief-queue-row"
-module = "skills/_lib/chief_plan.py"
+module = "skills/_lib/chief/plan_groups/status.py"
 type   = "QueueStatus"
-derive = "validate"
 
 # What a native-discovery probe established for one client; failed and unknown evidence never
 # becomes verified (docs/cross-agent-parity.md).
