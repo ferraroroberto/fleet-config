@@ -1,5 +1,5 @@
 @echo off
-REM Monthly fleet codebase-audit wrapper (proposes gate rules, files no cleanup issue), fired by the app-launcher Jobs tab
+REM Monthly fleet codebase-audit wrapper (security and bugs only; repeat classes become rule proposals), fired by the app-launcher Jobs tab
 REM (job id "codebase-audit-fleet"). The schedule is owned by app-launcher's
 REM Jobs registry (config/jobs.json) and is deliberately not restated here.
 REM Runs the /audit-fleet skill headless on the local Claude subscription.

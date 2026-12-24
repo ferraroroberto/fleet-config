@@ -26,7 +26,7 @@ py -3 -m venv .venv
 & .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-The runtime is stdlib-only; `requirements.txt` holds the dev tools the gate calls (`ruff`, `vulture`). Always run Python by the `.venv` path, never from an activated shell.
+The runtime is stdlib-only; `requirements.txt` holds the dev tools the gate calls (`ruff`). Always run Python by the `.venv` path, never from an activated shell.
 
 - **Check:** `& .\.venv\Scripts\python.exe -m ruff --version` prints a version.
 - **If it fails:** a `pip` error names the package; fix the network or proxy problem and run the `pip install` line again, which is safe to repeat.

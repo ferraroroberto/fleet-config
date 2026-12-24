@@ -126,7 +126,7 @@ with tempfile.TemporaryDirectory() as tmp:
         check(cli.cmd_file([good, bad], False, core.MAX_NEW, None, gh) == 2 and gh.writes == [],
               "cli: an unreadable proposal file files nothing at all")
     with contextlib.redirect_stdout(io.StringIO()) as printed:
-        code = cli.cmd_known(["alpha"], FakeGh(unreadable=("alpha",)))
+        code = cli.cmd_known(["alpha"], gh=FakeGh(unreadable=("alpha",)))
     check(code == 1 and "KNOWN=unknown|repo=alpha" in printed.getvalue(), "cli known: an unreadable repo is unknown, not empty")
 
 _h.report_and_exit("test_rule_proposals")

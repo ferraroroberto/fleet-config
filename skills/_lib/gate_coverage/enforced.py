@@ -2,7 +2,7 @@
 
 The weekly audits ask this before scanning, so a class of finding the ship-time gate
 owns is not re-detected every week: `/codebase-audit` skips the check and prints its
-`gate-enforced:` line, `dead_code_leads.py` skips the matching lead pass, and
+`gate-enforced:` line, and
 `/prompt-audit` drops the lint rules `[instruction_ratchet]` enforces for the files
 inside that ratchet's scope.
 
@@ -13,9 +13,10 @@ default ref, an unreadable `.fleet.toml`, baseline or vendored instruction ratch
 uncertainty. The baselined hit count travels with each claim, since existing debt is
 burned down by issues, not hidden by the skip.
 
-Four buckets are skipped whole when their ratchet is on (`OWNED_BUCKETS`).
+`/codebase-audit` reads for security and bugs only (`AUDIT_BUCKETS`), so its report names only those
+checks; the map still classifies every ratchet, and `--json` prints it whole.
 
-Usage: `enforced.py <repo>` prints the `GATE=`, `gate-enforced-bucket:` and `gate-enforced:` lines; `--json` the verdict.
+Usage: `enforced.py <repo>` prints the `GATE=` and `gate-enforced:` lines; `--json` the verdict.
 """
 
 from __future__ import annotations
@@ -36,15 +37,15 @@ from structure_debt.baseline import Unknown, read_ref_file  # noqa: E402
 
 from gate_coverage import reader  # noqa: E402
 
-# Each ratchet table -> the (codebase-audit bucket label, check) pairs it enforces. A ratchet
-# owns one detectable class inside a bucket, never the bucket's judgment, so the rest of the
-# bucket is still read. `instruction_ratchet` maps to prompt-audit rules and
+# Each ratchet table -> the (finding kind, check) pairs it enforces. A ratchet owns one
+# detectable class of a kind, never the judgment, so the rest of the kind is still read. `instruction_ratchet` maps to prompt-audit rules and
 # `conventions_ratchet` to its enabled rules, below.
 CHECKS: dict[str, tuple[tuple[str, str], ...]] = {
     "static_ratchet": (
         ("duplication", "copy-pasted blocks (jscpd)"),
         ("stale", "unused imports and variables (ruff F401, F841)"),
-        ("bug", "ruff bug (B) and security (S) findings"),
+        ("bug", "ruff bug findings (B)"),
+        ("security", "ruff security findings (S)"),
     ),
     "docs_ratchet": (
         ("documentation", "README.md over 40 KiB"),
@@ -61,25 +62,20 @@ CHECKS: dict[str, tuple[tuple[str, str], ...]] = {
     "instruction_ratchet": (),
     "conventions_ratchet": (),
     "glossary_ratchet": (("glossary", "avoided glossary words and malformed glossary entries"),),
+    "security_ratchet": (("security", "what its listed scanners and `security_rules/` patterns match"),),
 }
-# The buckets an audit skips whole when the ratchet that owns them is enabled: re-reading
-# them turned up new findings every run without converging.
-OWNED_BUCKETS = {
-    "duplication": "static_ratchet",
-    "stale": "dead_code_ratchet",
-    "maintainability": "structure_ratchet",
-    "glossary": "glossary_ratchet",
-}
+# The finding kinds `/codebase-audit` reads for.
+AUDIT_BUCKETS = ("security", "bug")
 CONVENTIONS: dict[str, tuple[str, str]] = {
     "no-window": ("claude-md-drift", "subprocess spawns without creationflags"),
     "logging-not-print": ("claude-md-drift", "print() where the logging module belongs"),
     "no-drive-path": ("claude-md-drift", "hardcoded drive-letter paths"),
-    "secret-compare": ("claude-md-drift", "secrets compared without a constant-time compare"),
+    "secret-compare": ("security", "secrets compared without a constant-time compare"),
     "git-wrapper": ("claude-md-drift", "raw git spawns outside the git wrapper"),
     "password-input-vendored": ("claude-md-drift", "password inputs outside the vendored sign-in sheet"),
     "nav-standalone-head": ("claude-md-drift", "pages linking the vendored nav without its standalone page head"),
     "chip-class": ("claude-md-drift", "stylesheets restyling the vendored chip toggle's .chip selector"),
-    "login-lockout": ("claude-md-drift", "login routes that skip the vendored lockout"),
+    "login-lockout": ("security", "login routes that skip the vendored lockout"),
     "no-pwsh-stub": ("claude-md-drift", "the 0-byte pwsh stub run as a command in text files"),
     "must-use": ("claude-md-drift", "calls to a named primitive outside its one declared helper"),
     "subprocess-timeout": ("claude-md-drift", "blocking subprocess calls with no timeout"),
@@ -89,7 +85,7 @@ CONVENTIONS: dict[str, tuple[str, str]] = {
     "state-literal": ("maintainability", "lifecycle strings compared or stored as a state outside a declared machine"),
     "state-set-repeat": ("maintainability", "one set of lifecycle states spelled out in more than one module"),
     "state-write": ("maintainability", "lifecycle flags written from more than one module"),
-    "env-ignored": ("claude-md-drift", "a .env the repo's own .gitignore leaves unignored, or a committed one"),
+    "env-ignored": ("security", "a .env the repo's own .gitignore leaves unignored, or a committed one"),
     "launcher-tmp-ignored": ("claude-md-drift", "a .gitignore that leaves App Launcher's .launcher-tmp/ unignored"),
     "hub-client-id": ("claude-md-drift", "local LLM hub calls and clients that send no X-Client-Id"),
     "sleep-poll": ("claude-md-drift", "tests that wait on background work by looping on a sleep instead of joining it"),
@@ -183,19 +179,6 @@ def read_gate(repo_path: str) -> dict:
     return {"state": "adopted", "reason": "", "checks": checks, "prompt": prompt}
 
 
-def enforces(gate: dict, ratchet: str) -> bool:
-    """True only when `ratchet` is a confirmed enabled table of an `adopted` gate."""
-    if gate.get("state") != "adopted":
-        return False
-    return (ratchet == "instruction_ratchet" and gate.get("prompt") is not None) or any(
-        c["ratchet"] == ratchet for c in gate["checks"])
-
-
-def owned_buckets(gate: dict) -> dict[str, str]:
-    """`{bucket: ratchet}` for the buckets this repo's gate owns whole; empty unless confirmed."""
-    return {bucket: ratchet for bucket, ratchet in OWNED_BUCKETS.items() if enforces(gate, ratchet)}
-
-
 def in_instruction_scope(rel: str, prompt: dict) -> bool:
     """Whether the instruction ratchet scans the repo-relative posix path `rel`.
 
@@ -224,11 +207,10 @@ def report_lines(gate: dict, repo: str) -> list[str]:
     if gate["state"] != "adopted":
         why = f"|reason={gate['reason']}" if gate.get("reason") else ""
         return [f"GATE={repo}|state={gate['state']}{why}|every check scanned"]
-    lines = [f"GATE={repo}|state=adopted|checks={len(gate['checks'])}"]
-    lines += [f"gate-enforced-bucket: {bucket} ({ratchet}) skip it whole"
-              for bucket, ratchet in owned_buckets(gate).items()]
+    checks = [c for c in gate["checks"] if c["bucket"] in AUDIT_BUCKETS]
+    lines = [f"GATE={repo}|state=adopted|checks={len(checks)}"]
     lines += [f"gate-enforced: {c['bucket']}: {c['check']} ({c['ratchet']}, {c['baselined']} baselined)"
-              for c in gate["checks"]]
+              for c in checks]
     if gate["prompt"]:
         p = gate["prompt"]
         lines.append(f"gate-enforced: prompt-audit lint {','.join(p['rules'])} (instruction_ratchet, "

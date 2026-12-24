@@ -1,17 +1,17 @@
 ---
 name: audit-fleet
-description: Run /codebase-audit across every repo in the E:\automation fleet in one pass, emitting one monthly digest of proposed gate rules (GitHub comment + Telegram ping); never files cleanup issues. Whole-fleet quality sweep — e.g. "/audit-fleet", "audit the whole fleet", "monthly codebase audit across all repos". Also runs unattended monthly.
+description: Run /codebase-audit across every repo in the E:\automation fleet in one pass, for security gaps and bugs only. A class that repeats becomes one proposed ratchet rule; one monthly digest (GitHub comment + Telegram ping) shows the trend per class. Whole-fleet sweep — e.g. "/audit-fleet", "audit the whole fleet", "monthly codebase audit across all repos". Also runs unattended monthly.
 ---
 
 # audit-fleet
 
 **Capability preflight:** read [workflow-capabilities](E:/automation/fleet-config/docs/workflow-capabilities.md) and bind dispatch, results, waits, cancellation, model tiers and questions to this session’s actual tools before proceeding. Tool names below are conditional examples (Claude Code only); the contract governs adaptation. Keep this skill’s worktree, independent-review, human-review and shipping gates.
 
-**Goal:** fleet-wide, idempotent, scatter-gather wrapper around `/codebase-audit`. Walk every repo under `E:\automation\`, cheaply skip unchanged ones, audit changed ones through a **bounded window of up to 3 concurrent sub-agents** (one per repo), merge their **rule proposals** into **one digest**: GitHub comment on the `audit-fleet digest state` ledger issue in `fleet-config` + stdout, with a Telegram ping via `notify_complete.py --kind audit`.
+**Goal:** fleet-wide, idempotent, scatter-gather wrapper around `/codebase-audit`. Walk every repo under `E:\automation\`, cheaply skip unchanged ones, audit changed ones through a **bounded window of up to 3 concurrent sub-agents** (one per repo), merge their **finding classes** into **one digest**: GitHub comment on the `audit-fleet digest state` ledger issue in `fleet-config` + stdout, with a Telegram ping via `notify_complete.py --kind audit`.
 
-**Scope boundary — source code, not context.** Audits *project source code* quality only. Fleet *context surface* is `/context-audit`'s lens; web-app *visual conformance* is `/design-sweep`'s (files `design-drift`/`cert-drift` issues). This digest only *reports* that bucket's open counts week-over-week (step 5); never runs the design lint itself.
+**Scope boundary — source code, not context.** Audits *project source code* for **security gaps and bugs** only; every other kind of quality finding belongs to the ratchets. Fleet *context surface* is `/context-audit`'s lens; web-app *visual conformance* is `/design-sweep`'s (files `design-drift`/`cert-drift` issues). This digest only *reports* that bucket's open counts week-over-week (step 5); never runs the design lint itself.
 
-**No cleanup issues, ever.** A model-judged read finds something new every time, so the sweep proposes gate rules instead of filing findings. Its only writes: (a) at most three `rule-proposal` issues per run (project-scaffolding or the owning repo), through `skills/_lib/rule_proposals/cli.py`, (b) per-repo `audit-meta` ledger, (c) one `audit-fleet digest state` ledger issue in `fleet-config`, (d) the digest comment on it, (e) one `fleet practices ledger` issue in `project-scaffolding`. Orchestrator never edits source, commits, pushes, or restarts anything. **One exception inside sub-agents:** `/codebase-audit` step 8b self-heals a **security** finding in place, under its own gates (enumerated in Hard rules below).
+**Fix the origin, not the instance.** A model-judged read finds something new every time, so a class seen in two repos or two runs becomes one rule proposal, and an issue is filed only for a bug no rule can catch. Its only writes: (a) through `skills/_lib/rule_proposals/cli.py audit`, at most three `rule-proposal` issues per run in project-scaffolding and at most one bug issue per repo, (b) per-repo `audit-meta` ledger, (c) one `audit-fleet digest state` ledger issue in `fleet-config`, (d) the digest comment on it, (e) one `fleet practices ledger` issue in `project-scaffolding`. Orchestrator never edits source, commits, pushes, or restarts anything. **One exception inside sub-agents:** `/codebase-audit` step 8b self-heals a **security** finding in place, under its own gates (enumerated in Hard rules below).
 
 **Unattended.** A monthly app-launcher job invokes co-located `run-weekly.bat`, routing `/audit-fleet` + Sonnet/high-effort/bypass-permissions flags through `claude_progress.py`. Every step must degrade gracefully, never block on a prompt. Orchestrator runs `easy` tier; step-3 sweep sub-agents run `hard` tier (`docs/model-tiers.md`).
 
@@ -19,7 +19,7 @@ description: Run /codebase-audit across every repo in the E:\automation fleet in
 
 - No argument → whole fleet.
 - One argument matching a repo name (e.g. `/audit-fleet app-launcher`) → restrict to that repo (bare name match).
-- `--dry-run` (with or without a repo) → write nothing: pass `--dry-run` to the sweep, brief sub-agents as a dry run, run the proposal filer with `--dry-run`, print the digest to stdout, and skip step 4b, both step-5 ledger writes, and step 6's comment, assertion and ping. A repo named on a dry run is audited whatever the gate decided (`unchanged`, `below_threshold`, `self_fix`); a skipped or errored one is still reported, not audited.
+- `--dry-run` (with or without a repo) → write nothing: pass `--dry-run` to the sweep, brief sub-agents as a dry run, run step 4c with `--dry-run`, print the digest to stdout, and skip step 4b, both step-5 ledger writes, and step 6's comment, assertion and ping. A repo named on a dry run is audited whatever the gate decided (`unchanged`, `below_threshold`, `self_fix`); a skipped or errored one is still reported, not audited.
 - Anything else → treat as no argument.
 
 ## Execution rules (read before running any command)
@@ -119,7 +119,7 @@ Lead with `accounting.enumerated`; print `broken-ledger:` naming every `broken_l
 
 **Name every skipped repo with its own `reason` string, verbatim from the JSON — never a bare count, never a hardcoded list of expected reasons** (`fleet-config#642`, `#667`). A new reason must reach the operator by name without this file being edited again, so render from the reason returned, never from a vocabulary written here.
 
-If `to_audit` is empty, skip steps 3, 4 and 4b, then run step 5 with an empty result set (digest still goes out).
+If `to_audit` is empty, skip steps 3, 4 and 4b, create the run directory of step 3 anyway, run step 4c with `--audited 0` (it carries the class history forward), then step 5 with an empty result set (digest still goes out).
 
 ### 3. Audit each repo — a bounded window, self-paced against the live session budget
 
@@ -140,9 +140,9 @@ Run a resting-state codebase audit on the <name> repo.
 1. cd to <path>.
 2. Execute the procedure in
    E:\automation\fleet-config\skills\codebase-audit\SKILL.md against this repo,
-   whole-repo scope, with --proposals <run-dir>/<name>.proposals.json. You write the rule
-   proposals to that file and file NO issue for them: no bucket issue, no
-   rule-proposal issue. Follow the skill exactly — including its own ledger gate
+   whole-repo scope, with --proposals <run-dir>/<name>.proposals.json. You write the
+   finding classes (security and bug only) to that file and file NO issue for
+   them: no bug issue, no rule-proposal issue. Follow the skill exactly — including its own ledger gate
    (step 2): if it decides nothing changed, that is a valid result, report it.
 3. Do NOT edit source, commit, push, or restart anything — with the SINGLE
    exception that skill spells out in its step 8b: a SECURITY finding is
@@ -155,15 +155,12 @@ Run a resting-state codebase audit on the <name> repo.
 
 Report back in this exact shape so the orchestrator can build the digest:
   - Repo: <name>
-  - Result: AUDITED (<N> proposals) | CLEAN (no findings) | SKIPPED-BY-LEDGER
+  - Result: AUDITED (<N> classes) | CLEAN (no findings) | SKIPPED-BY-LEDGER
   - Proposals file: <path; omit if none>
-  - Gate-enforced: <the bucket names of the `gate-enforced-bucket:` lines, or
-    "none", or "unknown (<reason>)">
   - Security: <NONE | HEALED (<count> gap(s), PR merged, private alert sent) |
     ESCALATED (<count>, branch left for manual /issue-finish)> — a bare count +
     disposition, NEVER any detail, file, or vulnerability class
   - Skipped-as-dupe: <count>
-  - Dead-code: <the `dead-code leads:` line from /codebase-audit's final report, verbatim>
   - Files inspected: <count>
   - Promotion candidates: <the `promotion candidates spotted:` block from
     /codebase-audit's final report — asset/convention lines, verbatim; omit if none>
@@ -214,16 +211,16 @@ E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/skill
 
 Capture the printed URL as `PRACTICES_LEDGER_URL` for the digest. If the upsert fails (e.g. no access to `project-scaffolding`), note `practices: skipped (<reason>)` and carry on — **never fail the run over the ledger.**
 
-### 4c. Merge and file the rule proposals
+### 4c. Merge the classes, propose rules, file the rest
 
-Once every report is in, one call over all the proposal files files the proposals (`--dry-run` on a dry run). Never file per repo, and never hand-run `gh issue create`:
+Once every report is in, one call over the run directory (`--dry-run` on a dry run), also when no repo was audited: the section still shows the trend. `<A>` is the number of repos whose result is `AUDITED` or `CLEAN`. Never file per repo, and never hand-run `gh issue create`:
 
 ```
-E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/skills/_lib/rule_proposals/cli.py file \
-  --proposals <run-dir>/*.proposals.json --out <run-dir>/proposals.md [--dry-run]
+E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/skills/_lib/rule_proposals/cli.py audit \
+  --from <run-dir> --audited <A> --out <run-dir>/classes.md --state-out <run-dir>/class-state.txt [--dry-run]
 ```
 
-It prints the digest section and a `RULE_PROPOSALS=` line. No proposal files → print `Rule proposals: none` yourself. Exit 1 or 2 goes into the digest with its output, never as filed.
+It prints the digest section and an `AUDIT_CLASSES=` line. A class a script could catch is proposed once it is seen in two repos or two runs (security classes for the security ratchet); a single sighting is watched. Bugs no rule can catch go into each repo's one bug issue. Security appears as rule ids and counts, no repo names: never add one. Exit 1 or 2 goes into the digest with its output, never as filed.
 
 ### 5. Build the digest
 
@@ -246,9 +243,11 @@ structure-near:<name>: files=<N> fns=<N> | not adopted | unknown
 gate-last-run-at: <YYYY-MM-DD>
 gate:<name>: ratchets=<N> rules=<N> hits=<N> | not adopted | unknown
 ...
+class-runs: <YYYY-MM-DD>=<repos audited> ...
+class:<name>: kind=<security|bug> <YYYY-MM-DD>=<findings>/<repos> ...
 ```
 
-The `design-drift:`/`cert-drift:`-prefixed keys below `design-drift-last-run-at:` are the **design bucket's own accounting** (fleet-config#180). Treat a ledger with no `design-drift-last-run-at:` line (pre-#180) as an empty design baseline — note as initial snapshot, not a delta. The `structure:`-prefixed lines are the structure bucket's own accounting, written verbatim from step 2's `structure.state_lines` and read back by the next sweep's scan; the orchestrator never parses them. The `gate:`-prefixed lines are the gate-coverage section's, written verbatim from step 2's `gate_coverage.state_lines` the same way.
+The `design-drift:`/`cert-drift:`-prefixed keys below `design-drift-last-run-at:` are the **design bucket's own accounting** (fleet-config#180). Treat a ledger with no `design-drift-last-run-at:` line (pre-#180) as an empty design baseline — note as initial snapshot, not a delta. The `structure:`-prefixed lines are the structure bucket's own accounting, written verbatim from step 2's `structure.state_lines` and read back by the next sweep's scan; the orchestrator never parses them. The `gate:`-prefixed lines are the gate-coverage section's, written verbatim from step 2's `gate_coverage.state_lines` the same way. The `class-runs:` and `class:` lines are step 4c's, copied verbatim from `<run-dir>/class-state.txt`: they hold the history that makes a class seen in two runs a promotion.
 
 **Count the design-drift bucket (read-only).** `design-drift`/`cert-drift` issues are filed by `/design-sweep`/`/design-sync`, never by an audit sub-agent — count open issues directly via the Issues API rather than `gh search issues --owner` (Search-API-backed, observed reporting issues open for 5+ weeks after they closed — fleet-config#623):
 
@@ -261,11 +260,10 @@ Dormant repos (`docs/fleet-scope.md`) are not fetched, matching the audit's own 
 
 Compose the digest as markdown (single long lines per paragraph, no hard wraps) — stdout verbatim, attached to email as `.md`, rendered to HTML for the email body in step 6 (changes are against the previous run):
 
-- **Header:** date, counts — `E repos enumerated: N audited, P rules proposed, K unchanged, L self-fix, B below-threshold, J skipped, W stale-lock, X errors`, plus `S security fixes` when any sub-agent reported non-`NONE` `Security:`, and `D design-drift / C cert-drift open`. Then a `Rate gate:` line naming the first gate decision and the pause cycles used (`Rate gate: OK 17.0% (interactive), 0 pauses` or `Rate gate: PAUSE cache_stale (unattended), 3 pauses — 9 repos skipped`). Per-bucket counts **must sum to `E`** (`accounting.enumerated`); if `accounting.balanced` is `false`, append `— ⚠️ <N> repos in no bucket`.
+- **Header:** date, counts — `E repos enumerated: N audited, P rules proposed, G bug issues, K unchanged, L self-fix, B below-threshold, J skipped, W stale-lock, X errors`, plus `S security fixes` when any sub-agent reported non-`NONE` `Security:`, and `D design-drift / C cert-drift open`. Then a `Rate gate:` line naming the first gate decision and the pause cycles used (`Rate gate: OK 17.0% (interactive), 0 pauses` or `Rate gate: PAUSE cache_stale (unattended), 3 pauses — 9 repos skipped`). Per-bucket counts **must sum to `E`** (`accounting.enumerated`); if `accounting.balanced` is `false`, append `— ⚠️ <N> repos in no bucket`.
 - **Broken-ledger section** *(only when non-empty)*: repos in the `broken_ledgers` field — one line each naming reason and what couldn't be read (`grocery-shopping-automation: baseline 99100ac resolves to nothing — audited whole-repo, ledger re-anchored`; `local-llm-hub: ledger #31 had no readable audit-ledger block — audited whole-repo, ledger normalized`) — a recurring cost per run, misread as organic change if omitted (fleet-config#566, #567).
-- **Rule proposals** *(always, first)*: step 4c's section verbatim — each proposed check with where it landed, and the taste drops.
-- **Gate-enforced** *(always)*: one line per audited repo naming the buckets its ratchets own, from the `Gate-enforced:` report lines (`app-launcher: duplication, stale, maintainability, glossary — gate-enforced`; `none`; `unknown (<reason>)`, never folded into either).
-- **Per audited repo:** result line + its `Dead-code:` line (`dead-code: 7 hits, 2 confirmed`; `not confirmed (<reason>)` is printed as such, never as zero). CLEAN/SKIPPED-BY-LEDGER get a one-liner.
+- **Findings by class** *(always, first)*: step 4c's section verbatim — each class with its count and trend across runs, the promotions proposed, the adopted rules whose class should now fall, and the bug issues filed.
+- **Per audited repo:** result line. CLEAN/SKIPPED-BY-LEDGER get a one-liner.
 - **Security section** *(only when any sub-agent reported non-`NONE` `Security:`)*: one line per repo, counts + disposition only, NEVER detail — `<repo>: 1 gap self-healed, PR merged (private alert sent)` or `<repo>: 1 gap ESCALATED — branch left for manual /issue-finish`.
 - **Self-fix section** *(only when non-empty)*: repos classified `SELF-FIX` — one line each naming closed issue numbers (`website: closed #71, #64 — ledger advanced, no organic change`).
 - **Below-threshold section** *(only when non-empty)*: repos classified `SKIP_BELOW_THRESHOLD` — one line each with accumulated vs threshold weighted-LOC (`accounting-quarterly: 591/1000 weighted lines since 2026-07-04 — accumulating, not yet audited`).
@@ -278,7 +276,7 @@ Compose the digest as markdown (single long lines per paragraph, no hard wraps) 
 - **Gate coverage** *(always)*: the `gate_coverage.lines` from step 2, under a `Gate coverage:` heading — one line per repo (`ratchets N (+d)  rules N (+d)  hits N (+d)` with the per-ratchet hits and the conventions rules, or `not adopted` / `unknown (<reason>)`) and the fleet total of enabled ratchets, conventions rules and baselined hits.
 - **Design & cert drift:** one line with fleet-wide open total and delta from the `design-drift-last-run-at:` baseline (`6 open design-drift across 3 apps (+2 since the last run); 1 cert-drift`), then — only for repos whose count **changed** since baseline — a per-repo delta line (`home-automation: 4 (+2)`). Steady repos fold into the total, not enumerated.
 
-Then (not on a dry run) upsert the digest-state ledger issue with today's date, the design/cert bucket counts under `design-drift-last-run-at:` (stamp today's date there too), **plus** step 2's `structure.state_lines` and `gate_coverage.state_lines` as they are. Helper handles create-vs-edit, collapses strays, stamps the marker (keep `<!-- audit-fleet-digest -->` intact):
+Then (not on a dry run) upsert the digest-state ledger issue with today's date, the design/cert bucket counts under `design-drift-last-run-at:` (stamp today's date there too), **plus** step 2's `structure.state_lines` and `gate_coverage.state_lines` and the lines of `<run-dir>/class-state.txt`, as they are. **No `class-state.txt` → skip this upsert** and say so in the digest: the class history could not be read, and writing the body without it would erase it. Read `DIGEST_ISSUE_URL` with `gh issue list --repo ferraroroberto/fleet-config --label audit-meta --search "audit-fleet digest state in:title" --json url` instead. Helper handles create-vs-edit, collapses strays, stamps the marker (keep `<!-- audit-fleet-digest -->` intact):
 
 ```
 E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/skills/_lib/audit_issue.py upsert \
@@ -334,8 +332,8 @@ One concise block: the plan line from step 2, per-repo results, where the digest
 ## Hard rules
 
 - **The ledger gate is one shared Python implementation, not prose.** Step 2's `fleet_audit_scan.py` and `/codebase-audit`'s own step 2 both call `audit_issue.py`'s `evaluate_repo` — exactly one implementation of the skip/audit/self-fix decision. Unit-tested independent of `gh`/`git` in `tests/audit/test_audit_issue.py`.
-- **Read-only on source — except a sub-agent's step-8b security self-heal** (redacted issue + auto-fix + auto-merge, gated: claim, mandatory regression test, generic artifacts, green-gate-only merge, escalate on failure). Every other write is a `rule-proposal` issue, the per-repo ledger, the digest-state issue, the digest comment, or the cross-fleet practices ledger in `project-scaffolding`.
-- **Never file a cleanup issue.** `audit_issue.py upsert` refuses the finding kinds; do not route around it.
+- **Read-only on source — except a sub-agent's step-8b security self-heal** (redacted issue + auto-fix + auto-merge, gated: claim, mandatory regression test, generic artifacts, green-gate-only merge, escalate on failure). Every other write is a `rule-proposal` issue, a repo's one bug issue, the per-repo ledger, the digest-state issue, the digest comment, or the cross-fleet practices ledger in `project-scaffolding`.
+- **Never file a finding by hand.** Step 4c is the only filer; `audit_issue.py upsert` refuses the finding kinds, so do not route around it.
 - **Never disturb in-progress work.** Dirty or off-default-branch repos are skipped and reported, never stashed or force-switched.
 - **One audit sub-agent per repo, `hard` tier (Opus — Claude Code only, today), through a ≤3 sliding window.** Refill as each returns. No worktrees (audits don't collide). Don't read repo source in the orchestrator.
 - **Wait for every in-flight sub-agent, same turn, always** (workflow-capabilities § Waiting inside a turn). `run_in_background: true` + ending the turn is never valid here (`fleet-config#506`); step 3's loop never returns control until the to-audit list is fully drained. `claude_progress.py` hands the CLI `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0` so an in-flight task is waited on rather than killed (`fleet-config#519`) — not a licence to end the turn.

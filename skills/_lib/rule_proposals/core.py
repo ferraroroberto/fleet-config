@@ -14,7 +14,9 @@ it taste and drops it. This module owns the exact half:
 - **Unknown is not new.** A repo whose proposals cannot be listed gets nothing filed.
 
 An issue on a repo other than the one holding the evidence carries counts only, never paths:
-the scaffold is public and the audited repo may not be.
+the scaffold is public and the audited repo may not be. A `security` proposal names no repo either.
+
+`classes.py` decides which of the codebase audit's findings reach this module.
 """
 
 from __future__ import annotations
@@ -111,6 +113,14 @@ def repo_counts(proposal: dict) -> dict[str, int]:
     return dict(sorted(counts.items()))
 
 
+def seen_text(proposal: dict) -> str:
+    """Where a proposal was seen, safe to publish: a security one is a bare count, naming no repo."""
+    counts = repo_counts(proposal)
+    if proposal["kind"] == "security":
+        return f"{sum(counts.values())} in {len(counts)} repo(s)"
+    return ", ".join(f"{repo}: {n}" for repo, n in counts.items())
+
+
 def target_repo(proposal: dict) -> str:
     repos = list(repo_counts(proposal))
     if len(repos) > 1:
@@ -122,8 +132,8 @@ def render_body(proposal: dict, target: str) -> str:
     counts = repo_counts(proposal)
     lines = [
         marker(proposal["name"]),
-        "An audit proposes this deterministic check. Nothing is fixed until it is accepted: closing this "
-        "issue declines it, and it is not proposed again.",
+        "An audit proposes this deterministic check. Nothing is fixed until it is accepted. Close this issue "
+        "as completed when the check ships, or as not planned to decline it; it is not proposed again.",
         "",
         f"**Where it would live:** {proposal['enforcer']}",
         f"**What it matches:** {proposal['matches']}",
@@ -131,8 +141,8 @@ def render_body(proposal: dict, target: str) -> str:
     ]
     if proposal["kind"]:
         lines.append(f"**Kind of finding:** {proposal['kind']}")
-    lines += ["", "## Seen", "", ", ".join(f"{repo}: {n}" for repo, n in counts.items())]
-    if list(counts) == [target]:
+    lines += ["", "## Seen", "", seen_text(proposal)]
+    if list(counts) == [target] and proposal["kind"] != "security":
         shown = proposal["evidence"][:MAX_EVIDENCE_LINES]
         lines += ["", *[f"- `{at}`" for _repo, at in shown]]
         if len(proposal["evidence"]) > len(shown):
@@ -141,15 +151,16 @@ def render_body(proposal: dict, target: str) -> str:
 
 
 def list_known(repo: str, gh: Gh) -> dict[str, dict]:
-    """`{name: {"state": "OPEN"|"CLOSED", "url": ...}}` for a repo's proposals; open beats closed."""
+    """`{name: {"state": "OPEN"|"CLOSED", "reason": ..., "url": ...}}` for a repo's proposals; open beats closed."""
     out = gh(["issue", "list", "--repo", f"{OWNER}/{repo}", "--label", LABEL, "--state", "all",
-              "--limit", str(LIST_LIMIT), "--json", "number,state,body,url"])
+              "--limit", str(LIST_LIMIT), "--json", "number,state,stateReason,body,url"])
     known: dict[str, dict] = {}
     for issue in sorted(json.loads(out or "[]"), key=lambda i: i["number"]):
         found = _MARKER_RE.search(issue.get("body") or "")
         if not found:
             continue
-        row = {"state": str(issue.get("state", "")).upper(), "url": issue.get("url", "")}
+        row = {"state": str(issue.get("state", "")).upper(), "url": issue.get("url", ""),
+               "reason": str(issue.get("stateReason") or "").upper()}
         if found[1] not in known or row["state"] == "OPEN":
             known[found[1]] = row
     return known
@@ -216,25 +227,26 @@ _OUTCOMES = {
     "exists": "already proposed {url}",
     "closed": "declined or shipped {url}",
     "deferred": "not filed, over this run's cap",
+    "watched": "watched: seen once, promoted if it comes back",
     "unknown": "not filed: existing proposals could not be read or the issue could not be created",
 }
 
 
+def outcome_text(row: dict) -> str:
+    return _OUTCOMES[row["outcome"]].format(url=row.get("url", ""), target=row.get("target", ""))
+
+
 def digest_lines(rows: list[dict], invalid: list[str]) -> list[str]:
     """The digest's rule-proposal section. Repo names and counts only, so it is safe to post."""
-    def seen(row: dict) -> str:
-        return ", ".join(f"{repo} {n}" for repo, n in repo_counts(row).items())
-
     checks = [r for r in rows if r["verdict"] == "check"]
     taste = [r for r in rows if r["verdict"] == "taste"]
     lines = ["Rule proposals:"]
-    lines += [f"- {r['name']} ({r['enforcer']}; seen: {seen(r)}): "
-              f"{_OUTCOMES[r['outcome']].format(url=r.get('url', ''), target=r['target'])}" for r in checks]
+    lines += [f"- {r['name']} ({r['enforcer']}; seen: {seen_text(r)}): {outcome_text(r)}" for r in checks]
     if not checks:
         lines.append("- none")
     if taste:
         lines += ["", "Taste, dropped:"]
-        lines += [f"- {r['name']}: {r['reason']} (seen: {seen(r)})" for r in taste]
+        lines += [f"- {r['name']}: {r['reason']} (seen: {seen_text(r)})" for r in taste]
     if invalid:
         lines += ["", "Not proposed, incomplete:"]
         lines += [f"- {why}" for why in invalid]
@@ -242,6 +254,6 @@ def digest_lines(rows: list[dict], invalid: list[str]) -> list[str]:
 
 
 def summary_line(rows: list[dict], invalid: list[str]) -> str:
-    counts = {k: sum(r["outcome"] == k for r in rows) for k in (*_OUTCOMES, "taste")}
+    counts = {k: sum(r["outcome"] == k for r in rows) for k in (*_OUTCOMES, "taste") if k != "watched"}
     parts = "|".join(f"{k}={v}" for k, v in counts.items())
     return f"RULE_PROPOSALS={parts}|invalid={len(invalid)}"

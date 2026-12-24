@@ -77,9 +77,10 @@ BUCKET_KINDS = (
     "documentation",
 )
 
-# The kinds a model-judged audit used to file. `upsert` refuses them: a finding
-# becomes a rule proposal, and issues already open are only drained. `security`
-# stays writable, since its self-heal fixes what it files.
+# The finding kinds the `upsert` command refuses, so no skill files a finding by
+# hand. `bug` has one writer, `rule_proposals/classes.py`, which files only what no
+# rule can catch, one issue per repo; issues of the other kinds are only drained.
+# `security` stays writable, since its self-heal fixes what it files.
 PROPOSE_ONLY_KINDS = tuple(k for k in BUCKET_KINDS if k != "security") + ("prompt-drift", "glossary-drift")
 
 _ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")

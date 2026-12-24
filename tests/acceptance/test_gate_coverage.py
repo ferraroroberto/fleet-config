@@ -114,21 +114,6 @@ check(_old_key["ratchets"] == {"static_ratchet": ".ratchets/static.json", "docs_
       f"read_config: a key naming the table's own old root default reads as the new default, any other path as written, got {_old_key!r}")
 
 
-# ---- the buckets a ratchet owns whole ----
-
-_owned_gate = {"state": "adopted", "prompt": None, "checks": [
-    {"ratchet": r, "bucket": "x", "check": "y", "baselined": 0}
-    for r in ("static_ratchet", "structure_ratchet", "glossary_ratchet", "docs_ratchet")]}
-check(enforced.owned_buckets(_owned_gate) == {"duplication": "static_ratchet", "maintainability": "structure_ratchet",
-                                             "glossary": "glossary_ratchet"},
-      f"owned_buckets: only an enabled owning ratchet skips its bucket, got {enforced.owned_buckets(_owned_gate)!r}")
-check(enforced.owned_buckets({**_owned_gate, "state": "unknown"}) == {}, "owned_buckets: an unknown gate skips nothing")
-check("gate-enforced-bucket: duplication (static_ratchet) skip it whole" in enforced.report_lines(_owned_gate, "r"),
-      "report_lines: an owned bucket is reported as gate-enforced")
-check(all(enforced.OWNED_BUCKETS[b] in reader.RATCHETS for b in enforced.OWNED_BUCKETS),
-      "every owning ratchet is one the reader reads, or its bucket could never be skipped")
-
-
 # ---- 2. the section ----
 
 def _adopted(repo: str, hits: dict, rules: list[str] | None = None) -> dict:

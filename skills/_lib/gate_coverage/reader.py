@@ -43,6 +43,7 @@ RATCHETS: dict[str, Optional[str]] = {
     "dead_code_ratchet": "names",
     "conventions_ratchet": "counts",
     "glossary_ratchet": "counts",
+    "security_ratchet": None,
 }
 
 
