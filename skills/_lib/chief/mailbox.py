@@ -510,8 +510,9 @@ def _fix_filed_title(event: Dict[str, Any]) -> str:
 def _fix_filed_lines(event: Dict[str, Any]) -> List[str]:
     """A `fix-filed` event's head line, its title and its url, ahead of its excerpt.
 
-    The Board writes it when the owner files a fix from a Done card, so there is no worker:
-    `repo` and `number` are the new issue's, and the `source_*` fields name the Done card.
+    The launcher writes it when the owner files a fix, so there is no worker: `repo` and
+    `number` are the new issue's, and the `source_*` fields name the Done card, or are null
+    for a failed package sync.
     A field the producer left out reads `-` rather than rejecting the event: it still
     reaches the chief, which can read the issue itself.
     """
