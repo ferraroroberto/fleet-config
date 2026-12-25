@@ -12,8 +12,11 @@ re-run compares like with like:
   a lower indent, which must open with `}`. A function whose closer cannot be found is
   skipped, never guessed; spans under 20 lines are not recorded.
 
-Flat directories and `src`->`app` imports use the structure ratchet's own definitions
-(`fleet_ratchets.structure_ratchet`), so the census and the gate agree on what they count.
+- A *flat directory* holds more than `MAX_DIR_MODULES` modules directly. The structure ratchet
+  now counts folder entries instead, so the census keeps this definition itself.
+
+`src`->`app` imports use the structure ratchet's own definition (`fleet_ratchets.structure_ratchet`),
+so the census and the gate agree on what they count.
 """
 
 from __future__ import annotations
@@ -22,6 +25,7 @@ import ast
 import bisect
 import re
 import warnings
+from collections import Counter
 from pathlib import PurePosixPath
 from typing import Optional
 
@@ -31,6 +35,8 @@ CODE_EXT = frozenset({
     ".py", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".vue", ".ps1", ".psm1",
     ".bat", ".cmd", ".sh", ".css", ".scss", ".html", ".sql", ".go", ".rs", ".swift", ".kt",
 })
+DIR_MODULE_EXT = frozenset({".py", ".js", ".mjs", ".css"})
+MAX_DIR_MODULES = 40
 JS_EXT = frozenset({".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx"})
 EXCLUDED_DIRS = frozenset({
     "_vendored", "vendor", "vendored", "node_modules", "third_party", "dist", "build",
@@ -147,9 +153,11 @@ def functions(path: str, text: str) -> Optional[list[tuple[int, str]]]:
     return []
 
 
-def flat_dirs(paths: list[str], limit: int = structure_ratchet.DEFAULT_MAX_DIR_MODULES) -> list[tuple[str, int]]:
+def flat_dirs(paths: list[str], limit: int = MAX_DIR_MODULES) -> list[tuple[str, int]]:
     """`(directory, modules)` for each directory holding more than `limit` modules directly."""
-    return [(f.key.split(":", 1)[1], f.value) for f in structure_ratchet.dir_findings(paths, limit)]
+    modules = [p for p in map(PurePosixPath, paths) if p.suffix.lower() in DIR_MODULE_EXT and p.name != "__init__.py"]
+    counts = Counter(str(p.parent) for p in modules)
+    return [(folder, n) for folder, n in sorted(counts.items()) if n > limit]
 
 
 def layer_imports(path: str, text: str) -> list[str]:
