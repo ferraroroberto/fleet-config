@@ -343,14 +343,15 @@ def _note_bespoke(bespoke: Dict[str, Dict[str, dict]], exempt: Dict[Tuple[str, s
     """Tally one bespoke control for INV-03: an app-owned shape on the exception list is exempt, anything else diverges.
 
     A listed key in an app the list does not name diverges and remembers which listing it reopens."""
-    shape = exempt_shape(app, key) if kind == "button" else None
+    button = kind in ("button", "icon-button")  # one <button> shape, whether it renders words or a glyph
+    shape = exempt_shape(app, key) if button else None
     if shape:
         exempt[(shape, app)] = exempt.get((shape, app), 0) + n
         return
     b = bespoke.setdefault(kind, {}).setdefault(app, {"n": 0, "screen": screen, "reopens": {}})
     b["n"] += n
     b["screen"] = min(b["screen"], screen)
-    listed = reopened_by(app, key) if kind == "button" else None
+    listed = reopened_by(app, key) if button else None
     if listed:
         b["reopens"][listed.shape] = listed.app
 

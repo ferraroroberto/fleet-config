@@ -619,11 +619,18 @@ check("exempt" in inv.render_section(second) and "folder-explorer data row 2" in
 check("exempt" not in sec and all("reopens" not in f for f in sec["findings"]),
       "INV-03: with no listed shape in the inventories the section is what it was before")
 
+glyph = _bespoke_app("facilitation-suite", "button.mp-pin")
+glyph["screens"][0]["inventory"]["controls"][0]["kind"] = "icon-button"
+pins = inv.compare([glyph], REF, CATALOG)
+check(pins["counts"]["INV-03"] == 0 and pins.get("exempt") == [{"shape": "map pin", "app": "facilitation-suite", "count": 2}],
+      f"INV-03: a listed shape that renders only a glyph is exempt too: {pins.get('exempt')}")
+
 # the documented table and the code list are one list
 core_doc = (REPO / "docs" / "skills" / "design-review-core.md").read_text(encoding="utf-8")
 doc_rows = {(m.group(1), m.group(2)): tuple(k.strip("` ") for k in m.group(3).split(","))
             for m in re.finditer(r"^\| (.+?) \((.+?)\) \| (.+?) \|$", core_doc, re.M) if m.group(1) != "Shape"}
 code_rows = {(e.shape, e.app): e.keys for e in inv03_exempt.EXEMPT_SHAPES}
 check(doc_rows == code_rows, f"INV-03: docs/skills/design-review-core.md lists exactly EXEMPT_SHAPES: {set(doc_rows) ^ set(code_rows)}")
+check(len(code_rows) == len(inv03_exempt.EXEMPT_SHAPES), "INV-03: one listing per (shape, app), so none hides another in the table check")
 
 _h.report_and_exit("test_design_inventory", skip_code=SKIP_EXIT)
