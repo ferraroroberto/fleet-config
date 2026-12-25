@@ -127,6 +127,7 @@ formatter.handle_line(json.dumps({
         "id": "tool-1",
         "name": "Bash",
         "input": {
+            # security-exempt: a made-up token that the formatter must mask
             "description": "Inspect repo with token=xoxb-1234567890-AbCdEfGh",
             "command": "echo raw-command-must-not-appear",
         },

@@ -47,6 +47,7 @@ def _leg(browser, args: argparse.Namespace, label: str, size: Dict[str, int], th
     """
     png = Path(args.out) / f"{label}-{theme}.png"
     phone = size["width"] < PHONE_BELOW_PX
+    # security-exempt: the repo's own app on this PC, whose certificate names the tailnet host
     ctx = browser.new_context(viewport=size, color_scheme=theme, ignore_https_errors=True,
                               has_touch=phone, is_mobile=phone)
     try:

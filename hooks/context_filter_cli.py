@@ -103,6 +103,7 @@ def _run_command(tool: str, command: str, cwd: str | None) -> subprocess.Complet
         # would unwrapped. A login shell re-sourced /etc/profile on every call
         # (~280 ms) and diverged from that environment, e.g. LANG=en_US.UTF-8
         # instead of the harness's C.UTF-8 changed `sort` and `wc -m` output.
+        # security-exempt: this wrapper's job is to run the command the session's own Bash tool was given, unchanged
         args = [bash, "-c", command] if bash else [command]
     else:
         args = [command]

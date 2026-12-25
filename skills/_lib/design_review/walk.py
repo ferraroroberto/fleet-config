@@ -707,6 +707,7 @@ def walk_context(pw, device: str, theme: str, args: argparse.Namespace, script: 
     except Exception as exc:  # noqa: BLE001 — a missing engine is a per-device fact, not a crash
         return [_failed(device, theme, "root", "tab", "BROWSER_FAILED", exc)]
     ctx_args: dict = dict(pw.devices[profile["descriptor"]]) if "descriptor" in profile else {"viewport": dict(profile["viewport"])}
+    # security-exempt: the app under review on this PC, whose certificate names the tailnet host
     ctx = browser.new_context(ignore_https_errors=True, color_scheme=theme, **ctx_args)
     key = review.get("theme_storage_key")
     if key:

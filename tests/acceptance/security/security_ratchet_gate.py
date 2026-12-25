@@ -1,7 +1,7 @@
 """Security ratchet stage.
 
 Runs `fleet_ratchets.security_ratchet` against this repo: ruff's bandit codes, Semgrep
-(the registry packs plus `scripts/security_rules.yaml`) and pip-audit, keyed into one finding
+(the registry packs plus the package's `security_rules/`), pip-audit and gitleaks, keyed into one finding
 list. It fails on a new High finding anywhere, or a new finding in a file the change touches,
 beyond the committed `.ratchets/security.json`. The output names the tool, rule, file and line,
 never the matched text.

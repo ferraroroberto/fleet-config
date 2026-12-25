@@ -31,6 +31,7 @@ def _tls() -> ssl.SSLContext:
     # question here, only timing. Never used for anything but this probe.
     ctx = ssl.create_default_context()
     ctx.check_hostname = False
+    # security-exempt: a timing probe of the app on this PC, whose certificate names the tailnet host
     ctx.verify_mode = ssl.CERT_NONE
     return ctx
 
@@ -106,6 +107,7 @@ def index_checks(base_url: str) -> Dict[str, object]:
     if status != 200:
         return out
     encoded = hdrs.get("content-encoding", "") in ("gzip", "br", "deflate")
+    # security-exempt: the answer of the app under review on this PC
     raw = gzip.decompress(body) if hdrs.get("content-encoding") == "gzip" else body
     etag = hdrs.get("etag")
     out.update(compressed=encoded, etag=bool(etag), bytes=len(raw),

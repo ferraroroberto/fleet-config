@@ -125,11 +125,13 @@ def _finish(page, ready_ms, ready_by, settle_ms: int) -> dict:
 def webkit_cold(pw, url: str, base: str, a) -> dict:
     browser = pw.webkit.launch()
     try:
+        # security-exempt: the app under review on this PC, whose certificate names the tailnet host
         ctx = browser.new_context(ignore_https_errors=True, **pw.devices["iPhone 15 Pro Max"])
         page = ctx.new_page()
         seen, non_get = [], []
         page.on("request", lambda r: non_get.append(r.method + " " + _path(r.url, base)) if r.method != "GET" else None)
         page.on("requestfinished", lambda r: seen.append(r))
+        # security-exempt: the address of the app under review, which the person who runs it names
         page.goto(url, wait_until="commit")
         leg = _finish(page, *_ready(page, a.ready_selector, a.boot_window_ms), settle_ms=a.boot_window_ms)
         origin = page.evaluate("performance.timeOrigin")
@@ -283,6 +285,7 @@ def _cold_sample(browser, pw, ctx_url: str, ctx_base: str, a, trusted: bool) -> 
     try:
         page = ctx.new_page()
         CdpLeg(ctx, page, ctx_base, a)
+        # security-exempt: the address of the app under review, which the person who runs it names
         page.goto(ctx_url, wait_until="commit")
         return _finish(page, *_ready(page, a.ready_selector, a.boot_window_ms), settle_ms=SAMPLE_SETTLE_MS)["ready_ms"]
     except PwError:
@@ -323,6 +326,7 @@ def chromium_legs(pw, url: str, base: str, a) -> dict:
             ctx = browser.new_context(ignore_https_errors=not trusted, **pw.devices["Pixel 7"])
             page = ctx.new_page()
             cold = CdpLeg(ctx, page, ctx_base, a)
+            # security-exempt: the address of the app under review, which the person who runs it names
             page.goto(ctx_url, wait_until="commit")
         except PwError:
             if not trusted:
@@ -336,6 +340,7 @@ def chromium_legs(pw, url: str, base: str, a) -> dict:
         api = cold.api_paths()
         warm_page = ctx.new_page()
         warm = CdpLeg(ctx, warm_page, ctx_base, a)
+        # security-exempt: the address of the app under review, which the person who runs it names
         warm_page.goto(ctx_url, wait_until="commit")
         legs["android_warm"] = _finish(warm_page, *_ready(warm_page, a.ready_selector, a.boot_window_ms),
                                        settle_ms=a.boot_window_ms)

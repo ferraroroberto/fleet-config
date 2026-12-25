@@ -160,7 +160,7 @@ Reference: [start here ratchet](https://github.com/ferraroroberto/project-scaffo
 
 ### Security
 
-Runs maintained scanners (ruff's bandit codes the static ratchet leaves out, Semgrep with its registry packs and a few rules of the scaffold's own, pip-audit over `requirements.txt`) and keys their findings into one list. A new High finding fails wherever it is; a new finding of any severity fails when its file is touched by the change. Why: security findings regrow however often an audit re-finds them, and each scanner reports in its own shape. The fix is the code change, or a `# security-exempt: <reason>` marker on a reviewed false hit; a scanner that did not run is not confirmed and fails, never a pass.
+Runs maintained scanners (ruff's bandit codes the static ratchet leaves out, Semgrep with its registry packs and a few rules of the scaffold's own, pip-audit over `requirements.txt`, gitleaks for secrets) and keys their findings into one list. A new High finding fails wherever it is; a new finding of any severity fails when its file is touched by the change. Why: security findings regrow however often an audit re-finds them, and each scanner reports in its own shape. The fix is the code change, or a `# security-exempt: <reason>` marker on a reviewed false hit; a scanner that did not run is not confirmed and fails, never a pass.
 
 Reference: [security ratchet](https://github.com/ferraroroberto/project-scaffolding/blob/main/docs/security-ratchet.md).
 

@@ -539,8 +539,10 @@ def _capture_handler(captured: list[bytes]) -> type:
 
     class CaptureHandler(BaseHTTPRequestHandler):
         def do_POST(self) -> None:  # noqa: N802 - stdlib handler API
+            # security-exempt: a loopback capture server that the probe starts for one request of its own child process
             body = self.rfile.read(int(self.headers.get("Content-Length", "0")))
             if self.headers.get("Content-Encoding", "").lower() == "gzip":
+                # security-exempt: the body comes from the child process this probe started
                 body = gzip.decompress(body)
             captured.append(body)
             response = json.dumps({
