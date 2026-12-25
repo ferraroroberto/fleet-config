@@ -11,16 +11,16 @@ What each fleet repo declares it exposes, owns and depends on. A repo with no de
 | fleet-config | skills | cli | [docs/skills.md](https://github.com/ferraroroberto/fleet-config/blob/main/docs/skills.md) |
 | fleet-config | scheduled-runner | cli | [docs/scheduled-runners.md](https://github.com/ferraroroberto/fleet-config/blob/main/docs/scheduled-runners.md) |
 | fleet-config | fleet-map | file | [architecture/README.md](https://github.com/ferraroroberto/fleet-config/blob/main/architecture/README.md) |
-| app-launcher | jobs | http | [docs/jobs-tab.md](https://github.com/ferraroroberto/app-launcher/blob/main/docs/jobs-tab.md) |
-| app-launcher | board | http | [docs/board.md](https://github.com/ferraroroberto/app-launcher/blob/main/docs/board.md) |
-| app-launcher | sessions | http | [docs/session-view.md](https://github.com/ferraroroberto/app-launcher/blob/main/docs/session-view.md) |
-| app-launcher | voice-connector | http | [docs/voice-connector.md](https://github.com/ferraroroberto/app-launcher/blob/main/docs/voice-connector.md) |
-| local-llm-hub | messages | http | [docs/api-usage.md](https://github.com/ferraroroberto/local-llm-hub/blob/main/docs/api-usage.md) |
-| local-llm-hub | audio | http | [docs/api-usage.md](https://github.com/ferraroroberto/local-llm-hub/blob/main/docs/api-usage.md) |
-| local-llm-hub | models | http | [docs/models-and-roles.md](https://github.com/ferraroroberto/local-llm-hub/blob/main/docs/models-and-roles.md) |
-| app-launcher-lite | jobs | http | [docs/jobs-tab.md](https://github.com/ferraroroberto/app-launcher-lite/blob/main/docs/jobs-tab.md) |
-| app-launcher-lite | board | http | [docs/board.md](https://github.com/ferraroroberto/app-launcher-lite/blob/main/docs/board.md) |
-| app-launcher-lite | sessions | http | [docs/session-view.md](https://github.com/ferraroroberto/app-launcher-lite/blob/main/docs/session-view.md) |
+| app-launcher | jobs | http | [docs/jobs/jobs-tab.md](https://github.com/ferraroroberto/app-launcher/blob/main/docs/jobs/jobs-tab.md) |
+| app-launcher | board | http | [docs/jobs/board.md](https://github.com/ferraroroberto/app-launcher/blob/main/docs/jobs/board.md) |
+| app-launcher | sessions | http | [docs/sessions/session-view.md](https://github.com/ferraroroberto/app-launcher/blob/main/docs/sessions/session-view.md) |
+| app-launcher | voice-connector | http | [docs/interaction/voice-connector.md](https://github.com/ferraroroberto/app-launcher/blob/main/docs/interaction/voice-connector.md) |
+| local-llm-hub | messages | http | [docs/clients/api-usage.md](https://github.com/ferraroroberto/local-llm-hub/blob/main/docs/clients/api-usage.md) |
+| local-llm-hub | audio | http | [docs/clients/api-usage.md](https://github.com/ferraroroberto/local-llm-hub/blob/main/docs/clients/api-usage.md) |
+| local-llm-hub | models | http | [docs/models/models-and-roles.md](https://github.com/ferraroroberto/local-llm-hub/blob/main/docs/models/models-and-roles.md) |
+| app-launcher-lite | jobs | http | [docs/jobs/jobs-tab.md](https://github.com/ferraroroberto/app-launcher-lite/blob/main/docs/jobs/jobs-tab.md) |
+| app-launcher-lite | board | http | [docs/jobs/board.md](https://github.com/ferraroroberto/app-launcher-lite/blob/main/docs/jobs/board.md) |
+| app-launcher-lite | sessions | http | [docs/sessions/session-view.md](https://github.com/ferraroroberto/app-launcher-lite/blob/main/docs/sessions/session-view.md) |
 
 ## Ownership
 
@@ -50,7 +50,6 @@ What each fleet repo declares it exposes, owns and depends on. A repo with no de
 | whatsapp-radar | home-automation, local-llm-hub, project-scaffolding, task-os |
 | facilitation-suite | local-llm-hub |
 | life-os | app-launcher, local-llm-hub, folder-explorer, fleet-config |
-| home-automation | local-llm-hub, project-scaffolding, voice-transcriber |
 | fleet-database | project-scaffolding |
 | folder-explorer | project-scaffolding |
 | parking-manager | fleet-config |

@@ -84,7 +84,7 @@ Each repo describes itself in a `.fleet.toml` file at its root: its layer, an ic
 | 🎓 | `vibe-coding-workshop` | Python workshop + exercises. | — |
 | ⚖️ | `two-lanes-workshop` | Vibe-architecting workshop: same task, two structures. | — |
 | 🌱 | `life-os` | Skill engine with a document-archive engine, Outlook email and Google Calendar | — |
-| 🌡️ | `home-automation` | Home automation: AC, solar, per-circuit energy, alarm, network health, Home Assistant, Tesla. | :8447 |
+| 🌡️ | `home-automation` | Control Mitsubishi HVAC via MELCloud Home. | — |
 | 📊 | `github-copilot-usage` | Local GitHub Copilot usage dashboard: credits, models and sessions from Copilot's own logs. | :8377 |
 | 🗄️ | `fleet-database` | Local data service: one SQLite database, its media and saved views, behind an HTTP API | :8457 |
 | 🗂️ | `folder-explorer` | Disk-space explorer: folder tree, largest files, search, and cache and duplicate cleanup | :8453 |
