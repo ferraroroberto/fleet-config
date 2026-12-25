@@ -120,7 +120,7 @@ shared = "every session pays for restated words so a page points at the one plac
 vendored_doc = "docs/ratchets/code/conventions-ratchet.md"
 tmp = Path(tempfile.mkdtemp(prefix="instruction-ratchet-repeat-"))
 try:
-    (tmp / "docs").mkdir()
+    (tmp / vendored_doc).parent.mkdir(parents=True)
     ratchet.tracked_files = lambda _root: ["docs/authored.md", vendored_doc]
     cfg = ratchet.parse_config(fleet_toml)
     compared = [ratchet.Doc("global-CLAUDE.md", "claude-md", shared, len(shared))]
