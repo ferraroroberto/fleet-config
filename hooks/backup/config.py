@@ -262,6 +262,27 @@ def load_backup_config(path: Optional[Path] = None) -> BackupConfig:
     )
 
 
+def load_keep_whole(app_dir: Path) -> Tuple[str, ...]:
+    """The folders of its runtime data an app wants copied whole, as paths inside that data.
+
+    Read from `[backup] keep_whole` in the app's own `.fleet.toml`: the app knows
+    which of its folders hold files that exist nowhere else, and the deny list
+    would take a video in one for rubbish. Raises `ValueError` on a file that
+    cannot be read as one, so the caller can report it; "nothing declared" and
+    "could not tell" are different answers.
+    """
+    path = app_dir / ".fleet.toml"
+    try:
+        table = _read_toml(path).get("backup", {})
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"{path}: {exc}") from exc
+    folders = table.get("keep_whole", []) if isinstance(table, dict) else None
+    if not isinstance(folders, list) or not all(
+            isinstance(item, str) and item.strip("/") and ".." not in item.split("/") for item in folders):
+        raise ValueError(f"{path}: [backup] keep_whole must be a list of folders")
+    return tuple(item.strip("/") for item in folders)
+
+
 def _real_key(path: Path) -> str:
     """Comparison key for a repo path: resolved on both sides, so a fleet root behind
     a junction still matches a `cwd_prefix` written against the junction's path."""

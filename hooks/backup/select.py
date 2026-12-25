@@ -24,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import _lib  # noqa: E402
 import runtime_files
 
-from .config import DB_SUFFIXES, BackupConfig, RepoOverrides
+from .config import DB_SUFFIXES, BackupConfig, RepoOverrides, load_keep_whole
 from .progress import beat
 from .snapshot import is_sqlite_sidecar, snapshot_sqlite
 
@@ -61,6 +61,9 @@ class Selection:
     # Native session identities represented by this selection. Content is never
     # copied into the manifest; only identity, storage path, and archive state.
     sessions: List[Dict[str, Any]] = field(default_factory=list)
+    # Folders the run report names with their size, so what an app asked to have
+    # kept whole can be read off the run, an absent one included.
+    listed: List[str] = field(default_factory=list)
 
     @property
     def total_bytes(self) -> int:
@@ -101,10 +104,40 @@ def _matches_any(rel: str, globs: Sequence[str]) -> bool:
     return False
 
 
+def _inside(rel: str, folders: Sequence[str]) -> bool:
+    """True if `rel` is one of `folders` or lies in one, by plain path and not by glob."""
+    rel_l = rel.lower() + "/"
+    return any(rel_l.startswith(folder.lower() + "/") for folder in folders)
+
+
+def _keep_whole(cfg: BackupConfig, sel: Selection) -> List[str]:
+    """Every folder an app asked to have kept whole, relative to the runtime-data root.
+
+    Also names the folders the report lists: each top-level folder of such an app
+    and each kept one. An unreadable declaration is an error of the group.
+    """
+    root = cfg.runtime_data_src
+    keep: List[str] = []
+    for app in sorted(entry.name for entry in os.scandir(root) if entry.is_dir(follow_symlinks=False)):
+        try:
+            folders = [f"{app}/{folder}" for folder in load_keep_whole(cfg.source_root / app)]
+        except ValueError as exc:
+            sel.errors.append(f"keep_whole {exc}")
+            continue
+        if folders:
+            keep += folders
+            top = [f"{app}/{entry.name}" for entry in os.scandir(root / app) if entry.is_dir(follow_symlinks=False)]
+            sel.listed += sorted({*top, *folders})
+    return keep
+
+
 def walk_files(base: Path, rel_prefix: str, cfg: BackupConfig, errors: List[str],
                vanished: Optional[List[str]] = None,
-               overrides: Optional["RepoOverrides"] = None) -> Iterator[Tuple[Path, str, int]]:
+               overrides: Optional["RepoOverrides"] = None,
+               keep_whole: Sequence[str] = ()) -> Iterator[Tuple[Path, str, int]]:
     """Yield `(abs_path, rel_path, size)` under `base`, never crossing a reparse point.
+
+    The deny list does not apply inside a `keep_whole` folder.
 
     A path that disappears mid-walk lands in `vanished` rather than `errors`, for
     the same reason as in `write_group`: live apps rotate their own artifacts.
@@ -127,7 +160,7 @@ def walk_files(base: Path, rel_prefix: str, cfg: BackupConfig, errors: List[str]
             rel = f"{prefix}{entry.name}"
             if is_reparse_point(entry_path):
                 continue
-            if _denied(rel, cfg, overrides):
+            if _denied(rel, cfg, overrides) and not _inside(rel, keep_whole):
                 continue
             try:
                 if entry.is_dir(follow_symlinks=False):
@@ -427,6 +460,10 @@ def select_runtime_data(cfg: BackupConfig, staging: Path) -> Selection:
     A database that cannot be snapshotted lands in `errors`, which makes its
     group `failed`, prints in the run report, and exits the process non-zero —
     never a quiet omission folded into a passing run.
+
+    An app may name folders to be kept whole (`load_keep_whole`). Files in one are
+    content and not the app's own state, so none is denied by its name and one
+    with a database ending is copied as the file it is.
     """
     sel = Selection()
     root = cfg.runtime_data_src
@@ -436,10 +473,12 @@ def select_runtime_data(cfg: BackupConfig, staging: Path) -> Selection:
         # rather than writing an empty snapshot over a good one.
         return sel
 
-    for abs_path, rel, size in walk_files(root, "", cfg, sel.errors, sel.vanished):
-        if is_sqlite_sidecar(rel):
+    keep = _keep_whole(cfg, sel)
+    for abs_path, rel, size in walk_files(root, "", cfg, sel.errors, sel.vanished, keep_whole=keep):
+        kept = _inside(rel, keep)
+        if not kept and is_sqlite_sidecar(rel):
             continue
-        if abs_path.suffix.lower() not in DB_SUFFIXES:
+        if kept or abs_path.suffix.lower() not in DB_SUFFIXES:
             # An ordinary file beside the databases (a config, a key, a README):
             # copied straight from source by the generic engine, uncapped.
             sel.files.append((abs_path, rel, size))

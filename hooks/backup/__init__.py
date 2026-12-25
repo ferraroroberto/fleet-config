@@ -186,6 +186,7 @@ from .config import (  # noqa: E402
     _read_toml,
     leg_status,
     load_backup_config,
+    load_keep_whole,
     load_repo_overrides,
 )
 from .report import _notify_summary, report  # noqa: E402
@@ -244,7 +245,7 @@ __all__ = [
     "CLAUDE_SESSIONS_LEG", "CODEX_SESSIONS_LEG", "CODEX_SESSIONS_GROUP",
     "SESSION_ARCHIVE_DIR", "ARCHIVE_MANIFEST_NAME",
     "DEFAULT_DENY_DIRS", "DEFAULT_DENY_GLOBS", "RESTORE_NOTE_NAME",
-    "load_backup_config", "load_repo_overrides",
+    "load_backup_config", "load_keep_whole", "load_repo_overrides",
     "is_reparse_point", "sha256_file", "git_ignored_entries",
     "walk_files", "select_repo", "select_transcripts", "select_codex_sessions",
     "select_runtime_data", "iter_repos",

@@ -234,8 +234,18 @@ def _snapshot_groups(groups: Dict[str, Selection], manifest: Dict[str, Any], sna
             "errors": errors,
             "vanished": vanished,
             "sessions": selection.sessions,
+            "listed": _listed(selection.listed, entries),
         }
     return linked, copied
+
+
+def _listed(folders: Sequence[str], entries: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """The files and bytes that landed under each folder the selection asked to have named."""
+    listed = []
+    for folder in folders:
+        sizes = [entry["size"] for entry in entries if entry["path"].startswith(folder + "/")]
+        listed.append({"path": folder, "files": len(sizes), "bytes": sum(sizes)})
+    return listed
 
 
 def _leg_totals(manifest: Dict[str, Any], total_files: int, linked: int,
