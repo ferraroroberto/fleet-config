@@ -125,7 +125,7 @@
     {"key": "docs/skills/chief.md", "counts": {"term-name": 1}},
     {"key": "docs/skills/concurrent-same-repo-work.md", "counts": {"term-app": 4}},
     {"key": "docs/skills/context-audit.md", "counts": {"term-app": 1}},
-    {"key": "docs/skills/design-review-core.md", "counts": {"term-app": 3}},
+    {"key": "docs/skills/design-review-core.md", "counts": {"term-app": 5}},
     {"key": "docs/skills/design-sync.md", "counts": {"term-app": 1}},
     {"key": "docs/skills/e2e.md", "counts": {"term-app": 1}},
     {"key": "docs/skills/inspiration-scan.md", "counts": {"user-path": 2}},

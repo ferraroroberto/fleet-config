@@ -51,7 +51,9 @@ EXEMPT_SHAPES: Tuple[ExemptShape, ...] = (
     ExemptShape("data row", "facilitation-suite", ("button.r-msg",)),
     ExemptShape("map pin", "facilitation-suite", ("button.mp-pin",)),
     ExemptShape("data row", "github-copilot-usage", ("button.mix-row",)),
+    # term-app-exempt: the capture target name the exemption matches on, so it cannot be reworded
     ExemptShape("data row", "home-automation", ("button.net-device-name", "button.net-wifi-row-name")),
+    # term-app-exempt: the capture target name the exemption matches on, so it cannot be reworded
     ExemptShape("push to talk", "home-automation", ("button.ha-mic-btn",)),
     ExemptShape("stat tile", "local-llm-hub", ("button.cld-counter",)),
     ExemptShape("data row", "semantic-workbench", ("button.def-row",)),
