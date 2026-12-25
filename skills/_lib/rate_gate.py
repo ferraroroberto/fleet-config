@@ -12,7 +12,7 @@ window resets, then resume in the same still-alive process. The gate reads no
 five-hour window: the owner's plan reports weekly limits only. This replaces the
 older "dead-man's switch" (`audit_retry.py`, since retired), which
 armed an OS-level scheduled relaunch because there was no way to read the live %
-from a headless `claude -p` run. See `docs/rate-gate.md` for the full design.
+from a headless `claude -p` run. See `docs/agents/rate-gate.md` for the full design.
 
 Subcommand
 ----------

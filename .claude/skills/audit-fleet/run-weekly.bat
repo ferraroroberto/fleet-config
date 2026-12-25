@@ -6,7 +6,7 @@ REM Runs the /audit-fleet skill headless on the local Claude subscription.
 REM Sonnet 5.6 + high effort; bypassPermissions because a scheduled run has
 REM no human to answer permission prompts. The orchestrator only does cheap
 REM enumeration/dispatch work (see SKILL.md's Execution rules) — easy tier,
-REM not hard, per docs/model-tiers.md; the per-repo sweep sub-agents dispatched
+REM not hard, per docs/agents/model-tiers.md; the per-repo sweep sub-agents dispatched
 REM in step 3 are the ones running hard tier (Opus), never the top-level
 REM launcher. claude_progress.py converts Claude's verbose stream-json into
 REM flushed, human-readable milestones for app-launcher's live Jobs pane.

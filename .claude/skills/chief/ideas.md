@@ -1,6 +1,6 @@
 # Ideas from the Board
 
-Loaded on demand from the `/chief` skill (`SKILL.md`, same section name). The data contract (the file, the ledger, the message) is [docs/inspiration-ideas.md](E:/automation/fleet-config/docs/inspiration-ideas.md).
+Loaded on demand from the `/chief` skill (`SKILL.md`, same section name). The data contract (the file, the ledger, the message) is [docs/chief/inspiration-ideas.md](E:/automation/fleet-config/docs/chief/inspiration-ideas.md).
 
 The daily `/inspiration-scan` leaves its kept ideas in `ideas.json`; the Board shows them, and the owner's decision reaches your terminal as one message:
 

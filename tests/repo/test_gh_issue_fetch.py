@@ -104,7 +104,7 @@ check(len(parsed) == 1, "fetch CLI: a failing repo's issues are absent from stdo
 check("REPOS=2 ISSUES=1 ERRORS=1" in stderr, "fetch CLI: the error is counted in the summary")
 check("ERROR bravo: rate limited" in stderr, "fetch CLI: the failing repo and reason are named on stderr")
 
-# ---- dormant repos (docs/fleet-scope.md) ----
+# ---- dormant repos (docs/standards/fleet-scope.md) ----
 
 check(gif.split_dormant(["a", "b", "c"], {"b", "z"}) == (["a", "c"], ["b"]),
       "split_dormant: dormant names leave `kept` and land in `skipped`, order preserved")

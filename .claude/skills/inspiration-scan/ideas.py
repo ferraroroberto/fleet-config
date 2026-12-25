@@ -4,7 +4,7 @@
 is the append-only record of what became of each one. The Board reads the
 first, the chief writes the second only through `scan.py ideas`, and the next
 scan never keeps an id the ledger holds. The field names and the Board's
-message are the contract in docs/inspiration-ideas.md.
+message are the contract in docs/chief/inspiration-ideas.md.
 
 Everything lives in the machine-local state root, never in the repo.
 

@@ -61,6 +61,7 @@ function Remove-OtelProjectProfileHook {
     # Mirrors Install-OtelProjectProfileHook's marker in install.ps1 --
     # strips exactly the BEGIN..END block, leaving the rest of the profile
     # (if the user has added anything else to it by then) untouched.
+    # Matched against text already written into profiles, so it keeps its first wording, old page path included.
     $markerBegin = '# fleet-config:claude-otel-project BEGIN (docs/otel-project-attribution.md, fleet-config#310)'
     $markerEnd   = '# fleet-config:claude-otel-project END'
 

@@ -1,7 +1,7 @@
 # Wraps the `claude` CLI so every invocation auto-tags OTEL_RESOURCE_ATTRIBUTES
 # with the current git repo's name, feeding local-llm-hub's OTel metrics
 # receiver (project.name column in its "Claude Code (host CLI)" panel).
-# See docs/otel-project-attribution.md for the full why/how/troubleshoot —
+# See docs/agents/otel-project-attribution.md for the full why/how/troubleshoot —
 # this is fleet-config-hosted infrastructure whose only current consumer is
 # that one repo, not a generic requirement.
 #

@@ -18,12 +18,12 @@ instead of a desktop toast nobody sees.
 **Opt-in, default off.** It does nothing unless the current project declares a
 ``telegram_chat`` in ``hooks/projects.toml`` (or a ``[global]
 telegram_chat`` fallback is set). That keeps notification noise off by
-default and lets you flip it on per project. See `docs/telegram-workflow.md`.
+default and lets you flip it on per project. See `docs/operations/telegram-workflow.md`.
 
 **Board deep link.** When ``board_url`` is also configured,
 the ping appends a second line linking straight to the session's Fleet-Board
 card (`?board=<transcript_uuid>`) — see `board_link()` and
-`docs/telegram-workflow.md`. Unset by default, so this is a no-op until you
+`docs/operations/telegram-workflow.md`. Unset by default, so this is a no-op until you
 configure it.
 
 A Notification hook only advises — it never blocks, and always exits 0.

@@ -8,7 +8,7 @@ principle as `ux_surface.py` and `e2e_test_audit.py`.
 The routing *mechanism* itself is project-scaffolding's: each repo's own
 `scripts/classify_e2e.py` reads that repo's `.fleet.toml` `[e2e]` table and
 maps the diff to a tier (`skip` / `static` / `full`, fail-safe to `full` —
-see project-scaffolding `docs/e2e-routing.md`), plus `surface`: a narrowing of
+see project-scaffolding `docs/testing/e2e-routing.md`), plus `surface`: a narrowing of
 `full` to one declared `[[e2e.surface]]`'s space-separated targets.
 This module never re-implements
 the classification; it locates, runs, boots, and reports around it.

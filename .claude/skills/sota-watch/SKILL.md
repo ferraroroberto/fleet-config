@@ -5,7 +5,7 @@ description: Recurring state-of-the-art watch over the fleet's adopted tooling, 
 
 # sota-watch
 
-**Capability preflight:** read [workflow-capabilities](E:/automation/fleet-config/docs/workflow-capabilities.md) and bind dispatch, results, waits, cancellation, model tiers and questions to this session’s actual tools before proceeding. Tool names below are conditional examples; the contract governs adaptation. Keep this skill’s worktree, independent-review, human-review and shipping gates.
+**Capability preflight:** read [workflow-capabilities](E:/automation/fleet-config/docs/agents/workflow-capabilities.md) and bind dispatch, results, waits, cancellation, model tiers and questions to this session’s actual tools before proceeding. Tool names below are conditional examples; the contract governs adaptation. Keep this skill’s worktree, independent-review, human-review and shipping gates.
 
 **Goal:** notice when the *next* #219 is due — prior evaluation spikes (token reduction, model tiers, MCP surface) reached a verdict and went silent; the market did not. Walk `watchlist.toml` — each area's adopted choice, recorded verdict, and the disqualifiers that would have to change — re-research only the areas whose per-area cadence has elapsed, report **only changes**: one line for "no change", a short evidenced block when a challenger appears to clear the recorded disqualifiers.
 
@@ -45,7 +45,7 @@ One area at a time, **sequentially** — never fan out research agents in parall
 
 > Area: `<name>`. The fleet's adopted choice is `<adopted>` (verdict: `<verdict>`, `<verdict_date>`, see `<links>`). Has anything shipped or materially changed since `<verdict_date>` that clears these recorded disqualifiers: `<disqualifiers>`? Evidence over marketing claims; a "no change" conclusion is expected and valid.
 
-If deep-research launches background work, wait for it to complete in-turn (`docs/workflow-capabilities.md` § Waiting inside a turn) before moving on. **Fallback:** if the harness is unavailable or fails in the headless run, do 3–5 targeted `WebSearch`/`WebFetch` calls inline for that area instead — a bounded sweep only needs to *detect* a challenger; the filed spike does the real evaluation. Either way the area is checked; log which path ran.
+If deep-research launches background work, wait for it to complete in-turn (`docs/agents/workflow-capabilities.md` § Waiting inside a turn) before moving on. **Fallback:** if the harness is unavailable or fails in the headless run, do 3–5 targeted `WebSearch`/`WebFetch` calls inline for that area instead — a bounded sweep only needs to *detect* a challenger; the filed spike does the real evaluation. Either way the area is checked; log which path ran.
 
 ### 4. Classify
 

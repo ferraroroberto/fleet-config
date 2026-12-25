@@ -45,9 +45,9 @@ The primary checkout is the live one, so a merge is live fleet-wide once the pri
 
 ## Go deeper
 
-- [hooks.md](hooks.md): every hook, its event and what it refuses.
-- [skills.md](skills.md): both skill tiers and the `skills/_lib/` helpers.
+- [hooks.md](agents/hooks.md): every hook, its event and what it refuses.
+- [skills.md](agents/skills.md): both skill tiers and the `skills/_lib/` helpers.
 - [ratchets.md](ratchets.md): the gate's baseline-and-ratchet stages.
-- [cross-agent-parity.md](cross-agent-parity.md): what each agent supports.
+- [cross-agent-parity.md](agents/cross-agent-parity.md): what each agent supports.
 - [install.md](install.md): link mechanics, migrate, uninstall.
 - [layout.md](layout.md): where new code goes.

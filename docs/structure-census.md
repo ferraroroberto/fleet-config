@@ -23,7 +23,7 @@ From the fleet-config primary checkout:
 
 ## Which repos
 
-Every table in `hooks/projects.toml` that carries a `cwd_prefix`. A repo switched off in `architecture_ignore` (see `docs/fleet-scope.md`) is still measured and marked `dormant`, so a comparison can report all repos and active repos side by side. Each repo is read at `origin/main`, else `origin/master`, else `HEAD`. A repo with no checkout, no such ref, or a git failure is `unknown` with its reason, never measured as zero.
+Every table in `hooks/projects.toml` that carries a `cwd_prefix`. A repo switched off in `architecture_ignore` (see `docs/standards/fleet-scope.md`) is still measured and marked `dormant`, so a comparison can report all repos and active repos side by side. Each repo is read at `origin/main`, else `origin/master`, else `HEAD`. A repo with no checkout, no such ref, or a git failure is `unknown` with its reason, never measured as zero.
 
 ## What each number means
 

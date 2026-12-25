@@ -8,7 +8,14 @@ Where code goes in this repo. `fleet_ratchets.structure_ratchet` enforces it (sh
 - `hooks/` — one module per hook, the shared core (`_lib.py`, `hook_wire/`) and the helpers a hook family owns (`secret_scan/`, `lane_compact/`, `lane_background/`). `hooks/agents/<agent>/` holds one agent's integration of the hook layer (`agents/agy/` holds the Antigravity plugins, one per folder, and `agents/copilot/` the Copilot CLI hook definition, both installed by copy; `agents/copilot/default-model.txt` is the Copilot model id the installer saves as the CLI default; `agents/codex/` holds the Codex agent definitions and the model catalog the policy writer merges; `agents/pi/extensions/` is junctioned to `~/.pi/agent/extensions`). Linked into `~/.claude/hooks` and `~/.codex/hooks` by `install.ps1`.
 - `scripts/` — this repo's own shell scripts, in subfolders; the ratchets are not copied here but come from the pinned `fleet-ratchets` package (`scripts/shell/` holds the PowerShell profile snippet `install.ps1` wires into `$PROFILE` and `fleet_home.ps1`, the `~/.fleet` helpers both installers dot-source; `scripts/tray/` holds `tray_lifecycle.ps1`, the shared tray restart helper every fleet repo's `tray.bat` runs from the `~/.claude/tray/` junction).
 - `tests/` — pytest suite mirroring what it tests: one folder per hook family, skill or `skills/_lib` package (for example `tests/hooks/`, `tests/chief_ops/`, `tests/design_lint/`), `tests/acceptance/` and the data they read under `tests/fixtures/`.
-- `docs/` — durable reference, one file per topic; `docs/skills/` holds the operating notes for individual skills.
+- `docs/` — durable reference, one file per topic, grouped by type:
+  - `agents/`: the coding agents and what configures them (hooks, skills index, harness parity, model tiers, transcripts, quota).
+  - `chief/`: the Chief, its lanes and its reports.
+  - `operations/`: what runs on the machine (scheduled runs, probes, backups, notifications, passwords).
+  - `standards/`: rules every fleet repo or change follows, and the gotchas behind them.
+  - `ratchets/<group>/`: one page per ratchet, vendored from project-scaffolding, with the same group names in every repo; `docs/ratchets.md` is the index.
+  - `skills/`: the operating notes for individual skills.
+  - The root keeps the entry pages, this repo's diagram and the pages that public articles or another app's configuration link by path (`chief-journal.md`, `chief-mailbox.md`, `chief-plan.md`, `fleet-guide.md`, `grok-bot-skill-pack.md`, `owner-check.md`, `ratchets.md`, `structure-census.md`); moving one of those breaks a link this repo cannot fix.
 - `architecture/` — the generated fleet and config maps and the contract docs beside them (allowed by the shape).
 - `.claude/` — this repo's own project skills and workflows (hidden, so not a layout folder).
 
@@ -26,5 +33,5 @@ A new exception needs its reason in this file and in `.fleet.toml`.
 - A helper used by one skill stays in that skill's folder; at its second caller it moves to `skills/_lib/`.
 - A new hook is `hooks/<name>.py`; code two hooks share goes in `hooks/_lib.py` or a package beside it.
 - A new test lands in the `tests/` folder that mirrors the code it covers.
-- New or changed chief orchestration code (`skills/_lib/chief/`, `chief_ops.py`, `chief_plan.py`, `chief_managed.py`, `hooks/chief_*.py`) is checked against [the concurrency checklist](chief-concurrency.md).
-- A new document is `docs/<topic>.md`, named for its topic and never dated.
+- New or changed chief orchestration code (`skills/_lib/chief/`, `chief_ops.py`, `chief_plan.py`, `chief_managed.py`, `hooks/chief_*.py`) is checked against [the concurrency checklist](chief/chief-concurrency.md).
+- A new document is `docs/<group>/<topic>.md`, in the group above that fits, named for its topic and never dated.

@@ -1,7 +1,7 @@
 """Fleet-scope guard: every fleet enumeration route obeys the dormant switch.
 
 A fleet-wide route must drop the repos in `hooks/projects.toml`'s
-`[global] architecture_ignore` (`docs/fleet-scope.md`) or be recorded as
+`[global] architecture_ignore` (`docs/standards/fleet-scope.md`) or be recorded as
 deliberately unfiltered. This scan reads the runtime trees (`hooks/`,
 `skills/`, `.claude/skills/`: `.py` files and `SKILL.md`) for each route
 pattern in `PATTERNS`. A hit passes when

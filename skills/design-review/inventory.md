@@ -30,7 +30,7 @@ Read the fleet lines from `fleet.md` plus:
 
 ## 2. Classify (one read-only reader per app)
 
-For each `CLASSIFY=` line, spawn one **easy-tier** reader (`docs/model-tiers.md`; Sonnet on Claude Code) with a fresh context. Bind the spawn to this host's tools through workflow-capabilities. The reader's brief is only:
+For each `CLASSIFY=` line, spawn one **easy-tier** reader (`docs/agents/model-tiers.md`; Sonnet on Claude Code) with a fresh context. Bind the spawn to this host's tools through workflow-capabilities. The reader's brief is only:
 
 > Read `<PROMPT>` and follow it. You are read-only: open the screenshots it names and write exactly one JSON file at `<ANSWERS>`. Edit nothing else, run nothing but file reads, and do not guess: leave out any entry the screenshot does not settle. Finish within this turn.
 

@@ -1,4 +1,4 @@
-"""`docs/ratchets.md` and `docs/skills.md` stay in step with what they index.
+"""`docs/ratchets.md` and `docs/agents/skills.md` stay in step with what they index.
 
 Both pages are the one place a reader finds every check and every skill without
 reading source, so a page that lags the tree reads as "this does not exist".
@@ -24,7 +24,7 @@ from typing import Any, Callable, Dict, List, Set, Tuple
 from acceptance.shared import REPO, _Checker
 
 RATCHETS_DOC = REPO / "docs" / "ratchets.md"
-SKILLS_DOC = REPO / "docs" / "skills.md"
+SKILLS_DOC = REPO / "docs" / "agents" / "skills.md"
 SCAFFOLD_DOCS = "https://github.com/ferraroroberto/project-scaffolding/blob/main/docs/"
 # Every ratchet table carries these; any other key is an option the index row names.
 _STANDARD_KEYS = frozenset({"enabled", "baseline"})
@@ -90,6 +90,9 @@ def collect_ratchet_facts(repo: Path = REPO) -> Dict[str, Any]:
         "tables": tables,
         "counts": counts,
         "gates": gates,
+        # The scaffold page of each ratchet sits in a group folder; the vendored copy's `src` names it.
+        "pages": {k[: -len("_doc")]: v["src"].removeprefix("docs/")
+                  for k, v in fleet["vendored"].items() if k.endswith("_ratchet_doc")},
         "conventions_known": set(_packaged_literal("conventions_ratchet", "RULES")),
         "instruction_enforced": set(_packaged_literal("instruction_ratchet", "RULES")) - ADVISORY_RULES,
         "instruction_advisory": set(ADVISORY_RULES),
@@ -103,7 +106,8 @@ def _row_problems(name: str, cells: List[str], facts: Dict[str, Any]) -> List[st
     _, fails_on, gate, options, baseline, entries, scaffold = cells
     table = facts["tables"][name]
     want_options = set(table) - _STANDARD_KEYS
-    want_link = f"{SCAFFOLD_DOCS}{name.replace('_', '-')}.md"
+    page = f"{name.replace('_', '-')}.md"
+    want_link = f"{SCAFFOLD_DOCS}{facts['pages'].get(name, page)}"
     checks = [
         (bool(fails_on.strip("— ")), "'Fails on' is empty"),
         (gate.strip("`") == facts["gates"].get(name), f"gate is {gate}, tree has {facts['gates'].get(name)}"),
@@ -193,11 +197,11 @@ def collect_skill_names(repo: Path = REPO) -> Set[str]:
 
 
 def skills_index_problems(doc: str, names: Set[str], exists: Callable[[str], bool]) -> List[str]:
-    """Every skill directory has one entry in `docs/skills.md`, and every entry is a live skill and link."""
+    """Every skill directory has one entry in `docs/agents/skills.md`, and every entry is a live skill and link."""
     links = dict(_SKILL_LINK.findall(doc))
-    out = [f"skill /{n} has no docs/skills.md entry" for n in sorted(names - set(links))]
-    out += [f"docs/skills.md lists /{n}, which has no skill directory" for n in sorted(set(links) - names)]
-    out += [f"docs/skills.md entry /{n} links to {t}, which does not exist" for n, t in sorted(links.items()) if not exists(t)]
+    out = [f"skill /{n} has no docs/agents/skills.md entry" for n in sorted(names - set(links))]
+    out += [f"docs/agents/skills.md lists /{n}, which has no skill directory" for n in sorted(set(links) - names)]
+    out += [f"docs/agents/skills.md entry /{n} links to {t}, which does not exist" for n, t in sorted(links.items()) if not exists(t)]
     return out
 
 
@@ -221,7 +225,7 @@ def _self_tests(check: _Checker, doc: str, facts: Dict[str, Any], skills_doc: st
         drifted = copy.deepcopy(facts)
         mutate(drifted)
         check(f"docs_index: {label} without an index update is reported", bool(ratchet_index_problems(doc, drifted)))
-    check("docs_index: a new skill directory without a docs/skills.md entry is reported",
+    check("docs_index: a new skill directory without a docs/agents/skills.md entry is reported",
           bool(skills_index_problems(skills_doc, names | {"new-skill"}, lambda t: True)))
     check("docs_index: an entry for a removed skill is reported",
           bool(skills_index_problems(skills_doc + "\n- [`/gone`](skills/gone.md)", names, lambda t: True)))
@@ -248,11 +252,10 @@ def _docs_index_check() -> Tuple[int, int]:
         check("docs_index: ratchet facts could be collected (NOT CONFIRMED)", False, repr(exc))
         return check.failures, check.total
     names = collect_skill_names()
-    docs_dir = RATCHETS_DOC.parent
     _report(check, "docs_index: docs/ratchets.md matches .fleet.toml, gates, baselines and rule registries",
             ratchet_index_problems(doc, facts))
-    _report(check, "docs_index: docs/skills.md lists every skill under skills/ and .claude/skills/",
-            skills_index_problems(skills_doc, names, lambda t: (docs_dir / t).is_file()))
+    _report(check, "docs_index: docs/agents/skills.md lists every skill under skills/ and .claude/skills/",
+            skills_index_problems(skills_doc, names, lambda t: (SKILLS_DOC.parent / t).is_file()))
     _report(check, "docs_index: no other doc restates the conventions rule list",
             conventions_copy_problems(collect_docs(), facts))
     _self_tests(check, doc, facts, skills_doc, names)

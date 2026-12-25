@@ -272,7 +272,7 @@ with tempfile.TemporaryDirectory() as td:
           "adding two more worktrees changes nothing — the budget total is now "
           "stable across runs, which is what the #218 trend depends on")
 
-    # Dormant repos (docs/fleet-scope.md) leave the budget but are named as
+    # Dormant repos (docs/standards/fleet-scope.md) leave the budget but are named as
     # not measured; an undeclared directory is still measured.
     _real_root = audit.FLEET_ROOT
     audit.FLEET_ROOT = fleet

@@ -2,7 +2,7 @@
 
 Every X page this skill opens goes through `open_context`, so the fleet's
 "browser automation must not look like a bot" profile lives in one place
-(docs/recurring-gotchas.md): real Chrome, the automation infobar stripped,
+(docs/standards/recurring-gotchas.md): real Chrome, the automation infobar stripped,
 `navigator.webdriver` undefined, a persistent profile, 1280x900, and Chrome's
 own sandbox kept on.
 

@@ -4,7 +4,7 @@ Every closed loopback connection parks an (ephemeral port, server port) pair in 
 fails a `connect()` that lands on a parked pair with `net::ERR_ADDRESS_IN_USE` instead of trying another
 port. The stdlib static handlers speak HTTP/1.0, so a browser opened one socket per request; HTTP/1.1
 keep-alive lets one page load share a few sockets. The pattern is project-scaffolding's e2e loopback
-harness (docs/playwright-ui-testing.md there); this file carries the parts that apply to a harness
+harness (docs/testing/playwright-ui-testing.md there); this file carries the parts that apply to a harness
 serving fixtures rather than an app.
 """
 from __future__ import annotations

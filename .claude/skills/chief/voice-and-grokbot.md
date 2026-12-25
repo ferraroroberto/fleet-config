@@ -13,4 +13,4 @@ The voice connector superseded the Bot. The owner turned Settings > Chief > Grok
 - Never tear down the bot or its job.
 - A signed-out ensure failure while the switch is off is unexpected: report it, do not fix it.
 
-The switch behaviour of each reader is in `docs/grok-bot.md` in this repo.
+The switch behaviour of each reader is in `docs/chief/grok-bot.md` in this repo.

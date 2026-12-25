@@ -30,7 +30,7 @@ E:/automation/fleet-config/.venv/Scripts/python.exe E:/automation/fleet-config/s
 
 ## Port guard: gates queue for ports
 
-Several lanes gating at once can use up the machine's ephemeral TCP ports, and then every local web app stops answering ([recurring-gotchas.md](../recurring-gotchas.md)). So `gate_evidence.py run` takes a **gate slot** before it hashes the tree and starts the command (`skills/_lib/port_sampler/guard.py`). It waits while either setting is exceeded; both are constants in that file:
+Several lanes gating at once can use up the machine's ephemeral TCP ports, and then every local web app stops answering ([recurring-gotchas.md](../standards/recurring-gotchas.md)). So `gate_evidence.py run` takes a **gate slot** before it hashes the tree and starts the command (`skills/_lib/port_sampler/guard.py`). It waits while either setting is exceeded; both are constants in that file:
 
 | Setting | Value | The gate waits while |
 |---|---|---|

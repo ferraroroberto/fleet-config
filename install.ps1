@@ -190,6 +190,7 @@ function Install-OtelProjectProfileHook {
         return
     }
 
+    # Matched against text already written into profiles, so it keeps its first wording, old page path included.
     $markerBegin   = '# fleet-config:claude-otel-project BEGIN (docs/otel-project-attribution.md, fleet-config#310)'
     $markerEnd     = '# fleet-config:claude-otel-project END'
     $dotSourceLine = ". `"$sourceScript`""
@@ -334,7 +335,7 @@ function Invoke-GrokCompatVerification {
 
     if ($problems.Count -gt 0) {
         foreach ($p in $problems) { Write-Host "FAILED  $p" -ForegroundColor Red }
-        throw "Grok compat reach is broken -- the fleet's hooks/skills/instructions may not be active in Grok sessions. See docs/adding-a-coding-harness.md."
+        throw "Grok compat reach is broken -- the fleet's hooks/skills/instructions may not be active in Grok sessions. See docs/agents/adding-a-coding-harness.md."
     }
 
     Write-Host "OK      Grok reaches the fleet config through Claude compatibility." -ForegroundColor Green

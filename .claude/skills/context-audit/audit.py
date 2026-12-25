@@ -17,7 +17,7 @@ Measured surfaces:
      `unparseable` — neither is ever folded into the compliant count.
   2. Always-on budget    — bytes / words / est-tokens of `global-CLAUDE.md` and
      every project `CLAUDE.md` under the fleet root, plus a fleet total. Dormant
-     repos (`docs/fleet-scope.md`) are not measured and are listed as such,
+     repos (`docs/standards/fleet-scope.md`) are not measured and are listed as such,
      never folded into the total as zero.
   3. Single-home leaks   — substantial lines in a project `CLAUDE.md` that also
      appear (normalized) in `global-CLAUDE.md`: candidate duplications to review.
@@ -232,7 +232,7 @@ def find_project_claude_mds(fleet_root: Optional[Path] = None) -> List[Tuple[str
     Only the worktree guard, via `fleet_repo_scan`'s shared
     `is_linked_worktree` rather than a fourth copy of the rule. Membership is
     not `fleet_repos()`: a repo the list does not declare still costs context,
-    so it is measured. The caller removes the dormant repos (`docs/fleet-scope.md`)
+    so it is measured. The caller removes the dormant repos (`docs/standards/fleet-scope.md`)
     and reports them as not measured, because a budget scan that quietly stops
     measuring part of the budget is the failure class of a false `over_cap=0`.
     """

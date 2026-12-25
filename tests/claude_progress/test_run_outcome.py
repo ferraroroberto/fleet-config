@@ -174,11 +174,11 @@ progress_source = (ROOT / "skills" / "_lib" / "scheduled" / "progress.py").read_
 check("_final_status" not in progress_source, "the formatter holds no second precedence chain")
 
 # ---- the documented exit codes are RunState ----
-doc = (ROOT / "docs" / "scheduled-runners.md").read_text(encoding="utf-8")
+doc = (ROOT / "docs" / "operations" / "scheduled-runners.md").read_text(encoding="utf-8")
 documented = {int(m["code"]): m["state"]
               for m in re.finditer(r"^\| `(?P<code>\d+)` \| `(?P<state>\w+)` \|", doc, re.MULTILINE)}
 check(documented == {state.exit_code: state.name.lower() for state in RunState},
-      f"docs/scheduled-runners.md lists exactly RunState's codes and names: {documented}")
+      f"docs/operations/scheduled-runners.md lists exactly RunState's codes and names: {documented}")
 check(all(getattr(cp, name) == STATE_BY_CODE[code].exit_code for name, code in (
     ("STALL_EXIT_CODE", 124), ("BACKGROUND_KILL_EXIT_CODE", 125), ("SELF_REPORTED_FAILURE_EXIT_CODE", 123),
     ("TRUNCATED_STREAM_EXIT_CODE", 122), ("NO_TOOL_USE_EXIT_CODE", 120), ("TRANSIENT_API_EXIT_CODE", 119),

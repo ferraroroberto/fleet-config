@@ -12,7 +12,7 @@ Fleet-only tier by design: a global skill's description would load into every se
 ## Modes
 
 - **`/context-purge`** (default) — fleet-config-owned surface: `global-CLAUDE.md`, `fleet-config/CLAUDE.md`, and `SKILL.md` files in both tiers (`skills/`, `.claude/skills/`). One branch/PR in this repo.
-- **`/context-purge fleet`** — fleet-wide sweep: default surface **plus** every sister git repo under `E:\automation\` (skip linked worktrees — `.git` must be a directory): each repo's `CLAUDE.md` + any `.claude/skills/*/SKILL.md`. Compress only where real savings; skip clean/lean files. **One branch + PR per repo**, each with its own validation report. Respect the model-tier policy (`docs/model-tiers.md`) if fanning out sub-agents.
+- **`/context-purge fleet`** — fleet-wide sweep: default surface **plus** every sister git repo under `E:\automation\` (skip linked worktrees — `.git` must be a directory): each repo's `CLAUDE.md` + any `.claude/skills/*/SKILL.md`. Compress only where real savings; skip clean/lean files. **One branch + PR per repo**, each with its own validation report. Respect the model-tier policy (`docs/agents/model-tiers.md`) if fanning out sub-agents.
 
 Both modes **merge their own validated rewrites** (fleet-config#1312); nobody is waited on. A repo's PR is marked ready and squash-merged only when `digest.py merge-check` passes (Validation harness, item 5). A rewrite that fails validation is **never merged**: fix and re-probe it, or leave the PR a draft (or don't open one) and report it as `failed`. The owner reviews afterwards from the digest and reverts anything he dislikes with one `git revert`.
 
@@ -32,7 +32,7 @@ Then gate:
 E:/automation/fleet-config/.venv/Scripts/python.exe .claude/skills/context-purge/gate.py gate [--fleet]
 ```
 
-Prints `TO_PURGE` lines + a `SUMMARY:` — only those files are read at all. With `--fleet`, dormant repos (`docs/fleet-scope.md`) are skipped and named on `SKIPPED_DORMANT=`: not assessed, so the surface is not clean for them. `to_purge=0` → report "surface unchanged since last run" and stop (a valid, successful run). After the run, record every **assessed** file — both the rewritten ones and the ones judged already-lean (both count; neither should re-surface until edited):
+Prints `TO_PURGE` lines + a `SUMMARY:` — only those files are read at all. With `--fleet`, dormant repos (`docs/standards/fleet-scope.md`) are skipped and named on `SKIPPED_DORMANT=`: not assessed, so the surface is not clean for them. `to_purge=0` → report "surface unchanged since last run" and stop (a valid, successful run). After the run, record every **assessed** file — both the rewritten ones and the ones judged already-lean (both count; neither should re-surface until edited):
 
 ```
 E:/automation/fleet-config/.venv/Scripts/python.exe .claude/skills/context-purge/gate.py advance [--fleet] --only <path> [<path> ...]

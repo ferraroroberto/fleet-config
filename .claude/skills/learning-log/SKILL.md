@@ -5,7 +5,7 @@ description: Weekly learning log + forward horizon + productivity stats distille
 
 # learning-log
 
-**Capability preflight:** read [workflow-capabilities](E:/automation/fleet-config/docs/workflow-capabilities.md) and bind dispatch, results, waits, cancellation, model tiers and questions to this session’s actual tools before proceeding. Tool names below are conditional examples; the contract governs adaptation. Keep this skill’s worktree, independent-review, human-review and shipping gates.
+**Capability preflight:** read [workflow-capabilities](E:/automation/fleet-config/docs/agents/workflow-capabilities.md) and bind dispatch, results, waits, cancellation, model tiers and questions to this session’s actual tools before proceeding. Tool names below are conditional examples; the contract governs adaptation. Keep this skill’s worktree, independent-review, human-review and shipping gates.
 
 **Goal:** surface the learning journey and productivity shape hidden inside individual PRs/issues. Weekly: read every merged PR and closed issue across the `ferraroroberto` fleet since the last run, then (a) compute **exact productivity tables** (PRs / issues / LOC, by project and by work-type) and (b) fan out **one easy-tier sub-agent per work-type bucket** to *extract insights* (patterns, recurring root-causes, decisions, durable lessons). Aggregate into a themed log, **grade last week's horizon**, and set the next one.
 
@@ -75,7 +75,7 @@ Compose the weekly digest as markdown (single long lines, no hard wraps). Order:
 - `## Horizon grading` — grade ONLY the items in `prior-horizon.md` (shipped / slipped) + what emerged UNPLANNED. If it says first run, write `First run — baseline, no prior horizon to grade.`
 - `## Horizon → next week` — 4-8 forward checkboxes inferred from open threads + direction of travel.
 - The contents of `STATS_FILE` pasted verbatim (the productivity tables).
-- The lane speed table, pasted verbatim: the output of `.venv/Scripts/python.exe skills/_lib/lane_log/cli.py summary --since <SINCE> --public-repos-file <PUBLIC_REPOS_FILE>` (counts and medians per agent and model; `docs/lane-log.md`). Its `LANE_SUMMARY=unknown reason=...` goes in as `Lane speed by model: not confirmed (<reason>)`, never as an empty table.
+- The lane speed table, pasted verbatim: the output of `.venv/Scripts/python.exe skills/_lib/lane_log/cli.py summary --since <SINCE> --public-repos-file <PUBLIC_REPOS_FILE>` (counts and medians per agent and model; `docs/chief/lane-log.md`). Its `LANE_SUMMARY=unknown reason=...` goes in as `Lane speed by model: not confirmed (<reason>)`, never as an empty table.
 - A one-line cross-link to the current `architecture/system-map.png` (milestones crossed).
 
 ### 3b. Propose workflow improvements (gated by `chief_weekly_proposals`)

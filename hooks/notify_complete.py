@@ -4,7 +4,7 @@ Each ``issue-*`` skill ends by calling this with structured args instead of
 hand-assembling a message. The format and the real GitHub URL are built **here,
 in Python** — not by the model — so every completion ping is byte-identical and
 carries a correct, live link. The leading mark (✅ 🆕 🚦 🏁 🚀 📊 🔄) is a
-glanceable status cue. See `docs/telegram-workflow.md`.
+glanceable status cue. See `docs/operations/telegram-workflow.md`.
 
 Opt-in: a silent no-op unless a ``telegram_chat`` is configured (project
 table or ``[global]``) in ``hooks/projects.toml``. Never blocks — any gh,

@@ -23,7 +23,7 @@ Surface enumeration:
              skills/*/SKILL.md, .claude/skills/*/SKILL.md.
   --fleet  — additionally every sister repo under E:\\automation\\: its
              CLAUDE.md + any .claude/skills/*/SKILL.md. Linked worktrees
-             (`.git` is a file) and dormant repos (`docs/fleet-scope.md`)
+             (`.git` is a file) and dormant repos (`docs/standards/fleet-scope.md`)
              are skipped; `gate` names the dormant ones as `SKIPPED_DORMANT`.
 
 CLI (run from anywhere; `reconcile` also shells out to `gh`):
@@ -276,7 +276,7 @@ def _sister_repos() -> list[Path]:
 
 
 def dormant_repos() -> list[str]:
-    """Sister repos a `--fleet` run leaves out because they are dormant (`docs/fleet-scope.md`)."""
+    """Sister repos a `--fleet` run leaves out because they are dormant (`docs/standards/fleet-scope.md`)."""
     dormant = ignored_repos()
     return [p.name for p in _sister_repos() if p.name in dormant]
 

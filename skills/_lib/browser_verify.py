@@ -5,7 +5,7 @@ render when Codex's in-app `iab` backend isn't live* — so `/issue-finish` and
 `/issue-yolo` drive the same deterministic decision instead of improvising a
 Playwright launch per session.
 
-Background: `docs/codex-browser.md`. Codex ships an in-app Browser plugin
+Background: `docs/agents/codex-browser.md`. Codex ships an in-app Browser plugin
 (`iab`); its *instructions* load even when its *runtime backend* isn't
 registered, so `agent.browsers.list()` can return `[]`. The old recovery path
 told the agent to "fall back to non-browser verification" — which cannot satisfy
@@ -29,7 +29,7 @@ What this module owns (the reusable, deterministic parts):
 
 What it does NOT own: launching the browser itself (the agent drives it via its
 Browser plugin, or via Playwright with these kwargs) and the proprietary `iab`
-runtime — that's Codex-client state, never a repo dependency (docs/codex-browser.md).
+runtime — that's Codex-client state, never a repo dependency (docs/agents/codex-browser.md).
 
 `KEY_VIEWS` come from the same `## UX surface` block `ux_surface` reads, so the
 two helpers never disagree about which views the gate covers.
@@ -178,7 +178,7 @@ def capture_plan(
 # into one generic message. Each code carries its own remediation, looked up one
 # at a time by whoever determined the code. The plan CLI emits the message for
 # the failure it determined itself and nothing else — never the whole legend for
-# the caller to classify by hand; docs/codex-browser.md carries the codes only
+# the caller to classify by hand; docs/agents/codex-browser.md carries the codes only
 # the driving agent can observe.
 
 FAILURES: Dict[str, str] = {
@@ -186,7 +186,7 @@ FAILURES: Dict[str, str] = {
         "Codex in-app Browser backend `iab` is not registered "
         "(agent.browsers.list() returned []). Not fatal — falling back to "
         "Playwright with real Chrome. To restore the in-app path, see "
-        "docs/codex-browser.md (restart Codex; confirm the Browser pane)."
+        "docs/agents/codex-browser.md (restart Codex; confirm the Browser pane)."
     ),
     "PLAYWRIGHT_MISSING": (
         "Playwright is not importable from the project's .venv "

@@ -365,7 +365,7 @@ A web app declares its machine-readable launch recipe here. `project-scaffolding
 `scripts/gen_verify_skill.py` reads it to write the app's own `verify-<app>` skill
 (its Launch section) and to decide whether that skill's maintain mode
 (`--check`) can run. Procedure and limits live in the scaffold's
-`docs/verify-skill.md`; this section owns the schema.
+`docs/testing/verify-skill.md`; this section owns the schema.
 
 ```toml
 [verify]

@@ -8,7 +8,7 @@ status line's shape, usage first so it survives a narrow pane::
 
 Grok exposes no session or weekly allowance to scripts, so no Grok limit is
 ever shown. The limits on the row are Claude's, read from the shared quota
-snapshot (``docs/quota-snapshots.md``) and labelled as Claude's; a window
+snapshot (``docs/agents/quota-snapshots.md``) and labelled as Claude's; a window
 that is not fresh reads ``?``, never a number.
 
 ``--apply`` adds a command-type ``[ui.status_line]`` to ``~/.grok/config.toml``

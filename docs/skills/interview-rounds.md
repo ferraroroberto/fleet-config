@@ -35,4 +35,4 @@ The interview ends when no decision is open. Show the result (the draft, the pla
 
 ## Asking
 
-Use the session's question tool when one is callable and allowed in the current mode; otherwise print the round as plain text and wait for the reply ([workflow capabilities](../workflow-capabilities.md), user input row). A question tool that caps the number of questions per call takes the round in consecutive calls; the round is still one round.
+Use the session's question tool when one is callable and allowed in the current mode; otherwise print the round as plain text and wait for the reply ([workflow capabilities](../agents/workflow-capabilities.md), user input row). A question tool that caps the number of questions per call takes the round in consecutive calls; the round is still one round.

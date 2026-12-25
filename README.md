@@ -17,12 +17,12 @@ work in this repo doesn't cost the whole catalogue:
   to a newcomer: the layers, every repo in one line (generated from each
   `.fleet.toml`), how work flows from issue to merge, and the shared
   mechanisms. Start here.
-- **[`docs/hooks.md`](docs/hooks.md)** — the Tier 1 hook reference: every hook
+- **[`docs/agents/hooks.md`](docs/agents/hooks.md)** — the Tier 1 hook reference: every hook
   in `hooks/`, what it blocks or nudges, its `projects.toml` keys, and why it
   exists. Also the tooling that ships in that tier: the context filter, the
   Telegram notify transport and the deterministic completion ping, the
   conversation-memory engine.
-- **[`docs/skills.md`](docs/skills.md)** — the three skill tiers (global
+- **[`docs/agents/skills.md`](docs/agents/skills.md)** — the three skill tiers (global
   `skills/`, fleet-only `.claude/skills/`, and a subsystem's own
   directory-scoped `.claude/skills/`), the full per-skill inventory, the
   scheduled-run adapter, and the cross-skill `_lib/` primitives:
@@ -30,7 +30,7 @@ work in this repo doesn't cost the whole catalogue:
   UX-conformance gate, the deploy-coverage gate, the design-review
   measure/rubric/scoring/judgment/report core with its run ledger, issue
   filing and fleet sweep, and stranded index locks.
-- **[`docs/code-quality.md`](docs/code-quality.md)** — the portable
+- **[`docs/standards/code-quality.md`](docs/standards/code-quality.md)** — the portable
   explanation of how code quality is guaranteed: the principles, the life of
   a check, the hook / gate / audit layers, one section per ratchet, how to
   add a check and how to port the system to another codebase.
@@ -38,19 +38,19 @@ work in this repo doesn't cost the whole catalogue:
   the acceptance run: what each fails on, its gate, `.fleet.toml` options,
   baseline size and scaffold doc, and how to fix a hit or burn a baseline
   down.
-- **[`docs/cross-agent-parity.md`](docs/cross-agent-parity.md)** — the
+- **[`docs/agents/cross-agent-parity.md`](docs/agents/cross-agent-parity.md)** — the
   per-agent capability matrix (Claude Code · Codex · Pi · Copilot · Grok ·
   Antigravity), what is wired and what is a documented non-goal, the
   verification probes, and statusline parity.
 - **[`docs/install.md`](docs/install.md)** — the link table `install.ps1`
   creates, the other surface this repo ships (`scripts/tray/`), and
   the migration recipes for an agent home that already holds real files.
-- **[`docs/fleet-scope.md`](docs/fleet-scope.md)** — which repos fleet-wide
+- **[`docs/standards/fleet-scope.md`](docs/standards/fleet-scope.md)** — which repos fleet-wide
   runs reach: the machine-local `hooks/projects.toml` and its tracked example,
   the `architecture_ignore` switch, the `fleet_status.py` writer, every
   enumeration route's treatment, and the rule that an active repo has a
   recognised gate (`fleet_gate.py`).
-- **[`docs/fleet-private-backup.md`](docs/fleet-private-backup.md)** — the
+- **[`docs/operations/fleet-private-backup.md`](docs/operations/fleet-private-backup.md)** — the
   daily backup of everything git ignores, native Claude/Codex sessions, and
   the relocated runtime-data root (`C:/sqlite`), including explicit-deletion-
   only session archives and restore procedures.
@@ -60,59 +60,60 @@ work in this repo doesn't cost the whole catalogue:
 
 Per-topic references that the intro used to carry, one file each:
 
-- **[`docs/adding-a-coding-harness.md`](docs/adding-a-coding-harness.md)** —
+- **[`docs/agents/adding-a-coding-harness.md`](docs/agents/adding-a-coding-harness.md)** —
   how shared guards emit each harness's refusal format ([Codex refusal
-  conformance](docs/adding-a-coding-harness.md#codex-refusal-conformance)),
+  conformance](docs/agents/adding-a-coding-harness.md#codex-refusal-conformance)),
   the [shared edit contract and Codex syntax
-  feedback](docs/adding-a-coding-harness.md#shared-edit-events-and-codex-syntax-feedback)
+  feedback](docs/agents/adding-a-coding-harness.md#shared-edit-events-and-codex-syntax-feedback)
   (renames included; unknown targets or outcomes are unverified), and [Pi
-  policy conformance](docs/adding-a-coding-harness.md#pi-policy-conformance)
+  policy conformance](docs/agents/adding-a-coding-harness.md#pi-policy-conformance)
   (`hooks/agents/pi/extensions/policy_hooks.ts`).
-- **[`docs/cross-agent-parity.md`](docs/cross-agent-parity.md#command-and-edit-policy-coverage)**
+- **[`docs/agents/cross-agent-parity.md`](docs/agents/cross-agent-parity.md#command-and-edit-policy-coverage)**
   — which command and edit policies Codex and Pi carry, with observed
   block/advice semantics and explicit unsupported surfaces.
 - **[`docs/install.md`](docs/install.md#scoped-project-discovery)** — scoped
   per-project skill discovery links (`install.ps1 -ProjectRoot <checkout>`).
-- **[`docs/workflow-capabilities.md`](docs/workflow-capabilities.md)** — the
+- **[`docs/agents/workflow-capabilities.md`](docs/agents/workflow-capabilities.md)** — the
   interactive capability contract binding delegation, collection and
   questions for shared issue/audit workflows; independent-review and
   human-review gates stay mandatory when tools are absent.
-- **[`docs/quota-snapshots.md`](docs/quota-snapshots.md)** — the versioned
+- **[`docs/agents/quota-snapshots.md`](docs/agents/quota-snapshots.md)** — the versioned
   Claude/Codex quota snapshot contract.
-- **[`docs/port-sampler.md`](docs/port-sampler.md)** — the always-on sampler that
+- **[`docs/operations/port-sampler.md`](docs/operations/port-sampler.md)** — the always-on sampler that
   attributes a port-exhaustion burst to a process.
-- **[`docs/stall-probe.md`](docs/stall-probe.md)** — the always-on host stall
+- **[`docs/operations/stall-probe.md`](docs/operations/stall-probe.md)** — the always-on host stall
   probe for whole-box freezes.
-- **[`docs/dead-code-beacon.md`](docs/dead-code-beacon.md)** — the reversible
+- **[`docs/operations/dead-code-beacon.md`](docs/operations/dead-code-beacon.md)** — the reversible
   `.pth` start beacon feeding the entry-point inventory
   (pilot: `automation`).
-- **[`docs/scheduled-runners.md`](docs/scheduled-runners.md)** — the shared
+- **[`docs/operations/scheduled-runners.md`](docs/operations/scheduled-runners.md)** — the shared
   Claude/Codex scheduled-skill runner, with its ownership probe
   (`tests/harness/probe_scheduled_runner.py --ownership-only`). Pi/Grok and Codex
   delegated-child execution remain unverified.
-- **[`docs/conversation-capture.md`](docs/conversation-capture.md)** —
+- **[`docs/agents/conversation-capture.md`](docs/agents/conversation-capture.md)** —
   native Claude/Codex/Copilot transcript capture, the explicit Codex and
   Copilot opt-in and current limits.
 - **[`docs/structure-census.md`](docs/structure-census.md)** — the read-only
   fleet code-structure census and its before-and-after comparison, with what
   each number means.
-- **[`docs/agent-hosting-options.md`](docs/agent-hosting-options.md)** — where
+- **[`docs/agents/agent-hosting-options.md`](docs/agents/agent-hosting-options.md)** — where
   coding agents can run (server, own computer, hybrid, vendor cloud), how work
   and wake-ups reach them, and how a VPS + tmux setup compares with the tower +
   launcher model.
-- **[`docs/grok-bot.md`](docs/grok-bot.md)** — keeping the Grok Bot desktop app
+- **[`docs/chief/grok-bot.md`](docs/chief/grok-bot.md)** — keeping the Grok Bot desktop app
   running as a phone front door: status, ensure, the board token and the single
   outage ping, and the relay audit that checks every phone request reached the chief.
 - **[`docs/grok-bot-skill-pack.md`](docs/grok-bot-skill-pack.md)** — the Grok Bot
   instruction pack and the `relay.py` ask/send/read/skip helper behind it: the commands
   it may run, why Always allow makes the rules the only guard, and what the relay
   refuses.
-- **[`docs/fleet-password.md`](docs/fleet-password.md)** — the owner-run script
+- **[`docs/operations/fleet-password.md`](docs/operations/fleet-password.md)** — the owner-run script
   that sets one sign-in password in every app through its vendored setter.
 - **[`docs/layout.md`](docs/layout.md)** — where code goes: the folders, the
   declared extra roots and the recorded exceptions.
 
-The rest of `docs/` is one file per durable topic — see the directory.
+The rest of `docs/` is one file per durable topic, grouped by type as
+[`docs/layout.md`](docs/layout.md) says.
 
 ## Layout
 
@@ -121,7 +122,7 @@ fleet-config/
 ├── README.md
 ├── CLAUDE.md                       # short — tells future-Claude how this repo works
 ├── global-CLAUDE.md                # exposed as ~/.claude/CLAUDE.md, ~/.codex/AGENTS.md, ~/.pi/agent/AGENTS.md, ~/.copilot/copilot-instructions.md (symlinks) and, as two generated size-capped parts, ~/.gemini/GEMINI.md + AGENTS.md for Antigravity — agent-neutral global instructions
-├── design.md                       # exposed as ~/.claude/design.md (symlink) — fleet web-app design system (light); navigation + interaction contract (rationale + references: docs/design-system.md)
+├── design.md                       # exposed as ~/.claude/design.md (symlink) — fleet web-app design system (light); navigation + interaction contract (rationale + references: docs/standards/design-system.md)
 ├── design.dark.md                  # exposed as ~/.claude/design.dark.md (symlink) — same token names, dark values (Vercel light/dark convention)
 ├── design.web.md                   # exposed as ~/.claude/design.web.md (symlink) — fleet web-page design contract (public static sites): token names and roles, layout, components, accessibility, search facts and budgets; each site sets its own brand values
 ├── design.web.rubric.toml          # the page rubric for web pages: design.rubric.toml's schema, rules for hierarchy, readability, touch, accessibility, trust, search and performance; scored by `design_review measure-web`, which starts the site's own preview and measures 390/800/1440 px
@@ -141,7 +142,7 @@ fleet-config/
 │   ├── hook_wire/harness_wire.py   # multi-harness wire protocol: stdin-JSON + normalize_payload inbound, block/warn/rewrite/allow dialects outbound
 │   ├── hook_wire/registry.py       # projects.toml loader + cwd→project matching + Telegram/board-URL notify routing
 │   ├── hook_wire/edit_events.py    # shared EditEvent normalization + apply_patch envelope parsing
-│   ├── projects.toml.example       # tracked template of the machine-local, gitignored projects.toml: per-project nuance (ports, gate triggers, never-kill ports) + the fleet-scope switch (docs/fleet-scope.md)
+│   ├── projects.toml.example       # tracked template of the machine-local, gitignored projects.toml: per-project nuance (ports, gate triggers, never-kill ports) + the fleet-scope switch (docs/standards/fleet-scope.md)
 │   ├── run-hook.ps1                # Claude Code shim — settings.template.json routes hooks through this
 │   ├── hook_dispatch.py            # runs several hooks in one venv-Python process and folds their verdicts into one answer; the template's `Bash` and `PowerShell` PreToolUse entries and the agy plugin run through it
 │   ├── pre_commit_no_ai_trailer.py
@@ -158,7 +159,7 @@ fleet-config/
 │   ├── docs_dated_filename_guard.py   # PreToolUse on Write: block dated YYYY-MM-DD- filenames under docs/
 │   ├── block_askuserquestion_chief.py # PreToolUse on AskUserQuestion: block for chief-managed sessions — enforce, don't just discourage
 │   ├── chief_waiter_stop.py           # Stop: refuse the chief's turn end while lanes run and no waiter heartbeat is live
-│   ├── lane_compact/                  # a dispatched lane's handoff-then-compact at a per-model threshold (thresholds.toml; docs/lane-compact.md)
+│   ├── lane_compact/                  # a dispatched lane's handoff-then-compact at a per-model threshold (thresholds.toml; docs/chief/lane-compact.md)
 │   ├── telegram_file_reply_guard.py   # PreToolUse on the Telegram reply tool: files only to the sender's private chat (opt-in per project)
 │   ├── branch_before_edit_guard.py    # PreToolUse on Edit|Write|MultiEdit: block launcher-dispatched edits on the default branch, resolved from the target path (gitignored targets exempt)
 │   ├── hub_bypass_warn.py             # PostToolUse on *.py: nudge inline `claude -p` → route through the local hub
@@ -168,7 +169,7 @@ fleet-config/
 │   ├── index_lock_sessionstart.py     # SessionStart: report any fleet repo sitting on a stranded `.git/index.lock`
 │   ├── context_filter.py              # local deterministic output compressor used by the context-filter hook/eval
 │   ├── context_filter_cli.py          # wrapper/eval CLI: shadow, rewrite, retrieve, fixture benchmark
-│   ├── context_filter_hook.py         # PreToolUse rewriter: runs supported commands through the compressor (mode: see docs/hooks.md, Graduation)
+│   ├── context_filter_hook.py         # PreToolUse rewriter: runs supported commands through the compressor (mode: see docs/agents/hooks.md, Graduation)
 │   ├── restart_and_verify_webapp.py   # also exposed as the /restart-webapp skill
 │   ├── notify_on_idle.py            # Notification hook (via run-hook.ps1): opt-in Telegram ping
 │   ├── codex_attention.py           # safe, redacted PermissionRequest + Stop question Telegram ping
@@ -204,13 +205,13 @@ fleet-config/
 ├── .claude/skills/                 # project-scoped — FLEET-ONLY tier, loads only in fleet-config: audit-fleet, chief, perf-sweep, cleanup-fleet, cleanup-fleet-all, context-audit, context-purge, config-map, fleet-10x, fleet-health, handover-distill, insights-weekly, inspiration-scan, learning-log, memory-review, prompt-audit, retro-fleet, sota-watch, system-map, weekly-burst
 ├── .claude/workflows/              # Workflow-tool scripts (no Bash/filesystem access) — cleanup-fleet-all.js
 ├── architecture/                   # fleet architecture + config maps: fleet.data.js / config.data.js (source of truth), rendered system-map.png / config-map.png / *.mmd, ARCHITECTURE.md
-├── docs/                           # durable topic references, one file per topic (+ architecture.mmd, this repo's own internal diagram) — enumerating them here only goes stale; see the directory
+├── docs/                           # durable topic references, one file per topic, grouped by type (docs/layout.md; + architecture.mmd, this repo's own internal diagram) — enumerating them here only goes stale; see the directory
 ├── tests/run_acceptance.py         # drives each hook with a sample stdin payload
 ├── tests/run_weekly_units.py       # the burn, load and wall-clock units the gate leaves out, run weekly by `/weekly-burst`
 ├── .ratchets/                      # one baseline per ratchet, `<name>.json`: the debt each gate burns down to zero — index: docs/ratchets.md
 ├── scripts/                        # this repo's own shell and tray scripts; the ratchets are not here: they run from the pinned `fleet-ratchets` package (`requirements.txt`) through `tests/run_acceptance.py`, each against its `.ratchets/<name>.json` — index: docs/ratchets.md
 │   ├── tray/tray_lifecycle.ps1     # this repo's own: junctioned via scripts/tray/ → ~/.claude/tray — the master copy; where fleet-config is installed every sister tray.bat calls this file by path, else its vendored copy from project-scaffolding
-│   └── shell/claude-otel-project.ps1  # this repo's own (not vendored): dot-sourced from $PROFILE — wraps `claude` to auto-tag OTEL_RESOURCE_ATTRIBUTES with the repo name (docs/otel-project-attribution.md)
+│   └── shell/claude-otel-project.ps1  # this repo's own (not vendored): dot-sourced from $PROFILE — wraps `claude` to auto-tag OTEL_RESOURCE_ATTRIBUTES with the repo name (docs/agents/otel-project-attribution.md)
 │       fleet_home.ps1            # dot-sourced by install.ps1 and uninstall.ps1: the ~/.fleet ownership, link and -HomeRoot helpers (docs/install.md)
 ├── src/                            # `__init__.py` only: it puts the pinned `fleet-helpers` package (`safe_outbound` and the other shared helpers) on `src`; every repo shape lists a root src/
 ├── tests/api/security/             # the security convention's contract check (`_security_contract.py`) and its template, vendored from project-scaffolding

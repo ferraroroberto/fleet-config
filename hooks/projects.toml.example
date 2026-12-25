@@ -384,7 +384,7 @@ telegram_chat_log       = "-1004387099086"   # activity record and weekly digest
 # off the architecture and config maps. Hooks still know it, and a run that
 # names it explicitly still reaches it. Keep one repo per line; flip one with
 #   skills/_lib/fleet_status.py set <repo> active|dormant
-# which edits this machine's file only. See docs/fleet-scope.md.
+# which edits this machine's file only. See docs/standards/fleet-scope.md.
 architecture_ignore = [
   "externalrisk",           # out of scope for the personal-fleet map
   "arboldelossuenos",       # out of scope for the personal-fleet map

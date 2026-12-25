@@ -6,7 +6,7 @@
 
 - **Newsletters:** the publication's RSS or Atom feed, a plain read-only GET (`feeds.py`). No mail account is read. A newsletter without a feed is listed as `not-read`.
 - **YouTube:** each channel's public Atom feed (`https://www.youtube.com/feeds/videos.xml?channel_id=…`): title, description and link.
-- **X:** `x_reader.py` opens each listed account's profile page in a dedicated, persistent Chrome profile and reads the posts that render. It never posts, likes, follows or clicks. It runs under app-launcher's `.venv`, which has Playwright, because fleet-config's runtime is stdlib-only; `scan.py` spawns it and reads one JSON line back. Its one launch helper, `x_session.py`, holds the fleet's stealth profile from [recurring-gotchas.md](../recurring-gotchas.md) and waits for a held profile with backoff (60, 120, 240, 480 s) instead of killing the holder. A login wall or a challenge page ends the pass, and every account not yet read carries that reason. The X API is paid and is not used.
+- **X:** `x_reader.py` opens each listed account's profile page in a dedicated, persistent Chrome profile and reads the posts that render. It never posts, likes, follows or clicks. It runs under app-launcher's `.venv`, which has Playwright, because fleet-config's runtime is stdlib-only; `scan.py` spawns it and reads one JSON line back. Its one launch helper, `x_session.py`, holds the fleet's stealth profile from [recurring-gotchas.md](../standards/recurring-gotchas.md) and waits for a held profile with backoff (60, 120, 240, 480 s) instead of killing the holder. A login wall or a challenge page ends the pass, and every account not yet read carries that reason. The X API is paid and is not used.
 
 Each source ends the run as `ok`, `not-read` with a reason, `login-needed` (X only: the Chrome profile is not logged in) or `unknown` (the reader crashed, timed out or has no Playwright Python). None of them is ever folded into "nothing new". Items older than `lookback_days` are ignored, and the run reads each source once.
 
@@ -20,7 +20,7 @@ One self-contained HTML file: inline CSS with light and dark tokens, no scripts.
 
 ## Ideas for the Board
 
-Each run writes the kept ideas to `ideas.json` with full attribution and a ready `/issue-add` prompt, and `scan.py ideas apply|filter` records what became of each one in an append-only ledger the next run honours. The file, the ledger, the writer and the Board's message are in [inspiration-ideas.md](../inspiration-ideas.md); the chief's filing steps are `.claude/skills/chief/ideas.md`.
+Each run writes the kept ideas to `ideas.json` with full attribution and a ready `/issue-add` prompt, and `scan.py ideas apply|filter` records what became of each one in an append-only ledger the next run honours. The file, the ledger, the writer and the Board's message are in [inspiration-ideas.md](../chief/inspiration-ideas.md); the chief's filing steps are `.claude/skills/chief/ideas.md`.
 
 ## Private data
 

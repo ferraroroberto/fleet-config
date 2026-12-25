@@ -1,5 +1,5 @@
 # The shared helpers (`from src.<name> import ...`) come from the pinned fleet-helpers package; a file of the
-# same name in this folder wins. Keep this block first: project-scaffolding's docs/helpers-package.md.
+# same name in this folder wins. Keep this block first: project-scaffolding's docs/shared-code/helpers-package.md.
 import importlib.util
 import sys
 

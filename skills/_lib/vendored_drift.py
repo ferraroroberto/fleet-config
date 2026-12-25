@@ -50,7 +50,7 @@ A fifth is about what an adopter's agents search (`ignore_block`):
 A sixth is about copies an adopter deliberately keeps different:
 
   6. **declared forks** — an adopter lists such a component in its `[vendored_forks]` table (shape:
-     project-scaffolding's `docs/components.md`: `src`, `reason`, `upstream`). It reports as `fork` in `forks`, is
+     project-scaffolding's `docs/shared-code/components.md`: `src`, `reason`, `upstream`). It reports as `fork` in `forks`, is
      never an undeclared carrier or a re-vendor target, and is counted in `coverage.declared_forks` rather than
      folded into the clean adopters. A component in both tables, or a fork with no `src`/`reason`, is an error.
 

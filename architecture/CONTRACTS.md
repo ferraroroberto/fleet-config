@@ -7,9 +7,9 @@ What each fleet repo declares it exposes, owns and depends on. A repo with no de
 
 | Repo | Interface | Kind | Doc |
 |---|---|---|---|
-| fleet-config | hooks | lib | [docs/hooks.md](https://github.com/ferraroroberto/fleet-config/blob/main/docs/hooks.md) |
-| fleet-config | skills | cli | [docs/skills.md](https://github.com/ferraroroberto/fleet-config/blob/main/docs/skills.md) |
-| fleet-config | scheduled-runner | cli | [docs/scheduled-runners.md](https://github.com/ferraroroberto/fleet-config/blob/main/docs/scheduled-runners.md) |
+| fleet-config | hooks | lib | [docs/agents/hooks.md](https://github.com/ferraroroberto/fleet-config/blob/main/docs/agents/hooks.md) |
+| fleet-config | skills | cli | [docs/agents/skills.md](https://github.com/ferraroroberto/fleet-config/blob/main/docs/agents/skills.md) |
+| fleet-config | scheduled-runner | cli | [docs/operations/scheduled-runners.md](https://github.com/ferraroroberto/fleet-config/blob/main/docs/operations/scheduled-runners.md) |
 | fleet-config | fleet-map | file | [architecture/README.md](https://github.com/ferraroroberto/fleet-config/blob/main/architecture/README.md) |
 | app-launcher | jobs | http | [docs/jobs/jobs-tab.md](https://github.com/ferraroroberto/app-launcher/blob/main/docs/jobs/jobs-tab.md) |
 | app-launcher | board | http | [docs/jobs/board.md](https://github.com/ferraroroberto/app-launcher/blob/main/docs/jobs/board.md) |

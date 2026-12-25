@@ -306,9 +306,9 @@ def _chief_steer_convention_unit_checks() -> Tuple[int, int]:
     ops_parts = [REPO / "skills" / "_lib" / "chief_ops.py",
                  *sorted((REPO / "skills" / "_lib" / "chief").glob("*.py"))]
     ops = "\n".join(p.read_text(encoding="utf-8") for p in ops_parts)
-    # docs/skills.md is an index since the per-skill split (#1515): the skill
+    # docs/agents/skills.md is an index since the per-skill split (#1515): the skill
     # prose lives in docs/skills/*.md, so the index and every part are read together.
-    docs_parts = [REPO / "docs" / "skills.md", *sorted((REPO / "docs" / "skills").glob("*.md"))]
+    docs_parts = [REPO / "docs" / "agents" / "skills.md", *sorted((REPO / "docs" / "skills").glob("*.md"))]
     docs = "\n".join(p.read_text(encoding="utf-8") for p in docs_parts)
     # The dispatch brief is a markdown blockquote, so strip the leading `> `
     # of every line before collapsing -- otherwise a sentence that wraps across
@@ -319,7 +319,7 @@ def _chief_steer_convention_unit_checks() -> Tuple[int, int]:
 
     # ---- the marker is gone, everywhere it was ever taught ----
     for label, text in (("chief/SKILL.md", skill), ("chief/dispatch-brief.md", brief),
-                        ("chief_ops.py + chief/", ops), ("docs/skills.md", docs)):
+                        ("chief_ops.py + chief/", ops), ("docs/agents/skills.md", docs)):
         check(f"steer#622: no `CHIEF - ` marker in {label}",
               "CHIEF - " not in text and "CHIEF -\n" not in text)
 

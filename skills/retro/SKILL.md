@@ -37,7 +37,7 @@ Start from the digest, then read the session where a signal needs its cause: the
 For each finding:
 
 - **Kind**: `mechanical` when a program could decide it from files, a diff or a tool payload; `judgement` when it needs intent read.
-- **Home**: a mechanical finding names a concrete check, such as a hook in `hooks/` with its event and tool, a ratchet rule, a test in a named suite, or the wiring of an existing check. A judgement finding names a `docs/recurring-gotchas.md` entry or one line in the narrowest instruction file that owns the area. A mechanical finding goes to prose only with the reason no check can decide it.
+- **Home**: a mechanical finding names a concrete check, such as a hook in `hooks/` with its event and tool, a ratchet rule, a test in a named suite, or the wiring of an existing check. A judgement finding names a `docs/standards/recurring-gotchas.md` entry or one line in the narrowest instruction file that owns the area. A mechanical finding goes to prose only with the reason no check can decide it.
 - **Evidence**: digest counts and paths. No quoted prompt, command, tool output or other transcript text.
 
 Rank by cost times recurrence, cheapest home first among equals. Present one table: rank, kind, finding (paraphrased), evidence, home, target repo.
