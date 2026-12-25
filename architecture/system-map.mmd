@@ -53,6 +53,7 @@ flowchart LR
     t_hub_whisper["hub + whisper"]
     t_hub["hub"]
     t_launcher["launcher"]
+    t_melcloud_home["MELCloud Home"]
     t_github["GitHub"]
     t_stripe["Stripe"]
     t_notion["Notion"]
@@ -63,6 +64,7 @@ flowchart LR
   grocery_shopping_automation -->|uses| t_hub_whisper
   whatsapp_radar -->|uses| t_hub
   life_os -->|via| t_launcher
+  home_automation -->|→| t_melcloud_home
   task_os -->|→| t_github
   accounting_quarterly -->|→| t_stripe
   content_management -->|→| t_notion
@@ -100,9 +102,6 @@ flowchart LR
   life_os -.-> local_llm_hub
   life_os -.-> folder_explorer
   life_os -.-> fleet_config
-  home_automation -.-> local_llm_hub
-  home_automation -.-> project_scaffolding
-  home_automation -.-> voice_transcriber
   fleet_database -.-> project_scaffolding
   folder_explorer -.-> project_scaffolding
   parking_manager -.-> fleet_config
