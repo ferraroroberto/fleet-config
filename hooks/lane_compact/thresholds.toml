@@ -1,6 +1,6 @@
 # Context-use thresholds for chief-dispatched lanes: at a turn end past its
 # threshold a lane writes a handoff and compacts, instead of waiting for
-# Claude Code's own auto-compact near the window limit (docs/lane-compact.md).
+# Claude Code's own auto-compact near the window limit (docs/chief/lane-compact.md).
 #
 # Lookup order: [models] (exact id, then the longest id prefix), then
 # [windows] (the context-window size in tokens the statusline reports), then

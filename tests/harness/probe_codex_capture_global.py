@@ -33,7 +33,7 @@ there is deliberately no project hooks.json to carry one):
 
 Requires normal saved ChatGPT subscription auth. No credential copying,
 installed config/trust edits, or network/firewall changes are made. See
-docs/conversation-capture.md and fleet-config#783 before running.
+docs/agents/conversation-capture.md and fleet-config#783 before running.
 """
 from __future__ import annotations
 

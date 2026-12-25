@@ -5,7 +5,7 @@ description: Daily digest of ideas from followed newsletters, YouTube channels a
 
 # inspiration-scan
 
-**Capability preflight:** read [workflow-capabilities](E:/automation/fleet-config/docs/workflow-capabilities.md) and bind dispatch, results, waits, cancellation, model tiers and questions to this session’s actual tools before proceeding. Tool names below are conditional examples; the contract governs adaptation.
+**Capability preflight:** read [workflow-capabilities](E:/automation/fleet-config/docs/agents/workflow-capabilities.md) and bind dispatch, results, waits, cancellation, model tiers and questions to this session’s actual tools before proceeding. Tool names below are conditional examples; the contract governs adaptation.
 
 **Goal:** one pass a day over the owner's sources, keeping only items likely to give an idea worth trying in the fleet. The owner reads the digest, picks an idea, and files it with the card's `/issue-add` line.
 
@@ -62,7 +62,7 @@ Print a few lines: the `STATUS=`, ideas kept, sources not read and why (X skippe
 
 ## Ideas on the Board
 
-Each run also writes `ideas.json` and drops any idea the chief has recorded in `ideas-ledger.jsonl`. The run never writes the ledger: only `scan.py ideas apply|filter` does, and only the chief calls it ([docs/inspiration-ideas.md](E:/automation/fleet-config/docs/inspiration-ideas.md)).
+Each run also writes `ideas.json` and drops any idea the chief has recorded in `ideas-ledger.jsonl`. The run never writes the ledger: only `scan.py ideas apply|filter` does, and only the chief calls it ([docs/chief/inspiration-ideas.md](E:/automation/fleet-config/docs/chief/inspiration-ideas.md)).
 
 ## Owner setup
 

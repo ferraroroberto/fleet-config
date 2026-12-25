@@ -3,7 +3,7 @@
 The switch is `hooks/projects.toml`'s `[global] architecture_ignore` array: a
 repo listed there is dormant. The file is machine-local and gitignored, so a
 flip changes this machine only and never needs a commit. See
-`docs/fleet-scope.md`.
+`docs/standards/fleet-scope.md`.
 
 `set` is the one writer. It edits only the array's own lines, so every comment
 and every other byte of the file survives; it re-parses the result, confirms

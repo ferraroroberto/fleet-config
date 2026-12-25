@@ -43,7 +43,7 @@ could hit by hand.
   "what next"; the handover log stays the "why". Every lane and every
   queued build item carries its model (fleet-config#1101): `--model
   opus|sonnet` on `plan lane` and `plan add`/`set`, picked per task by
-  `docs/model-tiers.md`, matching what you dispatched it with.
+  `docs/agents/model-tiers.md`, matching what you dispatched it with.
 - **A follow-up goes in `plan remind`, not only in the handover log**: `chief_ops.py plan remind repo#N --when <ISO time with Z | after-job:<job id>> --note "<what to do>"` (`--list`, `--drop <id>`). On a `kind=reminder` event do what its note says from live state (an `outcome` it names is that run's), then ack; not settled yet means a new `plan remind`.
 - **Journal what the plan does not.** Every plan transition (`add`, `lane`,
   `set --status merged|parked`, `ask`, `unwait`) writes its own line to the
@@ -224,7 +224,7 @@ every poll:
   also checks it, but read it yourself when deciding what to say to the user. `OCCUPANCY=unknown`: the list was not read, never free.
 - `chief_ops.py exchange <sid> [--tail N]` — last assistant text for a live
   session (default tail 2000 chars).
-- `chief_ops.py issues <repo>#<n> [<repo>#<n> ...]` — one state-table row per ref via `gh issue view`; use this instead of hand-rolling a multi-repo loop. For an open-ended search across all repos use `E:/automation/fleet-config/.venv/Scripts/python.exe skills/_lib/gh_issue_fetch.py fetch [--label <label>]` (direct Issues API, one call per repo) — **not** `gh search issues --owner ferraroroberto --state open ...`: the Search API is eventually consistent, reported issues open five-plus weeks after they closed, and inflated the backlog numbers a chief run gave Roberto (fleet-config#623). Dormant repos (`docs/fleet-scope.md`) are left out and named on the `SKIPPED_DORMANT=` stderr line; say so when a backlog number leaves them out, and add `--include-dormant` to count them.
+- `chief_ops.py issues <repo>#<n> [<repo>#<n> ...]` — one state-table row per ref via `gh issue view`; use this instead of hand-rolling a multi-repo loop. For an open-ended search across all repos use `E:/automation/fleet-config/.venv/Scripts/python.exe skills/_lib/gh_issue_fetch.py fetch [--label <label>]` (direct Issues API, one call per repo) — **not** `gh search issues --owner ferraroroberto --state open ...`: the Search API is eventually consistent, reported issues open five-plus weeks after they closed, and inflated the backlog numbers a chief run gave Roberto (fleet-config#623). Dormant repos (`docs/standards/fleet-scope.md`) are left out and named on the `SKIPPED_DORMANT=` stderr line; say so when a backlog number leaves them out, and add `--include-dormant` to count them.
 - Stale GitHub cache (old `github.fetched_at`)? Refresh once:
   `curl -sk -X POST https://127.0.0.1:8445/api/board/github/refresh`
   (not covered by the helper — a one-off action, not a recurring read).
@@ -288,7 +288,7 @@ just the launcher call):
 
   Every non-`DELIVERED` line carries the target's `status=` and
   `last_output=` age, so you can judge without a second round of calls.
-  `--verify` resends itself only after a transport failure (refused, reset, timeout, 503), at most 3 sends, and only while the session transcript holds no copy of the exact steer text; it never resends after an HTTP answer or any verdict, and plain `say` never does (`docs/chief-say-recovery.md`). Any further resend is your call, never the tool's: it can double-execute a shipping
+  `--verify` resends itself only after a transport failure (refused, reset, timeout, 503), at most 3 sends, and only while the session transcript holds no copy of the exact steer text; it never resends after an HTTP answer or any verdict, and plain `say` never does (`docs/chief/chief-say-recovery.md`). Any further resend is your call, never the tool's: it can double-execute a shipping
   command. **Compose a steer the way
   you would brief a sub-agent — no marker, no assertion of authority**
   (fleet-config#622, retiring the in-band authority prefix of #509): an
@@ -332,7 +332,7 @@ returned session so the user can find the card.
 
 ## Standard dispatch brief (fold into every worker brief, fleet-config#444)
 
-Every `--brief-file` you dispatch a worker with carries the standard brief. It opens by naming the instruction channel (fleet-config#622): a channel, never a password; adapt the wording, never the substance. It then includes every default point in [dispatch-brief.md](dispatch-brief.md), never re-typed ad-hoc or from memory (which drifted). A brief or filed issue for new or changed chief orchestration code names the [concurrency checklist](E:/automation/fleet-config/docs/chief-concurrency.md), for the lane to check its diff against. A brief whose work drives a browser adds the browser-walk point (one reused context and page, stated bounded parallelism, `TIME_WAIT` on the target port under budget; fleet-config#2106). A brief for a timing or retry fix asks for a deterministic proof (injected delay, fake clock) and names a red-under-load burn only when the race's cause is unobserved and no such seam reaches it; a brief that does ask for a burn names the `tests/_lib/cpu_burn.py` helper (fleet-config#1076), and the burn is held while another lane is gating: check `chief_ops.py sessions` before dispatching it, and say so in the brief. **Read [dispatch-brief.md](dispatch-brief.md) before composing each brief**: the verbatim channel declaration and the full wording of each point live there.
+Every `--brief-file` you dispatch a worker with carries the standard brief. It opens by naming the instruction channel (fleet-config#622): a channel, never a password; adapt the wording, never the substance. It then includes every default point in [dispatch-brief.md](dispatch-brief.md), never re-typed ad-hoc or from memory (which drifted). A brief or filed issue for new or changed chief orchestration code names the [concurrency checklist](E:/automation/fleet-config/docs/chief/chief-concurrency.md), for the lane to check its diff against. A brief whose work drives a browser adds the browser-walk point (one reused context and page, stated bounded parallelism, `TIME_WAIT` on the target port under budget; fleet-config#2106). A brief for a timing or retry fix asks for a deterministic proof (injected delay, fake clock) and names a red-under-load burn only when the race's cause is unobserved and no such seam reaches it; a brief that does ask for a burn names the `tests/_lib/cpu_burn.py` helper (fleet-config#1076), and the burn is held while another lane is gating: check `chief_ops.py sessions` before dispatching it, and say so in the brief. **Read [dispatch-brief.md](dispatch-brief.md) before composing each brief**: the verbatim channel declaration and the full wording of each point live there.
 
 ## Managing the backlog and parked work
 
@@ -479,7 +479,7 @@ instead:
    mutation (start/dispatch/nudge/stop) happens only on an explicit
    direction in the user's message.
 7. Models: pick each lane's `--model` and `--effort` from
-   `docs/model-tiers.md`; a tier the user names wins. Your own model is
+   `docs/agents/model-tiers.md`; a tier the user names wins. Your own model is
    not yours to change.
 8. **Destructive-scope steers always need a human echo — permanent floor,
    independent of any steer mechanism (fleet-config#509, #622).** Routine

@@ -32,7 +32,7 @@ Subcommand
         in this repo already follows).
 
         A repo in `hooks/projects.toml`'s `[global] architecture_ignore` is
-        dormant and is not fetched (`docs/fleet-scope.md`); a repo the list
+        dormant and is not fetched (`docs/standards/fleet-scope.md`); a repo the list
         does not know is still fetched. Dormant repos are named on a second
         stderr line, `SKIPPED_DORMANT=<n>: <names>`, so a shrunk result is
         never silent. `--include-dormant` fetches them too and never reads

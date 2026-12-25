@@ -5,7 +5,7 @@ description: Unattended, all-bucket sibling of /cleanup-fleet — builds, valida
 
 # cleanup-fleet-all
 
-**Capability preflight:** read [workflow-capabilities](E:/automation/fleet-config/docs/workflow-capabilities.md) and bind dispatch, results, waits, cancellation, model tiers and questions to this session’s actual tools before proceeding. Tool names below are conditional examples (Claude Code only); the contract governs adaptation. Keep this skill’s worktree, independent-review, human-review and shipping gates.
+**Capability preflight:** read [workflow-capabilities](E:/automation/fleet-config/docs/agents/workflow-capabilities.md) and bind dispatch, results, waits, cancellation, model tiers and questions to this session’s actual tools before proceeding. Tool names below are conditional examples (Claude Code only); the contract governs adaptation. Keep this skill’s worktree, independent-review, human-review and shipping gates.
 
 **Goal:** the genuinely unattended sibling of `/cleanup-fleet` (one bucket, stops for human approval in its default `hard` mode). This walks **all nine queued** audit buckets, serially, and ships every issue with **no human review gate** — replaced by an independent validator agent, so no single agent both builds and ships its own work unchecked. (`security` is never queued — `/codebase-audit` self-heals it inline — and `cert-drift`, `/design-sync`'s other kind, is review-only, never auto-migrated; nothing here touches either.)
 
@@ -24,7 +24,7 @@ A failed validation retries the build **once** (feeding it the validator's feedb
 
 **Never a primary checkout.** Every build/validate/execute agent forces worktree mode (`worktree_claim.py acquire … --force-worktree`) for every repo, no exceptions, no special-cased list — a running app or a live junction (e.g. `fleet-config`'s own `hooks/`+`skills/` into every `~/.claude`) is not a claim holder, so an unattended agent otherwise wins `MODE=primary` and edits files a live process is serving (fleet-config#515). Same briefs: a live-e2e guard refusal is a hard STOP — `E2E_LIVE=1` or any equivalent override is forbidden.
 
-All retry/ship decision-making lives in **`.claude/workflows/cleanup-fleet-all.js`**, the fixed decision script — not this SKILL.md, not a fourth "orchestrator" agent. Retry vs. ship vs. escalate is a fixed lookup on each agent's own schema-validated verdict (`verification`, `retryable`, `pass`, retry-round count); judgment calls happen once, inside Build/Validate, never re-litigated by whatever reads the result. See the script's header comment and `docs/model-tiers.md`.
+All retry/ship decision-making lives in **`.claude/workflows/cleanup-fleet-all.js`**, the fixed decision script — not this SKILL.md, not a fourth "orchestrator" agent. Retry vs. ship vs. escalate is a fixed lookup on each agent's own schema-validated verdict (`verification`, `retryable`, `pass`, retry-round count); judgment calls happen once, inside Build/Validate, never re-litigated by whatever reads the result. See the script's header comment and `docs/agents/model-tiers.md`.
 
 ## Arguments
 
@@ -38,7 +38,7 @@ All retry/ship decision-making lives in **`.claude/workflows/cleanup-fleet-all.j
 - **Shell:** use the actual execution tool’s declared shell; translate examples without mixing Bash and PowerShell syntax.
 - **The orchestrator (this skill) only does cheap, safe work:** auth check, the issue fetch, grouping/dedupe (model-side, no jq/python), the rate-gate check, invoking the decision script through an available adapter, and post-flight reporting. **It never edits source, commits, pushes, or merges** — every write happens inside an agent spawned by the workflow script.
 - **Never disturb in-progress work.** A repo that is dirty or off its default branch is skipped and reported — never stashed, never force-switched. Skipped is not dropped: it is deferred, retried once after the last bucket, and recorded durably (steps 5, 7b, 8c).
-- **Never background a tool call in this skill — the rule that matters most here.** Runs headless via `run-weekly.bat`'s one-shot headless agent process (streamed through `claude_progress.py`), no persistent turn loop, no human, **no wake-up mechanism**: launching a command and ending the turn to "wait for it" silently kills the run — CLI exits `exit_code: 0` (false success) while nothing past that point happens (fleet-config#314, the exact failure `/audit-fleet` hit twice). Applies to the `Workflow` call in step 7 exactly as much as a backgrounded `Agent` dispatch — `Workflow` also returns immediately and notifies later. Every long-running call, **including the rate-gate wait**, must run synchronously (foreground) or be waited on to completion **within the same turn** (`docs/workflow-capabilities.md` § Waiting inside a turn; `Monitor`'s until-loop for the rate-gate wait) — never fire-and-forget.
+- **Never background a tool call in this skill — the rule that matters most here.** Runs headless via `run-weekly.bat`'s one-shot headless agent process (streamed through `claude_progress.py`), no persistent turn loop, no human, **no wake-up mechanism**: launching a command and ending the turn to "wait for it" silently kills the run — CLI exits `exit_code: 0` (false success) while nothing past that point happens (fleet-config#314, the exact failure `/audit-fleet` hit twice). Applies to the `Workflow` call in step 7 exactly as much as a backgrounded `Agent` dispatch — `Workflow` also returns immediately and notifies later. Every long-running call, **including the rate-gate wait**, must run synchronously (foreground) or be waited on to completion **within the same turn** (`docs/agents/workflow-capabilities.md` § Waiting inside a turn; `Monitor`'s until-loop for the rate-gate wait) — never fire-and-forget.
 - **Degrade, don't block.** A per-repo failure is reported and skipped; only a pre-flight failure stops the whole run. Nothing here waits on an interactive prompt — there's nobody to answer one.
 
 ## Steps
@@ -58,7 +58,7 @@ Parse args through the synonym table (see "Arguments"). No args → all nine que
 E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/skills/_lib/gh_issue_fetch.py fetch
 ```
 
-**Preferred primary fetch**, not `gh search issues --owner ferraroroberto` (Search-API-backed, eventually consistent — observed reporting issues open 5+ weeks after they closed, fleet-config#623). `gh_issue_fetch.py` uses the direct Issues API, one `gh issue list --repo <owner>/<name> --state open` per repo, aggregated into the same shape. Avoids a known-bad source; **not proven immune** — step 5 still re-checks each selected issue's state before dispatch. Dormant repos (`docs/fleet-scope.md`) are skipped and named on the `SKIPPED_DORMANT=` stderr line; add `--include-dormant` to fetch them.
+**Preferred primary fetch**, not `gh search issues --owner ferraroroberto` (Search-API-backed, eventually consistent — observed reporting issues open 5+ weeks after they closed, fleet-config#623). `gh_issue_fetch.py` uses the direct Issues API, one `gh issue list --repo <owner>/<name> --state open` per repo, aggregated into the same shape. Avoids a known-bad source; **not proven immune** — step 5 still re-checks each selected issue's state before dispatch. Dormant repos (`docs/standards/fleet-scope.md`) are skipped and named on the `SKIPPED_DORMANT=` stderr line; add `--include-dormant` to fetch them.
 
 Read the JSON directly (no jq/python/awk — group and select model-side, same convention as `/cleanup-fleet`). For each issue, collect every label matching one of this run's resolved bucket names — **drop any row carrying `audit-meta`** (the ledger issues, never actionable), and drop any row matching none of the resolved buckets. An issue carrying more than one bucket label legitimately appears in more than one bucket's list; buckets run serially, so it's never worked on twice at once.
 
@@ -136,7 +136,7 @@ Build `issuesByBucket` — `{ "<bucket>": [{ repo, number, title, body }, ...], 
 Workflow({ script: "<full contents of .claude/workflows/cleanup-fleet-all.js>", args: { issuesByBucket, windowArmed } })
 ```
 
-This returns a task id immediately. **Do not end the turn to wait for its notification** — per the Execution rules, immediately enter the in-turn wait loop (`docs/workflow-capabilities.md` § Waiting inside a turn):
+This returns a task id immediately. **Do not end the turn to wait for its notification** — per the Execution rules, immediately enter the in-turn wait loop (`docs/agents/workflow-capabilities.md` § Waiting inside a turn):
 
 ```
 .venv/Scripts/python.exe skills/_lib/scheduled/wait_for_sentinel.py --path <temp-dir>/no-such-sentinel --timeout-seconds 560
@@ -275,7 +275,7 @@ A generalizable check lands only in the repo its lane worked, so the same class 
 E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/skills/_lib/audit_issue.py promote-check --name <name> --repo-pr <repoPr> --path <path>
 ```
 
-It prints `PROMOTION=created|commented|unknown URL=<url>`: one project-scaffolding issue per rule name, labelled `structural-promotion` and keyed by a hidden `<!-- structural-promotion: name=<slug> -->` marker. An open match gets a comment naming the new repo, PR and path; a closed one gets a comment and is never reopened. The intake side is project-scaffolding's [conventions-ratchet doc](https://github.com/ferraroroberto/project-scaffolding/blob/main/docs/conventions-ratchet.md#adding-a-rule-from-a-promotion-issue). An entry with a null `repoPr` is not run: report it as `PROMOTION=unknown REASON=pr number unreadable`. Carry every result line into the final summary as its own line, `🧱` for created/commented and `❓` for unknown — a promotion that could not be filed is never dropped.
+It prints `PROMOTION=created|commented|unknown URL=<url>`: one project-scaffolding issue per rule name, labelled `structural-promotion` and keyed by a hidden `<!-- structural-promotion: name=<slug> -->` marker. An open match gets a comment naming the new repo, PR and path; a closed one gets a comment and is never reopened. The intake side is project-scaffolding's [conventions-ratchet doc](https://github.com/ferraroroberto/project-scaffolding/blob/main/docs/ratchets/code/conventions-ratchet.md#adding-a-rule-from-a-promotion-issue). An entry with a null `repoPr` is not run: report it as `PROMOTION=unknown REASON=pr number unreadable`. Carry every result line into the final summary as its own line, `🧱` for created/commented and `❓` for unknown — a promotion that could not be filed is never dropped.
 
 ### 9. Notify
 
@@ -288,7 +288,7 @@ E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/hooks
 
 (`--review` here means "escalated after 2 failed validation rounds," reusing the existing `--kind cleanup` semantics exactly — no code changes needed.) After every bucket has reported: fire one final roll-up call summing merged/escalated across all nine buckets, same `--kind cleanup` shape with `--summary "all buckets"`.
 
-**`notify_complete.py` is the ONLY sanctioned way to send these pings — never use an MCP chat tool to find a chat or post it, and a silent no-op is correct, not a bug to route around.** Why: [notify-ping](E:/automation/fleet-config/docs/notify-ping.md).
+**`notify_complete.py` is the ONLY sanctioned way to send these pings — never use an MCP chat tool to find a chat or post it, and a silent no-op is correct, not a bug to route around.** Why: [notify-ping](E:/automation/fleet-config/docs/operations/notify-ping.md).
 
 ### 10. Final summary
 

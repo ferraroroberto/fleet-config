@@ -521,7 +521,7 @@ finally:
 
 # ---- [vendored_forks]: a declared fork is a state of its own (fleet-config#1951) ----
 #
-# Adopters record a deliberate divergence under `[vendored_forks]` (project-scaffolding docs/components.md). Before the
+# Adopters record a deliberate divergence under `[vendored_forks]` (project-scaffolding docs/shared-code/components.md). Before the
 # reader existed such a copy surfaced as an undeclared carrier -- "stale or forked, human call" -- the very question the
 # declaration answers, so every declared fork kept reading as unexplained drift.
 

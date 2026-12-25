@@ -124,4 +124,4 @@ Two rules follow, and both are about not overclaiming:
 
 ## Declared forks
 
-An adopter that keeps a component deliberately different records it in a `[vendored_forks]` table beside `[vendored]` (keys `src`, `reason`, `upstream`; the shape is owned by project-scaffolding's `docs/components.md`). `vendored_drift.py scan` reports it in `forks` and counts it in `coverage.declared_forks`: it is not drift, not an undeclared carrier, and a wave never re-vendors over it. A component in both tables is an error naming it.
+An adopter that keeps a component deliberately different records it in a `[vendored_forks]` table beside `[vendored]` (keys `src`, `reason`, `upstream`; the shape is owned by project-scaffolding's `docs/shared-code/components.md`). `vendored_drift.py scan` reports it in `forks` and counts it in `coverage.declared_forks`: it is not drift, not an undeclared carrier, and a wave never re-vendors over it. A component in both tables is an error naming it.

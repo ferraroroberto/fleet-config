@@ -5,7 +5,7 @@ description: Ask every active fleet repo "how could this app be 10x better, even
 
 # fleet-10x
 
-**Capability preflight:** read [workflow-capabilities](E:/automation/fleet-config/docs/workflow-capabilities.md) and bind dispatch, results, waits, cancellation, model tiers and questions to this session’s actual tools before proceeding. Tool names below are conditional examples; the contract governs adaptation. Keep this skill’s worktree, independent-review, human-review and shipping gates.
+**Capability preflight:** read [workflow-capabilities](E:/automation/fleet-config/docs/agents/workflow-capabilities.md) and bind dispatch, results, waits, cancellation, model tiers and questions to this session’s actual tools before proceeding. Tool names below are conditional examples; the contract governs adaptation. Keep this skill’s worktree, independent-review, human-review and shipping gates.
 
 **Goal:** one report that someone opening it cold in three months can act on: *this is the fleet, this is what would make each app 10x better, ranked by impact for the cost, and this is the order we'd build it in.* Each run is dated, so runs can be compared (fleet-config#1253).
 
@@ -16,7 +16,7 @@ description: Ask every active fleet repo "how could this app be 10x better, even
 - **Read-only, all the way down.** No sub-agent edits, commits, branches, files or comments on issues or PRs, or restarts anything in any repo, and none calls a live app, port, job or session. The rendered brief restates this in full, and every researcher gets that brief verbatim. The orchestrator writes only inside the run folder.
 - **Machine-local output, never committed.** Everything goes to `~/.claude/hooks/state/fleet-10x/<YYYY-MM-DD>/`. The report holds personal workflow detail: never paste it into an issue, a PR or any repo. Publishing a private page from it is the operator's call, never this skill's.
 - **Scoped reading.** Researchers read their own repo, the global `CLAUDE.md` and the system map. They never run an unscoped filesystem walk. `gh` goes through the Issues API, never search.
-- **Models:** researchers on the easy tier, synthesis on the hard tier (`docs/model-tiers.md`). At most 3 hard-tier (Opus) agents in flight. Keep researchers to about 6 at a time on one box.
+- **Models:** researchers on the easy tier, synthesis on the hard tier (`docs/agents/model-tiers.md`). At most 3 hard-tier (Opus) agents in flight. Keep researchers to about 6 at a time on one box.
 - **Poll to completion in-turn.** Never end a turn waiting on a background researcher; nothing wakes this session.
 
 ## Arguments

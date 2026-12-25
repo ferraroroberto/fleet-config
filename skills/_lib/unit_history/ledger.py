@@ -2,7 +2,7 @@
 
 The report contract, the writer, the readers and the spawn probe are project-scaffolding's vendored
 `unit_ledger.py` and `spawn_probe/` beside this file (`[vendored]` in `.fleet.toml`; contract in
-project-scaffolding's docs/test-value-ratchet.md). This module adds only what is this repo's own: the
+project-scaffolding's docs/ratchets/testing/test-value-ratchet.md). This module adds only what is this repo's own: the
 ledger and the weekly coverage map live in the hooks state dir (`<state dir>/gate-unit-ledger.jsonl`,
 gitignored with the rest of `hooks/state/`), and the write is refused under a code folder.
 

@@ -117,7 +117,7 @@ check(excluded == vendored_docs,
 ratchet = importlib.import_module(gate.MODULE)
 
 shared = "every session pays for restated words so a page points at the one place that owns them\n"
-vendored_doc = "docs/conventions-ratchet.md"
+vendored_doc = "docs/ratchets/code/conventions-ratchet.md"
 tmp = Path(tempfile.mkdtemp(prefix="instruction-ratchet-repeat-"))
 try:
     (tmp / "docs").mkdir()

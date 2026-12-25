@@ -15,7 +15,7 @@ orchestrator then calls `audit_issue.py promote-check`, which lands here:
 A `gh` failure is `PROMOTION=unknown` with a reason, never a silent skip. The body
 and comments carry the rule name, repo, PR number and check path only: no code,
 no personal data. The intake contract is project-scaffolding's
-`docs/conventions-ratchet.md`, "Adding a rule from a promotion issue".
+`docs/ratchets/code/conventions-ratchet.md`, "Adding a rule from a promotion issue".
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ SCAFFOLD_REPO = "ferraroroberto/project-scaffolding"
 OWNER = "ferraroroberto"
 LABEL = "structural-promotion"
 INTAKE_DOC = (
-    "https://github.com/ferraroroberto/project-scaffolding/blob/main/docs/conventions-ratchet.md"
+    "https://github.com/ferraroroberto/project-scaffolding/blob/main/docs/ratchets/code/conventions-ratchet.md"
     "#adding-a-rule-from-a-promotion-issue"
 )
 # The scaffold carries a few hundred issues; every promotion issue fits well inside this.

@@ -5,9 +5,9 @@ description: Take one bucket of audit findings (a label like documentation, drif
 
 # cleanup-fleet
 
-**Capability preflight:** read [workflow-capabilities](E:/automation/fleet-config/docs/workflow-capabilities.md) and bind dispatch, results, waits, cancellation, model tiers and questions to this session’s actual tools before proceeding. Tool names below are conditional examples (Claude Code only); the contract governs adaptation. Keep this skill’s worktree, independent-review, human-review and shipping gates.
+**Capability preflight:** read [workflow-capabilities](E:/automation/fleet-config/docs/agents/workflow-capabilities.md) and bind dispatch, results, waits, cancellation, model tiers and questions to this session’s actual tools before proceeding. Tool names below are conditional examples (Claude Code only); the contract governs adaptation. Keep this skill’s worktree, independent-review, human-review and shipping gates.
 
-**Goal:** ten buckets of filed findings. `bug` gets the bugs `/audit-fleet` found that no rule can catch, one issue per repo; the other codebase-audit labels and `prompt-drift` get nothing new, so only issues already open are drained; `design-drift` gets nothing new (the design lint ratchet blocks new drift) and `/system-map --coupling` files `fleet-contracts`; this skill *fixes* one bucket fleet-wide in a single pass. Pick a bucket → gather every open issue carrying that label → score each for complexity → deploy **one background sub-agent per repo**, sized via the easy/hard tier policy (`docs/model-tiers.md`) → aggregate.
+**Goal:** ten buckets of filed findings. `bug` gets the bugs `/audit-fleet` found that no rule can catch, one issue per repo; the other codebase-audit labels and `prompt-drift` get nothing new, so only issues already open are drained; `design-drift` gets nothing new (the design lint ratchet blocks new drift) and `/system-map --coupling` files `fleet-contracts`; this skill *fixes* one bucket fleet-wide in a single pass. Pick a bucket → gather every open issue carrying that label → score each for complexity → deploy **one background sub-agent per repo**, sized via the easy/hard tier policy (`docs/agents/model-tiers.md`) → aggregate.
 
 **`security` is not a cleanup bucket.** `/codebase-audit`'s seven finding buckets (incl. `slop`) are all queued here; `security` is the exception — self-healed inline by `/codebase-audit` itself (step 8b: redacted issue + auto-fix + auto-merge, or escalate on failure). `/design-sync`'s eighth queued bucket is `design-drift`; its sibling `cert-drift` is likewise **review-only** (a tailnet-cert migration must never be auto-applied). `/prompt-audit`'s `prompt-drift` is the ninth, and it **is** queued — its tier rule and preservation gate below keep an instruction-file rewrite from dropping a directive. A `security` or `cert-drift` label never appears in this skill.
 
@@ -79,7 +79,7 @@ Tally open issues per bucket label (drop `audit-meta` rows; a `security` or `cer
 E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/skills/_lib/gh_issue_fetch.py fetch --label <bucket-label>
 ```
 
-**Preferred primary fetch**, not `gh search issues --owner ferraroroberto` (Search-API-backed, eventually consistent — observed reporting issues open 5+ weeks after they closed, at real agent and token cost — fleet-config#623). `gh_issue_fetch.py` uses the direct Issues API, one `gh issue list --repo <owner>/<name> --state open` per repo. **Avoids a known-bad source, not "proven immune"** — step 8 still re-checks each selected issue's state immediately before dispatch; the two checks cover different failure modes. Dormant repos (`docs/fleet-scope.md`) are skipped and named on the `SKIPPED_DORMANT=` stderr line; add `--include-dormant` to fetch them.
+**Preferred primary fetch**, not `gh search issues --owner ferraroroberto` (Search-API-backed, eventually consistent — observed reporting issues open 5+ weeks after they closed, at real agent and token cost — fleet-config#623). `gh_issue_fetch.py` uses the direct Issues API, one `gh issue list --repo <owner>/<name> --state open` per repo. **Avoids a known-bad source, not "proven immune"** — step 8 still re-checks each selected issue's state immediately before dispatch; the two checks cover different failure modes. Dormant repos (`docs/standards/fleet-scope.md`) are skipped and named on the `SKIPPED_DORMANT=` stderr line; add `--include-dormant` to fetch them.
 
 Read the JSON directly. **Drop any row carrying the `audit-meta` label** — those are the per-repo `codebase-audit ledger` and the `audit-fleet digest state` issues, never actionable. If the result is empty, print `No open <bucket> issues across the fleet 🎉` and stop. If the helper's stderr summary reports any `ERROR <repo>: <reason>` lines, note them in the plan — those repos are simply absent from this run's candidates, not a run-wide failure.
 
@@ -92,13 +92,13 @@ Bucket the surviving issues by `repository.name`. For each repo:
 
 ### 5. Score each selected issue → easy tier or hard tier
 
-Read each selected issue's title + body (for an audit bucket issue, also weigh the checklist length and the nature of its items). Two tiers, S/M/L calibration collapsed to two (see `docs/model-tiers.md` for how each tier resolves to a model):
+Read each selected issue's title + body (for an audit bucket issue, also weigh the checklist length and the nature of its items). Two tiers, S/M/L calibration collapsed to two (see `docs/agents/model-tiers.md` for how each tier resolves to a model):
 
 - **easy tier:** narrow surface, mechanical, clear acceptance, no design decision. Doc fixes, a handful of stale-code deletions, a missing README flag, a rename, a few tightly-scoped checklist items.
 - **hard tier:** multi-module, real design choices, a refactor, an unbounded body, or a **mixed** checklist (trivial *and* hard items together → treat the whole issue as hard-tier; it absorbs the easy parts too).
 - **`design-drift` specifically:** pure token/palette/spacing drift is easy-tier; any **structural** finding — a hand-rolled nav, a forked or re-authored vendored component, a layout rewrite — is hard-tier. `/design-sync`'s rule is *never re-author nav/components* (reuse the vendored snippet, don't rewrite), so a `design-drift` issue carrying one is worked build-and-stop for review, never auto-merged.
 - **`fleet-contracts` specifically** (one issue per repo, filed from `build_data.py --coupling`). Fix recipe: declare every real cross-repo reference in the repo's `.fleet.toml` `depends_on`; exempt a reviewed false positive (a path in a docstring example, sample data) with a `[contracts] ignore_refs` entry `{ path, repo, why }`, `why` required. A build-time sibling read and a URL in `.env.example` or a sample config are real dependencies: declare them, never ignore them. Edits touch only `.fleet.toml`, so every such issue is easy-tier; re-run `build_data.py --coupling` and confirm the repo's undeclared count is 0 before merging.
-- **`prompt-drift` specifically** (the one home of this rule; `/cleanup-fleet-all` links here). Tier follows how consequential the rewrite is, not which model runs it (`docs/model-tiers.md`). **Easy:** soften ALL-CAPS, delete a verification / re-check / "if in doubt" line, fix a description to third person, add an agent-neutrality marker, trim a time-sensitive phrase, add a contents list to a long reference file (R-35), rewrite a backslash path with forward slashes (R-36), qualify an MCP tool name (R-37), name a default among interchangeable options (R-42), state a bundled script's run-or-read intent and its packages (R-43). **Hard (build-and-stop):** remove or restructure a step list, resolve a contradiction, flatten a nested reference chain (R-34), re-pin a step's degree of freedom (R-38), add a copyable workflow checklist (R-39), add a validate-fix-repeat loop (R-40), unify a skill's terminology (R-41), fix a skill that regressed on its evals (R-44), any change to `global-CLAUDE.md` or `project-scaffolding/CLAUDE.md`, any fix touching a double-quoted trigger phrase or a marked block. `/prompt-audit` tags every checklist item `· easy` / `· hard` by this rule and states the issue's tier in its body; take that line as the score, and a mixed checklist is hard per the rounding rule below.
+- **`prompt-drift` specifically** (the one home of this rule; `/cleanup-fleet-all` links here). Tier follows how consequential the rewrite is, not which model runs it (`docs/agents/model-tiers.md`). **Easy:** soften ALL-CAPS, delete a verification / re-check / "if in doubt" line, fix a description to third person, add an agent-neutrality marker, trim a time-sensitive phrase, add a contents list to a long reference file (R-35), rewrite a backslash path with forward slashes (R-36), qualify an MCP tool name (R-37), name a default among interchangeable options (R-42), state a bundled script's run-or-read intent and its packages (R-43). **Hard (build-and-stop):** remove or restructure a step list, resolve a contradiction, flatten a nested reference chain (R-34), re-pin a step's degree of freedom (R-38), add a copyable workflow checklist (R-39), add a validate-fix-repeat loop (R-40), unify a skill's terminology (R-41), fix a skill that regressed on its evals (R-44), any change to `global-CLAUDE.md` or `project-scaffolding/CLAUDE.md`, any fix touching a double-quoted trigger phrase or a marked block. `/prompt-audit` tags every checklist item `· easy` / `· hard` by this rule and states the issue's tier in its body; take that line as the score, and a mixed checklist is hard per the rounding rule below.
 
 When genuinely on the fence, round **up** to hard-tier in `hard` mode (a human will still review it) and **down**-or-defer in `easy`/`silent` mode (never auto-merge something you weren't sure about).
 
@@ -120,7 +120,7 @@ Render one table and the headline counts:
   skipped (dirty/off-branch): website
 ```
 
-The `model` column shows `sonnet` for easy-tier and `opus` for hard-tier (Claude Code only, today) — the tier split drives both *execution shape* (full-autonomy vs. review-gated) and model choice; see `docs/model-tiers.md`.
+The `model` column shows `sonnet` for easy-tier and `opus` for hard-tier (Claude Code only, today) — the tier split drives both *execution shape* (full-autonomy vs. review-gated) and model choice; see `docs/agents/model-tiers.md`.
 
 - **`hard` mode:** present this plan and **wait for explicit approval** before spawning. The user may deselect issues or retier them. Do **not** spawn until approved.
 - **`easy`/`silent` mode:** print the plan to stdout (run-log record), **skip the approval gate**, and proceed with **only the easy-tier rows**. List the hard-tier rows as "left for a hard run" — never spawn them.
@@ -150,7 +150,7 @@ Before the mass easy-tier dispatch below, call
 `E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/skills/_lib/rate_gate.py check`
 once. `DECISION=PAUSE` → wait via the `Monitor` tool's until-loop pattern against
 the printed `WAIT_SECONDS` (never `RESETS_AT`, fleet-config#891) before firing the batch (see
-`docs/rate-gate.md`), then re-check. **Cap: 3 pause cycles** — still `PAUSE`
+`docs/agents/rate-gate.md`), then re-check. **Cap: 3 pause cycles** — still `PAUSE`
 after the third → dispatch nothing and report every selected issue
 `SKIPPED (session limit — exceeded pause retries)` with the gate's `REASON`/`MODE`.
 `OK`/`UNKNOWN` → proceed immediately. A scheduled run (`MODE=unattended`) with no
@@ -189,7 +189,7 @@ HARD RULES — both are live-incident scars, never work around them:
    KEEP Phase 5's ping — it carries this issue's PR link and must go out.
    notify_complete.py is the ONLY sanctioned way to send it: never use an MCP
    chat tool to find a chat or post it; a silent no-op is correct. Why:
-   E:/automation/fleet-config/docs/notify-ping.md
+   E:/automation/fleet-config/docs/operations/notify-ping.md
    prompt-drift issues only (label prompt-drift): Phase 3 must also pass the
    preservation gate — from the worktree root, exit 0 required:
      E:/automation/fleet-config/.venv/Scripts/python.exe E:/automation/fleet-config/.claude/skills/context-purge/check.py --base origin/<default-branch>
@@ -326,7 +326,7 @@ This check only reports — it never blocks the run, never auto-commits, and nev
 E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/skills/_lib/audit_issue.py promote-check --name <rule-name> --repo-pr <repo>#<pr-number> --path <path>
 ```
 
-It prints `PROMOTION=created|commented|unknown URL=<url>`: one project-scaffolding issue per rule name, deduped by a hidden marker, so a second repo writing the same rule comments instead of filing again ([intake contract](https://github.com/ferraroroberto/project-scaffolding/blob/main/docs/conventions-ratchet.md#adding-a-rule-from-a-promotion-issue)). Report each line as its own `🧱` summary line. `PROMOTION=unknown` (a `gh` failure, or a PR number you could not read from the report) is `❓`, never dropped. A hard-tier review row whose summary carries `SCOPE=generalizable` shows the same command for the human to run after its `/issue-finish`; this run never files for an unmerged branch.
+It prints `PROMOTION=created|commented|unknown URL=<url>`: one project-scaffolding issue per rule name, deduped by a hidden marker, so a second repo writing the same rule comments instead of filing again ([intake contract](https://github.com/ferraroroberto/project-scaffolding/blob/main/docs/ratchets/code/conventions-ratchet.md#adding-a-rule-from-a-promotion-issue)). Report each line as its own `🧱` summary line. `PROMOTION=unknown` (a `gh` failure, or a PR number you could not read from the report) is `❓`, never dropped. A hard-tier review row whose summary carries `SCOPE=generalizable` shows the same command for the human to run after its `/issue-finish`; this run never files for an unmerged branch.
 
 As each sub-agent finishes, surface its report with a status mark: `✅` merged / `❌` failed for easy-tier; `📋 ready for review` / `⚠️ verification skipped` / `❌ failed` for hard-tier. **For every hard-tier report, surface its "What I did & why" and "Why I believe this is correct" text directly, right next to the `📋 ready for review` line** — the user's approve/ship decision is made from that summary, not by opening the diff, so don't just point at a branch name.
 
@@ -339,7 +339,7 @@ E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/hooks
 
 (In easy mode `--review 0` — the helper drops the review clause.) Silent no-op if no Telegram chat is configured; always exits 0.
 
-**`notify_complete.py` is the ONLY sanctioned way to send this roll-up ping — never use an MCP chat tool to find a chat or post it, and a silent no-op is correct, not a bug to route around.** Why: [notify-ping](E:/automation/fleet-config/docs/notify-ping.md).
+**`notify_complete.py` is the ONLY sanctioned way to send this roll-up ping — never use an MCP chat tool to find a chat or post it, and a silent no-op is correct, not a bug to route around.** Why: [notify-ping](E:/automation/fleet-config/docs/operations/notify-ping.md).
 
 Then print the final summary block, with each hard-tier review row carrying its rationale summary inline, and any post-flight dirty-tree finding called out as its own line rather than folded silently into a clean-looking status:
 

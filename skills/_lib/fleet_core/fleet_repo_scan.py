@@ -7,7 +7,7 @@ It also owns reading the fleet list itself. `hooks/projects.toml` is
 machine-local and gitignored (a tracked `hooks/projects.toml.example` carries
 the committed shape), and its `[global] architecture_ignore` array is the
 fleet-scope switch: a repo listed there is out of every fleet-wide run. See
-`docs/fleet-scope.md`.
+`docs/standards/fleet-scope.md`.
 
 Both skills derive their per-repo data from the same `hooks/projects.toml`
 membership list, and both need each repo's committed default branch (to read

@@ -9,9 +9,9 @@ description = "Fleet-wide Claude Code hooks, skills &amp; the issue workflow."
 shape       = "skills-governance"
 # Contracts with the rest of the fleet (schema: architecture/README.md).
 interfaces = [
-  { name = "hooks", kind = "lib", doc = "docs/hooks.md" },
-  { name = "skills", kind = "cli", doc = "docs/skills.md" },
-  { name = "scheduled-runner", kind = "cli", doc = "docs/scheduled-runners.md" },
+  { name = "hooks", kind = "lib", doc = "docs/agents/hooks.md" },
+  { name = "skills", kind = "cli", doc = "docs/agents/skills.md" },
+  { name = "scheduled-runner", kind = "cli", doc = "docs/operations/scheduled-runners.md" },
   { name = "fleet-map", kind = "file", doc = "architecture/README.md" },
 ]
 owns       = ["user-scope agent config", "hooks", "fleet skills", "issue workflow", "fleet map"]
@@ -26,27 +26,27 @@ paced_browser = { src = "tests/e2e/_paced_browser.py", sha = "ba5188e179daeb5032
 unit_ledger = { src = "scripts/unit_ledger.py", sha = "d775560589d869555cd021475145f7e175a274d5", dest = "skills/_lib/unit_history/unit_ledger.py" }
 spawn_probe = { src = "scripts/spawn_probe", sha = "d775560589d869555cd021475145f7e175a274d5", dest = "skills/_lib/unit_history/spawn_probe" }
 weekly_burst = { src = "scripts/ledger/weekly_burst.py", sha = "ba5188e179daeb5032a0141cad6375731ed4fd5a", dest = "skills/_lib/unit_history/weekly_burst.py" }
-comment_ratchet_doc = { src = "docs/comment-ratchet.md", sha = "30480d27e8e49ddd1af407c4526c76a01e3976c0", dest = "docs/comment-ratchet.md" }
-conventions_ratchet_doc = { src = "docs/conventions-ratchet.md", sha = "30480d27e8e49ddd1af407c4526c76a01e3976c0", dest = "docs/conventions-ratchet.md" }
-dead_code_ratchet_doc = { src = "docs/dead-code-ratchet.md", sha = "30480d27e8e49ddd1af407c4526c76a01e3976c0", dest = "docs/dead-code-ratchet.md" }
-doc_refs_ratchet_doc = { src = "docs/doc-refs-ratchet.md", sha = "30480d27e8e49ddd1af407c4526c76a01e3976c0", dest = "docs/doc-refs-ratchet.md" }
-docs_ratchet_doc = { src = "docs/docs-ratchet.md", sha = "30480d27e8e49ddd1af407c4526c76a01e3976c0", dest = "docs/docs-ratchet.md" }
-glossary_ratchet_doc = { src = "docs/glossary-ratchet.md", sha = "30480d27e8e49ddd1af407c4526c76a01e3976c0", dest = "docs/glossary-ratchet.md" }
-instruction_ratchet_doc = { src = "docs/instruction-ratchet.md", sha = "30480d27e8e49ddd1af407c4526c76a01e3976c0", dest = "docs/instruction-ratchet.md" }
-personal_data_ratchet_doc = { src = "docs/personal-data-ratchet.md", sha = "30480d27e8e49ddd1af407c4526c76a01e3976c0", dest = "docs/personal-data-ratchet.md" }
-request_budget_ratchet_doc = { src = "docs/request-budget-ratchet.md", sha = "30480d27e8e49ddd1af407c4526c76a01e3976c0", dest = "docs/request-budget-ratchet.md" }
-runtime_write_ratchet_doc = { src = "docs/runtime-write-ratchet.md", sha = "30480d27e8e49ddd1af407c4526c76a01e3976c0", dest = "docs/runtime-write-ratchet.md" }
-static_ratchet_doc = { src = "docs/static-ratchet.md", sha = "6573b1b06ac219ba66ced2717c878cf1c342cbb3", dest = "docs/static-ratchet.md" }
-structure_ratchet_doc = { src = "docs/structure-ratchet.md", sha = "d62181f28cf36ca676f8a3b424271c5c3a728487", dest = "docs/structure-ratchet.md" }
-test_value_ratchet_doc = { src = "docs/test-value-ratchet.md", sha = "30480d27e8e49ddd1af407c4526c76a01e3976c0", dest = "docs/test-value-ratchet.md" }
+comment_ratchet_doc = { src = "docs/ratchets/code/comment-ratchet.md", sha = "de45032e921213d76be5b5deb5b2468c784ba83c", dest = "docs/ratchets/code/comment-ratchet.md" }
+conventions_ratchet_doc = { src = "docs/ratchets/code/conventions-ratchet.md", sha = "de45032e921213d76be5b5deb5b2468c784ba83c", dest = "docs/ratchets/code/conventions-ratchet.md" }
+dead_code_ratchet_doc = { src = "docs/ratchets/code/dead-code-ratchet.md", sha = "de45032e921213d76be5b5deb5b2468c784ba83c", dest = "docs/ratchets/code/dead-code-ratchet.md" }
+doc_refs_ratchet_doc = { src = "docs/ratchets/writing/doc-refs-ratchet.md", sha = "de45032e921213d76be5b5deb5b2468c784ba83c", dest = "docs/ratchets/writing/doc-refs-ratchet.md" }
+docs_ratchet_doc = { src = "docs/ratchets/writing/docs-ratchet.md", sha = "de45032e921213d76be5b5deb5b2468c784ba83c", dest = "docs/ratchets/writing/docs-ratchet.md" }
+glossary_ratchet_doc = { src = "docs/ratchets/writing/glossary-ratchet.md", sha = "de45032e921213d76be5b5deb5b2468c784ba83c", dest = "docs/ratchets/writing/glossary-ratchet.md" }
+instruction_ratchet_doc = { src = "docs/ratchets/writing/instruction-ratchet.md", sha = "de45032e921213d76be5b5deb5b2468c784ba83c", dest = "docs/ratchets/writing/instruction-ratchet.md" }
+personal_data_ratchet_doc = { src = "docs/ratchets/safety/personal-data-ratchet.md", sha = "de45032e921213d76be5b5deb5b2468c784ba83c", dest = "docs/ratchets/safety/personal-data-ratchet.md" }
+request_budget_ratchet_doc = { src = "docs/ratchets/web/request-budget-ratchet.md", sha = "de45032e921213d76be5b5deb5b2468c784ba83c", dest = "docs/ratchets/web/request-budget-ratchet.md" }
+runtime_write_ratchet_doc = { src = "docs/ratchets/safety/runtime-write-ratchet.md", sha = "de45032e921213d76be5b5deb5b2468c784ba83c", dest = "docs/ratchets/safety/runtime-write-ratchet.md" }
+static_ratchet_doc = { src = "docs/ratchets/code/static-ratchet.md", sha = "de45032e921213d76be5b5deb5b2468c784ba83c", dest = "docs/ratchets/code/static-ratchet.md" }
+structure_ratchet_doc = { src = "docs/ratchets/code/structure-ratchet.md", sha = "de45032e921213d76be5b5deb5b2468c784ba83c", dest = "docs/ratchets/code/structure-ratchet.md" }
+test_value_ratchet_doc = { src = "docs/ratchets/testing/test-value-ratchet.md", sha = "de45032e921213d76be5b5deb5b2468c784ba83c", dest = "docs/ratchets/testing/test-value-ratchet.md" }
 
 # Ratchets -- the baseline-and-ratchet stages tests/run_acceptance.py gates on.
 # What each fails on, its gate, options, baseline size and scaffold doc, and the
 # conventions rules that stay off and why: docs/ratchets.md, which
 # tests/acceptance/docs_index/ holds to these tables.
-fleet_glossary = { src = "docs/fleet-glossary.md", sha = "a43dfb7c90ac6b2d30b70f925bc6d5545a364e34", dest = "docs/fleet-glossary.md" }
-start_here_ratchet_doc = { src = "docs/start-here-ratchet.md", sha = "849acbe6f263a59799079863d6d5d6d1f4b78ba1", dest = "docs/start-here-ratchet.md" }
-security_ratchet_doc = { src = "docs/ratchets/safety/security-ratchet.md", sha = "895aa122f45cb7655427b0e9890beee7d8db6140", dest = "docs/security-ratchet.md" }
+fleet_glossary = { src = "docs/fleet-glossary.md", sha = "de45032e921213d76be5b5deb5b2468c784ba83c", dest = "docs/fleet-glossary.md" }
+start_here_ratchet_doc = { src = "docs/ratchets/writing/start-here-ratchet.md", sha = "de45032e921213d76be5b5deb5b2468c784ba83c", dest = "docs/ratchets/writing/start-here-ratchet.md" }
+security_ratchet_doc = { src = "docs/ratchets/safety/security-ratchet.md", sha = "de45032e921213d76be5b5deb5b2468c784ba83c", dest = "docs/ratchets/safety/security-ratchet.md" }
 
 [static_ratchet]
 enabled  = true
@@ -90,22 +90,22 @@ repeated_text_words = 12
 # A vendored page is the scaffold's text, byte for byte, so what it shares with the global file is no copy
 # authored here. Exactly the [vendored] docs/ pages; tests/acceptance/test_instruction_ratchet_gate.py holds it.
 repeated_text_exclude = [
-  "docs/comment-ratchet.md",
-  "docs/conventions-ratchet.md",
-  "docs/dead-code-ratchet.md",
-  "docs/doc-refs-ratchet.md",
-  "docs/docs-ratchet.md",
+  "docs/ratchets/code/comment-ratchet.md",
+  "docs/ratchets/code/conventions-ratchet.md",
+  "docs/ratchets/code/dead-code-ratchet.md",
+  "docs/ratchets/writing/doc-refs-ratchet.md",
+  "docs/ratchets/writing/docs-ratchet.md",
   "docs/fleet-glossary.md",
-  "docs/glossary-ratchet.md",
-  "docs/instruction-ratchet.md",
-  "docs/personal-data-ratchet.md",
-  "docs/request-budget-ratchet.md",
-  "docs/runtime-write-ratchet.md",
-  "docs/security-ratchet.md",
-  "docs/start-here-ratchet.md",
-  "docs/static-ratchet.md",
-  "docs/structure-ratchet.md",
-  "docs/test-value-ratchet.md",
+  "docs/ratchets/writing/glossary-ratchet.md",
+  "docs/ratchets/writing/instruction-ratchet.md",
+  "docs/ratchets/safety/personal-data-ratchet.md",
+  "docs/ratchets/web/request-budget-ratchet.md",
+  "docs/ratchets/safety/runtime-write-ratchet.md",
+  "docs/ratchets/safety/security-ratchet.md",
+  "docs/ratchets/writing/start-here-ratchet.md",
+  "docs/ratchets/code/static-ratchet.md",
+  "docs/ratchets/code/structure-ratchet.md",
+  "docs/ratchets/testing/test-value-ratchet.md",
 ]
 
 [doc_refs_ratchet]
@@ -117,7 +117,7 @@ baseline = ".ratchets/doc-refs.json"
 # files) and a sample path quoted from a transcript.
 allow_refs = [
   "docs/custom-provider.md", "docs/extensions.md", "docs/providers.md", "skills/list",
-  "docs/model-comparison.md", "docs/windows-tray.md", "docs/e2e-routing.md",
+  "docs/model-comparison.md", "docs/processes/windows-tray.md", "docs/testing/e2e-routing.md",
   "scripts/classify_e2e.py", "scripts/verify-before-ship.ps1", "scripts/verify.js",
   "scripts/site_serve.py", "scripts/serve.py",
   "docs/screenshots/manifest.json", "tests/e2e", "tests/e2e/*",
@@ -191,7 +191,7 @@ why    = "database connections go through runtime_files.connect_sqlite or connec
 
 # The scheduled-run outcome: every fact a drained run leaves behind is ordered into
 # one RunState by decide(); the exit code, verdict line, retry gate and delivery
-# override read it (docs/scheduled-runners.md).
+# override read it (docs/operations/scheduled-runners.md).
 [[state_machines]]
 name   = "scheduled-run-outcome"
 module = "skills/_lib/scheduled/run_outcome.py"
@@ -230,7 +230,7 @@ module = "skills/_lib/chief/plan_groups/status.py"
 type   = "QueueStatus"
 
 # What a native-discovery probe established for one client; failed and unknown evidence never
-# becomes verified (docs/cross-agent-parity.md).
+# becomes verified (docs/agents/cross-agent-parity.md).
 [[state_machines]]
 name   = "probe-status"
 module = "skills/_lib/discovery_probe.py"
@@ -434,7 +434,7 @@ interval_s = 0.1
 why        = "the always-on stall probe: the 0.1 s sleep and its overshoot are the measurement of a scheduler stall"
 
 # ---------------------------------------------------------------------------
-# fleet-ratchets update bot (project-scaffolding docs/ratchets-package.md, "Update bot").
+# fleet-ratchets update bot (project-scaffolding docs/ratchets/general/ratchets-package.md, "Update bot").
 # A daily local job opens a pull request here when a newer ratchets-v release is tagged,
 # with the changelog entry and the gate result in its body. auto_merge is the owner's
 # switch: off, every bump waits for a person; on, a passing patch or minor merges itself.
@@ -447,7 +447,7 @@ remote     = "origin"
 base       = "main"
 gate       = ["{python}", "-m", "fleet_ratchets.run_ratchets"]
 
-# Bumps the fleet-helpers pin; project-scaffolding's docs/helpers-package.md.
+# Bumps the fleet-helpers pin; project-scaffolding's docs/shared-code/helpers-package.md.
 [helpers_update]
 enabled    = true
 auto_merge = false

@@ -3,7 +3,7 @@
 Transcript readers normalize identity and chronological conversational turns
 before rendering. One harness-qualified native session updates one capture;
 forks remain distinct. Legacy captures remain readable. Digest generation stays
-separate and uses the existing hub. See docs/conversation-capture.md.
+separate and uses the existing hub. See docs/agents/conversation-capture.md.
 """
 
 from __future__ import annotations

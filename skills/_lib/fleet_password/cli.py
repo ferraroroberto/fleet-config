@@ -6,7 +6,7 @@ accepted. Each app gets one line: `OK`, `SKIPPED (<why>)`, `FAILED (<why>)`,
 or `WOULD-SET` under `--dry-run`, which prompts for nothing and writes
 nothing. Exit 0 when every app is OK (or the dry run found no failure),
 1 when any app failed, 2 when the run was refused before touching an app.
-Contract: `docs/fleet-password.md`.
+Contract: `docs/operations/fleet-password.md`.
 """
 
 from __future__ import annotations

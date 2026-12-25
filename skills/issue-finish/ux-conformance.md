@@ -39,5 +39,5 @@ Loaded on demand from `/issue-finish` step 3b when `ux_surface.py check .` print
       ```
       Missing Playwright, missing Chrome, unreachable app, or exhausted
       profile-lock each report distinctly (never one generic error) — report
-      only the one observed. Codes/background/recovery: `docs/codex-browser.md`.
+      only the one observed. Codes/background/recovery: `docs/agents/codex-browser.md`.
       Claude Code: the launch skill's MCP browser is the `iab`-equivalent path.

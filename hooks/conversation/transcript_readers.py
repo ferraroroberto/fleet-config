@@ -2,7 +2,7 @@
 
 Readers return ordered conversational text, never model context/tool output.
 Unknown readers and damaged sources cannot silently become successful captures.
-See docs/conversation-capture.md for the versioned reader/lineage contract.
+See docs/agents/conversation-capture.md for the versioned reader/lineage contract.
 """
 from __future__ import annotations
 

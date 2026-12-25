@@ -9,7 +9,7 @@ after each**, and ends by **writing what it learned back into the design
 system**, so every app stays on one system and none forks its own look. The
 principles it applies are `design.md`'s contracts
 (page-header, glance card, action-row, avatar, status chip, meter, modal,
-settings group); their rationale is `docs/design-system.md` › Round 8.
+settings group); their rationale is `docs/standards/design-system.md` › Round 8.
 Worked example: app-launcher#1432 (two rounds, steps #1433–#1439).
 
 Run it when an app reads as crowded or dated on the phone although the
@@ -18,7 +18,7 @@ tokens), or when it is the app's turn in the fleet rollout. One app at a
 time: each round starts from the previous round's write-back. Unlike steps
 3–6, this mode **authors** its investigation; the other hard rules still bind.
 
-**A. Load the standard and the facts.** Read `docs/design-system.md` (the
+**A. Load the standard and the facts.** Read `docs/standards/design-system.md` (the
 latest Round entries) and `design.md` / `design.dark.md`. The review applies
 them and finds what is missing; it does not re-derive them. Run steps 1–5
 (judgment included), plus `--synthetic` where the target declares it, and
@@ -151,12 +151,12 @@ learnings reach the standard.
 1. **List the learnings**: every principle that proved out, every owner
    refinement that generalises, every spec rule found wrong or missing.
 2. **Route each one to the single place it belongs.** If `design.md` or
-   `docs/design-system.md` already says it, or nearly, edit that line rather
+   `docs/standards/design-system.md` already says it, or nearly, edit that line rather
    than adding a second statement.
    - The **rule** goes to `design.md` **and** `design.dark.md` in one PR: a
      frontmatter token, a contract, a Do/Don't line.
    - The **reason** goes to a new dated Round entry in
-     `docs/design-system.md`, citing the umbrella as the worked example.
+     `docs/standards/design-system.md`, citing the umbrella as the worked example.
    - Anything **measurable** goes into the rubric through **the ratchet**
      (`SKILL.md`, "The ratchet").
    - A **component** change goes to `project-scaffolding`'s vendored copy,

@@ -525,7 +525,7 @@ identically; treat every bullet as a hard requirement, not a suggestion. `[revie
   inputs does not apply. Only the selected tab is drawn, with the accent-soft
   tint + `accent-text`. Don't add a boundary to unselected tabs, and don't
   let a contrast check flag one for the lack of it (rationale:
-  `docs/design-system.md`, Round 5). `[review]`
+  `docs/standards/design-system.md`, Round 5). `[review]`
 - **Selection persists** across reloads and PWA relaunch via `localStorage`, so
   the app reopens on the tab you left. `[review]`
 - **The nav hides whenever a modal/overlay is open** (`body:has(dialog[open])`) so
@@ -671,7 +671,7 @@ label** (state is read from thumb position + track color; `role="switch"` +
 track is the **accent (`accent-fill`) when on** `[lint: switch-on-accent]`, so a switch sits in the same
 palette as the buttons and tabs beside it; green reads as off-palette next to
 the rest of the app (fleet-config#1200 reversed the earlier green-on decision,
-rationale in `docs/design-system.md`). A **state** toggle whose on-state is
+rationale in `docs/standards/design-system.md`). A **state** toggle whose on-state is
 itself an exception (a destructive mode) may substitute a status color
 (`danger` / `attention`) where that state carries its own meaning; a normal
 chosen mode (alarm armed, heating) stays accent, since modes are not alarms
@@ -823,7 +823,7 @@ hand-picked per app. `[review]`
   desktop: rounded `card`s inside the page gutter (`spacing.gutter`), never
   rows that run edge to edge of the screen. A full-bleed list section is not
   used. One app or screen going full-bleed while its siblings stay inset was
-  the real inconsistency (task-os#723; rationale in `docs/design-system.md`,
+  the real inconsistency (task-os#723; rationale in `docs/standards/design-system.md`,
   fleet decision project-scaffolding#847). The rows inside the card are the
   `list-row` / `action-row` below, which span the card's own width. `[review]`
 - **list-row** (`list-row`) — how a card renders a **repeating list** of entries
@@ -1390,7 +1390,7 @@ behavior) by hand, then skin them with the fleet tokens above (colors, radii,
 spacing, and the `control` / `switch` dimensions). Before hand-rolling any
 control, read its shadcn component page and mirror that structure; don't
 reinvent interaction semantics shadcn already gets right.
-*Why shadcn, and its Radix / Base UI backends: `fleet-config/docs/design-system.md`.* `[review]`
+*Why shadcn, and its Radix / Base UI backends: `fleet-config/docs/standards/design-system.md`.* `[review]`
 
 Mapping for the controls this fleet uses: `[review]`
 
@@ -1412,7 +1412,7 @@ the tokens — that is how every app stays visually *and* behaviorally identical
 One icon set, fleet-wide: **Lucide** (<https://lucide.dev>) — plain **SVG** on a
 **24×24** grid with a **2px** outline stroke, no React and no build step, no
 web-font payload.
-*Why Lucide, and the rejected alternative: `fleet-config/docs/design-system.md`.* `[review]`
+*Why Lucide, and the rejected alternative: `fleet-config/docs/standards/design-system.md`.* `[review]`
 
 Use Lucide everywhere the fleet shows an icon: the bottom-nav **tabs** (icon +
 label, per the Navigation contract), the **disclosure** header glyph (with the

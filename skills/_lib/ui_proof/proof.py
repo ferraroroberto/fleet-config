@@ -23,7 +23,7 @@ REQUIRED_LEGS = (("phone", "light"), ("phone", "dark"), ("desktop", "light"), ("
 ENFORCING_COMPONENT = "layout_lint"
 NO_RECORD = "no proof manifest recorded for this branch; "
 CAPTURE_HINT = ("capture it with project-scaffolding's tests/e2e/_layout_lint.py capture_states "
-                "(docs/playwright-ui-testing.md), then run `ui_proof record`")
+                "(docs/testing/playwright-ui-testing.md), then run `ui_proof record`")
 
 
 @dataclass

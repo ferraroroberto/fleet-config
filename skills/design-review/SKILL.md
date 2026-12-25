@@ -69,7 +69,7 @@ page text to an issue, PR or comment.
   run: without it step 6b is a dry run whose one summary line says what
   *would* be filed, and nothing reaches GitHub.
 - `fleet` → the **fleet sweep** (below): every `hooks/projects.toml` table
-  with a `webapp_port` (dormant repos skipped, `docs/fleet-scope.md`),
+  with a `webapp_port` (dormant repos skipped, `docs/standards/fleet-scope.md`),
   serially, one digest; `--devices` applies, the
   judgment stage is skipped, `file` opts into filing the app issues and the
   two digest issues. No other target argument is accepted with `fleet`.
@@ -85,7 +85,7 @@ page text to an issue, PR or comment.
 More than one target → say only one is accepted and stop.
 
 **Capability preflight (step 4 only):** read
-[workflow-capabilities](E:/automation/fleet-config/docs/workflow-capabilities.md) and bind
+[workflow-capabilities](E:/automation/fleet-config/docs/agents/workflow-capabilities.md) and bind
 *spawn* (a fresh, independent context — never a fork or a full-history
 worker) and *collect* (the worker's terminal reply, within this turn) to
 this session's actual tools before step 4. Claude Code: a fresh `Agent`
@@ -223,7 +223,7 @@ plus the prompt file — nothing from this session:
 > message must be exactly the one JSON object the file asks for — no prose,
 > no fence, no commentary.
 
-Keep at most the host's concurrent hard-tier cap in flight (`docs/model-tiers.md`;
+Keep at most the host's concurrent hard-tier cap in flight (`docs/agents/model-tiers.md`;
 three on Claude Code only) and **collect every judge's terminal reply within this
 turn** — poll a background worker to completion, never end the turn
 expecting a wake-up. Save each reply verbatim as `<RUN_DIR>/judge-<n>.json`

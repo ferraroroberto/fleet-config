@@ -1,7 +1,7 @@
 """Does each active fleet repo carry a recognised verification gate?
 
 The rule: an `active` repo has a recognised gate, or it is `dormant`
-(`docs/fleet-scope.md`). `gate_verdict()` answers it for one checkout and
+(`docs/standards/fleet-scope.md`). `gate_verdict()` answers it for one checkout and
 `survey()` for the whole fleet; the `fleet_gate` acceptance check and the CLI
 are two readers of the same answer.
 

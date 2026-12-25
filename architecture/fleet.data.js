@@ -13,7 +13,7 @@
 window.FLEET = {
   "governance": [
     {"ic": "📐", "nm": "project-scaffolding", "ds": "Canonical master — the scaffold &amp; CLAUDE.md every project derives from."},
-    {"ic": "⚙️", "nm": "fleet-config", "ds": "Fleet-wide Claude Code hooks, skills &amp; the issue workflow.", "deps": [{"repo": "project-scaffolding"}, {"repo": "local-llm-hub"}, {"repo": "app-launcher"}], "ifs": [{"name": "hooks", "kind": "lib", "doc": "docs/hooks.md"}, {"name": "skills", "kind": "cli", "doc": "docs/skills.md"}, {"name": "scheduled-runner", "kind": "cli", "doc": "docs/scheduled-runners.md"}, {"name": "fleet-map", "kind": "file", "doc": "architecture/README.md"}], "owns": ["user-scope agent config", "hooks", "fleet skills", "issue workflow", "fleet map"], "not_owns": ["app code", "scaffold templates", "LLM routing", "job scheduling"]},
+    {"ic": "⚙️", "nm": "fleet-config", "ds": "Fleet-wide Claude Code hooks, skills &amp; the issue workflow.", "deps": [{"repo": "project-scaffolding"}, {"repo": "local-llm-hub"}, {"repo": "app-launcher"}], "ifs": [{"name": "hooks", "kind": "lib", "doc": "docs/agents/hooks.md"}, {"name": "skills", "kind": "cli", "doc": "docs/agents/skills.md"}, {"name": "scheduled-runner", "kind": "cli", "doc": "docs/operations/scheduled-runners.md"}, {"name": "fleet-map", "kind": "file", "doc": "architecture/README.md"}], "owns": ["user-scope agent config", "hooks", "fleet skills", "issue workflow", "fleet map"], "not_owns": ["app code", "scaffold templates", "LLM routing", "job scheduling"]},
     {"ic": "⚙️", "nm": "fleet-config-lite", "ds": "Copilot-CLI + GitLab lite fork — session-state hook, issue skills &amp; installer."}
   ],
   "access": [

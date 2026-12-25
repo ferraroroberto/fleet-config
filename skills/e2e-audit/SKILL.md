@@ -9,7 +9,7 @@ description: Audit a repo's e2e/regression suite (redundancy, bloat, coverage ga
 
 Run the deterministic scan (`skills/_lib/e2e_test_audit.py`) — file
 inventory, raw + true (parametrize-expanded) node counts against
-project-scaffolding's `docs/playwright-ui-testing.md` target ("Keep it small.
+project-scaffolding's `docs/testing/playwright-ui-testing.md` target ("Keep it small.
 Target < 15 tests total. If tempted to add #20, delete two first."),
 near-duplicate name clusters, shared-parametrize-matrix clusters, size
 outliers, and (when the repo declares a `## UX surface` block) coverage gaps.
@@ -180,7 +180,7 @@ Rank by **executed nodes and measured seconds**, never collected nodes. In both 
   ratio drift is not a finding; a real cluster of ≥3 tests re-asserting the
   same thing, a suite multiple times over target with no organizational
   structure, or a genuinely uncovered key view is.
-- **(d) Positive-shape reference.** `docs/playwright-ui-testing.md` documents
+- **(d) Positive-shape reference.** `docs/testing/playwright-ui-testing.md` documents
   what a *well-organized* suite looks like (the vendored `_geometry.py`
   helper, a `KEY_VIEWS`-driven matrix pattern) — when proposing a merge/split,
   point at that pattern rather than inventing a new structure.
@@ -233,7 +233,7 @@ create` by hand.
 CLAUDE.md rendered-markdown rule applies; the helper prepends the marker):
 
 ```markdown
-Surfaced by `/e2e-audit`, kept up to date across runs. Suite target: project-scaffolding's `docs/playwright-ui-testing.md` — "Keep it small. Target < 15 tests total. If tempted to add #20, delete two first." Measured by `skills/_lib/e2e_test_audit.py` (deterministic); judgment items marked.
+Surfaced by `/e2e-audit`, kept up to date across runs. Suite target: project-scaffolding's `docs/testing/playwright-ui-testing.md` — "Keep it small. Target < 15 tests total. If tempted to add #20, delete two first." Measured by `skills/_lib/e2e_test_audit.py` (deterministic); judgment items marked.
 
 ## Findings
 
@@ -395,7 +395,7 @@ stops the re-trigger.
 - `e2e-redundancy` is a first-class audit bucket (`audit_issue.py` `KINDS`) —
   `/cleanup-fleet e2e-redundancy` fans out fixers.
 - The suite-size target and the "delete with the feature" discipline are
-  owned by `project-scaffolding`'s `docs/playwright-ui-testing.md` — this
+  owned by `project-scaffolding`'s `docs/testing/playwright-ui-testing.md` — this
   skill measures against that target, it doesn't redefine it.
 - **Split with `/e2e` (fleet-config#556):** `/e2e` is the *execution +
   inline maintenance* half — it routes and runs the proportionate slice for

@@ -469,7 +469,7 @@ def _run_repo_guards(tally: Tally) -> None:
     # ---- skill links into docs/ are absolute and resolve ----
     tally.run_unit(_skill_doc_links_check)
 
-    # ---- docs/ratchets.md and docs/skills.md agree with .fleet.toml, the gates,
+    # ---- docs/ratchets.md and docs/agents/skills.md agree with .fleet.toml, the gates,
     # the baselines, the vendored rule registries and the skill directories ----
     tally.run_unit(_docs_index_check)
 

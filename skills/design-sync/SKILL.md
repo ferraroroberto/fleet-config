@@ -309,7 +309,7 @@ ratios are reported regardless.
 
 - This is the on-demand per-repo detector. New drift is blocked where it is
   made, by project-scaffolding's design lint ratchet
-  (`docs/design-lint-ratchet.md` there); run this skill for a repo-level reading.
+  (`docs/ratchets/web/design-lint-ratchet.md` there); run this skill for a repo-level reading.
 - The cert convention lives in `project-scaffolding#89`; the heuristic in the
   pure, unit-tested `skills/_lib/cert_drift.py`. The lint lenses live in
   `skills/_lib/design_lint/` (unit-tested, wired into `run_acceptance.py`);

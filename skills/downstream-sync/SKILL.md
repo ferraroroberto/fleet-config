@@ -5,7 +5,7 @@ description: Hand a local copy's own features back to its outside source repo as
 
 # downstream-sync
 
-**Capability preflight:** read [workflow-capabilities](E:/automation/fleet-config/docs/workflow-capabilities.md) and bind questions, dispatch, results and waits to this session's actual tools before proceeding. The one write to the local tree goes through a launcher lane started by `chief_ops.py dispatch`, an HTTP call any harness can make, so this skill needs no in-session sub-agent.
+**Capability preflight:** read [workflow-capabilities](E:/automation/fleet-config/docs/agents/workflow-capabilities.md) and bind questions, dispatch, results and waits to this session's actual tools before proceeding. The one write to the local tree goes through a launcher lane started by `chief_ops.py dispatch`, an HTTP call any harness can make, so this skill needs no in-session sub-agent.
 
 **Goal:** the source repo receives a description of each chosen local feature, detailed enough to rebuild it, and the local repo records what it offered. When the source later ships its own version, the next `/upstream-sync` marks that item **supersedes local** and aligns this repo to it. This skill never ports, never pushes and never writes the local tree itself.
 
@@ -20,7 +20,7 @@ Contract and table schema: [upstream-sync](E:/automation/fleet-config/docs/skill
 ## Arguments
 
 - `--since REF`: list only local work after this commit. Default: every local commit the source branch does not reach.
-- Model for the one bookkeeping lane: `sonnet`, `opus`, `luna` or `grok`. Default `sonnet`, since that lane only runs helper commands ([model-tiers](E:/automation/fleet-config/docs/model-tiers.md)).
+- Model for the one bookkeeping lane: `sonnet`, `opus`, `luna` or `grok`. Default `sonnet`, since that lane only runs helper commands ([model-tiers](E:/automation/fleet-config/docs/agents/model-tiers.md)).
 
 ## Hard rules
 

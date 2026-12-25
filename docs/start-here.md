@@ -63,7 +63,7 @@ Merge the `hooks`, `env`, `cleanupPeriodDays`, `feedbackSurveyRate` and `attribu
 ```
 
 - **Check:** the run exits 0 and its last summary line reads `Failed: 0`.
-- **If it fails:** the failing unit is named in the output; read the ratchet or hook doc it points to ([docs/ratchets.md](ratchets.md), [docs/hooks.md](hooks.md)) before changing code, and never raise a baseline to pass.
+- **If it fails:** the failing unit is named in the output; read the ratchet or hook doc it points to ([docs/ratchets.md](ratchets.md), [docs/agents/hooks.md](agents/hooks.md)) before changing code, and never raise a baseline to pass.
 
 ## Next
 

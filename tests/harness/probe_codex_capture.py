@@ -1,7 +1,7 @@
 """Opt-in native Stop capture proof; not part of the offline acceptance gate.
 
 Uses normal saved ChatGPT auth and reviewed disposable project hooks. Does not
-edit installed configuration. See docs/conversation-capture.md before running.
+edit installed configuration. See docs/agents/conversation-capture.md before running.
 """
 from __future__ import annotations
 

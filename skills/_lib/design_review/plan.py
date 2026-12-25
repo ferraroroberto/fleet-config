@@ -6,7 +6,7 @@ has to re-derive:
   * the **target**: a fleet repo named as in `hooks/projects.toml` or given
     as a path; its `webapp_port` + `browser_scheme` become the loopback base
     URL (`https://127.0.0.1:8445`), per the first-party screenshot exception
-    in `docs/recurring-gotchas.md` — never a third-party site;
+    in `docs/standards/recurring-gotchas.md` — never a third-party site;
   * the optional **`[design.review]`** block of the target's `.fleet.toml`
     (extra safe steps, no-go selectors, a theme storage key);
   * the fixed **device matrix** — the three projections the 2026-09-21 audit

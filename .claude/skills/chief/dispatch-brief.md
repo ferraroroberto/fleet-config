@@ -151,7 +151,7 @@ fleet's ports down for minutes). Parallelism is stated in the brief and
 bounded: one page at a time unless it names a number (at most 4), never a
 thread pool over `new_context()`. Keep `TIME_WAIT` on the target port under
 about 40 while walking and pause when it is above. Use the scaffold's vendored
-`tests/e2e/_paced_browser.py` (`launch_paced_walk`; `docs/playwright-ui-testing.md`,
+`tests/e2e/_paced_browser.py` (`launch_paced_walk`; `docs/testing/playwright-ui-testing.md`,
 "One paced, reused browser for every walk") where the repo has it. A pass that
 truly needs a clean cache or storage per capture says why in the walk's code.
 Never change the machine's port range or `TcpTimedWaitDelay`.

@@ -13,7 +13,7 @@ it. The issue-* skills delegate here instead of each embedding its own e2e
 criteria; the user can also invoke it standalone.
 
 The routing *mechanism* is project-scaffolding's diff-proportionate e2e
-routing (`docs/e2e-routing.md`): each repo's own `scripts/classify_e2e.py`
+routing (`docs/testing/e2e-routing.md`): each repo's own `scripts/classify_e2e.py`
 reads that repo's `.fleet.toml` `[e2e]` table and maps the changed-file set to
 a tier — `skip` (no browser suite), `static` (narrow smoke slice), `full` —
 fail-safe to `full`. A repo declaring `[[e2e.surface]]` also gets `surface`: a
@@ -92,7 +92,7 @@ Nothing to route. Two cases, keyed on the probe's `WEB_SURFACE`:
   recommend an e2e suite for a non-web repo.
 - **`WEB_SURFACE=yes`** (webapp or Streamlit) → evaluate whether a suite is
   worth *starting*, against project-scaffolding's Loop-2 promotion bar
-  (`docs/playwright-ui-testing.md`): silent breakage would hurt, no unit test
+  (`docs/testing/playwright-ui-testing.md`): silent breakage would hurt, no unit test
   can catch it, and the behavior has stabilized. Bar met → propose a minimal
   starter suite (boot-or-adopt fail-loud conftest, a handful of tests, well
   under the 15-test target) — **propose in the report; build it only on the
@@ -115,14 +115,14 @@ current working branch** as part of this run:
    (`--force`), never a side effect.
 2. If `E2E_TABLE=absent`, author a **conservative starter `[e2e]` table** in
    `.fleet.toml` from the repo's real layout (schema:
-   project-scaffolding `docs/e2e-routing.md`): explicit `none` rules only for
+   project-scaffolding `docs/testing/e2e-routing.md`): explicit `none` rules only for
    plainly inert paths (`docs/`, `*.md`, backend-only dirs with no rendered
    surface), `static` for image/font asset trees, a `full` rule for the
    app/web dir. Everything unmatched already fails safe to `full` by
    construction — when in doubt, leave a path unclassified rather than
    guessing it narrow.
 3. Add the anti-drift test the routing convention requires
-   (`tests/test_classify_e2e.py`, per `docs/e2e-routing.md`): load the real
+   (`tests/test_classify_e2e.py`, per `docs/testing/e2e-routing.md`): load the real
    `.fleet.toml`, assert one representative path per rule lands in its
    intended tier.
 
@@ -196,7 +196,7 @@ Cleanup is part of the flow, not a periodic chore:
   hurts + no unit test can catch it + behavior stabilized) → **add** the
   regression test directly in this branch, respecting the <15-test target —
   at or over target, merge/delete before adding
-  (`docs/playwright-ui-testing.md`: "if tempted to add #20, delete two
+  (`docs/testing/playwright-ui-testing.md`: "if tempted to add #20, delete two
   first"). Put it on the second projection only when it asserts geometry,
   touch, input, nav, composer or safe-area behaviour; otherwise pin it to one
   engine with the repo's own mechanism (a `chromium_projection_only`-style
@@ -216,7 +216,7 @@ Cleanup is part of the flow, not a periodic chore:
   add its narrowing rule + a representative assertion in
   `tests/test_classify_e2e.py`; a new e2e-relevant directory with no `full`
   rule → add rule + assertion (the same-PR anti-staleness contract from
-  `docs/e2e-routing.md`).
+  `docs/testing/e2e-routing.md`).
 
 Nothing here runs for `plan` invocations.
 
@@ -283,7 +283,7 @@ One block, echoed verbatim by delegating skills into their finish summary:
 ## Hard rules
 
 - **Never narrow below the classifier; uncertainty escalates to `full`.**
-  The routing convention's core invariant (`docs/e2e-routing.md`) — under-
+  The routing convention's core invariant (`docs/testing/e2e-routing.md`) — under-
   testing must never be the outcome of uncertainty, a malformed table, an
   unmatched path, or a classifier error.
 - **Evaluation is mandatory before every PR; execution is proportionate.**
@@ -314,5 +314,5 @@ One block, echoed verbatim by delegating skills into their finish summary:
 - Decision record: fleet-config#556 (delegation contract, self-healing
   adoption, direct test additions, web-only suite evaluation).
 - Mechanism + schema ownership stays with project-scaffolding
-  (`docs/e2e-routing.md`, `docs/playwright-ui-testing.md`) — this skill
+  (`docs/testing/e2e-routing.md`, `docs/testing/playwright-ui-testing.md`) — this skill
   consumes the convention; it doesn't redefine targets or tiers.

@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # issue-grill
 
-**Capability preflight:** read [workflow-capabilities](E:/automation/fleet-config/docs/workflow-capabilities.md) and bind dispatch, results, waits and questions to this session's actual tools before proceeding.
+**Capability preflight:** read [workflow-capabilities](E:/automation/fleet-config/docs/agents/workflow-capabilities.md) and bind dispatch, results, waits and questions to this session's actual tools before proceeding.
 
 **Goal:** the thorough sibling of `/issue-add`. Where `/issue-add` files without stopping and asks at most one question, this skill settles every decision for a large or fuzzy idea with the owner first, then files the same well-formed issue. `/issue-add` itself stays unchanged: unattended skills call it.
 
@@ -22,7 +22,7 @@ Everything after `/issue-grill` is the raw idea, transcript or brain-dump. Nothi
 
 Run [`/issue-add`](E:/automation/fleet-config/skills/issue-add/SKILL.md) steps 1–4 as written: repo and convention context, the real intent, codebase research, duplicate check. A clear duplicate stops the run: report the existing issue and file nothing.
 
-Facts are your job. Look them up yourself, or with read-only sub-agents on the easy tier (`docs/model-tiers.md`) when the lookup is broad; every sub-agent brief says read-only. Never ask the owner a fact.
+Facts are your job. Look them up yourself, or with read-only sub-agents on the easy tier (`docs/agents/model-tiers.md`) when the lookup is broad; every sub-agent brief says read-only. Never ask the owner a fact.
 
 ## 2. Build the decision tree
 
@@ -42,7 +42,7 @@ A section research already settles is not a decision; state it in the draft.
 
 **Terms.** Use the glossaries' terms (`/issue-add` step 1 reads both and flags avoided words), then the repo's own words from its `README.md` and `docs/`. A term in the idea that clashes with one of these, or names two things the repo keeps apart, becomes a decision.
 
-**Glossary entries.** When a round settles a name (one word chosen over another, or a new thing named), propose its entry under that decision in the draft's **Decision log**, in a fenced block so it copies exactly. The format is project-scaffolding's (`docs/glossary.md` there):
+**Glossary entries.** When a round settles a name (one word chosen over another, or a new thing named), propose its entry under that decision in the draft's **Decision log**, in a fenced block so it copies exactly. The format is project-scaffolding's (`docs/repo-standards/glossary.md` there):
 
 ```
 **Widget pane**: The panel that shows one widget.\

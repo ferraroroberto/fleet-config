@@ -63,7 +63,7 @@ class _Tee(io.TextIOBase):
 def web_apps(projects_toml: Optional[Path] = None, only: Optional[str] = None) -> Tuple[List[str], List[str]]:
     """`(in scope, dormant)`: the web apps `/design-review fleet` walks, in file order, and the ones it leaves out.
 
-    A named `only` app runs even when dormant (docs/fleet-scope.md: a repo the user names must run).
+    A named `only` app runs even when dormant (docs/standards/fleet-scope.md: a repo the user names must run).
     """
     live = [name for name, _ in fleet.fleet_targets(projects_toml)]
     dormant = fleet.dormant_targets(projects_toml)

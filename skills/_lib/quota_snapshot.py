@@ -1,7 +1,7 @@
 """Versioned native-quota observations and atomic, per-producer storage.
 
 No tokens, model catalogs or credentials enter this contract. See
-docs/quota-snapshots.md for the consumer and account-identity boundaries.
+docs/agents/quota-snapshots.md for the consumer and account-identity boundaries.
 """
 from __future__ import annotations
 

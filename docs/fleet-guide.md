@@ -137,7 +137,7 @@ flowchart LR
 
 A few rules hold the flow together: one issue per branch and per PR; `main` is always shippable and never committed to directly (the `/quick` skill for tiny changes and the scheduled map refreshes are the named exceptions); agents never commit, push or delete anything outside the agreed scope without the owner's say-so.
 
-Where the detail lives: the workflow rules are in [`global-CLAUDE.md`](../global-CLAUDE.md); the issue skills and the chief are catalogued in [`docs/skills.md`](skills.md) and [`docs/skills/chief.md`](skills/chief.md); concurrent lanes in [`docs/skills/concurrent-same-repo-work.md`](skills/concurrent-same-repo-work.md); owner checks in [`docs/owner-check.md`](owner-check.md); model choice in [`docs/model-tiers.md`](model-tiers.md).
+Where the detail lives: the workflow rules are in [`global-CLAUDE.md`](../global-CLAUDE.md); the issue skills and the chief are catalogued in [`docs/agents/skills.md`](agents/skills.md) and [`docs/skills/chief.md`](skills/chief.md); concurrent lanes in [`docs/skills/concurrent-same-repo-work.md`](skills/concurrent-same-repo-work.md); owner checks in [`docs/owner-check.md`](owner-check.md); model choice in [`docs/agents/model-tiers.md`](agents/model-tiers.md).
 
 ## The shared mechanisms
 
@@ -145,20 +145,20 @@ These are the pieces every repo relies on. Each is built once, in one place, and
 
 ### The local LLM hub
 
-`local-llm-hub` serves Anthropic-shape and OpenAI-shape HTTP APIs on the loopback interface and routes each request by model name: Claude and Gemini names go to the subscription command-line tools, open-weight names go to local model servers. Audio transcription goes through the same hub, which knows which machine runs the speech model. An app that needs a model uses a standard SDK pointed at the hub and never wraps an agent CLI itself; when the hub lacks a feature, the fix is a change to the hub. How to call it, and what it cannot do yet, is in [`docs/local-llm-hub-usage.md`](local-llm-hub-usage.md).
+`local-llm-hub` serves Anthropic-shape and OpenAI-shape HTTP APIs on the loopback interface and routes each request by model name: Claude and Gemini names go to the subscription command-line tools, open-weight names go to local model servers. Audio transcription goes through the same hub, which knows which machine runs the speech model. An app that needs a model uses a standard SDK pointed at the hub and never wraps an agent CLI itself; when the hub lacks a feature, the fix is a change to the hub. How to call it, and what it cannot do yet, is in [`docs/agents/local-llm-hub-usage.md`](agents/local-llm-hub-usage.md).
 
 ### Hooks and skills
 
 This repo installs the agent configuration on the machine. `install.ps1` links its folders into each coding agent's home directory, so a merge here takes effect in every agent session at once.
 
 - **Global instructions.** [`global-CLAUDE.md`](../global-CLAUDE.md) is the one instruction file every agent reads in every repo: the working method, the conventions and the workflow above.
-- **Hooks** run on agent events (before a tool call, after an edit, at session start and end). They block what must never happen, such as a secret in a commit or an AI attribution trailer, and nudge what is usually a mistake. Catalogue: [`docs/hooks.md`](hooks.md).
-- **Skills** are packaged procedures an agent loads on request: the issue workflow, audits, design and performance reviews, the scheduled weekly sweeps. Catalogue: [`docs/skills.md`](skills.md). Which agent gets which hook and skill is in [`docs/cross-agent-parity.md`](cross-agent-parity.md).
-- **Scheduled skills** run unattended every week through `app-launcher` jobs, each from its own launcher beside the skill: the fleet-wide codebase audit and cleanup, the system map, the prompt and context audits, and others. How they run is in [`docs/scheduled-runners.md`](scheduled-runners.md).
+- **Hooks** run on agent events (before a tool call, after an edit, at session start and end). They block what must never happen, such as a secret in a commit or an AI attribution trailer, and nudge what is usually a mistake. Catalogue: [`docs/agents/hooks.md`](agents/hooks.md).
+- **Skills** are packaged procedures an agent loads on request: the issue workflow, audits, design and performance reviews, the scheduled weekly sweeps. Catalogue: [`docs/agents/skills.md`](agents/skills.md). Which agent gets which hook and skill is in [`docs/agents/cross-agent-parity.md`](agents/cross-agent-parity.md).
+- **Scheduled skills** run unattended every week through `app-launcher` jobs, each from its own launcher beside the skill: the fleet-wide codebase audit and cleanup, the system map, the prompt and context audits, and others. How they run is in [`docs/operations/scheduled-runners.md`](operations/scheduled-runners.md).
 
 ### The scaffold and vendored components
 
-`project-scaffolding` publishes reusable pieces: the web-app UI components (navigation, buttons, sheets, toasts, the usage log and more), tray lifecycle scripts and the ratchet scripts. A repo that uses one copies it byte for byte into its own tree and records the scaffold commit it came from in a `[vendored]` table in its `.fleet.toml`. `/propagate-vendored` re-copies a changed component into every adopter, one PR per repo, so no repo carries a quietly edited fork. The catalogue is in the scaffold's [components doc](https://github.com/ferraroroberto/project-scaffolding/blob/main/docs/components.md).
+`project-scaffolding` publishes reusable pieces: the web-app UI components (navigation, buttons, sheets, toasts, the usage log and more), tray lifecycle scripts and the ratchet scripts. A repo that uses one copies it byte for byte into its own tree and records the scaffold commit it came from in a `[vendored]` table in its `.fleet.toml`. `/propagate-vendored` re-copies a changed component into every adopter, one PR per repo, so no repo carries a quietly edited fork. The catalogue is in the scaffold's [components doc](https://github.com/ferraroroberto/project-scaffolding/blob/main/docs/shared-code/components.md).
 
 ### The ratchet family
 
@@ -166,15 +166,15 @@ A convention that can be checked mechanically is enforced by a ratchet, not by a
 
 ### Usage tracking
 
-Every web app vendors the scaffold's `usage-log` component and mounts its `/api/usage` routes. Every interactive control carries a constant tracking id, and every sheet or dialog records its view on open and hands the view back on close. The owner judges the UX from these usage and time-spent figures, so an untracked control makes them wrong; the usage track ratchet fails a ship that adds one. Rules: the scaffold's [usage track ratchet doc](https://github.com/ferraroroberto/project-scaffolding/blob/main/docs/usage-track-ratchet.md).
+Every web app vendors the scaffold's `usage-log` component and mounts its `/api/usage` routes. Every interactive control carries a constant tracking id, and every sheet or dialog records its view on open and hands the view back on close. The owner judges the UX from these usage and time-spent figures, so an untracked control makes them wrong; the usage track ratchet fails a ship that adds one. Rules: the scaffold's [usage track ratchet doc](https://github.com/ferraroroberto/project-scaffolding/blob/main/docs/ratchets/web/usage-track-ratchet.md).
 
 ### The design system
 
-All fleet web apps share one design system: colour tokens for light and dark, typography, spacing, and the navigation contract (a floating bottom tab pill). It lives in [`design.md`](../design.md) and [`design.dark.md`](../design.dark.md), with the reasoning in [`docs/design-system.md`](design-system.md). `/design-sync` reports drift from it and `/design-review` scores a running app against it.
+All fleet web apps share one design system: colour tokens for light and dark, typography, spacing, and the navigation contract (a floating bottom tab pill). It lives in [`design.md`](../design.md) and [`design.dark.md`](../design.dark.md), with the reasoning in [`docs/standards/design-system.md`](standards/design-system.md). `/design-sync` reports drift from it and `/design-review` scores a running app against it.
 
 ### The map and the self-describing repos
 
-Each repo's `.fleet.toml` is the single place it says what it is. `/system-map` aggregates them every week into the map data, the rendered picture, the text map, the contracts page and the repo list on this page. A new repo appears on all of them with no central edit. Which repos the fleet-wide tools reach, and which are dormant, is set in `hooks/projects.toml` and explained in [`docs/fleet-scope.md`](fleet-scope.md).
+Each repo's `.fleet.toml` is the single place it says what it is. `/system-map` aggregates them every week into the map data, the rendered picture, the text map, the contracts page and the repo list on this page. A new repo appears on all of them with no central edit. Which repos the fleet-wide tools reach, and which are dormant, is set in `hooks/projects.toml` and explained in [`docs/standards/fleet-scope.md`](standards/fleet-scope.md).
 
 ## Where each source of truth lives
 
@@ -187,9 +187,9 @@ Each repo's `.fleet.toml` is the single place it says what it is. `/system-map` 
 | What each repo is | its own `.fleet.toml`, aggregated in [`architecture/fleet.data.js`](../architecture/fleet.data.js) |
 | The layers, in prose | [`architecture/ARCHITECTURE.md`](../architecture/ARCHITECTURE.md) |
 | How repos depend on each other | [`architecture/CONTRACTS.md`](../architecture/CONTRACTS.md) and [`architecture/system-map.mmd`](../architecture/system-map.mmd) |
-| Which model a task gets | [`docs/model-tiers.md`](model-tiers.md) |
-| Hooks and skills | [`docs/hooks.md`](hooks.md), [`docs/skills.md`](skills.md) |
-| Which agent gets what | [`docs/cross-agent-parity.md`](cross-agent-parity.md) |
-| Calling a model or transcribing audio | [`docs/local-llm-hub-usage.md`](local-llm-hub-usage.md) |
-| Known traps and their fixes | [`docs/recurring-gotchas.md`](recurring-gotchas.md) |
+| Which model a task gets | [`docs/agents/model-tiers.md`](agents/model-tiers.md) |
+| Hooks and skills | [`docs/agents/hooks.md`](agents/hooks.md), [`docs/agents/skills.md`](agents/skills.md) |
+| Which agent gets what | [`docs/agents/cross-agent-parity.md`](agents/cross-agent-parity.md) |
+| Calling a model or transcribing audio | [`docs/agents/local-llm-hub-usage.md`](agents/local-llm-hub-usage.md) |
+| Known traps and their fixes | [`docs/standards/recurring-gotchas.md`](standards/recurring-gotchas.md) |
 | Plans and open work | GitHub issues in each repo |

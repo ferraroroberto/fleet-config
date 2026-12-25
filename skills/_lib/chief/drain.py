@@ -163,7 +163,7 @@ CI_RED_KIND = "ci-red"
 # A red `main` outranks a cleanup finding: these kinds are queued ahead of drain's audit rows.
 RED_KINDS = frozenset({CI_RED_KIND, triggers.CI_RUN_KIND})
 
-# Lane model per audit kind, by docs/model-tiers.md difficulty; unlisted kinds are easy tier.
+# Lane model per audit kind, by docs/agents/model-tiers.md difficulty; unlisted kinds are easy tier.
 KIND_MODELS = {
     "design-drift": "sonnet",
     "design-review": "sonnet",

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-# Claude tiers (docs/model-tiers.md), posted to the launcher as typed.
+# Claude tiers (docs/agents/model-tiers.md), posted to the launcher as typed.
 CLAUDE_MODELS = ("sonnet", "opus", "fable")
 
 # Short names the chief types, mapped to the launcher's provider-qualified

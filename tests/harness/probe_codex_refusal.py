@@ -1,4 +1,4 @@
-"""Opt-in Windows Codex refusal conformance probe; see docs/adding-a-coding-harness.md."""
+"""Opt-in Windows Codex refusal conformance probe; see docs/agents/adding-a-coding-harness.md."""
 from __future__ import annotations
 
 import argparse

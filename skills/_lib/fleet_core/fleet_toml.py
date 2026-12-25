@@ -17,7 +17,7 @@ from typing import Any, Dict, Optional, Tuple
 FILENAME = ".fleet.toml"
 
 # The repo shapes a `.fleet.toml` may declare -- the ids of project-scaffolding's
-# docs/repo-layout.md. architecture/README.md lists the same ids; a test compares.
+# docs/repo-standards/repo-layout.md. architecture/README.md lists the same ids; a test compares.
 SHAPES = (
     "webapp-tray",
     "streamlit",

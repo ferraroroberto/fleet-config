@@ -1,7 +1,7 @@
 """Fleet mode of /design-review — every declared web app, serially, one digest.
 
 `run_fleet` walks every `hooks/projects.toml` table with a `webapp_port`
-that is not dormant (`[global] architecture_ignore`, `docs/fleet-scope.md`),
+that is not dormant (`[global] architecture_ignore`, `docs/standards/fleet-scope.md`),
 in file order, **one at a time**: `probe` first, then `measure` (which
 never starts, restarts or kills anything — an app that is `NOT_LISTENING`
 or `TIMEOUT` yields an `unmeasured` metrics envelope and an `unmeasured`

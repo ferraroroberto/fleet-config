@@ -5,7 +5,7 @@ description: Port an outside source repo's merged work into the local copy built
 
 # upstream-sync
 
-**Capability preflight:** read [workflow-capabilities](E:/automation/fleet-config/docs/workflow-capabilities.md) and bind dispatch, results, waits, cancellation, model tiers and questions to this session's actual tools before proceeding. Every port runs as a launcher lane through `chief_ops.py dispatch`, an HTTP call any harness can make, so this skill needs no in-session sub-agent.
+**Capability preflight:** read [workflow-capabilities](E:/automation/fleet-config/docs/agents/workflow-capabilities.md) and bind dispatch, results, waits, cancellation, model tiers and questions to this session's actual tools before proceeding. Every port runs as a launcher lane through `chief_ops.py dispatch`, an HTTP call any harness can make, so this skill needs no in-session sub-agent.
 
 **Goal:** the local repo gains each feature the source merged since the watermark, working here, through the normal issue flow. This skill orchestrates `/issue-add`, `/issue-yolo` and `/issue-finish`; it never re-implements them, and it writes nothing to the local tree itself. Every write, the watermark included, lands through a lane's PR.
 
@@ -20,7 +20,7 @@ Contract and table schema: [upstream-sync](E:/automation/fleet-config/docs/skill
 ## Arguments
 
 - `<source-url>`: needed only on the first run, when the repo has no `[upstream]` table. `--branch B` names the source branch (default `main`).
-- Model, one per run: `sonnet`, `opus`, `luna` or `grok`. Every item's lane runs on it. Default `opus`, the dispatched-lane default in [model-tiers](E:/automation/fleet-config/docs/model-tiers.md).
+- Model, one per run: `sonnet`, `opus`, `luna` or `grok`. Every item's lane runs on it. Default `opus`, the dispatched-lane default in [model-tiers](E:/automation/fleet-config/docs/agents/model-tiers.md).
 - `--dry-run`: survey and report only. Lanes, issues and `.fleet.toml` are left alone; the only side effect is fetching the source into the fetch-only `upstream-sync` remote.
 
 ## Hard rules

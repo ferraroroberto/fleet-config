@@ -29,7 +29,7 @@ check = _h.check
 for path in ("CLAUDE.md", "global-CLAUDE.md", "skills/issue-add/SKILL.md", ".claude/skills/x/SKILL.md",
              ".claude/rules/a.md", "sub/CLAUDE.md"):
     check(idelta.is_instruction_file(path), f"{path} is an instruction file")
-for path in ("README.md", "docs/skills.md", "skills/_lib/git_run.py", "skills/issue-add/notes.md"):
+for path in ("README.md", "docs/agents/skills.md", "skills/_lib/git_run.py", "skills/issue-add/notes.md"):
     check(not idelta.is_instruction_file(path), f"{path} is not an instruction file")
 
 # ---- parse_numstat ----

@@ -1,6 +1,6 @@
 # Grok Bot skill pack
 
-The instructions Grok Bot loads to act as a phone front door to the fleet. This file is the source: paste or sync it into the Bot's skill, and edit it here. How the desktop app is kept running is in [grok-bot.md](grok-bot.md).
+The instructions Grok Bot loads to act as a phone front door to the fleet. This file is the source: paste or sync it into the Bot's skill, and edit it here. How the desktop app is kept running is in [grok-bot.md](chief/grok-bot.md).
 
 ## Read this first: nothing asks before a command runs
 

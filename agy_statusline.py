@@ -2,13 +2,13 @@
 
 `agy` pipes a JSON payload to a ``type = "command"`` `statusLine` on stdin and
 shows the first line the command prints (payload fields and the version they
-were probed on: ``docs/cross-agent-parity.md``). Rendered here in the Claude
+were probed on: ``docs/agents/cross-agent-parity.md``). Rendered here in the Claude
 status line's shape, usage first so it survives a narrow pane::
 
     12%c | Orchestrator (Neon) | app-launcher (main)
 
 Every render also writes ``session-context/<conversation_id>.json`` in the
-shape ``docs/lane-compact.md`` defines, so the lane handoff-then-compact hold
+shape ``docs/chief/lane-compact.md`` defines, so the lane handoff-then-compact hold
 can read an `agy` lane's context the way it reads a Claude lane's. `agy`'s
 ``session_id`` is its conversation id, the same value its hook payloads call
 ``conversationId``, so the file name is the key the Stop hook looks up. The

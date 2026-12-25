@@ -83,7 +83,7 @@ The folder gate is enforced on the merge itself, not only as a finish step: `hoo
 - **Cost.** A command with no `gh pr merge` costs a regex. A repo with no `## UX surface` block answers `n/a` from one `CLAUDE.md` read, before any `gh` call. A UX repo adds one or two `gh` calls (about 2 s).
 - **Unknown refuses.** No local checkout, `gh` failing, a crash, a timeout (50 s, under the harness's 60 s hook limit) or an answer without `GATE=pass` refuses with a "proof state unknown" message distinct from the missing-proof one.
 - **Escape.** `FLEET_UI_PROOF_BYPASS=<reason>`, set in the terminal the session is started from, lets the merge through with a nudge and appends the reason, session and command to `<hooks state>/ui-proof-bypass.jsonl`. A prefix typed into the command itself never reaches the hook process, so an agent cannot set it.
-- **Wiring.** `settings.template.json` adds it to both shell `hook_dispatch.py` chains; the live `~/.claude/settings.json` takes it on the owner's next template merge. Codex is not wired (`docs/cross-agent-parity.md`). A merge through the GitHub web UI or `gh api` is outside its reach.
+- **Wiring.** `settings.template.json` adds it to both shell `hook_dispatch.py` chains; the live `~/.claude/settings.json` takes it on the owner's next template merge. Codex is not wired (`docs/agents/cross-agent-parity.md`). A merge through the GitHub web UI or `gh api` is outside its reach.
 
 Tested by `tests/hooks/test_ui_proof_merge_guard.py` (command parsing, the answer mapping, sample payloads through the hook and `hook_dispatch.py`, the logged bypass).
 

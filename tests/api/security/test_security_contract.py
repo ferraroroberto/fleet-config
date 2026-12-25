@@ -4,7 +4,7 @@ The repo serves no HTTP route and no WebSocket, so only the outbound side applie
 `src/safe_outbound.fetch` is the one path a fetched URL is meant to take, and the redirect check
 drives it. Run it with `python -m pytest tests/api/security` from the repo root (the acceptance run's
 standalone dispatch skips it, because it imports pytest; the security ratchet reads this file
-without collecting it). Contract: docs/security-ratchet.md ("Safe remote control"); the checks:
+without collecting it). Contract: docs/ratchets/safety/security-ratchet.md ("Safe remote control"); the checks:
 the `fleet_ratchets.security_contract` helper.
 """
 

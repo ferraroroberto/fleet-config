@@ -1,6 +1,6 @@
 # `/retro-fleet`
 
-`/retro` reviews one session. `/retro-fleet` looks across every session on the machine for agent errors that keep recurring (failed tool calls, hook refusals, gate and ratchet failures, edit mismatches) and proposes how to stop each one, mechanism before prose: a check a program can run (ratchet rule, hook, test) before a line of instructions. Nothing is filed or built: the output is the shared [scored proposal page](../proposal-reports.md) and one Board ask per proposal, and the owner decides each one.
+`/retro` reviews one session. `/retro-fleet` looks across every session on the machine for agent errors that keep recurring (failed tool calls, hook refusals, gate and ratchet failures, edit mismatches) and proposes how to stop each one, mechanism before prose: a check a program can run (ratchet rule, hook, test) before a line of instructions. Nothing is filed or built: the output is the shared [scored proposal page](../chief/proposal-reports.md) and one Board ask per proposal, and the owner decides each one.
 
 ## How it works
 

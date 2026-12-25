@@ -30,7 +30,7 @@ Loaded on demand from `/issue-finish` step 6 when the project's `CLAUDE.md` desc
 - **Safety caveat — linked children.** `tray.bat --restart` does a `/T` subtree
   kill, safe only for a tray whose linked-but-independent children (a
   session-host + its PTY-backed shells) are spawned **detached** and
-  re-adopted on start (scaffold `docs/windows-tray.md`). Read the target
+  re-adopted on start (scaffold `docs/processes/windows-tray.md`). Read the target
   repo's `CLAUDE.md` to know which case — don't assume by app name. A tray
   declaring its linked children detach-compliant (e.g. `app-launcher`, per
   `project-scaffolding#35`: its `:8446` session-host is spawned via `cmd /c

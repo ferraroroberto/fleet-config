@@ -2,7 +2,7 @@
 
 An adopter lists such a component beside its `[vendored]` entries, keyed by component name, with
 `src` (the forked path), `reason` (what differs and why) and `upstream` (the issue offering the change
-to the scaffold). project-scaffolding's `docs/components.md` owns that contract; this module reads it for
+to the scaffold). project-scaffolding's `docs/shared-code/components.md` owns that contract; this module reads it for
 `vendored_drift.py scan`, which reports each well-formed entry as a `fork` and never as drift or as an
 undeclared carrier. stdlib only.
 """

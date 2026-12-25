@@ -343,7 +343,7 @@ def _fleet_membership_drift_check() -> Tuple[int, int, int]:
         not undeclared,
         "add each to hooks/projects.toml and hooks/projects.toml.example before the [global] block:\n"
         + "\n".join(f'[{r}]\ncwd_prefix = "{root.as_posix()}/{r}"' for r in undeclared)
-        + "\n(then regenerate the maps per docs/adding-a-fleet-project.md), "
+        + "\n(then regenerate the maps per docs/standards/adding-a-fleet-project.md), "
         "or list it in [global] architecture_ignore to keep it off the map on purpose.",
     )
 
@@ -379,7 +379,7 @@ def _fleet_gate_check() -> Tuple[int, int, int]:
     check.advisory(
         f"fleet_gate: every active repo has a recognised gate (ungated: {survey.ungated or 'none'})",
         not survey.ungated,
-        "add a gate (docs/fleet-scope.md lists the recognised forms) or mark the repo dormant:\n"
+        "add a gate (docs/standards/fleet-scope.md lists the recognised forms) or mark the repo dormant:\n"
         "E:/automation/fleet-config/.venv/Scripts/python.exe skills/_lib/fleet_status.py set <repo> dormant",
     )
     check.advisory(
@@ -658,7 +658,7 @@ def _readme_layout_check() -> Tuple[int, int]:
       2. every `hooks/*.py` module is named in it;
       3. the "<N> hooks under `hooks/`" count matches the hook table's rows.
 
-    Part 3 reads `docs/hooks.md`, not the README: fleet-config#648 relocated the
+    Part 3 reads `docs/agents/hooks.md`, not the README: fleet-config#648 relocated the
     hook reference catalogue there, leaving the README the layout tree and the
     install path. The invariant is unchanged — the count sentence and the table
     it introduces still have to agree — only the file that carries both moved.
@@ -667,7 +667,7 @@ def _readme_layout_check() -> Tuple[int, int]:
     check = _Checker()
 
     readme = (REPO / "README.md").read_text(encoding="utf-8")
-    hooks_doc = (REPO / "docs" / "hooks.md").read_text(encoding="utf-8")
+    hooks_doc = (REPO / "docs" / "agents" / "hooks.md").read_text(encoding="utf-8")
 
     # The fenced tree under "## Layout", up to the next top-level heading.
     after = readme.split("\n## Layout\n", 1)[1]
@@ -722,14 +722,14 @@ def _readme_layout_check() -> Tuple[int, int]:
     rows = len(re.findall(r"^\| `(?:[a-z0-9_]+/)?[a-z0-9_]+\.py` \|", hooks_doc, re.M))
     claimed = int(m.group(1)) if m else -1
     check(
-        f"readme_layout: docs/hooks.md's count matches its hook table "
+        f"readme_layout: docs/agents/hooks.md's count matches its hook table "
         f"(claims {claimed}, table has {rows})",
         claimed == rows,
     )
 
     # The README must still route a reader to the relocated reference, or the
     # trimmed README becomes small at the cost of no longer orienting anyone.
-    for target in ("docs/hooks.md", "docs/skills.md"):
+    for target in ("docs/agents/hooks.md", "docs/agents/skills.md"):
         check(
             f"readme_layout: README points onward to {target}",
             f"]({target})" in readme,
@@ -747,7 +747,7 @@ def _dead_docs_links(rel: str, text: str, exists) -> list[str]:
     """Relative markdown link targets in `text` that land under `docs/` but do not exist.
 
     `rel` is the repo-relative path of the file `text` came from, so a link is
-    resolved against that file's own directory (`docs/skills.md` linking
+    resolved against that file's own directory (`docs/agents/skills.md` linking
     `skills/x.md`, a `docs/skills/x.md` linking `../y.md`, README linking
     `docs/z.md`). Fenced code is skipped, as are absolute URLs and bare
     `#anchor`s, and inline code spans (a vendored page quotes a link form there). Only the
@@ -783,7 +783,7 @@ def _dead_docs_links(rel: str, text: str, exists) -> list[str]:
 def _docs_links_check() -> Tuple[int, int]:
     """Every relative `docs/...md` link in tracked markdown resolves (fleet-config#1515).
 
-    Splitting `docs/skills.md` into `docs/skills/<topic>.md` moved text that other
+    Splitting `docs/agents/skills.md` into `docs/skills/<topic>.md` moved text that other
     files link to by path, and a moved or renamed doc otherwise leaves a dead
     link nobody notices until a reader follows it. Scans every tracked `*.md`
     (via `_dead_docs_links`); returns (failures, total).

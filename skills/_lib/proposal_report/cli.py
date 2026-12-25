@@ -8,7 +8,7 @@
 
 Exit 0 when every suggestion is posted, listed or already asked; 1 when any post
 failed; 2 for bad input (invalid JSON, a bad URL, an unreadable plan or ledger).
-Contract: `docs/proposal-reports.md`.
+Contract: `docs/chief/proposal-reports.md`.
 """
 
 from __future__ import annotations
@@ -58,7 +58,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="proposal_report", description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
     render = sub.add_parser("render", help="write the scored proposal page")
-    render.add_argument("report", help="suggestion JSON (format: docs/proposal-reports.md)")
+    render.add_argument("report", help="suggestion JSON (format: docs/chief/proposal-reports.md)")
     render.add_argument("--out", required=True, help="the HTML page to write")
     render.set_defaults(func=_render)
     ask = sub.add_parser("ask", help="post one Board ask per suggestion")

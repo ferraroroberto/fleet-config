@@ -5,7 +5,7 @@ description: Run /codebase-audit across every repo in the E:\automation fleet in
 
 # audit-fleet
 
-**Capability preflight:** read [workflow-capabilities](E:/automation/fleet-config/docs/workflow-capabilities.md) and bind dispatch, results, waits, cancellation, model tiers and questions to this session’s actual tools before proceeding. Tool names below are conditional examples (Claude Code only); the contract governs adaptation. Keep this skill’s worktree, independent-review, human-review and shipping gates.
+**Capability preflight:** read [workflow-capabilities](E:/automation/fleet-config/docs/agents/workflow-capabilities.md) and bind dispatch, results, waits, cancellation, model tiers and questions to this session’s actual tools before proceeding. Tool names below are conditional examples (Claude Code only); the contract governs adaptation. Keep this skill’s worktree, independent-review, human-review and shipping gates.
 
 **Goal:** fleet-wide, idempotent, scatter-gather wrapper around `/codebase-audit`. Walk every repo under `E:\automation\`, cheaply skip unchanged ones, audit changed ones through a **bounded window of up to 3 concurrent sub-agents** (one per repo), merge their **finding classes** into **one digest**: GitHub comment on the `audit-fleet digest state` ledger issue in `fleet-config` + stdout, with a Telegram ping via `notify_complete.py --kind audit`.
 
@@ -13,7 +13,7 @@ description: Run /codebase-audit across every repo in the E:\automation fleet in
 
 **Fix the origin, not the instance.** A model-judged read finds something new every time, so a class seen in two repos or two runs becomes one rule proposal, and an issue is filed only for a bug no rule can catch. Its only writes: (a) through `skills/_lib/rule_proposals/cli.py audit`, at most three `rule-proposal` issues per run in project-scaffolding and at most one bug issue per repo, (b) per-repo `audit-meta` ledger, (c) one `audit-fleet digest state` ledger issue in `fleet-config`, (d) the digest comment on it, (e) one `fleet practices ledger` issue in `project-scaffolding`. Orchestrator never edits source, commits, pushes, or restarts anything. **One exception inside sub-agents:** `/codebase-audit` step 8b self-heals a **security** finding in place, under its own gates (enumerated in Hard rules below).
 
-**Unattended.** A monthly app-launcher job invokes co-located `run-weekly.bat`, routing `/audit-fleet` + Sonnet/high-effort/bypass-permissions flags through `claude_progress.py`. Every step must degrade gracefully, never block on a prompt. Orchestrator runs `easy` tier; step-3 sweep sub-agents run `hard` tier (`docs/model-tiers.md`).
+**Unattended.** A monthly app-launcher job invokes co-located `run-weekly.bat`, routing `/audit-fleet` + Sonnet/high-effort/bypass-permissions flags through `claude_progress.py`. Every step must degrade gracefully, never block on a prompt. Orchestrator runs `easy` tier; step-3 sweep sub-agents run `hard` tier (`docs/agents/model-tiers.md`).
 
 ## Arguments
 
@@ -35,7 +35,7 @@ description: Run /codebase-audit across every repo in the E:\automation fleet in
 
 ## Self-pacing against the live session budget
 
-A full sweep can exhaust the **weekly rate limit** mid-run. `statusline-command.ps1` caches live `rate_limits.seven_day` usage % + `resets_at` to `~/.claude/hooks/state/rate-limits.json` on every render (`fleet-config#259`), so this skill pauses dispatch proactively, waits in place, and resumes within the same run — no relaunch, no OS-level scheduling, no `resume` argument; a run always ends by delivering one full digest. Gate/pause/fallback mechanics wired into step 3. Full design: `docs/rate-gate.md`.
+A full sweep can exhaust the **weekly rate limit** mid-run. `statusline-command.ps1` caches live `rate_limits.seven_day` usage % + `resets_at` to `~/.claude/hooks/state/rate-limits.json` on every render (`fleet-config#259`), so this skill pauses dispatch proactively, waits in place, and resumes within the same run — no relaunch, no OS-level scheduling, no `resume` argument; a run always ends by delivering one full digest. Gate/pause/fallback mechanics wired into step 3. Full design: `docs/agents/rate-gate.md`.
 
 ## Steps
 
@@ -95,7 +95,7 @@ JSON shape:
 
 `structure` is the structure-baseline debt section (`skills/_lib/structure_debt/`), computed inside the same sweep so there is no extra step to wait on. For each repo it reads `.ratchets/structure.json` from the repo's `origin/<default>` ref (never the checkout, so a dirty or off-branch repo cannot change it) and counts the `size:`/`fn:`/`dir:` entries plus the lines over the limits, and compares them with the `structure:<repo>:` lines of the digest-state body. A repo without the baseline is `not adopted` and one whose baseline or `.fleet.toml` cannot be read is `unknown`; neither is a zero count. Print `lines`, `headline` and `state_lines` verbatim in step 5 instead of re-deriving them. If the previous state could not be read, `lines` ends with a `week-over-week: unknown` line and no deltas are shown. `near_lines` is the near-limit reading from the same sweep (`skills/_lib/structure_census/near_limit.py`): per repo that enables the structure ratchet, its own files and functions within the last tenth below its limits, never a headline and never a finding; print it verbatim under the structure lines, same `not adopted` / `unknown` rules.
 
-`gate_coverage` is the deterministic gate-coverage section (`skills/_lib/gate_coverage/`), computed in the same sweep: how much of each repo the ratchets already enforce. For each repo it reads `.fleet.toml` and every enabled ratchet's baseline from `origin/<default>`, never the checkout, and reports the enabled ratchet tables, the `[conventions_ratchet]` `rules` and the baselined hit count per ratchet, compared with the `gate:<repo>:` lines of the digest-state body. A repo with no enabled ratchet table is `not adopted`; an unreadable `.fleet.toml` is `unknown (<reason>)`, and a baseline that cannot be counted marks only its own table `unknown (<reason>)` while the repo's other tables still count (its hit change is withheld as `partial`); neither is a zero. Print `lines` and `state_lines` verbatim in step 5. Promotion of a repo's own check into a scaffold rule is `/cleanup-fleet`'s job ([conventions-ratchet intake](https://github.com/ferraroroberto/project-scaffolding/blob/main/docs/conventions-ratchet.md#adding-a-rule-from-a-promotion-issue)); this section only measures coverage.
+`gate_coverage` is the deterministic gate-coverage section (`skills/_lib/gate_coverage/`), computed in the same sweep: how much of each repo the ratchets already enforce. For each repo it reads `.fleet.toml` and every enabled ratchet's baseline from `origin/<default>`, never the checkout, and reports the enabled ratchet tables, the `[conventions_ratchet]` `rules` and the baselined hit count per ratchet, compared with the `gate:<repo>:` lines of the digest-state body. A repo with no enabled ratchet table is `not adopted`; an unreadable `.fleet.toml` is `unknown (<reason>)`, and a baseline that cannot be counted marks only its own table `unknown (<reason>)` while the repo's other tables still count (its hit change is withheld as `partial`); neither is a zero. Print `lines` and `state_lines` verbatim in step 5. Promotion of a repo's own check into a scaffold rule is `/cleanup-fleet`'s job ([conventions-ratchet intake](https://github.com/ferraroroberto/project-scaffolding/blob/main/docs/ratchets/code/conventions-ratchet.md#adding-a-rule-from-a-promotion-issue)); this section only measures coverage.
 
 A `stale_lock` entry is a repo carrying a stranded `.git/index.lock` — **the one bucket that never self-heals**: surface every entry by name, every run, until a human clears it. Invisible to every read (`status`, `fetch`, `rev-list`, an up-to-date `pull --ff-only` all exit 0) while the repo is frozen against every write (fleet-config#667). `verdict: stale` = no git process running at all; `stale_unconfirmed` = past threshold but couldn't be established — both need a look, neither auto-repaired. **Never delete a lock from this skill**, and never instruct a sub-agent to — it's another process's file; fix is a human confirming the holder is dead, then removing it.
 
@@ -123,7 +123,7 @@ If `to_audit` is empty, skip steps 3, 4 and 4b, create the run directory of step
 
 ### 3. Audit each repo — a bounded window, self-paced against the live session budget
 
-Process the to-audit list through a **bounded concurrency window of up to 3 sub-agents** — session-token-budget pacing default and the live Opus burst-limiter cap: audit sub-agents run at **`hard` tier** (`docs/model-tiers.md`), which resolves to `model: "opus"` (Claude Code only, today).
+Process the to-audit list through a **bounded concurrency window of up to 3 sub-agents** — session-token-budget pacing default and the live Opus burst-limiter cap: audit sub-agents run at **`hard` tier** (`docs/agents/model-tiers.md`), which resolves to `model: "opus"` (Claude Code only, today).
 
 Before each dispatch/refill, call `E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/skills/_lib/rate_gate.py check` and branch on `DECISION`:
 
@@ -167,7 +167,7 @@ Report back in this exact shape so the orchestrator can build the digest:
   - Note: <one line if anything surprising came up>
 ```
 
-Keep the window full: each time a sub-agent returns and its report is recorded, immediately dispatch the next pending repo (up to the 3-in-flight cap, subject to `rate_gate.py check`). Print a one-line progress marker per repo as it completes (e.g. `[3/12] photo-ocr — AUDITED`). Do **not** sleep between dispatches when the gate reads `OK` — refill the moment a slot frees. Entire loop runs in one turn: wait for the in-flight window inside it (`docs/workflow-capabilities.md` § Waiting inside a turn), refill on each return, repeat until the to-audit list is drained — turn never ends with a sub-agent still dispatched (`fleet-config#506`).
+Keep the window full: each time a sub-agent returns and its report is recorded, immediately dispatch the next pending repo (up to the 3-in-flight cap, subject to `rate_gate.py check`). Print a one-line progress marker per repo as it completes (e.g. `[3/12] photo-ocr — AUDITED`). Do **not** sleep between dispatches when the gate reads `OK` — refill the moment a slot frees. Entire loop runs in one turn: wait for the in-flight window inside it (`docs/agents/workflow-capabilities.md` § Waiting inside a turn), refill on each return, repeat until the to-audit list is drained — turn never ends with a sub-agent still dispatched (`fleet-config#506`).
 
 ### 4. Collect results
 
@@ -256,7 +256,7 @@ E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/skill
 E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/skills/_lib/gh_issue_fetch.py fetch --label cert-drift
 ```
 
-Dormant repos (`docs/fleet-scope.md`) are not fetched, matching the audit's own scope. Group each result by `repository.name` into per-repo open counts — the one place this accounting is tallied. `/audit-fleet` is the unified reporter. If either fetch fails outright, note `design-drift: count skipped (<reason>)`, carry the last snapshot forward unchanged, never fail the run over it. If stderr reports per-repo `ERROR` lines but still returns a partial result, use the partial count and note which repos were skipped.
+Dormant repos (`docs/standards/fleet-scope.md`) are not fetched, matching the audit's own scope. Group each result by `repository.name` into per-repo open counts — the one place this accounting is tallied. `/audit-fleet` is the unified reporter. If either fetch fails outright, note `design-drift: count skipped (<reason>)`, carry the last snapshot forward unchanged, never fail the run over it. If stderr reports per-repo `ERROR` lines but still returns a partial result, use the partial count and note which repos were skipped.
 
 Compose the digest as markdown (single long lines per paragraph, no hard wraps) — stdout verbatim, attached to email as `.md`, rendered to HTML for the email body in step 6 (changes are against the previous run):
 
@@ -340,7 +340,7 @@ One concise block: the plan line from step 2, per-repo results, where the digest
 - **A run that delivered nothing must exit non-zero.** Step 6's delivery assertion runs before the Telegram ping on every run; on failure it prints the literal `SCHEDULED-RUN-FAILED` marker, mapped by `claude_progress.py` to exit `123`.
 - **And the assertion can't save a run that never reaches it.** An orchestrator cut off mid-flight never prints the marker and the job records `success`/exit 0 with zero repos audited. The launcher therefore also passes `--delivery-check .claude/skills/audit-fleet/delivery_check.py`, an outer post-condition `claude_progress.py` runs *after* the child exits: resolves this skill's digest ledger issue the same way step 5 does (never a hardcoded id), fails the job (exit `121`) unless a digest comment landed within the last 12 hours (fleet-config#560). If step 6's shape changes, that check changes with it.
 - **Degrade, don't block.** Built for unattended `claude -p`. A per-repo failure is reported and skipped; only a pre-flight failure stops the whole run. Never wait on an interactive prompt.
-- **Self-pace against the live session %, don't die-and-hope.** Check `rate_gate.py` before each dispatch/refill (step 3); on `PAUSE`, wait via `Monitor`'s until-loop pattern and resume — capped at 3 pause cycles per run. No OS-level scheduling, no `resume` argument. `docs/rate-gate.md`.
+- **Self-pace against the live session %, don't die-and-hope.** Check `rate_gate.py` before each dispatch/refill (step 3); on `PAUSE`, wait via `Monitor`'s until-loop pattern and resume — capped at 3 pause cycles per run. No OS-level scheduling, no `resume` argument. `docs/agents/rate-gate.md`.
 - **No AI attribution; no hard-wrapped digest paragraphs.** (Per global CLAUDE.md.)
 
 ## Notes
@@ -351,4 +351,4 @@ One concise block: the plan line from step 2, per-repo results, where the digest
 - **A mixed PR fails closed to AUDIT, on purpose** (fleet-config#251): a PR closing a hand-filed issue alongside an audit-managed one is not recognized as self-fix, so the repo re-audits. Known limitation, not a bug.
 - **Not every non-self-fix commit re-audits immediately** (fleet-config#315): `evaluate_repo` weighs unexplained commits' `additions + deletions` by conventional branch-type (`feat`/`refactor` full weight, `fix`/`chore` partial, `docs`/`test` none — `audit_issue.py`'s `PR_TYPE_WEIGHTS`), audits once the total crosses `DEFAULT_SIGNIFICANCE_THRESHOLD` (1000). Below that, `SKIP_BELOW_THRESHOLD` leaves the ledger sha untouched (#256).
 - **The monthly job** lives in app-launcher (`config/jobs.json`), calls this repo's `.claude/skills/audit-fleet/run-weekly.bat`.
-- **Why a proactive gate, not a dead-man's switch** (#222 → redesigned #261, cache added in #259): the skill reads the cached session % directly and pause-waits in place instead of dying and hoping a relaunch resumes. Contract: `docs/rate-gate.md`.
+- **Why a proactive gate, not a dead-man's switch** (#222 → redesigned #261, cache added in #259): the skill reads the cached session % directly and pause-waits in place instead of dying and hoping a relaunch resumes. Contract: `docs/agents/rate-gate.md`.

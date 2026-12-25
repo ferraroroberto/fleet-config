@@ -167,11 +167,11 @@ report.py: budgets.toml verdict · ledger.jsonl under ~/.claude/hooks/state/perf
   ARCH["architecture/\nfleet.data.js · system-map.{html,png,mmd} · CONTRACTS.md · config.data.js · ARCHITECTURE.md"]
   GCMDFILE["global-CLAUDE.md"]
   READMEFILE["README.md\norients, installs, points onward — reference catalogues live in docs/ (#648)"]
-  DOCSDIR["docs/ — durable topic reference, one file per topic\nhooks.md (Tier 1 hook catalogue) · skills.md (index) + skills/ (one file per skill or topic) ·\ncross-agent-parity.md (per-agent matrix) · install.md · fleet-private-backup.md ·\narchitecture.mmd (this diagram)"]
+  DOCSDIR["docs/ — durable topic reference, one file per topic, grouped by type\nagents/ (hooks.md · skills.md index · cross-agent-parity.md) · chief/ · operations/ · standards/ ·\nratchets/ (one vendored page per ratchet) · skills/ (one file per skill or topic) ·\ninstall.md · architecture.mmd (this diagram)"]
   READMEFILE --> DOCSDIR
   HOOKFILES -.->|catalogued in| DOCSDIR
   gskills -.->|catalogued in| DOCSDIR
-  ACCPKG -->|README layout tree + docs/hooks.md count gate| DOCSDIR
+  ACCPKG -->|README layout tree + docs/agents/hooks.md count gate| DOCSDIR
   SYSTEMMAP --> ARCH
   SYSTEMMAP -->|marked block| GCMDFILE
   CONFIGMAP --> ARCH
@@ -218,7 +218,7 @@ RunEvidence -> decide() -> RunState: the one declared run outcome"]
   subgraph tests["tests/ — run_acceptance.py (thin dispatcher) + acceptance/ package (fleet-config#502)"]
     TESTS["run_acceptance.py\nsums + prints the summary line"]
     WEEKLYUNITS["run_weekly_units.py\nweekly/units.py: burn · load · wall-clock units"]
-    ACCPKG["acceptance/\nshared · hook_matrix · architecture_guards · spawn_scanner · single_home_gate · dead_function_gate ·\ntree_boundary · fifteen *_ratchet_gate stages (vendored scripts/ and test_value/, vs each .ratchets/*.json; exit 3 = NOT CONFIRMED, fails; index docs/ratchets.md) · docs_index/ (docs/ratchets.md + docs/skills.md held to the tree) · standalone_dispatch (globs tests/**/test_*.py) ·\nchecks_* per domain (#680): context_filter · notify · guards ·\nsession_state · cross_agent · capture · skill_helpers ·\nhook_cases/ (hook-matrix case data) · context_filter_sections/ (context-filter sections + tables) ·
+    ACCPKG["acceptance/\nshared · hook_matrix · architecture_guards · spawn_scanner · single_home_gate · dead_function_gate ·\ntree_boundary · fifteen *_ratchet_gate stages (vendored scripts/ and test_value/, vs each .ratchets/*.json; exit 3 = NOT CONFIRMED, fails; index docs/ratchets.md) · docs_index/ (docs/ratchets.md + docs/agents/skills.md held to the tree) · standalone_dispatch (globs tests/**/test_*.py) ·\nchecks_* per domain (#680): context_filter · notify · guards ·\nsession_state · cross_agent · capture · skill_helpers ·\nhook_cases/ (hook-matrix case data) · context_filter_sections/ (context-filter sections + tables) ·
 guard_checks/ · notify_checks/ · prose_guards/ (domains continued past one module)"]
     TESTS --> ACCPKG
     SUITES["audit/ · chief_ops/ · chief_plan/ · claude_progress/ · design_checks/ · design_lint/ · design_review/ · design_review_browser/ · design_review_web_browser/ · e2e/ · e2e_value/ · fleet_private_backup/ · fleet_password/ · harness/ · hooks/ · owner_check/ · payload_normalization/ · prompt_audit/ · proposal_report/ · repo/ · statusline/ · unit_history/ · web_review/ · worktree_claim/\nsuites grouped by subject, each under 40 modules; a large suite is a shared _suite.py + test_*.py parts (or ordered parts imported by one entry); one standalone_dispatch row per entry file"]

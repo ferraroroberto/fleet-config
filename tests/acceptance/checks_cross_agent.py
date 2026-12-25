@@ -1,6 +1,6 @@
 """Acceptance checks for the non-Claude harness wiring (fleet-config#680).
 
-Cross-agent parity (`docs/cross-agent-parity.md`) asserted as mechanism rather
+Cross-agent parity (`docs/agents/cross-agent-parity.md`) asserted as mechanism rather
 than prose: the Codex and Pi `session_state` adapters really do land a row in
 the same `sessions-state.json` Claude writes, and Codex's own hook wiring really
 does invoke the Python modules directly with a bounded timeout instead of
