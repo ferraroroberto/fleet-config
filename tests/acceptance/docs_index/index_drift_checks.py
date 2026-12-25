@@ -252,11 +252,10 @@ def _docs_index_check() -> Tuple[int, int]:
         check("docs_index: ratchet facts could be collected (NOT CONFIRMED)", False, repr(exc))
         return check.failures, check.total
     names = collect_skill_names()
-    docs_dir = RATCHETS_DOC.parent
     _report(check, "docs_index: docs/ratchets.md matches .fleet.toml, gates, baselines and rule registries",
             ratchet_index_problems(doc, facts))
     _report(check, "docs_index: docs/agents/skills.md lists every skill under skills/ and .claude/skills/",
-            skills_index_problems(skills_doc, names, lambda t: (docs_dir / t).is_file()))
+            skills_index_problems(skills_doc, names, lambda t: (SKILLS_DOC.parent / t).is_file()))
     _report(check, "docs_index: no other doc restates the conventions rule list",
             conventions_copy_problems(collect_docs(), facts))
     _self_tests(check, doc, facts, skills_doc, names)
