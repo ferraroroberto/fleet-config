@@ -26,6 +26,8 @@ try:
     # isort: split
     import runtime_selection  # noqa: F401
     # isort: split
+    import keep_whole  # noqa: F401
+    # isort: split
     import end_to_end_run  # noqa: F401
     # isort: split
     import interrupted_and_exit_codes  # noqa: F401
