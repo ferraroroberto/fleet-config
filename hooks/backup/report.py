@@ -85,6 +85,8 @@ def report(manifest: Dict[str, Any]) -> None:
                 "— add backup_include to keep it",
                 name, excluded["path"], excluded["mb"], excluded["files"],
             )
+        for folder in payload.get("listed") or []:
+            logger.info("   📁 %s: %d files, %s", folder["path"], folder["files"], _mb(folder["bytes"]))
         if payload.get("vanished"):
             logger.info(
                 "   ℹ️ %s: %d source file(s) vanished mid-run (a live app rotating "
