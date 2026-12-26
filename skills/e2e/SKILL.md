@@ -168,8 +168,8 @@ E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/skill
 - **Deduplicate against the verification gate — by evidence, not memory**
   (fleet-config#957): when a repo's pre-ship gate (e.g.
   `scripts/verify-before-ship.ps1`) already executed this same routed slice
-  **and** `gate_evidence.py check --label gate` prints `FRESH`, do **not**
-  re-run it — carry that result into the report. `STALE` / `MISSING` /
+  **and** `gate_evidence.py check --label gate` prints `FRESH` with no `NOT_RUN=`
+  line naming part of the slice, do **not** re-run it — carry that result into the report. `STALE` / `MISSING` /
   `UNKNOWN` → run the slice. One proportionate run per tree is the whole
   point.
 - **Record what you run.** Run the slice through

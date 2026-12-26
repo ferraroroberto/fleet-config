@@ -2,7 +2,8 @@
 
 Several lanes gating at once can use up the machine's ephemeral ports, and then every local web
 app stops answering. ``slot`` queues a gate in arrival order on ``box_lock``'s counted mode until
-fewer than ``MAX_GATES`` run and dynamic-port use is at most ``PORT_LIMIT_PERCENT``.
+fewer than ``limit`` run (the launcher's "Max gates at once on this PC" setting, else ``MAX_GATES``)
+and dynamic-port use is at most ``PORT_LIMIT_PERCENT``.
 
 The slots are ``box_lock`` markers in their own folder, ``gate-slots/``, not in the burn lock's: a
 gate that takes the burn lock itself would otherwise wait on the marker its own wrapper holds.
@@ -36,7 +37,8 @@ from no_window import NO_WINDOW
 from port_sampler.windows import tcp_rows
 
 SLOT_DIRNAME = "gate-slots"
-# Two gates overlap without filling the range; the recorded run-outs had three or more.
+# The bound when the launcher's setting cannot be read. Two gates overlap without filling the range;
+# the recorded run-outs had three or more.
 MAX_GATES = 2
 # Half the range left free is room for the burst of the gate about to start.
 PORT_LIMIT_PERCENT = 50.0
@@ -84,7 +86,7 @@ def port_use(rows: Callable[[], List] = tcp_rows, dynamic: Callable[[], range] =
     return Reading(100.0 * used / len(ports), f"{used} of {len(ports)} dynamic TCP ports in use")
 
 
-def _inherited(probe: Callable[[int], Optional[bool]]) -> bool:
+def nested(probe: Callable[[int], Optional[bool]] = pid_state) -> bool:
     """Did a gate that still holds its slot start this process?"""
     path = os.environ.get(SLOT_ENV)
     if not path or not Path(path).exists():
@@ -93,13 +95,29 @@ def _inherited(probe: Callable[[int], Optional[bool]]) -> bool:
     return bool(pid and pid[0].isdigit()) and probe(int(pid[0])) is not False
 
 
+def _ports_reason(reading: Reading) -> Optional[str]:
+    if reading.percent is None or reading.percent <= PORT_LIMIT_PERCENT:
+        return None
+    return f"port use {reading.percent:.0f}% is over {PORT_LIMIT_PERCENT:g}% ({reading.detail})"
+
+
+def wait_reason(limit: int, read: Callable[[], Reading] = port_use, folder: Optional[Path] = None,
+                probe: Callable[[int], Optional[bool]] = pid_state) -> Optional[str]:
+    """Why a gate starting now would wait for a slot, or ``None``. It takes no slot, so two gates asking
+    at the same moment can both be told one is free; the second then queues as usual."""
+    blockers = box_lock.counted_blockers(limit, folder or state_dir() / SLOT_DIRNAME, probe)
+    if blockers != []:
+        return f"held by {box_lock.describe_holders(blockers)}"
+    return _ports_reason(read())
+
+
 @contextlib.contextmanager
 def slot(repo: str, read: Callable[[], Reading] = port_use, folder: Optional[Path] = None,
          probe: Callable[[int], Optional[bool]] = pid_state, say: Callable[[str], None] = log.info,
          clock: Callable[[], float] = time.monotonic,
-         sleep: Callable[[float], None] = time.sleep) -> Iterator[Dict[str, str]]:
+         sleep: Callable[[float], None] = time.sleep, limit: int = MAX_GATES) -> Iterator[Dict[str, str]]:
     """Hold a gate slot for the body; yields the environment the gate's processes need."""
-    if _inherited(probe):
+    if nested(probe):
         say("PORT_GUARD=nested the gate that started this one holds the slot")
         yield {}
         return
@@ -109,16 +127,14 @@ def slot(repo: str, read: Callable[[], Reading] = port_use, folder: Optional[Pat
     def ports_full() -> Optional[str]:
         nonlocal last
         last = read()
-        if last.percent is None or last.percent <= PORT_LIMIT_PERCENT:
-            return None
-        return f"port use {last.percent:.0f}% is over {PORT_LIMIT_PERCENT:g}% ({last.detail})"
+        return _ports_reason(last)
 
     started = clock()
     with contextlib.ExitStack() as stack:
         try:
             marker = stack.enter_context(box_lock.held(
                 box_lock.SHARED, repo, MAX_WAIT_MINUTES, folder=folder, probe=probe, report=say, clock=clock,
-                sleep=sleep, limit=MAX_GATES, admit=ports_full, name="port guard"))
+                sleep=sleep, limit=limit, admit=ports_full, name="port guard"))
         except box_lock.BoxLockTimeout as exc:
             say(f"⚠️ PORT_GUARD=timeout {exc}; starting the gate anyway")
             # Counted although it is over the bound, so the gates behind it still see it running.
@@ -129,7 +145,7 @@ def slot(repo: str, read: Callable[[], Reading] = port_use, folder: Optional[Pat
             waited = f"waited={clock() - started:.0f}s"
             if last.percent is None:
                 say(f"⚠️ PORT_GUARD=unknown {waited} port use not read ({last.detail}); "
-                    f"only the bound of {MAX_GATES} gates applied")
+                    f"only the bound of {limit} gates applied")
             else:
                 say(f"PORT_GUARD=ok {waited} port use {last.percent:.0f}% ({last.detail})")
         yield {SLOT_ENV: str(marker)} if marker is not None else {}
