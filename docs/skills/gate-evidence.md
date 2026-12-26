@@ -6,9 +6,31 @@
 
 `run` first queues until few enough other gates run and enough TCP ports are free, printing what it waits for and one `PORT_GUARD=ok|unknown|timeout|nested` line on stderr. The tree is hashed after the wait, so an edit made while queued does not void the evidence. The rules and the two settings are in [box-load-lock.md](box-load-lock.md).
 
+## Running on a gate host
+
+`run --label gate` can run the gate on another machine instead of here (`skills/_lib/gate_remote/`). app-launcher's Settings > Chief decide it, read once per gate from `GET /api/board/chief/settings`:
+
+| Setting | Effect |
+|---|---|
+| Run gates on other machines: Off | every gate runs here |
+| When this PC is busy | a gate that would wait for a local slot goes to the first free host |
+| Always | a host is asked first, also when a slot is free |
+| Gate hosts | the machines asked, in order; the `mac` host known only from `MAC_PREMERGE_HOST` comes last |
+| Max gates at once on this PC | the slot limit, for every mode |
+
+A setting that cannot be read or used keeps today's value (off, 2 gates) and prints a `GATE_SETTINGS ... default: <why>` line.
+
+Only the repo's own gate is sent: the label is `gate`, the repo has a `[ci.remote_gate]` table, and the run reports no per-unit history (`--units`, `run_acceptance.py`) and has no `--timeout-s`. A gate started inside a gate stays with its parent. The host runs the commands of that table, not the command passed to `run`; how a host works and how to add one is project-scaffolding's `docs/testing/remote-gate-hosts.md`.
+
+- **A pass or a fail** counts only for exactly the tree hashed here. A fail is a red gate, with the end of the host's log on stderr.
+- **Unknown** is never a result. A host that is busy, unreachable or not set up is skipped for the next one; any other unknown (a tree mismatch, a run past its time) ends the search. The gate then runs here at once, in the normal queue.
+- **Two things still run here after a host's pass**: each ratchet the table lists in `not_run` (the personal data ratchet's terms never leave this PC), and the probe fake ratchet where the repo enables it, because the Mac nightly line below is read from its output. If one does not pass, the whole gate runs here.
+
+Every decision prints one `GATE_ROUTE=<alias|local> ...` line on stderr. The record gains `where` (the alias, or `local`), and for a host `not_run` (stages and tests it did not run), `skipped` (its own count, `unknown` when no pytest run reported) and `ran_here`. `check` accepts such a record like any other and names the gaps on stderr: `where=<alias> not_run=<n>`, then one `NOT_RUN=` line each. A host's address is never printed or recorded. Tested in `tests/gate_remote/test_gate_remote.py`.
+
 ## The Mac nightly line
 
-The probe fake ratchet (project-scaffolding's `docs/ratchets/testing/probe-fake-ratchet.md`) prints `MAC_NIGHTLY: unverified (...)` when a branch's diff touches a declared probe module: per-platform fakes passed, no Mac ran. That is a state beside the gate result, never part of it. `run` passes the command's stdout through unchanged, reads it for that line and keeps what it saw beside the label's record, including for a run whose pass is not recorded. `mac-nightly [--label gate]` answers `MAC_NIGHTLY=unverified` followed by `**Mac nightly:** unverified (<paths>)` (the line a finish report and PR body carry), `MAC_NIGHTLY=none` (claim nothing; there is no "verified"), or `MAC_NIGHTLY=unknown` (exit 2): a repo that enables `[probe_fake_ratchet]` whose gate output was never read, was not read to its end, came from a failed run or belongs to another tree. A repo that does not enable the ratchet is `none` without any record, since nothing there prints the line. `pr_body/check.py` holds the PR body to the same answer.
+The probe fake ratchet (project-scaffolding's `docs/ratchets/testing/probe-fake-ratchet.md`) prints `MAC_NIGHTLY: unverified (...)` when a branch's diff touches a declared probe module: per-platform fakes passed, no Mac ran. That is a state beside the gate result, never part of it. `run` passes the command's stdout through unchanged, reads it for that line and keeps what it saw beside the label's record, including for a run whose pass is not recorded. `mac-nightly [--label gate]` answers `MAC_NIGHTLY=unverified` followed by `**Mac nightly:** unverified (<paths>)` (the line a finish report and PR body carry), `MAC_NIGHTLY=none` (claim nothing; there is no "verified"), or `MAC_NIGHTLY=unknown` (exit 2): a repo that enables `[probe_fake_ratchet]` whose gate output was never read, was not read to its end, came from a failed run or belongs to another tree. For a gate that ran on a host, the line is read from the probe ratchet run here. A repo that does not enable the ratchet is `none` without any record, since nothing there prints the line. `pr_body/check.py` holds the PR body to the same answer.
 
 ## Per-unit run history
 

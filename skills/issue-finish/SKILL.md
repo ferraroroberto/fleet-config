@@ -111,7 +111,9 @@ changed since — e.g. a 3b drift-fix commit, `/e2e` suite upkeep),
 `MISSING`, or `UNKNOWN` (hash not computable). Anything but `FRESH` → re-run
 the gate once through the helper; a last line `EVIDENCE=not_recorded` means
 the gate itself changed the tree (the paths are named) — watch CI rather than
-loop.
+loop. `check` printing `where=<alias>` means the gate ran on a gate host: what its
+`NOT_RUN=` lines name did not run, so an e2e slice among them still has to run, and
+the PR body says `Gate ran on <alias>; not run there: ...`.
 
 **Mac nightly (its own state, never part of the gate result).** After the gate:
 `E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/skills/_lib/gate_evidence.py mac-nightly --label gate`.

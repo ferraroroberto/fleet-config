@@ -230,6 +230,13 @@ def _blockers(mode: str, live: List[Dict[str, object]], queue: List[Dict[str, ob
     return (others if len(others) >= limit else []) + older
 
 
+def counted_blockers(limit: int, folder: Path,
+                     probe: Callable[[int], Optional[bool]] = pid_state) -> Optional[List[Dict[str, object]]]:
+    """What a counted acquire would wait for if it asked now, taking nothing; ``None`` when unreadable."""
+    scanned = _scan(folder, probe)
+    return None if scanned is None else _blockers(SHARED, *scanned, "", None, limit)
+
+
 def describe_holders(live: Optional[List[Dict[str, object]]]) -> str:
     if live is None:
         return "the lock state could not be read (treated as held)"

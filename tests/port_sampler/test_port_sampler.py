@@ -191,7 +191,7 @@ def gate_wiring_checks(root: Path) -> None:
     order = []
 
     @contextlib.contextmanager
-    def fake_slot(repo: str, say):
+    def fake_slot(repo: str, say, limit):
         order.append(f"slot {repo}")
         yield {guard.SLOT_ENV: "mine"}
         order.append("released")
@@ -203,6 +203,7 @@ def gate_wiring_checks(root: Path) -> None:
     with mock.patch.object(guard, "slot", fake_slot), mock.patch.object(gate_evidence, "_run_gate", fake_gate), \
             mock.patch.object(gate_evidence, "tree_hash", lambda repo: (order.append("hash"), (None, "x"))[1]), \
             mock.patch.object(gate_evidence, "git_path", lambda repo, name: None), \
+            mock.patch.object(gate_evidence.gate_settings, "read", lambda: gate_evidence.gate_settings.defaults("test")), \
             mock.patch.dict(os.environ, {"CLAUDE_HOOKS_STATE_DIR": str(root / "state")}):
         gate_evidence.run(root / "some-repo", "gate", ["x"])
     check(order == ["slot some-repo", "hash", "gate mine True", "released"],
