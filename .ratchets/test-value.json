@@ -244,6 +244,7 @@
     "gate_coverage": 81,
     "gate_enforced": 182,
     "gate_evidence": 228,
+    "gate_remote": 233,
     "gate_routing": 4,
     "gh_issue_fetch": 1,
     "git_run": 84,
