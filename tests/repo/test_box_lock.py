@@ -6,7 +6,10 @@ import io
 import os
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "_lib"))
 from throwaway_dir import throwaway_dir  # noqa: E402
@@ -259,6 +262,100 @@ except box_lock.BoxLockTimeout as exc:
           f"the timeout comes at the fake deadline and names the holder ({exc})")
 check(tickets(folder) == [], "a timed-out waiter removes its ticket")
 drop(holder_burn)
+
+# ---- a reader that has a marker open while its owner backs off delays the delete, never cancels it ----
+def markers(folder: Path) -> list:
+    return sorted(p.name for p in folder.iterdir() if p.name.split(".")[0] in box_lock.MODES)
+
+
+folder = fresh_folder()
+blocker = sleeper()
+blocking_name = f"{box_lock.EXCLUSIVE}.{blocker.pid}.blocker.json"
+(folder / blocking_name).write_text('{"repo": "burn"}', encoding="utf-8")
+readers = []
+
+
+def open_own_marker(_pid: int) -> bool:
+    """Runs between the owner's marker write and its back-off: another waiter reading that marker."""
+    if not readers:
+        reader = open(next(folder.glob(f"{box_lock.SHARED}.{os.getpid()}.*")), encoding="utf-8")
+        readers.append(reader)
+        threading.Timer(0.3, reader.close).start()
+    return True
+
+
+own, _ = box_lock.try_acquire(box_lock.SHARED, "t", folder, probe=open_own_marker)
+check(own is None and len(readers) == 1 and markers(folder) == [blocking_name],
+      f"a waiter's marker is gone although a reader had it open during the back-off ({markers(folder)})")
+blocker.kill()
+blocker.wait()
+
+
+# ---- a delete that keeps failing is logged by name and never blocks its own process ----
+@contextlib.contextmanager
+def undeletable(tries=None):
+    """Every delete is refused (or the first ``tries`` of them), as Windows does for an open file."""
+    real, seen = Path.unlink, []
+
+    def refuse(self, missing_ok=False):
+        seen.append(self.name)
+        if tries is None or len(seen) <= tries:
+            raise PermissionError(13, "in use by another process", str(self))
+        real(self, missing_ok=missing_ok)
+
+    with mock.patch.object(Path, "unlink", refuse), mock.patch.object(box_lock, "DELETE_RETRY_SECONDS", 0, create=True):
+        yield
+
+
+folder = fresh_folder()
+own, _ = box_lock.try_acquire(box_lock.EXCLUSIVE, "t", folder)
+with undeletable(tries=1):
+    box_lock.release(own)
+check(markers(folder) == [], "a delete refused once is retried")
+ticket = box_lock.enqueue(box_lock.SHARED, "t", folder)
+with undeletable(tries=1):
+    box_lock.dequeue(ticket, folder)
+check(tickets(folder) == [], "a queue ticket's delete is retried too")
+
+folder = fresh_folder()
+stuck, _ = box_lock.try_acquire(box_lock.EXCLUSIVE, "perf-sweep", folder)
+with undeletable(), mock.patch.object(box_lock.log, "warning") as warned:
+    box_lock.release(stuck)
+    check(stuck.exists() and stuck.name in str(warned.call_args_list),
+          f"a delete that keeps failing is logged with the marker's name ({warned.call_args_list})")
+    again, blockers = box_lock.try_acquire(box_lock.EXCLUSIVE, "perf-sweep", folder)
+    check(again is not None, f"a process is not blocked by a marker it already released ({blockers})")
+drop(again)
+own, _ = box_lock.try_acquire(box_lock.EXCLUSIVE, "perf-sweep", folder)
+check(markers(folder) == ([own.name] if own else None), f"the leftover goes on the next look ({markers(folder)})")
+drop(own)
+
+# ---- a process that is still queued is not a running gate, whatever marker it left behind ----
+folder = fresh_folder()
+other = sleeper()
+leftover = folder / f"{box_lock.SHARED}.{other.pid}.leftover.json"
+leftover.write_text('{"repo": "waiting-lane"}', encoding="utf-8")
+own, _ = box_lock.try_acquire(box_lock.EXCLUSIVE, "t", folder)
+check(own is None, "a marker of another live process with no ticket is held")
+drop(own)
+(folder / f"{box_lock.QUEUE}.{box_lock.SHARED}.{other.pid}.9000.queued.json").write_text("{}", encoding="utf-8")
+mine = box_lock.enqueue(box_lock.EXCLUSIVE, "t", folder, now_ns=lambda: 1_000)
+own, _ = box_lock.try_acquire(box_lock.EXCLUSIVE, "t", folder, ticket=mine)
+check(own is None, "a fresh marker next to a ticket is held: its owner may be taking the lock right now")
+drop(own)
+written = time.time() - 60
+os.utime(leftover, (written, written))
+check(box_lock.holders(folder) == [], f"a queued process is not listed as a holder ({box_lock.holders(folder)})")
+own, blockers = box_lock.try_acquire(box_lock.EXCLUSIVE, "t", folder, ticket=mine)
+check(own is not None, f"a queued process's leftover marker does not block the queue ({blockers})")
+drop(own)
+box_lock.dequeue(mine, folder)
+own, blockers = box_lock.try_acquire(box_lock.EXCLUSIVE, "t", folder)
+check(own is None and [b.get("queued") for b in blockers] == [True],
+      f"a newcomer still defers to that process's ticket ({blockers})")
+drop(own)
+other.kill()
+other.wait()
 
 # ---- the acceptance run reports a lock timeout as UNKNOWN (exit 3), not a failed check ----
 sys.path.insert(0, str(ROOT / "tests"))

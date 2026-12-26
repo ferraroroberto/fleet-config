@@ -30,6 +30,12 @@ never treated as free. Waiting is bounded; on timeout the caller gets
 means the lock stayed busy, not that the gate failed: ``run`` reports it as an
 ``UNKNOWN`` line with exit 3, and the gate's own verdict is not established.
 
+Windows refuses to delete a file another process has open, and every look opens
+the markers to read them. So a delete is retried for a short time and logged
+when it still fails. A marker left behind anyway blocks nobody for long: its own
+process ignores and removes it on the next look, and the others stop counting
+it once that process is back in the queue.
+
 A **counted** acquire (``limit``) admits at most that many holders at once and
 defers to every older ticket. ``port_sampler/guard.py`` uses it, in a folder of
 its own, to queue whole gates.
@@ -60,7 +66,7 @@ import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable, Dict, Iterator, List, Optional, Sequence
+from typing import Callable, Dict, Iterator, List, Optional, Sequence, Set
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fleet_core import runtime_files  # noqa: E402
@@ -80,9 +86,18 @@ POLL_SECONDS = 5.0
 # it is alive without flooding the log.
 REPORT_EVERY_SECONDS = 60.0
 TIMEOUT_EXIT = 3
+# A reader has a marker open for milliseconds; two seconds of tries also covers a loaded box.
+DELETE_TRIES = 20
+DELETE_RETRY_SECONDS = 0.1
+# A process taking the lock has its marker and its ticket side by side for an instant. Only a marker
+# older than this next to a ticket is a leftover; a younger one may be a grant and stays held.
+LEFTOVER_AFTER_SECONDS = 10.0
 QUEUE = "wait"
 
 log = logging.getLogger(__name__)
+
+# Files this process has given up but could not delete.
+_undeleted: Set[Path] = set()
 
 
 class BoxLockTimeout(RuntimeError):
@@ -119,12 +134,46 @@ def _describe(holder: Dict[str, object], folder: Path) -> Dict[str, object]:
     return {**holder, "repo": body.get("repo", "?"), "started": body.get("started", "?")}
 
 
+def _delete(path: Path) -> None:
+    """Delete one of this process's own files, retrying while another process has it open."""
+    for attempt in range(DELETE_TRIES):
+        if attempt:
+            time.sleep(DELETE_RETRY_SECONDS)
+        try:
+            path.unlink(missing_ok=True)
+        except OSError as exc:
+            error = exc
+        else:
+            _undeleted.discard(path)
+            return
+    _undeleted.add(path)
+    log.warning("⚠️ box lock: could not delete %s after %d tries (%s); this process retries on its next look",
+                path.name, DELETE_TRIES, error)
+
+
+def _sweep_undeleted() -> None:
+    for path in list(_undeleted):
+        with contextlib.suppress(OSError):
+            path.unlink(missing_ok=True)
+            _undeleted.discard(path)
+
+
+def _is_leftover(marker: Path) -> bool:
+    """Is this marker of a queued process too old to be a grant in progress? Unreadable is no: held."""
+    try:
+        return time.time() - marker.stat().st_mtime > LEFTOVER_AFTER_SECONDS
+    except OSError:
+        return False
+
+
 def _scan(folder: Path, probe: Callable[[int], Optional[bool]]) -> Optional[tuple]:
     """``(live holders, live queue tickets oldest first)``, or ``None`` when unlistable.
 
     A marker or ticket whose pid is confirmed gone is reclaimed (unlinked). A pid
-    the probe cannot settle stays: unknown is held, never free.
+    the probe cannot settle stays: unknown is held, never free. A file this process
+    already gave up is skipped, and so is the leftover marker of a queued process.
     """
+    _sweep_undeleted()
     try:
         names = [entry.name for entry in folder.iterdir()]
     except FileNotFoundError:
@@ -134,7 +183,7 @@ def _scan(folder: Path, probe: Callable[[int], Optional[bool]]) -> Optional[tupl
     live, queue = [], []
     for name in names:
         entry = _parse_marker(name) or _parse_ticket(name)
-        if entry is None:
+        if entry is None or folder / name in _undeleted:
             continue
         if probe(int(entry["pid"])) is False:
             with contextlib.suppress(OSError):
@@ -142,6 +191,8 @@ def _scan(folder: Path, probe: Callable[[int], Optional[bool]]) -> Optional[tupl
             continue
         (queue if entry.get("queued") else live).append(_describe(entry, folder))
     queue.sort(key=lambda t: (t["ns"], t["name"]))
+    waiting = {t["pid"] for t in queue}
+    live = [h for h in live if h["pid"] not in waiting or not _is_leftover(folder / str(h["name"]))]
     return live, queue
 
 
@@ -225,8 +276,7 @@ def try_acquire(mode: str, repo: str, folder: Optional[Path] = None,
     blockers = None if scanned is None else _blockers(mode, *scanned, marker.name, ticket, limit)
     if blockers == []:
         return marker, None
-    with contextlib.suppress(OSError):
-        marker.unlink()
+    release(marker)
     return None, blockers
 
 
@@ -251,13 +301,11 @@ def enqueue(mode: str, repo: str, folder: Optional[Path] = None,
 
 def dequeue(ticket: Optional[str], folder: Optional[Path] = None) -> None:
     if ticket is not None:
-        with contextlib.suppress(OSError):
-            ((folder or lock_dir()) / ticket).unlink()
+        _delete((folder or lock_dir()) / ticket)
 
 
 def release(marker: Path) -> None:
-    with contextlib.suppress(OSError):
-        marker.unlink()
+    _delete(marker)
 
 
 @contextlib.contextmanager
