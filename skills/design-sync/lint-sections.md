@@ -281,6 +281,23 @@ from `docs/`, so it is read. The rule is `design_lint/files.py`'s `app_files`.
     without a dark palette or a resolvable dark `--card`. Reads app-authored
     CSS only. A deliberate recess goes in `[[design.accepted]]`; the row lists
     every hit, so an entry pins that whole detail.
+  - **palette-role** — every custom property that holds a colour, in either
+    theme, leads to the palette (design.md Colors): a role's own property with
+    the spec's value (or its `-p3` twin), a `var()` chain ending at one, or a
+    `color-mix()` or relative colour over one. A mix may add only black, white
+    or `transparent` to its roles. Each definition is judged where it is
+    written, so a chain that ends off the palette is reported once, at its end.
+    One row per stylesheet, naming each stray and no total. Shadows, strings
+    and `url()` are not judged; `_vendored/` and third-party `vendor/` files
+    lend their names but are not judged. A property set only from JS cannot be
+    resolved, so a mix over it is reported. Exception: a comment
+    `palette-role-exempt: <reason>` on the definition's line or the line above
+    (`design_lint/exemptions.py`); a marker with no reason is reported itself.
+  - **`OPT-IN`** — a finding of a contract that counts only where the repo's
+    `[design_lint_ratchet] switch_on` names it (`design_lint/opt_in.py`;
+    `palette-role` is one). The status it would have is in `raised_status`.
+    `filing` never lists it: until a repo switches the contract on, the finding
+    is reported and not filed.
   - **`ACCEPTED`** — a WARN/FAIL a repo already examined and accepted, via a
     `[[design.accepted]]` entry in its own `.fleet.toml` (schema:
     `architecture/README.md`, fleet-config#836). The row keeps the original

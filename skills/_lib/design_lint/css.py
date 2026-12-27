@@ -49,7 +49,17 @@ def _regex_literal_ok(last_sig: Optional[str]) -> bool:
     return not (last_sig.isalnum() or last_sig in _REGEX_DISALLOWED_PRECEDING)
 
 
-def _strip_js_comments(text: str, *, blank_regex_literals: bool = False) -> str:
+def comment_spans(text: str, kind: str) -> List[Tuple[int, int]]:
+    """(start, end) of every comment in a `css` or `js` source, for a reader that needs the comment text."""
+    if kind == "css":
+        return [m.span() for m in re.finditer(r"/\*.*?\*/", text, re.S)]
+    spans: List[Tuple[int, int]] = []
+    _strip_js_comments(text, spans=spans)
+    return spans
+
+
+def _strip_js_comments(text: str, *, blank_regex_literals: bool = False,
+                       spans: Optional[List[Tuple[int, int]]] = None) -> str:
     """Blank out `//` line comments and `/* */` block comments, tracking
     string/template-literal state so a `//` inside a URL or quoted string
     (e.g. `'see https://example.com'`) isn't mistaken for a comment opener.
@@ -61,7 +71,7 @@ def _strip_js_comments(text: str, *, blank_regex_literals: bool = False) -> str:
     character class would otherwise open a phantom string that swallows
     every real comment for the rest of the file. `blank_regex_literals` also
     drops the literal from the output, for callers reading the source as
-    rendered text.
+    rendered text. `spans` collects each comment's (start, end).
     """
     out: List[str] = []
     i, n = 0, len(text)
@@ -87,12 +97,17 @@ def _strip_js_comments(text: str, *, blank_regex_literals: bool = False) -> str:
             continue
         if c == "/" and text[i + 1:i + 2] == "/":
             j = text.find("\n", i)
-            i = n if j == -1 else j
+            end = n if j == -1 else j
+            if spans is not None:
+                spans.append((i, end))
+            i = end
             continue
         if c == "/" and text[i + 1:i + 2] == "*":
             end = text.find("*/", i + 2)
             end = n if end == -1 else end + 2
             out.append("\n" * text.count("\n", i, end))
+            if spans is not None:
+                spans.append((i, end))
             i = end
             continue
         if c == "/" and _regex_literal_ok(last_sig):
