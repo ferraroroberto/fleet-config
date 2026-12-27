@@ -12,6 +12,7 @@ from typing import Dict, Iterable, List
 _FREE_PORT = "picks a free TCP port, lets it go and has a stub server bind it later, so two such units can pick the same one"
 
 SERIAL_UNITS: Dict[str, str] = {
+    "design_review_web_browser": _FREE_PORT,
     "tray_lifecycle_checkouts": _FREE_PORT,
     "tray_lifecycle_reexec": _FREE_PORT,
     "tray_lifecycle_restart": _FREE_PORT,

@@ -67,6 +67,8 @@ class Launcher:
                 pass
 
             def _answer(self):
+                # Closing with the request's body unread makes Windows abort the connection under load.
+                self.rfile.read(int(self.headers.get("Content-Length") or 0))
                 path = self.path.split("?")[0]
                 if path in outer.slow:
                     time.sleep(SLOW)

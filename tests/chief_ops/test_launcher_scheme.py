@@ -68,6 +68,8 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         self._reply({"/api/board": _BOARD, "/api/jobs": _JOBS}.get(self.path, {}))
 
     def do_POST(self) -> None:  # noqa: N802 -- http.server's naming
+        # Closing with the request's body unread makes Windows abort the connection under load.
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
         type(self).handled.append(("POST", self.path))
         self._reply({"ok": True})
 

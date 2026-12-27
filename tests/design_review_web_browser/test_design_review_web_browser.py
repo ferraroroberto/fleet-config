@@ -16,7 +16,9 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
+import time
 from pathlib import Path
 from typing import Dict, List, Tuple
 
@@ -28,6 +30,7 @@ sys.path.insert(0, str(REPO / "tests"))
 from acceptance.shared import SKIP_EXIT  # noqa: E402
 from check_harness import CheckHarness  # noqa: E402
 from design_review.web import page_walk  # noqa: E402
+from fleet_core.state_rows import pid_state  # noqa: E402
 from throwaway_dir import throwaway_dir  # noqa: E402
 
 SITE_REPO = REPO / "tests" / "fixtures" / "design_review_web" / "site_repo"
@@ -95,6 +98,23 @@ def _check_layout_and_seo(h: CheckHarness, screens: Dict[str, dict]) -> None:
     check(metric("desktop-light-home", "a11y.focus_ring_missing_count") == 0, "every focused element draws the browser's ring")
 
 
+# What a stopped preview's process gets to finish ending: it is a child of the process the review stops.
+PREVIEW_END_S = 15.0
+
+
+def preview_ended(log: Path, seconds: float = PREVIEW_END_S) -> bool:
+    """Did the process that served the preview end? Its port alone cannot say: another process can take it."""
+    named = re.search(r"serving pid=(\d+)", log.read_text(encoding="utf-8", errors="replace")) if log.is_file() else None
+    if named is None:
+        return False
+    deadline = time.monotonic() + seconds
+    while pid_state(int(named[1])) is not False:
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.1)
+    return True
+
+
 def check_walk_doc(h: CheckHarness, doc: dict, pages: List[str], device_count: int,
                    walk_contexts: object, preview_stopped: bool) -> None:
     """Assert the web-page review result; skip (not verified) only if `ERR_NO_BUFFER_SPACE` persisted alone."""
@@ -144,7 +164,7 @@ def main() -> None:
         doc = measure_web.measure_web(target, rb, tokens, list(measure_web.DEVICES), run_dir, pages=pages, python_override=interp)
         raw_path = run_dir / "raw.json"
         walk_contexts = json.loads(raw_path.read_text(encoding="utf-8")).get("walk_contexts") if raw_path.is_file() else None
-        preview_stopped = capture.probe_listening(str(doc["base_url"]), timeout=3)["status"] != "listening"
+        preview_stopped = preview_ended(run_dir / "preview.log")
         check_walk_doc(h, doc, pages, len(measure_web.DEVICES), walk_contexts, preview_stopped)
 
     h.report_and_exit("test_design_review_web_browser", skip_code=SKIP_EXIT)

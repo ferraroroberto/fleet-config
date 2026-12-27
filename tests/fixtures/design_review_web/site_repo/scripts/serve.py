@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import argparse
 import mimetypes
+import os
+import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -65,6 +67,9 @@ def main() -> None:
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8130)
     args = ap.parse_args()
+    # The serving process names itself in the preview log: a venv's python.exe starts it as a child.
+    sys.stdout.write(f"serving pid={os.getpid()}\n")
+    sys.stdout.flush()
     ThreadingHTTPServer((args.host, args.port), Handler).serve_forever()
 
 
