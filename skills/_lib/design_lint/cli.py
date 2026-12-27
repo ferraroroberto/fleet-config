@@ -24,6 +24,7 @@ from .adoption import adoption
 from .contracts import contracts
 from .files import app_files, read_text
 from .filing import filing
+from .opt_in import mark_opt_in
 from .siblings import siblings
 from .spec import parse_spec
 from .spec_rules import review_checklist
@@ -111,7 +112,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.command in ("contracts", "all"):
         found = (web_contracts(root, css_files, html_files, js_files, specs[0]) if web_page
                  else contracts(root, css_files, html_files, js_files, specs[0], specs[1]))
-        out["contracts"] = apply_accepted(root, found)
+        out["contracts"] = mark_opt_in(apply_accepted(root, found))
     if args.command in ("vendored", "all"):
         report = vendored(root, Path(args.scaffold), args.surface)
         out["vendored"] = adopted_only(report) if web_page else report

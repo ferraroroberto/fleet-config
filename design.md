@@ -90,6 +90,7 @@ components:
   control:        { height: 36px, rounded: "{rounded.md}", backgroundColor: "{colors.canvas-subtle}", borderColor: "{colors.control-border}", textColor: "{colors.fg}" }   # shared height for inline select / input so a row of controls lines up · height and dark fill [lint: token-values, dark-fill-token]; the rest [review]
   switch:         { width: 44px, height: 26px, rounded: "{rounded.pill}", thumbSize: 20px, trackOff: "{colors.control-border}", trackOn: "{colors.accent-fill}", thumbColor: "{colors.accent-fg}" }   # shadcn Switch — no text label; on = the app's accent (fleet-config#1200), never green · on-track [lint: switch-on-accent]; the rest [review]
   nav-bar:        { backgroundColor: "{colors.card}", rounded: "{rounded.nav}", height: 61px, margin: 21px, maxTabs: 5 }   # · maxTabs [lint: nav-tabs]; the rest [review]
+  nav-glass:      { tabbarBg: "rgba(255,255,255,0.62)", tabbarBorder: "rgba(0,0,0,0.08)", tabbarPill: "rgba(0,0,0,0.07)" }   # the bar's clear glass: tint, rim, active capsule (Navigation contract) [lint: palette-role]
   nav-tab:        { textColor: "{colors.fg-muted}", rounded: "{rounded.pill}", height: 53px }   # [review]
   nav-tab-active: { backgroundColor: "{colors.accent-soft}", borderColor: "{colors.accent-border-soft}", textColor: "{colors.accent-text}" }   # accent-soft tint, not canvas-subtle — the inset surface reads as a black hole in dark mode (project-scaffolding#159) [review]
   chip:           { backgroundColor: "{colors.neutral-soft}", textColor: "{colors.fg}", rounded: "{rounded.pill}", padding: "2px {spacing.sm}", typography: "{typography.caption}" }   # neutral chip / filter pill — never canvas-subtle inside a card (the dark black hole again) [review]
@@ -197,6 +198,13 @@ background and the pair drops under AA in both themes. So: `[review]`
 
 **The light palette, in full.** Nothing outside this list exists; reuse a value
 before proposing a new one (`design.dark.md` lists the dark twin). `[lint: token-values, hardcoded-color]`
+
+**A colour variable leads to the palette.** Every custom property that holds a
+colour, in either theme, carries a role's own value, points at a role with
+`var()`, or derives from one with `color-mix()` or a relative colour. The one
+other way is a declared exception: a comment `palette-role-exempt: <reason>` on
+the definition's line or the line above, for a surface that is not the app's own
+(a terminal's ground, a scrim over any page). `[lint: palette-role]`
 
 - **Greys, one per role** (8 solids + 1 mix): `canvas` `#ffffff` page;
   `canvas-subtle` `#f6f8fa` the inset and the **control fill** (text input,

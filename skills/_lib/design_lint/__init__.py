@@ -17,8 +17,8 @@ Subcommands (all print JSON):
                      on-color, native checkboxes, disclosure box, native
                       <dialog>, nav rules, icon-size strays, PWA icon family,
                      tokens a declared vendored component reads but the app
-                     never defines, token values, hardcoded colours, fonts off
-                     the scale or stack, browser dialogs, nav tab count).
+                     never defines, token values, hardcoded colours, colour
+                     variables off the palette, fonts off the scale or stack, browser dialogs, nav tab count).
                      A repo's `[[design.accepted]]` exceptions mark matching
                      findings ACCEPTED.
   vendored  <root>   byte-compare the app's _vendored/ copies against
@@ -53,6 +53,8 @@ every time design.md gains a rule and a single file only grows one way):
   tokens.py      the `tokens` lens — spec role ↔ app custom property
   adoption.py    the `adoption` lens — per-family tokenized ratios
   contracts/     the `contracts` lens — `_CONTRACT_CHECKS` grouped by concern
+  exemptions.py  the `<rule>-exempt: <reason>` marker, read from CSS and JS comments
+  opt_in.py      contracts that count only in a repo that switched them on
   accepted.py    a repo's declared, re-verified exceptions over `contracts` output
   vendored.py    the `vendored` lens — byte-compare against the scaffold
   copy_state.py  whether a differing copy is only behind the scaffold or changed in the app
