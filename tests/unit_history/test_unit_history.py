@@ -3,7 +3,8 @@
 Covers: the ledger rows `gate_evidence run --units` appends (one per unit plus one run row, with the tree
 hash, run id and per-unit spawn counts), the spawn probe counting a real child's spawn and staying inert
 without its env var, `unit_report.unit` outcomes (pass / fail / skip / raised), the read side's medians, and a
-command that reports nothing leaving the ledger untouched.
+command that reports nothing leaving the ledger untouched. Also the run order built from those rows: the fast
+tier runs first, every fast failure is reported, and a red one stops the run before the slower units.
 
 Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit_history/test_unit_history.py`  (also invoked by tests/run_acceptance.py)
 """
@@ -18,13 +19,15 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "skills" / "_lib"))
 sys.path.insert(0, str(REPO / "tests"))
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 import gate_evidence as ge  # noqa: E402
-from acceptance.run_history import unit_report  # noqa: E402
+from acceptance.run_history import fast_tier, unit_report  # noqa: E402
+from acceptance.run_history.tally import Tally  # noqa: E402
 from check_harness import CheckHarness  # noqa: E402
 from git_fixtures import init_repo  # noqa: E402
 from no_window import NO_WINDOW  # noqa: E402
@@ -210,6 +213,53 @@ try:
           f"a loud unit keeps a bounded tail, newest last, marked as cut ({len(loud)} chars)")
     check("boom-marker" in big_rows["raises"]["output"] and big_rows["raises"]["status"] == "fail",
           "a unit that raises keeps its traceback")
+
+    # --- the fast tier: ordered by recorded time, and a red one ends the run ------------------------
+    def timed(unit: str, *seconds: float, status: str = "pass", label: str = "gate") -> list:
+        return [{"kind": "unit", "label": label, "unit": unit, "status": status, "seconds": s} for s in seconds]
+
+    history = [*timed("edge", 10.0), *timed("over", 10.1), *timed("spiky", 2.0, 90.0, 3.0),
+               *timed("dies_early", 40.0), *timed("dies_early", 0.1, 0.1, 0.1, status="fail"),
+               *timed("elsewhere", 1.0, label="weekly"), *timed("got_slow", *[1.0] * 30, *[50.0] * 20)]
+    check(fast_tier.fast_units(history) == {"edge", "spiky"},
+          f"fast is a median of 10 s or less over a unit's recent gate runs that did not fail ({fast_tier.fast_units(history)})")
+    check(fast_tier.fast_units([]) == frozenset(), "no recorded timings is no fast tier, so the listed order stands")
+
+    def planned(outcomes: dict, fast: set, fail_fast: bool = True):
+        ran: list = []
+        plan, tally = fast_tier.Plan(), Tally()
+
+        def unit_fn(name: str, outcome):
+            def body():
+                ran.append(name)
+                if isinstance(outcome, Exception):
+                    raise outcome
+                return outcome
+            body.__name__ = name
+            return body
+        for name, outcome in outcomes.items():
+            (plan.run_unit3 if isinstance(outcome, tuple) and len(outcome) == 3 else plan.run_unit)(unit_fn(name, outcome))
+        # These are not units of the gate this suite may be running in, so its live report must not see them.
+        with mock.patch.dict(os.environ):
+            os.environ.pop(ledger.UNIT_REPORT_ENV, None)
+            return quiet(plan.run, tally, fast, fail_fast), ran, tally
+
+    green = {"slow_a": (0, 1), "fast_a": (0, 2), "new_unit": (0, 1), "fast_b": (0, 1, 1)}
+    reason, ran, tally = planned(green, {"fast_a", "fast_b"})
+    check(reason == "" and ran == ["fast_a", "fast_b", "slow_a", "new_unit"],
+          f"a clean tree runs every unit, the fast ones first and an untimed one after them ({ran})")
+    check((tally.failures, tally.total, tally.skipped, tally.failed_units) == (0, 5, 1, []), "a clean run's totals do not depend on the order")
+    red = {"slow_a": (1, 1), "fast_a": (1, 2), "fast_raises": RuntimeError("boom"), "fast_ok": (0, 1), "fast_z": (3, 3)}
+    fast = {"fast_a", "fast_raises", "fast_ok", "fast_z"}
+    reason, ran, tally = planned(red, fast)
+    check(ran == ["fast_a", "fast_raises", "fast_ok", "fast_z"], f"the whole fast tier runs, past a unit that raises, and nothing slower ({ran})")
+    check(tally.failed_units == ["fast_a", "fast_raises", "fast_z"] and tally.failures == 5
+          and all(name in reason for name in tally.failed_units) and "1 slower units did not run" in reason,
+          f"every fast failure is named, not just the first ({tally.failed_units}, {reason!r})")
+    reason, ran, tally = planned(red, fast, fail_fast=False)
+    check(reason == "" and ran[-1] == "slow_a" and tally.failed_units[-1] == "slow_a", "--no-fail-fast runs the slower units too")
+    reason, ran, _tally = planned({"slow_a": (1, 1), "slow_b": (0, 1)}, set())
+    check(reason == "" and ran == ["slow_a", "slow_b"], "a red slow unit never stops the run")
 
     # --- unit_report outcomes ----------------------------------------------------------------------
     report = tmp / "units.jsonl"

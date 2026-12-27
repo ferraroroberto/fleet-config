@@ -216,7 +216,9 @@ def _add_trend(target: Path) -> None:
 def main(argv: Optional[List[str]] = None) -> int:
     ensure_utf8_stdio()
     burst = weekly_burst.Burst(repo=REPO, ledger=ledger.ledger_path(), coverage_map=ledger.coverage_map_path(),
-                               results_dir=results_dir(), ratchet=_packaged_test_value(), gate=["tests/run_acceptance.py"],
+                               results_dir=results_dir(), ratchet=_packaged_test_value(),
+                               # The coverage map needs every unit, so a red one never ends the leg early.
+                               gate=["tests/run_acceptance.py", "--no-fail-fast"],
                                weekly=["tests/run_weekly_units.py"], leg_argv=_gate_evidence_leg)
     progress = _Progress(burst.results_dir, weekly_burst._stamp())
     with _routed_through(progress):
