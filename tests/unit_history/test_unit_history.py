@@ -19,6 +19,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "skills" / "_lib"))
@@ -238,7 +239,10 @@ try:
             return body
         for name, outcome in outcomes.items():
             (plan.run_unit3 if isinstance(outcome, tuple) and len(outcome) == 3 else plan.run_unit)(unit_fn(name, outcome))
-        return quiet(plan.run, tally, fast, fail_fast), ran, tally
+        # These are not units of the gate this suite may be running in, so its live report must not see them.
+        with mock.patch.dict(os.environ):
+            os.environ.pop(ledger.UNIT_REPORT_ENV, None)
+            return quiet(plan.run, tally, fast, fail_fast), ran, tally
 
     green = {"slow_a": (0, 1), "fast_a": (0, 2), "new_unit": (0, 1), "fast_b": (0, 1, 1)}
     reason, ran, tally = planned(green, {"fast_a", "fast_b"})
