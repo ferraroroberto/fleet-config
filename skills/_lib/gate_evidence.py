@@ -36,6 +36,10 @@ Subcommands
         is counted; one ledger row per unit per run is appended to
         ``<hooks state>/gate-unit-ledger.jsonl`` (see ``unit_history/ledger.py``).
 
+        A units gate that stops after its fast tier leaves its reason in the file ``FLEET_GATE_EARLY_STOP``
+        names. That run is a failure whatever the command exited with: ``early_stop`` is kept in the
+        record, the line gains ``result=failed,early_stop`` and ``check`` never answers FRESH for it.
+
         With ``--timeout-s <S>`` a command still running after ``S`` seconds has its
         whole process tree ended and the run exits ``TIMED_OUT_EXIT`` (124), so a
         caller can tell a run that never finished from a pass or a plain fail.
@@ -51,7 +55,7 @@ Subcommands
         Prints exactly one of:
           FRESH     a recorded exit-0 run of ``L`` matches the current tree (exit 0)
           STALE     one exists, but the tree changed since (exit 1)
-          MISSING   no recorded passing run, or ``--expect-cmd`` differs (exit 1)
+          MISSING   no recorded passing run (an early stop is a failed one), or ``--expect-cmd`` differs (exit 1)
           UNKNOWN   the tree hash could not be computed (exit 2)
         STALE names the changed paths on stderr.
 
@@ -429,21 +433,40 @@ def _run_in_slot(repo: Path, label: str, argv: List[str], units: bool, timeout_s
     probes: List[str] = []
     scanned = False
     try:
-        env = unit_ledger.unit_env(run_dir, before[0]) if run_dir else os.environ
+        env = dict(os.environ)
+        if run_dir:
+            env = {**unit_ledger.unit_env(run_dir, before[0]),
+                   unit_ledger.EARLY_STOP_ENV: str(run_dir / unit_ledger.EARLY_STOP_FILE)}
         code, probes, scanned = _run_gate(argv, repo, {**env, **slot_env}, timeout_s)
     except OSError as exc:
         print(f"gate_evidence: could not start {argv[0]!r}: {exc}", file=sys.stderr)
         code = 127
     seconds = time.monotonic() - started
+    facts: Dict[str, object] = {"where": gate_route.LOCAL}
+    stopped = _early_stop(run_dir) if run_dir else ""
+    if stopped:
+        facts["early_stop"] = stopped
+        code = code or 1  # checks were left unrun, so an exit 0 would claim what nothing established
     _log_gate_run(repo, label, code)
-    line = _record(repo, label, argv, code, before, {"where": gate_route.LOCAL}, probes, scanned)
+    line = _record(repo, label, argv, code, before, facts, probes, scanned)
     if run_dir is not None:
         _record_units(run_dir, label, before[0], code, seconds)
     return code, line
 
 
+def _early_stop(run_dir: Path) -> str:
+    """Why the gate stopped before its last unit; empty when it did not. An unreadable report still counts as one."""
+    report = run_dir / unit_ledger.EARLY_STOP_FILE
+    if not report.exists():
+        return ""
+    try:
+        return report.read_text(encoding="utf-8").strip() or "no reason given"
+    except (OSError, ValueError) as exc:
+        return f"the reason could not be read ({type(exc).__name__})"
+
+
 def _record(repo: Path, label: str, argv: List[str], code: int, hashed: Tuple[Optional[str], str],
-            where: Dict[str, object], probes: List[str], scanned: bool) -> str:
+            facts: Dict[str, object], probes: List[str], scanned: bool) -> str:
     """Bind the run to the tree it ran on; the ``EVIDENCE=...`` line. ``hashed`` is ``tree_hash`` before the run."""
     before, reason = hashed
     after, after_reason = tree_hash(repo) if before else (None, reason)
@@ -468,9 +491,10 @@ def _record(repo: Path, label: str, argv: List[str], code: int, hashed: Tuple[Op
         return f"EVIDENCE=not_recorded label={label} reason={why}"
     cmd = _cmd_text(argv)
     data[label] = {"cmd": cmd, "cmd_sha256": _sha(cmd), "exit": code, "wtree": after,
-                   "utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), **where}
+                   "utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), **facts}
     _store(evidence_path, data)
-    return f"EVIDENCE=recorded label={label} exit={code} wtree={after[:12]} where={where['where']}"
+    early = " result=failed,early_stop" if facts.get("early_stop") else ""
+    return f"EVIDENCE=recorded label={label} exit={code} wtree={after[:12]} where={facts['where']}{early}"
 
 
 def _log_gate_run(repo: Path, label: str, code: int) -> None:
@@ -499,6 +523,8 @@ def check(repo: Path, label: str, expect_cmd: Optional[str] = None) -> Tuple[str
         return "UNKNOWN", reason
     evidence_path = git_path(repo, EVIDENCE_NAME)
     record = _load(evidence_path).get(label) if evidence_path else None
+    if isinstance(record, dict) and record.get("early_stop"):
+        return "MISSING", f"the last run of {label} failed, early stop: {record['early_stop']}"
     if not isinstance(record, dict) or record.get("exit") != 0:
         return "MISSING", "no recorded passing run for " + label
     if expect_cmd is not None and record.get("cmd_sha256") != _sha(expect_cmd.strip()):

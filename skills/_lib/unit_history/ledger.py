@@ -44,6 +44,9 @@ from unit_history.unit_ledger import (  # noqa: E402,F401 -- re-exported for the
     unit_env,
 )
 
+# Names the file a gate that stopped before its last unit leaves its reason in; gate_evidence then fails the run.
+EARLY_STOP_ENV = "FLEET_GATE_EARLY_STOP"
+EARLY_STOP_FILE = "early-stop.txt"
 LEDGER_NAME = "gate-unit-ledger.jsonl"
 # Built weekly by the burst from a full gate run under the probe's coverage half; read by the test-value ratchet.
 COVERAGE_MAP_NAME = "test-value-coverage-map.json"

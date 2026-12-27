@@ -140,6 +140,26 @@ try:
           and runs[-1]["checkout_key"] == lane_store.checkout_key(repo),
           f"a gate run is logged with its exit and working tree for the lane log ({runs[-1:]})")
 
+    # An early stop left checks unrun. The stand-in gate reports one and still exits 0, the worst case: the
+    # report alone must make the run a failure, whatever the exit code says.
+    quiet_run(repo, "gate", OK_CMD)
+    stops_early = [PY, "-c", "import os; open(os.environ['FLEET_GATE_EARLY_STOP'], 'w').write('2 fast units failed: a, b')"]
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        code, line = ge.run(repo, "gate", stops_early, units=True)
+    check(code == 1 and "exit=1" in line and "result=failed,early_stop" in line,
+          f"early stop: the run fails and its evidence line says why, though the command exited 0 ({code}, {line})")
+    evidence_file = ge.git_path(repo, ge.EVIDENCE_NAME)
+    record = ge._load(evidence_file).get("gate") or {}
+    check(record.get("exit") == 1 and record.get("early_stop") == "2 fast units failed: a, b",
+          f"early stop: the record is a failure carrying the early-stop reason ({record})")
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = ge.main(["check", "--label", "gate", "--repo", str(repo)])
+    check(code == 1 and out.getvalue().strip() == "MISSING" and "early stop" in err.getvalue() and "a, b" in err.getvalue(),
+          f"early stop: the check /issue-finish asks refuses it on the very same tree and says why ({out.getvalue()!r} {err.getvalue()!r})")
+    ge._store(evidence_file, {"gate": {**record, "exit": 0}})
+    check(ge.check(repo, "gate")[0] == "MISSING", "early stop: a record marked early stop is refused even with exit 0")
+
     quiet_run(repo, "gate", OK_CMD)
     code, line = quiet_run(repo, "gate", [PY, "-c", "open('mid.txt','w').write('x')"])
     check(code == 0 and line.startswith("EVIDENCE=not_recorded") and "mid.txt" in line,
