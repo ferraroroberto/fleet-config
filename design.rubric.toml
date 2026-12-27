@@ -33,7 +33,7 @@
 # metrics.json, every evaluate output and every filed finding.
 
 [meta]
-version = "1.45.0"   # per-bump history: git log -- design.rubric.toml, and the issues/PRs it cites
+version = "1.46.0"   # per-bump history: git log -- design.rubric.toml, and the issues/PRs it cites
 seeded_from = "app-launcher rendered audit, 2026-09-21 (fleet-config#962)"
 
 [weights]
@@ -907,3 +907,9 @@ id = "J-10"
 question = "In every list, can a row's key fact be read at a glance: the row leads with its name as the row's largest text, and its state is a badge or a short word? Answer no if any list's rows lead with an icon, an id or a timestamp instead of the name, or spell the state out in a sentence instead of a badge or a short word. A list keyed by time or date (an activity log, a timeline, a list of days) is the one exception to the leading rule: its rows may lead with that time or a date tile, provided the row's title is still its largest text. The number of secondary lines under the title is measured as COMP-13 and is not raised here. Answer na if no tab screen lists rows."
 maps_to = ["TYPE-01", "LAYOUT-03", "COMP-13"]
 screens = "tabs"
+
+[[judgment]]
+id = "J-11"
+question = "Does every open floating menu visible in the screenshots (a kebab menu, a drop-down, a context menu, a grouped shortcut sheet) follow the one row-menu style: a raised bordered rounded surface, even full-width rows with a consistent glyph size, any shortcut hint right-aligned, and a destructive item last after a divider? Where a menu has several columns, also: equal-width columns, one header per column on a shared line, rows aligned across columns, and one column instead when the screen is too narrow (no sideways scroll). Answer no if any open menu breaks one of these, and name it. Answer na if no screenshot shows an open floating menu."
+maps_to = []
+screens = "all"

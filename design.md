@@ -113,7 +113,7 @@ components:
   segmented:      { height: "{components.control.height}", target: 44px, inset: 3px, rounded: "{rounded.md}", track: "{colors.neutral-soft}", selectedFill: "{colors.card}", label: "{colors.fg}" }   # one choice among 2–5 peers; the raised selected segment IS the state, never a colour (fleet-config#1334) [review]
   history-mark:   { size: 6px, success: "{colors.fg-muted}", failure: "{colors.danger}", inFlight: "{colors.accent}", unconfirmed: "{colors.attention}", deferred: hollow, unknown: dash, dashHeight: 2px }   # a row's run/outcome strip: the healthy mark muted, colour only for the exception, unknown a dash (fleet-config#1392) [review]
   row-swipe:      { deadZone: 8px, axisRatio: 1.5, edgeGuard: 24px, paneWidth: 88px, restOpenAt: 44px, commitAt: 55%, flickVelocity: 0.5px/ms, flickDistance: 30%, leading: "{colors.accent}" }   # one swipe action per side, also the row menu's first item (fleet-config#1392) [review]
-  row-menu:       { backgroundColor: "{colors.canvas-subtle}", borderColor: "{colors.border}", rounded: "{rounded.md}", itemRounded: "{rounded.sm}", padding: "{spacing.xs}", minWidth: 200px, itemHeight: "{rows.sm}", itemTypography: "{typography.body}", itemWeight: 500, glyph: "{icons.size.inline}", textColor: "{colors.fg}", disabledColor: "{colors.fg-muted}", destructiveColor: "{colors.danger-text}", headerTypography: "{typography.body-sm}", headerColor: "{colors.fg}", viewportInset: "{spacing.sm}", aboveNavGap: "{spacing.sm}", anchorGap: 2px, zIndex: 200 }   # the kebab's floating action list (fleet-config#1393) — one raised surface a step above the card it opens over, 44px rows, danger last; the surface is the one value that differs in dark [review]
+  row-menu:       { backgroundColor: "{colors.canvas-subtle}", borderColor: "{colors.border}", rounded: "{rounded.md}", itemRounded: "{rounded.sm}", padding: "{spacing.xs}", minWidth: 200px, itemHeight: "{rows.sm}", itemTypography: "{typography.body}", itemWeight: 500, glyph: "{icons.size.inline}", textColor: "{colors.fg}", disabledColor: "{colors.fg-muted}", destructiveColor: "{colors.danger-text}", headerTypography: "{typography.body-sm}", headerColor: "{colors.fg}", viewportInset: "{spacing.sm}", aboveNavGap: "{spacing.sm}", anchorGap: 2px, zIndex: 200, hintColor: "{colors.fg-muted}", columnGap: "{spacing.md}", maxColumns: 3 }   # the kebab's floating action list (fleet-config#1393), and every other floating menu, desktop included — one raised surface a step above the card it opens over, 44px rows, danger last; the surface and the shortcut hint are the values that differ in dark [review]
 focus:            { outline: "2px solid {colors.accent}", offset: 2px }   # one tokenized :focus-visible ring app-wide (a control overrides only where it draws a custom ring); [lint: focus-visible-ring]
 layout:                           # desktop placement (Layout) — theme-independent; measure [lint: desktop-measure]; wide layout [review]
   measure:     772px              # centered content column below the wide breakpoint
@@ -1328,7 +1328,10 @@ hand-picked per app. `[review]`
   happened, colour does not. `[lint: toast-neutral]` Announce through a `role="status"` live region
   (`assertive` for the error). Vendor it from `project-scaffolding` rather than
   re-authoring it. `[review]`
-- **row menu** (`row-menu`) — the floating list a row's trailing kebab opens,
+- **row menu** (`row-menu`) — every floating menu in any fleet app: the list a
+  row's trailing kebab opens, a toolbar's or header's drop-down, a context menu,
+  and the menus of a desktop app (PySide6 / Qt) as much as a web one. A menu the
+  operating system draws unstyled (a native tray menu) is out of scope. It is
   the same in every app (fleet-config#1393; the owner asked for one ⋮ menu with
   one font, one glyph size and one placement). **Rows:** `rows.sm` (44px) tall,
   the `icons.size.inline` (16px) glyph then the label with a 10px gap and
@@ -1377,8 +1380,53 @@ hand-picked per app. `[review]`
   Home and End jump; it closes on a press outside, Escape (which does not also
   close a surrounding dialog), a second tap of the anchor, choosing an item and
   Tab, and focus returns to the anchor except after a press outside. Vendor it
-  from `project-scaffolding` (`row-menu`), never hand-roll a per-app menu or
+  from `project-scaffolding` (`row-menu`), never hand-roll a per-app web menu or
   add per-app placement CSS. `[review]`
+- **row menu, multi-column** (`row-menu`) — a grouped sheet, such as a keyboard
+  cheat-sheet, lays its groups side by side on the one row-menu surface instead
+  of flattening them into a list. At most `maxColumns` (3) columns. **Equal
+  width:** every column takes the widest column's natural width and never less
+  than the menu's `minWidth` (200px), `columnGap` (`spacing.md`, 16px) apart,
+  with no divider between them. **Column header:** one per column, in the menu
+  header's style (`headerTypography` / `headerColor`, regular weight, on a
+  hairline), never an item, never focusable; headers share one baseline. **Rows**
+  are the single-column rows, on one grid across columns, so the nth rows line
+  up and a shorter column leaves blank space below; glyphs align within their
+  column, and each shortcut hint aligns to its own column's right edge. A sheet
+  whose rows only inform has no hover tint. A destructive item is last in the
+  last column, after a divider. **Narrow surface:** when the space the menu may
+  use is narrower than the columns, gaps and padding need, it becomes one
+  column, in column order, each header heading its own group, with the height
+  capped and an internal scroll; it never scrolls sideways and never shrinks a
+  column below `minWidth`. **Keyboard:** Up and Down move within a column, Left
+  and Right between columns. Identical in light and dark apart from the two
+  values the menu already changes (surface and `hintColor`). `[review]`
+- **row menu, shortcut hint** — an item's keyboard shortcut sits at the right
+  edge of its row, at least 16px after the label, in `body-sm` at regular weight
+  and `hintColor`: `fg-muted` in light (4.93:1 on `canvas-subtle`), `fg` in dark,
+  where `fg-muted` on the menu surface is 4.08:1. A disabled row's hint takes
+  `disabledColor`. An unavailable action is shown disabled, never by a text such
+  as "unavailable" in the hint's place. `[review]`
+- **row menu on the desktop (Qt)** — the same tokens through one shared menu
+  style (one helper or stylesheet that every menu uses), in both themes. In a Qt
+  stylesheet: `QMenu` takes `background` (surface), `border: 1px solid` (the
+  `border` token), `border-radius` (`rounded.md`) and `padding` (`spacing.xs`);
+  `QMenu::item` takes `min-height` (`rows.sm`), `min-width`, `padding: 0 12px`,
+  `border-radius` (`rounded.sm`), `margin: 1px 0` (2px between rows), `color`,
+  `font-size` (`body`) and `font-weight` 500; `QMenu::item:selected`, Qt's one
+  state for pointer and keyboard, takes `accent-soft`; `QMenu::item:disabled`
+  takes `disabledColor`; `QMenu::separator` is 1px of `border` with a `4px 8px`
+  margin; `QMenu::icon` takes the 16px glyph size and its left padding. Rounded
+  corners also need the menu window frameless, translucent and without the
+  native drop shadow (`FramelessWindowHint`, `WA_TranslucentBackground`,
+  `NoDropShadowWindowHint`); a stylesheet has no `box-shadow`, so the theme
+  shadow is drawn by the app or left off. **A stylesheet alone cannot colour one
+  item or the shortcut hint:** a property selector does not reach a single
+  `QMenu::item`, and the hint takes the item's colour. Draw the danger item and
+  the muted hint with a `QProxyStyle` or a widget row that keeps the menu's
+  highlight and keyboard activation. Glyphs are line icons from the app's set,
+  tinted per theme, with their own disabled pixmap; never a text character.
+  `[review]`
 
 ## Base UI — model components on shadcn
 

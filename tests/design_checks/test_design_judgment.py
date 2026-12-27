@@ -47,12 +47,12 @@ metrics = json.loads((FIX / "metrics_violating.json").read_text(encoding="utf-8"
 specs = rb.load_specs(FIX / "spec_violating.md", FIX / "spec_violating.md")
 ok_payload = json.loads((FIX / "judge_answers_ok.json").read_text(encoding="utf-8"))
 bad_payload = json.loads((FIX / "judge_answers_malformed.json").read_text(encoding="utf-8"))
-SEED_IDS = [f"J-{i:02d}" for i in range(1, 11)]
+SEED_IDS = [f"J-{i:02d}" for i in range(1, 12)]
 
 # ---- the checklist in the rubric ---------------------------------------------
 
-check(rubric.version == "1.45.0", "rubric at 1.45.0 (the [[judgment]] checklist arrived in 1.2.0)")
-check([j.id for j in rubric.judgment] == SEED_IDS, f"the ten seed questions J-01..J-10 in order: {[j.id for j in rubric.judgment]}")
+check(rubric.version == "1.46.0", "rubric at 1.46.0 (the [[judgment]] checklist arrived in 1.2.0)")
+check([j.id for j in rubric.judgment] == SEED_IDS, f"the judgment questions J-01..J-11 in order: {[j.id for j in rubric.judgment]}")
 rule_ids = {r.id for r in rubric.rules}
 for j in rubric.judgment:
     check(bool(j.question.strip()) and j.screens in rb.JUDGMENT_SCOPES and all(m in rule_ids for m in j.maps_to),
@@ -145,7 +145,7 @@ check(good["answers"][2]["maps_to"] == ["LAYOUT-04"] and good["answers"][3]["map
       "answers carry the question text, the mapped rule ids and a null evidence on na")
 check(len(good["uncatalogued"]) == 1 and good["uncatalogued"][0]["question"] == "J-04"
       and good["uncatalogued"][0]["proposed"]["metric"] == "layout.side_by_side_blocks", "the uncatalogued entry is kept with its proposed rule")
-check(jm.answer_counts(good) == (7, 2, 1), f"answer counts yes/no/na: {jm.answer_counts(good)}")
+check(jm.answer_counts(good) == (7, 2, 2), f"answer counts yes/no/na: {jm.answer_counts(good)}")
 
 bad, errs = jm.validate_answers(bad_payload, rubric, metrics)
 check(bad["status"] == "unmeasured" and bad["answers"] == [] and bad["uncatalogued"] == [] and bad["errors"] == errs and len(errs) >= 8,
@@ -210,7 +210,7 @@ check(d["status"] == "unmeasured" and "no [[judgment]] entries" in e[0], "a rubr
 part_payload = json.loads((FIX / "judge_answers_partial.json").read_text(encoding="utf-8"))
 part, perrs = jm.validate_answers(part_payload, rubric, metrics)
 check(part["status"] == "partial" and not perrs, f"a reply with a `maybe` and an entry missing severity is partial, not unmeasured: {part['status']} {perrs}")
-check([a["id"] for a in part["answers"]] == [i for i in SEED_IDS if i not in ("J-02", "J-04")] and jm.answer_counts(part) == (6, 1, 1),
+check([a["id"] for a in part["answers"]] == [i for i in SEED_IDS if i not in ("J-02", "J-04")] and jm.answer_counts(part) == (6, 1, 2),
       f"the valid answers are kept in rubric order: {[a['id'] for a in part['answers']]} {jm.answer_counts(part)}")
 check({d["id"] for d in part["dropped"]} == {"J-02", "J-04", "uncatalogued[0]"}, f"every drop is listed by id: {part['dropped']}")
 check(any("answer 'maybe'" in d["reason"] for d in part["dropped"]) and any("severity None" in d["reason"] for d in part["dropped"])
@@ -226,7 +226,7 @@ check(d["status"] == "partial" and "J-01" not in [a["id"] for a in d["answers"]]
 gone = json.loads(json.dumps(ok_payload))
 gone["answers"] = [a for a in gone["answers"] if a["id"] != "J-10"]
 d, e = jm.validate_answers(gone, rubric, metrics)
-check(d["status"] == "partial" and any(x["reason"] == "unanswered: J-10" for x in d["dropped"]), "an unanswered question is reported, the nine others kept")
+check(d["status"] == "partial" and any(x["reason"] == "unanswered: J-10" for x in d["dropped"]), "an unanswered question is reported, the others kept")
 orphan = json.loads(json.dumps(ok_payload))
 orphan["answers"][3]["answer"] = "maybe"
 d, e = jm.validate_answers(orphan, rubric, metrics)
@@ -281,7 +281,7 @@ check(merged["status"] == "unmeasured" and merged["judges"] == 2 and merged["rea
       and all(x.startswith("judge 2: ") for x in merged["errors"]) and merged["answers"] == [], "an unmeasured judge makes the merge unmeasured")
 check(jm.merge_judges([good])["judges"] == 1 and jm.merge_judges([good])["status"] == "ok", "one judge passes through")
 check(jm.merge_judges([])["status"] == "unmeasured", "no judge is unmeasured")
-check(jm.answer_counts(jm.merge_judges([good, second])) == (6, 2, 1), "not-confirmed answers count in no bucket")
+check(jm.answer_counts(jm.merge_judges([good, second])) == (6, 2, 2), "not-confirmed answers count in no bucket")
 
 # ---- the judgment never moves a grade; the report renders it -----------------
 
@@ -315,7 +315,7 @@ _run, _kv = cli_runner(STATE)
 
 p1 = _run("judge-prompt", str(run_dir), "--rubric", str(RUBRIC))
 k1 = _kv(p1)
-check(p1.returncode == 0 and k1.get("PROMPT") == str(run_dir / "judge-prompt.md") and k1.get("SCREENS") == "2" and k1.get("QUESTIONS") == "10"
+check(p1.returncode == 0 and k1.get("PROMPT") == str(run_dir / "judge-prompt.md") and k1.get("SCREENS") == "2" and k1.get("QUESTIONS") == "11"
       and (run_dir / "judge-prompt.md").read_text(encoding="utf-8") == prompt,
       f"judge-prompt writes <run_dir>/judge-prompt.md and prints PROMPT/SCREENS/QUESTIONS ({p1.stdout[-200:]}{p1.stderr[-200:]})")
 p0 = _run("evaluate", str(run_dir / "metrics.json"), "--out", str(run_dir / "evaluate.json"), *SPEC_ARGS)
@@ -323,16 +323,16 @@ check(p0.returncode == 0, f"evaluate --out into the run dir ({p0.stderr[-200:]})
 ev_before = json.loads((run_dir / "evaluate.json").read_text(encoding="utf-8"))
 p2 = _run("judge-merge", str(run_dir), str(FIX / "judge_answers_ok.json"), "--rubric", str(RUBRIC))
 k2 = _kv(p2)
-check(p2.returncode == 0 and k2.get("JUDGMENT") == "ok" and k2.get("ANSWERS") == "7/2/1" and k2.get("UNCATALOGUED") == "1" and k2.get("ERRORS") == "0"
+check(p2.returncode == 0 and k2.get("JUDGMENT") == "ok" and k2.get("ANSWERS") == "7/2/2" and k2.get("UNCATALOGUED") == "1" and k2.get("ERRORS") == "0"
       and k2.get("EVALUATE") == str(run_dir / "evaluate.json"), f"judge-merge validates, merges and prints its lines ({p2.stdout}{p2.stderr[-200:]})")
 ev_after = json.loads((run_dir / "evaluate.json").read_text(encoding="utf-8"))
-check(ev_after.get("judgment", {}).get("status") == "ok" and len(ev_after["judgment"]["answers"]) == 10, "judgment written into evaluate.json")
+check(ev_after.get("judgment", {}).get("status") == "ok" and len(ev_after["judgment"]["answers"]) == len(SEED_IDS), "judgment written into evaluate.json")
 check("RUBRIC_MISMATCH=" not in p2.stdout, "no rubric mismatch line when evaluate.json and the checklist share a version")
 stale = json.loads((run_dir / "evaluate.json").read_text(encoding="utf-8"))
 stale["rubric_version"] = "0.9.0"
 (run_dir / "evaluate.json").write_text(json.dumps(stale), encoding="utf-8")
 p2b = _run("judge-merge", str(run_dir), str(FIX / "judge_answers_ok.json"), "--rubric", str(RUBRIC))
-check(p2b.returncode == 0 and "RUBRIC_MISMATCH=evaluate:0.9.0 judgment:1.45.0" in p2b.stdout and _kv(p2b).get("JUDGMENT") == "ok",
+check(p2b.returncode == 0 and "RUBRIC_MISMATCH=evaluate:0.9.0 judgment:1.46.0" in p2b.stdout and _kv(p2b).get("JUDGMENT") == "ok",
       f"an evaluate.json scored under another rubric version is named, never silently reused ({p2b.stdout[-200:]})")
 (run_dir / "evaluate.json").write_text(json.dumps(ev_after), encoding="utf-8")
 check(all(ev_before[k] == ev_after[k] for k in ev_before) and set(ev_after) - set(ev_before) == {"judgment"},
@@ -355,11 +355,11 @@ alt["answers"][1]["maps_to"] = ["TOUCH-03"]
 two.write_text(json.dumps(alt), encoding="utf-8")
 p5 = _run("judge-merge", str(run_dir), str(FIX / "judge_answers_ok.json"), str(two), "--rubric", str(RUBRIC))
 k5 = _kv(p5)
-check(p5.returncode == 0 and k5.get("JUDGMENT") == "not_confirmed" and k5.get("ANSWERS") == "6/2/1" and "NOT_CONFIRMED=J-02:yes/no" in p5.stdout,
+check(p5.returncode == 0 and k5.get("JUDGMENT") == "not_confirmed" and k5.get("ANSWERS") == "6/2/2" and "NOT_CONFIRMED=J-02:yes/no" in p5.stdout,
       f"judge-merge with two judges lists the disagreement ({p5.stdout[-300:]})")
 p5b = _run("judge-merge", str(run_dir), str(FIX / "judge_answers_partial.json"), "--rubric", str(RUBRIC))
 k5b = _kv(p5b)
-check(p5b.returncode == 0 and k5b.get("JUDGMENT") == "partial" and k5b.get("ANSWERS") == "6/1/1" and k5b.get("DROPPED") == "3" and k5b.get("ERRORS") == "0"
+check(p5b.returncode == 0 and k5b.get("JUDGMENT") == "partial" and k5b.get("ANSWERS") == "6/1/2" and k5b.get("DROPPED") == "3" and k5b.get("ERRORS") == "0"
       and "DROPPED_DETAIL=J-02: answer 'maybe'" in p5b.stdout, f"judge-merge prints partial, the counts and a DROPPED_DETAIL per drop ({p5b.stdout[-400:]})")
 check(json.loads((run_dir / "evaluate.json").read_text(encoding="utf-8"))["judgment"]["status"] == "partial", "the partial judgment is written into evaluate.json")
 prose = run_dir / "judge-prose.json"
