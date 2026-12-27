@@ -157,14 +157,14 @@ try:
             _stop(_srv)
 
     # ---- an unreachable launcher is an unknown with its reason, never an empty job list ----
-    _free = socket.socket()
+    _free = socket.socket()  # bound but not listening, so it refuses and no other process can take it
     _free.bind(("127.0.0.1", 0))
     _gone = f"https://127.0.0.1:{_free.getsockname()[1]}"
-    _free.close()
     launcher_scheme._schemes.clear()
     _probe = stall_probe._safely(lambda: stall_probe.running_jobs(_gone))
     check(isinstance(_probe, dict) and _probe.get("error"), f"stall_probe records an unreachable launcher as an error ({_probe})")
     _evidence = entry_inventory.collect(Path("C:/repo"), _gone, tasks=False, venv=_tmp / "no-venv", ledger=_tmp / "no-ledger")
+    _free.close()
     check(_evidence["jobs"] == [] and _evidence["jobs_error"],
           f"entry_inventory records an unreachable launcher as jobs_error, not as no jobs ({_evidence['jobs_error']})")
 
@@ -209,9 +209,9 @@ try:
     _free = socket.socket()
     _free.bind(("127.0.0.1", 0))
     _dead_port = _free.getsockname()[1]
-    _free.close()
     launcher_scheme._schemes.clear()
     rc, out = _run(["board", "--base-url", f"https://127.0.0.1:{_dead_port}"])
+    _free.close()
     check(rc == 2 and out.startswith("UNREACHABLE="), f"a refused port reads UNREACHABLE= exit 2 (rc={rc} {out[:120]!r})")
     try:
         launcher_scheme.request("https://example.invalid:8445", "/api/board")

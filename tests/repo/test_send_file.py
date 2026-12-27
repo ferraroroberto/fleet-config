@@ -107,10 +107,9 @@ try:
     code, line = run(env={})
     check(code == 2 and line.startswith("UNAVAILABLE=no-launcher-session") and len(seen) == n,
           "no session id: UNAVAILABLE=no-launcher-session, nothing posted")
-    with socket.socket() as s:
+    with socket.socket() as s:  # bound but not listening, so it refuses and no other process can take it
         s.bind(("127.0.0.1", 0))
-        dead = f"http://127.0.0.1:{s.getsockname()[1]}"
-    code, line = run(base=dead)
+        code, line = run(base=f"http://127.0.0.1:{s.getsockname()[1]}")
     check(code == 2 and line.startswith("UNAVAILABLE=launcher-unreachable"), "launcher down: UNAVAILABLE=launcher-unreachable")
     n = len(seen)
     code, line = run(base="http://example.com")

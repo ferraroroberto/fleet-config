@@ -55,14 +55,17 @@ _NOT_CONFIRMED = "NOT CONFIRMED -- the facts could not be established, so nothin
 
 
 @contextmanager
-def state_dir_redirected() -> Iterator[Path]:
+def state_dir_redirected(worker: str = "") -> Iterator[Path]:
     """Point this process's hooks-state dir at `GATE_STATE_DIR` for the run's checks, then
-    restore it: the box-load lock around the run releases through the live dir it was taken in."""
+    restore it: the box-load lock around the run releases through the live dir it was taken in.
+    `worker` names a gate worker's own folder inside it, which the run that started the worker cleared."""
     before = os.environ.get(_STATE_ENV)
-    remove_dir(GATE_STATE_DIR)  # a leak is reported by the run that made it
-    os.environ[_STATE_ENV] = str(GATE_STATE_DIR)
+    target = GATE_STATE_DIR / worker if worker else GATE_STATE_DIR
+    if not worker:
+        remove_dir(GATE_STATE_DIR)  # a leak is reported by the run that made it
+    os.environ[_STATE_ENV] = str(target)
     try:
-        yield GATE_STATE_DIR
+        yield target
     finally:
         if before is None:
             os.environ.pop(_STATE_ENV, None)

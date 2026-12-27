@@ -59,6 +59,17 @@ def record_unit_leaks(unit_name: str) -> List[str]:
     return added
 
 
+def unit_leaks(unit_name: str) -> List[str]:
+    """The folders `record_unit_leaks` attributed to `unit_name`: what a gate worker reports to its parent."""
+    return [name for unit, names in _recorded_leaks if unit == unit_name for name in names]
+
+
+def add_unit_leaks(unit_name: str, names: List[str]) -> None:
+    """Record folders a gate worker's unit left in the worker's own temp root, for this run's leak check."""
+    if names:
+        _recorded_leaks.append((unit_name, names))
+
+
 @contextlib.contextmanager
 def isolated_temp_dir() -> Iterator[Path]:
     """Point this process and every child at one short per-run temp directory, removed on exit."""

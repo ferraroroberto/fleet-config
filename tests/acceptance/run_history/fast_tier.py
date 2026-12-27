@@ -26,12 +26,15 @@ from typing import (
     Iterable,
     List,
     Mapping,
+    Optional,
     Tuple,
 )
 
 from fleet_core import runtime_files
 from unit_history import ledger
 
+from acceptance.run_env.temp_dir import add_unit_leaks
+from acceptance.run_history.parallel import Pool, write_rows
 from acceptance.run_history.tally import Tally
 
 FAST_SECONDS = 10.0
@@ -51,8 +54,8 @@ def recorded_medians(rows: Iterable[Mapping[str, Any]]) -> Dict[str, float]:
     return {unit: statistics.median(times) for unit, times in recent.items()}
 
 
-def fast_units(rows: Iterable[Mapping[str, Any]]) -> FrozenSet[str]:
-    return frozenset(unit for unit, median in recorded_medians(rows).items() if median <= FAST_SECONDS)
+def fast_units(medians: Mapping[str, float]) -> FrozenSet[str]:
+    return frozenset(unit for unit, median in medians.items() if median <= FAST_SECONDS)
 
 
 class Plan:
@@ -70,26 +73,49 @@ class Plan:
     def run_suite(self, label: str, test_file: str) -> None:
         self._steps.append((label, lambda tally: tally.run_suite(label, test_file)))
 
-    def run(self, tally: Tally, fast: AbstractSet[str], fail_fast: bool = True) -> str:
-        """Run the fast tier, then the rest; the early-stop reason, or "" when every unit ran."""
+    def steps(self) -> Dict[str, Callable[[Tally], None]]:
+        """Every unit by name. A name taken twice is an error: a worker could not tell the two apart."""
+        names = [name for name, _step in self._steps]
+        if len(set(names)) != len(names):
+            raise ValueError(f"units registered twice: {sorted({n for n in names if names.count(n) > 1})}")
+        return dict(self._steps)
+
+    @staticmethod
+    def _run_in(pool: Pool, block: List[Tuple[str, Callable[[Tally], None]]], tally: Tally) -> None:
+        for answer in pool.run([name for name, _step in block]):
+            print(answer["output"], end="", flush=True)
+            write_rows(answer["rows"])
+            add_unit_leaks(answer["unit"], answer["leaks"])
+            failures, total, skipped = answer["result"]
+            tally.add(failures, total, skipped, unit=answer["unit"])
+
+    def run(self, tally: Tally, fast: AbstractSet[str], fail_fast: bool = True, pool: Optional[Pool] = None) -> str:
+        """Run the fast tier, then the rest, in `pool` when there is one; the early-stop reason, or "" when every
+        unit ran."""
         first = [step for step in self._steps if step[0] in fast]
         rest = [step for step in self._steps if step[0] not in fast]
         if first:
             print(f"Fast tier: {len(first)} units with a recorded median of {FAST_SECONDS:g} s or less run first, "
                   f"then {len(rest)} others", flush=True)
         failed_before = len(tally.failed_units)
-        for name, step in first:
-            try:
-                step(tally)
-            except Exception:  # noqa: BLE001 -- one broken unit must not hide the other fast failures
-                traceback.print_exc()
-                tally.add(1, 1, unit=name)
+        if pool:
+            self._run_in(pool, first, tally)
+        else:
+            for name, step in first:
+                try:
+                    step(tally)
+                except Exception:  # noqa: BLE001 -- one broken unit must not hide the other fast failures
+                    traceback.print_exc()
+                    tally.add(1, 1, unit=name)
         failed = tally.failed_units[failed_before:]
         if failed and rest and fail_fast:
             return (f"{len(failed)} of {len(first)} fast units failed ({', '.join(failed)}); "
                     f"{len(rest)} slower units did not run")
-        for _name, step in rest:
-            step(tally)
+        if pool:
+            self._run_in(pool, rest, tally)
+        else:
+            for _name, step in rest:
+                step(tally)
         return ""
 
 
