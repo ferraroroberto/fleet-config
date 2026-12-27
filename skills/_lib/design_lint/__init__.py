@@ -18,7 +18,8 @@ Subcommands (all print JSON):
                       <dialog>, nav rules, icon-size strays, PWA icon family,
                      tokens a declared vendored component reads but the app
                      never defines, token values, hardcoded colours, colour
-                     variables off the palette, fonts off the scale or stack, browser dialogs, nav tab count).
+                     variables off the palette, shadows off
+                     the floating layers, fonts off the scale or stack, browser dialogs, nav tab count).
                      A repo's `[[design.accepted]]` exceptions mark matching
                      findings ACCEPTED.
   vendored  <root>   byte-compare the app's _vendored/ copies against

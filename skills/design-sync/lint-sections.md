@@ -293,9 +293,18 @@ from `docs/`, so it is read. The rule is `design_lint/files.py`'s `app_files`.
     resolved, so a mix over it is reported. Exception: a comment
     `palette-role-exempt: <reason>` on the definition's line or the line above
     (`design_lint/exemptions.py`); a marker with no reason is reported itself.
+  - **shadow-layer** — a `box-shadow`, `text-shadow` or `drop-shadow()` is one
+    of `--shadow`, `--tabbar-shadow` or `--segment-shadow`, on a selector that
+    names a floating component (design.md Elevation & Depth; the word list is
+    `FLOATING_WORDS` in `contracts/shadows.py`). A zero-blur layer is a drawn
+    line (a ring, an inset boundary) and passes. A shadow declaration, token or
+    fallback in pure black is reported. One row per stylesheet, naming each
+    stray and no total; `_vendored/` and third-party `vendor/` files are not
+    judged. Which layer really floats is left to the rendered review.
+    Exception: a comment `shadow-layer-exempt: <reason>`.
   - **`OPT-IN`** — a finding of a contract that counts only where the repo's
     `[design_lint_ratchet] switch_on` names it (`design_lint/opt_in.py`;
-    `palette-role` is one). The status it would have is in `raised_status`.
+    `palette-role` and `shadow-layer` are two). The status it would have is in `raised_status`.
     `filing` never lists it: until a repo switches the contract on, the finding
     is reported and not filed.
   - **`ACCEPTED`** — a WARN/FAIL a repo already examined and accepted, via a

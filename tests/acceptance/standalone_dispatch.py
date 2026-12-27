@@ -61,6 +61,7 @@ _LEGACY_UNIT_NAMES: Dict[str, str] = {
     "design_lint/test_modal_hit_target_contracts.py": "design_lint_modal",
     "design_lint/test_page_foot_contract.py": "design_lint_page_foot",
     "design_lint/test_rendered_only.py": "design_lint_rendered",
+    "design_lint/test_design_lint_shadows.py": "design_lint_shadows",
     "design_lint/test_tokens.py": "design_lint_tokens",
     "design_lint/test_vendored_and_exceptions.py": "design_lint_vendored",
     "design_lint/test_web_page.py": "design_lint_web_page",
