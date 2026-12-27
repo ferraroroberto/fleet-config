@@ -86,7 +86,8 @@ for label, hook, stop_payload, end_payload, default_agent in HARNESSES:
             res = drive(hook, payload, state, launcher_sid=WORKER_SID)
             rows = events(state)
             check(res.returncode == 0 and len(rows) == 1,
-                  f"{label} {event_name}, managed: exactly one inbox event (exit {res.returncode}, {len(rows)} rows)")
+                  f"{label} {event_name}, managed: exactly one inbox event (exit {res.returncode}, {len(rows)} rows; "
+                  f"the hook said: {res.stderr.strip()[-600:]!a})")
             row = rows[0] if rows else {}
             check(row.get("event") == event_name and row.get("launcher_sid") == WORKER_SID
                   and row.get("repo") == "fleet-config" and row.get("number") == 999
@@ -498,13 +499,14 @@ NOT_NESTED = {
 }
 
 
-def record_under(table, event: str) -> tuple:
-    """`record` with this process table: (events written, captured log text)."""
+def record_under(table, event: str, started=lambda pid: None) -> tuple:
+    """`record` with this process table and these start times: (events written, captured log text)."""
     state = fresh_state(MANAGED)
     os.environ.update({"CLAUDE_HOOKS_STATE_DIR": str(state), "CLAUDE_SESSIONS_DIR": str(state / "none"),
                        "APP_LAUNCHER_SESSION_ID": WORKER_SID})
     os.environ.pop("CLAUDE_CODE_ENTRYPOINT", None)
     chief_inbox._process_table = table if callable(table) else (lambda: table)
+    chief_inbox._process_started = started  # the table's small pids may be real processes on this machine
     log = io.StringIO()
     handler = logging.StreamHandler(log)
     chief_inbox.logger.addHandler(handler)
@@ -514,8 +516,20 @@ def record_under(table, event: str) -> tuple:
     finally:
         chief_inbox.logger.removeHandler(handler)
         chief_inbox._process_table = _orig_table
+        chief_inbox._process_started = _orig_started
         remove_dir(state)
 
+
+# Windows keeps a dead parent's number in its child and gives it to a new process, so a chain can seem to go on into
+# an unrelated one. Pid 9 below took the number of a parent that is gone: it started after its "child".
+REUSED_START = {9: 500, 1: 100, 2: 110, 3: 120, 4: 130, HOOK: 140}
+REUSED = {
+    "a lane whose session host's dead parent became a claude": (
+        {9: (0, "claude"), 1: (9, "pythonw"), 2: (1, "cmd"), 3: (2, "claude"), 4: (3, "bash"), HOOK: (4, "python")}, 1),
+    "a detached probe whose dead parent became an unrelated process": (
+        {9: (0, "svchost"), 1: (9, "agy"), 2: (1, "cmd"), HOOK: (2, "python")}, 0),
+}
+_orig_started = chief_inbox._process_started
 
 import logging  # noqa: E402
 
@@ -524,14 +538,26 @@ for case, table in NESTED.items():
     for event_name in ("Stop", "SessionEnd"):
         rows, log = record_under(table, event_name)
         check(rows == [] and "nested" in log,
-              f"{case}, {event_name}: no event under the lane's sid, and the skip is logged ({rows}, {log.strip()!r})")
+              f"{case}, {event_name}: no event under the lane's sid, and the skip is logged ({rows}, {log.strip()!a})")
 for case, table in NOT_NESTED.items():
     for event_name in ("Stop", "SessionEnd"):
         rows, _log = record_under(table, event_name)
         check(len(rows) == 1 and rows[0].get("launcher_sid") == WORKER_SID,
               f"{case}, {event_name}: its own event is published ({rows})")
+for case, (table, published) in REUSED.items():
+    for event_name in ("Stop", "SessionEnd"):
+        rows, log = record_under(table, event_name, REUSED_START.get)
+        check(len(rows) == published, f"{case}, {event_name}: {published} event(s) ({rows}, {log.strip()!a})")
+if sys.platform == "win32":
+    child = subprocess.Popen([PYTHON, "-c", "input()"], stdin=subprocess.PIPE, creationflags=_lib.NO_WINDOW)
+    try:
+        mine, its = chief_inbox._process_started(os.getpid()), chief_inbox._process_started(child.pid)
+        check(mine is not None and its is not None and mine < its, f"a child reads as started after its parent ({mine}, {its})")
+    finally:
+        child.communicate(b"\n", timeout=30)
+check(chief_inbox._process_started(GONE) is None, "a process that is gone has no start time, so the walk keeps its answer")
 rows, log = record_under(_boom, "Stop")
 check(rows == [] and "undetermined" in log,
-      f"an unreadable process table: nothing written, logged as undetermined ({rows}, {log.strip()!r})")
+      f"an unreadable process table: nothing written, logged as undetermined ({rows}, {log.strip()!a})")
 
 _h.report_and_exit("test_chief_inbox")

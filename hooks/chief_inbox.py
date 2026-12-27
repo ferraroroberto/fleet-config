@@ -392,6 +392,32 @@ def worker_is_busy(table: Optional[Dict[int, Tuple[int, str]]] = None, start_pid
         return False
 
 
+def _process_started(pid: int) -> Optional[int]:
+    """When ``pid`` started (a FILETIME count), or ``None`` when that can't be read, as always off Windows,
+    where an orphan is handed to a live parent and never keeps a dead one's number."""
+    if sys.platform != "win32":
+        return None
+    import ctypes
+
+    k32 = ctypes.windll.kernel32
+    k32.OpenProcess.restype = ctypes.c_void_p
+    handle = k32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not handle:
+        return None
+    try:
+        times = [ctypes.c_ulonglong() for _ in range(4)]
+        read = k32.GetProcessTimes(ctypes.c_void_p(handle), *(ctypes.byref(t) for t in times))
+        return times[0].value if read else None
+    finally:
+        k32.CloseHandle(ctypes.c_void_p(handle))
+
+
+def _took_the_number(parent: int, child: int) -> bool:
+    """True when ``parent`` is confirmed to have started after ``child``: Windows gave it a dead parent's number."""
+    parent_started, child_started = _process_started(parent), _process_started(child)
+    return parent_started is not None and child_started is not None and parent_started > child_started
+
+
 def outer_agent(table: Dict[int, Tuple[int, str]], start_pid: int) -> Optional[Tuple[int, str]]:
     """``(pid, name)`` of what shows this hook's agent is a probe, else ``None``.
 
@@ -406,7 +432,8 @@ def outer_agent(table: Dict[int, Tuple[int, str]], start_pid: int) -> Optional[T
     them: a Git Bash intermediate exited under a probe, and a lane's session
     host never is. An agent whose own parent is gone (a probe started detached,
     e.g. ``Start-Process``) is that agent; a chain ending at pid 0 is not
-    evidence. Anything else above the agent counts as the host, so an
+    evidence. A parent that started after its child only took a dead parent's
+    number, so it counts as gone. Anything else above the agent counts as the host, so an
     unrecognised parent still publishes. This assumes the session host itself
     is not running under an agent session.
     """
@@ -414,7 +441,7 @@ def outer_agent(table: Dict[int, Tuple[int, str]], start_pid: int) -> Optional[T
     host_seen, last, orphaned = False, None, False
     for _ in range(PROCESS_CHAIN_MAX):
         parent = table.get(pid, (0, ""))[0]
-        if not parent or parent in chain or parent not in table:
+        if not parent or parent in chain or parent not in table or _took_the_number(parent, pid):
             orphaned = bool(parent) and parent not in chain
             break
         chain.add(parent)
