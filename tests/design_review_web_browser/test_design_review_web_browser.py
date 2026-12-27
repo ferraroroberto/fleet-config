@@ -103,16 +103,22 @@ PREVIEW_END_S = 15.0
 
 
 def preview_ended(log: Path, seconds: float = PREVIEW_END_S) -> bool:
-    """Did the process that served the preview end? Its port alone cannot say: another process can take it."""
+    """Did the process that served the preview end and let go of its log? Its port alone cannot say: another
+    process can take it. Windows reports an exit before it closes the process's files, and an open log would keep
+    the run folder from being removed, so the log is deleted here as the proof."""
     named = re.search(r"serving pid=(\d+)", log.read_text(encoding="utf-8", errors="replace")) if log.is_file() else None
     if named is None:
         return False
     deadline = time.monotonic() + seconds
-    while pid_state(int(named[1])) is not False:
-        if time.monotonic() >= deadline:
-            return False
+    while time.monotonic() < deadline:
+        if pid_state(int(named[1])) is False:
+            try:
+                log.unlink()
+                return True
+            except PermissionError:
+                pass  # still open in the ending process
         time.sleep(0.1)
-    return True
+    return False
 
 
 def check_walk_doc(h: CheckHarness, doc: dict, pages: List[str], device_count: int,
