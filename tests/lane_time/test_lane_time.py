@@ -22,10 +22,9 @@ REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "skills" / "_lib"))
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
-from throwaway_dir import remove_dir  # noqa: E402
-
 from lane_log.store import checkout_key  # noqa: E402
 from lane_time import ci, cli, evidence, render, transcript  # noqa: E402
+from throwaway_dir import remove_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -111,7 +110,7 @@ check(phases["tests"] == {"tests/e2e/test_a.py::test_one": [12.5]}, "a parametri
 
 logs = tmp / "logs" / "session" / "scratchpad"
 logs.mkdir(parents=True)
-(logs / "gate.log").write_text("C:\\automation\\demo-wt-7\n3 passed in 8.50s\nGATE-RESULT: PASS\n" + "." * 2000,
+(logs / "gate.log").write_text("<root>\\automation\\demo-wt-7\n3 passed in 8.50s\nGATE-RESULT: PASS\n" + "." * 2000,
                                encoding="utf-8")
 saved = evidence.gate_logs(tmp / "logs", ["demo"], 0, 10 ** 11)
 check(saved["longest"] == {"demo": [8.5]}, "a saved passing log gives its longest test phase")
@@ -133,7 +132,7 @@ check(("Unit ledger (fleet-config): unknown." in text, "Saved gate logs: unknown
       "a missing ledger and log folder are unknown")
 check("| demo | unknown | unknown |" in text, "CI not asked is unknown, not zero")
 check(SESSION in (tmp / "report" / "raw.json").read_text("utf-8"), "the raw data keeps the session id")
-check(render.redact(f"C:\\Users\\a\\x.log ~/.claude/y {SESSION} p90 10 / 20") == "<path> <path> <id> p90 10 / 20",
+check(render.redact(f"C:\\Users\\sample\\x.log ~/.claude/y {SESSION} p90 10 / 20") == "<path> <path> <id> p90 10 / 20",
       "the public form drops paths and ids")
 check((lambda c, t: (c, "every lane number is unknown" in t))(
     *run("--repos", "absent", "--public")) == (3, True),

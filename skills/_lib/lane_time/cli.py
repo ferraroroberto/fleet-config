@@ -80,10 +80,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     text = render.render(data, " to ".join(stamp), args.public)
     print(text, end="")
     if args.out:
+        raw = json.dumps({"summary": data, "lanes": records}, indent=1)
+        # runtime-write-exempt: the caller's own --out folder, the tool's one deliberate write
         args.out.mkdir(parents=True, exist_ok=True)
+        # runtime-write-exempt: the report in the caller's --out folder
         (args.out / "report.md").write_text(text, encoding="utf-8")
-        (args.out / "raw.json").write_text(json.dumps({"summary": data, "lanes": records}, indent=1),
-                                           encoding="utf-8")
+        # runtime-write-exempt: the per-lane data in the caller's --out folder
+        (args.out / "raw.json").write_text(raw, encoding="utf-8")
     return EXIT_OK if data["all"]["lanes"] else EXIT_UNKNOWN
 
 

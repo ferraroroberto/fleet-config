@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from lane_log.store import checkout_key
+from worktree_residue import WT_SEP
 
 from lane_time.transcript import parse_ts
 
@@ -47,12 +48,12 @@ def _inside(stamp: Any, since: float, until: float) -> bool:
 
 def checkout_repos(repos_root: Path, repos: Sequence[str],
                    issues: Iterable[Tuple[str, Optional[int]]]) -> Dict[str, str]:
-    """Checkout hash -> repo, for each primary checkout and each lane's `<repo>-wt-<issue>` worktree.
+    """Checkout hash -> repo, for each primary checkout and each lane's issue worktree.
 
     A recorded gate names its checkout only by that hash.
     """
     names = [(repo, repo) for repo in repos]
-    names += [(repo, f"{repo}-wt-{issue}") for repo, issue in issues if issue is not None]
+    names += [(repo, f"{repo}{WT_SEP}{issue}") for repo, issue in issues if issue is not None]
     return {checkout_key(repos_root / folder): repo for repo, folder in names}
 
 
@@ -147,7 +148,7 @@ def gate_logs(root: Path, repos: Sequence[str], since: float, until: float) -> O
             guard = re.search(r"PORT_GUARD=(?:ok|unknown|timeout) waited=(\d+)s", text)
             if guard:
                 waits.append(int(guard.group(1)))
-            repo = re.search(rf"automation[/\\]+({names})-wt-\d+", text) if names else None
+            repo = re.search(rf"automation[/\\]+({names}){WT_SEP}\d+", text) if names else None
             seconds = [float(x) for x in re.findall(r"\bin (\d+(?:\.\d+)?)s", text)]
             if repo and seconds and verdicts[0] == "PASS":
                 longest[repo.group(1)].append(max(seconds))

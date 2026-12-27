@@ -9,7 +9,7 @@ A speed change is judged by a measure taken before it and after it with the same
 3. **Measure again** once enough lanes have run on the fix, with the same window length and the same `--repos`, and compare the two reports. A window that mixes runs from before and after the fix says nothing.
 
 ```powershell
-$py = 'E:/automation/fleet-config/.venv/Scripts/python.exe'
+$py = '.venv/Scripts/python.exe'   # from the fleet-config checkout
 & $py skills/_lib/lane_time/cli.py --out <folder>                       # last 14 days, six busiest repos
 & $py skills/_lib/lane_time/cli.py --since <YYYY-MM-DD> --until <YYYY-MM-DD> --repos app-launcher,fleet-config
 & $py skills/_lib/lane_time/cli.py --public                             # safe to paste into an issue

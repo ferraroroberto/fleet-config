@@ -11,10 +11,12 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from worktree_residue import WT_SEP
+
 from lane_time.transcript import MIN_BYTES, read_lane
 
 BUSIEST = 6
-_PROJECT = re.compile(r"^[a-z]--automation-(.+?)(?:-wt-\d+.*)?$", re.I)
+_PROJECT = re.compile(rf"^[a-z]--automation-(.+?)(?:{WT_SEP}\d+.*)?$", re.I)
 
 
 def candidates(root: Path, since: float, repos: Optional[Sequence[str]]) -> Tuple[List[Tuple[str, str]], Counter]:
