@@ -71,6 +71,7 @@ The trio and `/handoff-commit` are specified by their own `SKILL.md`, whose alwa
 - [Owner checks (work that needs Roberto, marked by code)](../owner-check.md) — `owner_check/`: the rule, the `needs-validation` / `needs-owner` labels and comment block, the `/issue-add` · `/issue-start` · `/issue-finish` call points, back-fill
 - [Proposal reports (scored page + one Board ask per suggestion)](../chief/proposal-reports.md) — `proposal_report/`: impact/effort quadrant page, filters, one `plan ask` per item with a link, no repeats
 - [Lane log (speed and outcome per lane, by model)](../chief/lane-log.md) — `lane_log/`: one machine-local row per merged lane, and the by-model table `/learning-log` carries
+- [Lane time (tests and CI share of lane time)](../chief/lane-time.md) — `lane_time/`: a read-only measure of where lane time goes, run before and after a speed change
 - [Gate evidence (a green bound to the tree it ran against)](../skills/gate-evidence.md) — `gate_evidence.py`: a pass bound to a content hash
 - [Instruction delta (prose growth as a reported fact)](../skills/instruction-delta.md) — `instruction_delta/delta.py`: net instruction-line change of a branch, in the gate and the PR body
 - [PR-body check (closing refs, images, attribution, ticked boxes, merge danger, Mac nightly)](../skills/pr-body-check.md) — `pr_body/check.py`: `/issue-finish` refuses a PR body that breaks a rule, naming the fix
