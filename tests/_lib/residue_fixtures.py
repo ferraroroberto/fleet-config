@@ -20,14 +20,8 @@ from no_window import NO_WINDOW  # noqa: E402
 from throwaway_dir import throwaway_dir  # noqa: E402
 
 
-def make_origin_and_primary(
-    prefix: str,
-) -> Tuple[Path, Path, Path, Callable[..., str], Callable[[Path, str, str, str], None]]:
-    """Build the fixture under a fresh temp dir named `<prefix>-fixture-*`.
-
-    Returns `(base, origin, primary, git, commit)`: `git(cwd, *args)` runs git there and returns
-    stripped stdout, `commit(cwd, name, text, msg)` writes, adds and commits one file.
-    """
+def isolated_git(prefix: str) -> Tuple[Callable[..., str], Callable[[Path, str, str, str], None]]:
+    """`(git, commit)` helpers that never run this machine's hooks or read the owner's keep-list."""
     no_hooks = throwaway_dir(f"{prefix}-nohooks-")
     # The branch report reads the owner keep-list from the hooks state dir; a temp one keeps every suite off the real list.
     os.environ["CLAUDE_HOOKS_STATE_DIR"] = str(throwaway_dir(f"{prefix}-state-"))
@@ -48,6 +42,18 @@ def make_origin_and_primary(
         git(cwd, "add", name)
         git(cwd, "commit", "-q", "-m", msg)
 
+    return git, commit
+
+
+def make_origin_and_primary(
+    prefix: str,
+) -> Tuple[Path, Path, Path, Callable[..., str], Callable[[Path, str, str, str], None]]:
+    """Build the fixture under a fresh temp dir named `<prefix>-fixture-*`.
+
+    Returns `(base, origin, primary, git, commit)`: `git(cwd, *args)` runs git there and returns
+    stripped stdout, `commit(cwd, name, text, msg)` writes, adds and commits one file.
+    """
+    git, commit = isolated_git(prefix)
     base = throwaway_dir(f"{prefix}-fixture-").resolve()
     origin = base / "origin.git"
     git(base, "init", "-q", "--bare", "-b", "main", str(origin))

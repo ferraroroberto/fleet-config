@@ -221,9 +221,10 @@ try:
     history = [*timed("edge", 10.0), *timed("over", 10.1), *timed("spiky", 2.0, 90.0, 3.0),
                *timed("dies_early", 40.0), *timed("dies_early", 0.1, 0.1, 0.1, status="fail"),
                *timed("elsewhere", 1.0, label="weekly"), *timed("got_slow", *[1.0] * 30, *[50.0] * 20)]
-    check(fast_tier.fast_units(history) == {"edge", "spiky"},
-          f"fast is a median of 10 s or less over a unit's recent gate runs that did not fail ({fast_tier.fast_units(history)})")
-    check(fast_tier.fast_units([]) == frozenset(), "no recorded timings is no fast tier, so the listed order stands")
+    fast_now = fast_tier.fast_units(fast_tier.recorded_medians(history))
+    check(fast_now == {"edge", "spiky"},
+          f"fast is a median of 10 s or less over a unit's recent gate runs that did not fail ({fast_now})")
+    check(fast_tier.fast_units(fast_tier.recorded_medians([])) == frozenset(), "no recorded timings is no fast tier, so the listed order stands")
 
     def planned(outcomes: dict, fast: set, fail_fast: bool = True):
         ran: list = []

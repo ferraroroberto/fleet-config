@@ -373,11 +373,10 @@ try:
     live_port = _running.server_address[1]
     threading.Thread(target=_running.serve_forever, daemon=True).start()
 
-    # A port nothing is listening on: bound, read back, released.
+    # A port nothing is listening on: held bound to the end, so no other process can take it and listen.
     _probe = socket.socket()
     _probe.bind(("127.0.0.1", 0))
     dead_port = _probe.getsockname()[1]
-    _probe.close()
 
     (svc_base / "hooks").mkdir()
     (svc_base / "hooks" / "projects.toml").write_text(f"""

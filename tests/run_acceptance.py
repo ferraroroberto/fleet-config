@@ -9,6 +9,10 @@ Exit 0 if all cases pass, 1 otherwise. Prints a single line per case.
 The units recorded as fast run first (`acceptance/run_history/fast_tier.py`). If any of them fails, the run
 stops there, lists every fast failure and exits 1; `--no-fail-fast` runs everything anyway, for diagnosis.
 
+The units run side by side in worker processes, slowest first (`acceptance/run_history/parallel.py`); the ones
+named in `acceptance/run_history/shared_state.py` run one at a time beside them. `--serial` runs every unit in this
+process, one after another, and `--workers N` sets the count the core count and the current load otherwise decide.
+
 The whole run holds the box-wide load lock (`skills/_lib/box_lock.py`) in
 shared mode: other gates run alongside it, but a CPU-burn proof waits for it
 to finish, and it waits for a running burn (bounded; a timeout fails the run
@@ -56,10 +60,11 @@ imported by every module above.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import os
 import sys
 from pathlib import Path
-from typing import List, Optional
+from typing import Iterator, List, Mapping, Optional
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
@@ -208,7 +213,14 @@ from acceptance.run_env.temp_dir import (  # noqa: E402
     _temp_dir_leak_check,
     isolated_temp_dir,
 )
-from acceptance.run_history.fast_tier import Plan, fast_units, report_early_stop  # noqa: E402
+from acceptance.run_history import capacity, shared_state, unit_worker  # noqa: E402
+from acceptance.run_history.fast_tier import (  # noqa: E402
+    Plan,
+    fast_units,
+    recorded_medians,
+    report_early_stop,
+)
+from acceptance.run_history.parallel import Pool  # noqa: E402
 from acceptance.run_history.tally import Tally  # noqa: E402
 from acceptance.runtime_write.runtime_write_ratchet_gate import (  # noqa: E402
     SNAPSHOT,
@@ -536,18 +548,49 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="The acceptance gate.")
     parser.add_argument("--no-fail-fast", action="store_true",
                         help="run every unit even when a fast one failed, for diagnosis")
+    how = parser.add_mutually_exclusive_group()
+    how.add_argument("--serial", action="store_true", help="run every unit in this process, one after another")
+    how.add_argument("--workers", type=int, help="units to run at once (default: from the cores and the load)")
+    how.add_argument("--worker", type=int, help=argparse.SUPPRESS)  # started by Pool, never by hand
     args = parser.parse_args(argv)
+    if args.workers is not None and args.workers < 1:
+        parser.error("--workers must be at least 1")
+    if args.worker is not None:
+        plan = Plan()
+        _run_checks(plan)
+        return unit_worker.serve(plan.steps(), args.worker)
     try:
         with box_lock.held(box_lock.SHARED, "fleet-config",
                            report=lambda line: print(line, flush=True)):
-            return _run_all(fail_fast=not args.no_fail_fast)
+            return _run_all(not args.no_fail_fast, 0 if args.serial else args.workers)
     except box_lock.BoxLockTimeout as exc:
         # The checks never ran, so nothing is known about the tree: exit 3, not a red run.
         print(f"UNKNOWN  box_load_lock: {exc}; the acceptance run did not start, this is not a failed check")
         return box_lock.TIMEOUT_EXIT
 
 
-def _run_all(fail_fast: bool) -> int:
+@contextlib.contextmanager
+def _worker_pool(plan: Plan, workers: Optional[int], medians: Mapping[str, float]) -> Iterator[Optional[Pool]]:
+    """The run's workers, `workers` of them or as many as the machine has room for; None for a serial run (0)."""
+    if workers == 0:
+        yield None
+        return
+    unknown = shared_state.unknown_rows(plan.steps())
+    if unknown:
+        raise ValueError(f"shared_state.SERIAL_UNITS names units this gate does not have: {', '.join(unknown)}")
+    how = "as asked"
+    if workers is None:
+        cores, busy = os.cpu_count() or 1, capacity.cpu_busy()
+        workers = capacity.worker_count(cores, busy)
+        how = f"{cores} cores, " + ("load unknown" if busy is None else f"{busy:.0%} busy")
+    print(f"Parallel run: {workers} workers ({how}); {len(shared_state.SERIAL_UNITS)} units share state and run "
+          "one at a time", flush=True)
+    command = [sys.executable, str(Path(__file__).resolve()), "--worker"]
+    with Pool(command, workers, os.environ, shared_state.SERIAL_UNITS, medians) as pool:
+        yield pool
+
+
+def _run_all(fail_fast: bool, workers: Optional[int]) -> int:
     seed_fleet_list_env()
     tally = Tally()
     plan = Plan()
@@ -555,7 +598,8 @@ def _run_all(fail_fast: bool) -> int:
     # A run narrowed to named units is already short, and its caller wants each of them run.
     narrowed = bool(os.environ.get(ledger.ONLY_ENV, "").strip())
     # Read before the state dir is redirected: the timings are in the machine's own ledger.
-    fast = frozenset() if narrowed else fast_units(ledger.load())
+    medians = {} if narrowed else recorded_medians(ledger.load())
+    fast = fast_units(medians)
     # Every check's git works on a copy of the global config: none can write the user's.
     with isolated_global_config():
         # The runtime write bracket spans every check, so a log or state file any of
@@ -564,8 +608,10 @@ def _run_all(fail_fast: bool) -> int:
         try:
             # Every check runs with its in-process state dir and temp folder isolated, so live
             # state stays untouched and any leftover temp folder is attributed by unit.
-            with state_dir_redirected(), isolated_temp_dir():
-                stopped = plan.run(tally, fast, fail_fast)
+            # The pool copies the environment first: each worker isolates its own temp folder and state dir.
+            with _worker_pool(plan, 0 if narrowed else workers, medians) as pool, \
+                    state_dir_redirected(), isolated_temp_dir():
+                stopped = plan.run(tally, fast, fail_fast, pool)
                 if stopped:
                     report_early_stop(stopped)
                 # After every other check, so a temp folder left by any of them is seen.

@@ -45,7 +45,7 @@ from ratchet_gate_fixtures import (  # noqa: E402
     assert_exit_mapping,
     run_ratchet,
 )
-from throwaway_dir import remove_dir  # noqa: E402
+from throwaway_dir import remove_dir, temp_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -69,10 +69,23 @@ check("hooks/state/**" in _cfg.get("exclude", []), "the live hook state dir is e
 check(gate.GATE_STATE_DIR.is_relative_to(REPO / "hooks" / "state"),
       "the gate state dir sits under the live state dir, where the guarded writers allow a write")
 
-_prior = os.environ.get("CLAUDE_HOOKS_STATE_DIR")
-with gate.state_dir_redirected() as _redirected:
-    check(os.environ.get("CLAUDE_HOOKS_STATE_DIR") == str(_redirected) == str(gate.GATE_STATE_DIR),
-          "the run's state dir is the gate state dir while redirected")
+_prior, _live_dir = os.environ.get("CLAUDE_HOOKS_STATE_DIR"), gate.GATE_STATE_DIR
+# A stand-in folder: entering clears it, and the real one belongs to the gate this suite may be running in.
+with temp_dir("gate-state-") as _stand_in:
+    gate.GATE_STATE_DIR = _stand_in / "gate-run"
+    try:
+        (gate.GATE_STATE_DIR / "old").mkdir(parents=True)
+        with gate.state_dir_redirected() as _redirected:
+            check(os.environ.get("CLAUDE_HOOKS_STATE_DIR") == str(_redirected) == str(gate.GATE_STATE_DIR),
+                  "the run's state dir is the gate state dir while redirected")
+            check(not _redirected.exists(), "a leftover of an earlier run is cleared at the start")
+            (_redirected / "w1").mkdir(parents=True)
+            with gate.state_dir_redirected("w2") as _worker:
+                check(os.environ.get("CLAUDE_HOOKS_STATE_DIR") == str(_worker) == str(_redirected / "w2")
+                      and (_redirected / "w1").is_dir(),
+                      "a gate worker gets its own folder in it and leaves the other workers' alone")
+    finally:
+        gate.GATE_STATE_DIR = _live_dir
 check(os.environ.get("CLAUDE_HOOKS_STATE_DIR") == _prior, "the state dir env is restored after the run")
 
 # A file the run's own checks leave in the gate state dir fails the probe check naming it.

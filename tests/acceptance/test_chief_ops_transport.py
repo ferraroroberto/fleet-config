@@ -67,6 +67,8 @@ class Launcher:
                 pass
 
             def _answer(self):
+                # Closing with the request's body unread makes Windows abort the connection under load.
+                self.rfile.read(int(self.headers.get("Content-Length") or 0))
                 path = self.path.split("?")[0]
                 if path in outer.slow:
                     time.sleep(SLOW)
@@ -171,11 +173,11 @@ finally:
     srv.close()
 
 # ---- a refused connection --------------------------------------------------------------------
-_sock = socket.socket()
+_sock = socket.socket()  # bound but not listening, so it refuses and no other process can take it
 _sock.bind(("127.0.0.1", 0))
 _dead_url = f"http://127.0.0.1:{_sock.getsockname()[1]}"
-_sock.close()
 code, out, err = run("board", "--base-url", _dead_url, budget=10.0)
+_sock.close()
 check(code == 2 and out.startswith("UNREACHABLE=") and "UNCONFIRMED" not in out and "Traceback" not in err,
       f"board: a refused connection prints UNREACHABLE, distinct from the timeout (got {code}, {out!r}, {err!r})")
 
