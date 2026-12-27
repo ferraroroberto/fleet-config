@@ -64,7 +64,8 @@ RECORDS_NAME = "test-value-clone-spawns.json"
 # One record per refresh; a few weeks of refreshes across lanes is plenty to find the current tree's.
 KEEP_RECORDS = 16
 GIT_TIMEOUT_S = 60
-GATE = ("tests/run_acceptance.py",)
+# Every unit must be measured, so a red one never ends the clone run early.
+GATE = ("tests/run_acceptance.py", "--no-fail-fast")
 # About a week of gate runs across lanes: enough to see a unit's normal spread, recent enough to follow a fix.
 PRIMARY_WINDOW = 50
 

@@ -7,7 +7,7 @@ not run and not reported.
 """
 from __future__ import annotations
 
-from typing import Callable, Tuple
+from typing import Callable, List, Tuple
 
 from unit_history.ledger import selected
 
@@ -24,11 +24,14 @@ class Tally:
         self.failures = 0
         self.total = 0
         self.skipped = 0
+        self.failed_units: List[str] = []
 
-    def add(self, failures: int, total: int, skipped: int = 0) -> None:
+    def add(self, failures: int, total: int, skipped: int = 0, *, unit: str) -> None:
         self.failures += failures
         self.total += total
         self.skipped += skipped
+        if failures:
+            self.failed_units.append(unit)
 
     def run_unit(self, check_fn: Callable[[], Tuple[int, int]]) -> None:
         """Call one check function and fold its own `(failures, total)` into
@@ -42,7 +45,7 @@ class Tally:
             failures, total = check_fn()
             outcome["result"] = (failures, total, 0)
         record_unit_leaks(name)
-        self.add(failures, total)
+        self.add(failures, total, unit=name)
 
     def run_unit3(self, check_fn: Callable[[], Tuple[int, int, int]]) -> None:
         """`run_unit` for the checks that also report a third state — `skipped`.
@@ -59,7 +62,7 @@ class Tally:
             failures, total, skipped = check_fn()
             outcome["result"] = (failures, total, skipped)
         record_unit_leaks(name)
-        self.add(failures, total, skipped)
+        self.add(failures, total, skipped, unit=name)
 
     def run_suite(self, label: str, test_file: str) -> None:
         """One standalone suite file as a unit, reported under its table label."""
@@ -69,4 +72,4 @@ class Tally:
             outcome["result"] = _subprocess_unit_check(
                 label, test_file, routed_out=gate_routing.routed_out(label))
         record_unit_leaks(label)
-        self.add(*outcome["result"])
+        self.add(*outcome["result"], unit=label)

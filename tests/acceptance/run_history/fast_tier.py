@@ -1,0 +1,104 @@
+"""The gate's run order: units recorded as fast run first, and a red among them ends the run.
+
+The phase functions of `tests/run_acceptance.py` register their units on a `Plan` in the order they are listed;
+`Plan.run` runs them in two blocks. The fast tier is every unit whose recorded median is `FAST_SECONDS` or less,
+read from the unit ledger, so no list of fast units exists to maintain. A unit with no recorded time is not fast:
+it runs in the second block until a run has timed it, and a machine with no ledger runs everything as listed.
+
+The whole fast tier always runs, a unit that raises included, so one run names every fast failure. A red one then
+stops the run: `Plan.run` returns the reason, which `report_early_stop` hands to `gate_evidence`, where it makes the
+run a failure whatever the exit code says. The units that did not run were never checked.
+"""
+from __future__ import annotations
+
+import os
+import statistics
+import traceback
+from collections import defaultdict, deque
+from pathlib import Path
+from typing import (
+    AbstractSet,
+    Any,
+    Callable,
+    Deque,
+    Dict,
+    FrozenSet,
+    Iterable,
+    List,
+    Mapping,
+    Tuple,
+)
+
+from fleet_core import runtime_files
+from unit_history import ledger
+
+from acceptance.run_history.tally import Tally
+
+FAST_SECONDS = 10.0
+# A unit's last runs: enough that one loaded-box run does not move the median, recent enough to follow a change.
+HISTORY_RUNS = 20
+GATE_LABEL = "gate"
+
+
+def recorded_medians(rows: Iterable[Mapping[str, Any]]) -> Dict[str, float]:
+    """Each unit's median seconds over its last gate runs. A failed run is left out: it may have ended early."""
+    recent: Dict[str, Deque[float]] = defaultdict(lambda: deque(maxlen=HISTORY_RUNS))
+    for row in rows:
+        seconds = row.get("seconds")
+        if (row.get("kind") == "unit" and row.get("label") == GATE_LABEL and row.get("status") != ledger.FAIL
+                and isinstance(seconds, (int, float))):
+            recent[str(row.get("unit"))].append(float(seconds))
+    return {unit: statistics.median(times) for unit, times in recent.items()}
+
+
+def fast_units(rows: Iterable[Mapping[str, Any]]) -> FrozenSet[str]:
+    return frozenset(unit for unit, median in recorded_medians(rows).items() if median <= FAST_SECONDS)
+
+
+class Plan:
+    """The units of one run, registered with the same three calls `Tally` runs them with."""
+
+    def __init__(self) -> None:
+        self._steps: List[Tuple[str, Callable[[Tally], None]]] = []
+
+    def run_unit(self, check_fn: Callable[[], Tuple[int, int]]) -> None:
+        self._steps.append((check_fn.__name__, lambda tally: tally.run_unit(check_fn)))
+
+    def run_unit3(self, check_fn: Callable[[], Tuple[int, int, int]]) -> None:
+        self._steps.append((check_fn.__name__, lambda tally: tally.run_unit3(check_fn)))
+
+    def run_suite(self, label: str, test_file: str) -> None:
+        self._steps.append((label, lambda tally: tally.run_suite(label, test_file)))
+
+    def run(self, tally: Tally, fast: AbstractSet[str], fail_fast: bool = True) -> str:
+        """Run the fast tier, then the rest; the early-stop reason, or "" when every unit ran."""
+        first = [step for step in self._steps if step[0] in fast]
+        rest = [step for step in self._steps if step[0] not in fast]
+        if first:
+            print(f"Fast tier: {len(first)} units with a recorded median of {FAST_SECONDS:g} s or less run first, "
+                  f"then {len(rest)} others", flush=True)
+        failed_before = len(tally.failed_units)
+        for name, step in first:
+            try:
+                step(tally)
+            except Exception:  # noqa: BLE001 -- one broken unit must not hide the other fast failures
+                traceback.print_exc()
+                tally.add(1, 1, unit=name)
+        failed = tally.failed_units[failed_before:]
+        if failed and rest and fail_fast:
+            return (f"{len(failed)} of {len(first)} fast units failed ({', '.join(failed)}); "
+                    f"{len(rest)} slower units did not run")
+        for _name, step in rest:
+            step(tally)
+        return ""
+
+
+def report_early_stop(reason: str) -> None:
+    """Tell `gate_evidence` the run stopped early; a plain run has nobody to tell, and exits 1 all the same."""
+    path = os.environ.get(ledger.EARLY_STOP_ENV)
+    if not path:
+        return
+    try:
+        runtime_files.save_text(Path(path), reason, encoding="utf-8")
+    except OSError as exc:
+        print(f"⚠️ early stop not reported to gate_evidence ({type(exc).__name__}); the run still fails")
