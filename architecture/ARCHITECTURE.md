@@ -116,6 +116,7 @@ The **work layer**, enabled by L2. Most mature ones are **web apps exposing an A
 | 💬 **whatsapp-radar** | Local-first spike to cut attention load from high-volume WhatsApp chats (monitor → process only new → deliver). | local app | hub (L2) |
 | 🌡️ **home-automation** | Home automation suite (ac/power). | `:8447` PWA | — (MELCloud Home) |
 | 🎤 **facilitation-suite** | One local app for live online workshops: a stage OBS captures, a presenter cockpit, Zoom-chat-driven activities read locally (no bot), breakout groups, per-item timers and session results. | `:8449` FastAPI+PWA | — (Zoom, OBS) |
+| 💼 **job-tracker** | Private job tracker for two people: offers, applications, companies and people, behind a sign-in; an empty app so far (private repo). | `:8459` FastAPI+PWA | — |
 | 🅿️ **parking-manager** | Household parking app: which days to book, time off, and the Thursday release, on the phone; runs the booking engine (private repo). | `:8450` FastAPI+PWA | — (parking site) |
 | 💶 **family-accounting** | Local shared household-expense tracker (import bank exports → classify). | Streamlit | — |
 | 🪞 **robertoferraro** | Static replica of robertoferraro.net for leaving Squarespace: same URLs, content and look. | static | — |

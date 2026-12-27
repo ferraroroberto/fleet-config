@@ -78,7 +78,7 @@
     {"key": "CLAUDE.md", "counts": {"user-path": 5, "term-handle": 1, "term-app": 1}},
     {"key": "README.md", "counts": {"term-domain": 1}},
     {"key": "architecture/ARCHITECTURE.md", "counts": {"user-path": 1, "term-name": 1, "term-domain": 1, "term-app": 19}},
-    {"key": "architecture/CONTRACTS.md", "counts": {"term-app": 14}},
+    {"key": "architecture/CONTRACTS.md", "counts": {"term-app": 15}},
     {"key": "architecture/README.md", "counts": {"user-path": 5, "term-app": 1}},
     {"key": "architecture/config.data.js", "counts": {"user-path": 3, "term-app": 4}},
     {"key": "architecture/fleet.data.js", "counts": {"user-path": 1, "term-domain": 1, "term-app": 18}},

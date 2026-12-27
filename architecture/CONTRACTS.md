@@ -50,7 +50,9 @@ What each fleet repo declares it exposes, owns and depends on. A repo with no de
 | whatsapp-radar | home-automation, local-llm-hub, project-scaffolding, task-os |
 | facilitation-suite | local-llm-hub |
 | life-os | app-launcher, local-llm-hub, folder-explorer, fleet-config |
+| home-automation | local-llm-hub, project-scaffolding, voice-transcriber |
 | fleet-database | project-scaffolding |
+| job-tracker | fleet-database, local-llm-hub |
 | folder-explorer | project-scaffolding |
 | parking-manager | fleet-config |
 | semantic-workbench | app-launcher-lite |
