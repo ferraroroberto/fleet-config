@@ -272,6 +272,15 @@ restart_cmd         = '& .\tray.bat --restart'
 [oracle-to-gcp]
 cwd_prefix = "E:/automation/oracle-to-gcp"
 
+[job-tracker]
+cwd_prefix          = "E:/automation/job-tracker"  # user-path-exempt: the checkout path the membership check matches on
+webapp_port         = 8459
+browser_scheme      = "https"
+gate_cmd            = "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -File scripts/verify-before-ship.ps1"
+tray_cmd            = "tray.bat"
+restart_cmd         = '& .\.venv\Scripts\python.exe -m src.restart_check restart --port 8459'
+api_version_path    = "/api/version"
+
 [parking-manager]
 cwd_prefix          = "E:/automation/parking-manager"
 webapp_port         = 8450

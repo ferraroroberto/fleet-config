@@ -73,7 +73,7 @@ Each repo describes itself in a `.fleet.toml` file at its root: its layer, an ic
 | 🖍️ | `overmark` | Screens, screenshots, annotation and recording. | :8467 |
 | 🎛️ | `stream-deck` | Elgato Stream Deck plugin: one-key tray launchers and app actions for the fleet. | — |
 
-### Working apps: web (`layer = "working-web"`, 16 repos)
+### Working apps: web (`layer = "working-web"`, 17 repos)
 
 | | Repo | What it is | Port |
 |---|---|---|---|
@@ -84,9 +84,10 @@ Each repo describes itself in a `.fleet.toml` file at its root: its layer, an ic
 | 🎓 | `vibe-coding-workshop` | Python workshop + exercises. | — |
 | ⚖️ | `two-lanes-workshop` | Vibe-architecting workshop: same task, two structures. | — |
 | 🌱 | `life-os` | Skill engine with a document-archive engine, Outlook email and Google Calendar | — |
-| 🌡️ | `home-automation` | Control Mitsubishi HVAC via MELCloud Home. | — |
+| 🌡️ | `home-automation` | Home automation: AC, solar, energy, alarm, network health, Home Assistant, Tesla, home charger. | :8447 |
 | 📊 | `github-copilot-usage` | Local GitHub Copilot usage dashboard: credits, models and sessions from Copilot's own logs. | :8377 |
 | 🗄️ | `fleet-database` | Local data service: one SQLite database, its media and saved views, behind an HTTP API | :8457 |
+| 💼 | `job-tracker` | Private job tracker for two people: offers, applications, companies, people and the radar | :8459 |
 | 🗂️ | `folder-explorer` | Disk-space explorer: folder tree, largest files, search, and cache and duplicate cleanup | :8453 |
 | 🅿️ | `parking-manager` | Household parking: which days to book, time off and the Thursday release; books them itself. | :8450 |
 | 🪞 | `robertoferraro` | robertoferraro.net off Squarespace: same URLs, own design system and form service. | — |

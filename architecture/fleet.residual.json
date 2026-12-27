@@ -14,6 +14,7 @@
     "folder-explorer",
     "grocery-shopping-automation",
     "home-automation",
+    "job-tracker",
     "life-os",
     "life-os-private",
     "local-llm-hub",
@@ -186,6 +187,40 @@
       "ic": "📶",
       "nm": "github-copilot-usage",
       "ds": "Local dashboard for Copilot premium-request &amp; token usage."
+    },
+    {
+      "ic": "🗄️",
+      "nm": "fleet-database",
+      "port": ":8457",
+      "ds": "Local data service: one SQLite database, its media and saved views, behind an HTTP API",
+      "deps": [
+        {
+          "repo": "project-scaffolding"
+        }
+      ],
+      "owns": [
+        "the database",
+        "saved views",
+        "the data API"
+      ],
+      "not_owns": [
+        "pipeline logic",
+        "sign-in for other apps"
+      ]
+    },
+    {
+      "ic": "💼",
+      "nm": "job-tracker",
+      "port": ":8459",
+      "ds": "Private job tracker for two people: offers, applications, companies, people and the radar",
+      "deps": [
+        {
+          "repo": "fleet-database"
+        },
+        {
+          "repo": "local-llm-hub"
+        }
+      ]
     }
   ],
   "pipe": [
