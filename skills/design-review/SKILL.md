@@ -194,10 +194,10 @@ refusal (fleet-config#2101). Keep
 
 ### 4. Judge — the bounded checklist (skip with `--no-judgment`)
 
-The rubric's `[[judgment]]` entries (`J-01`…, ten seed questions: row
+The rubric's `[[judgment]]` entries (`J-01`…, eleven questions: row
 primary action, most prominent control, destructive prominence, one
 reading order, icon-only learnability, shared tab anatomy, user-language
-labels, casing, empty states, key fact at a glance) are answered by a
+labels, casing, empty states, key fact at a glance, floating-menu style) are answered by a
 **fresh-context judge** that sees only this run's screenshots and
 `metrics.json`. Three commands and one spawn:
 

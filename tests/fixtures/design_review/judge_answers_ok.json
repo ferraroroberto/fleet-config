@@ -9,7 +9,8 @@
     {"id": "J-07", "answer": "yes", "evidence": "iphone-light-home", "maps_to": null, "note": null},
     {"id": "J-08", "answer": "yes", "evidence": "iphone-light-home", "maps_to": null, "note": null},
     {"id": "J-09", "answer": "na", "evidence": null, "maps_to": null, "note": "No empty list is visible."},
-    {"id": "J-10", "answer": "yes", "evidence": "iphone-light-home", "maps_to": null, "note": null}
+    {"id": "J-10", "answer": "yes", "evidence": "iphone-light-home", "maps_to": null, "note": null},
+    {"id": "J-11", "answer": "na", "evidence": null, "maps_to": null, "note": "No screenshot shows an open menu."}
   ],
   "uncatalogued": [
     {"question": "J-04", "title": "Side-by-side cards at phone width", "severity": "P2",
