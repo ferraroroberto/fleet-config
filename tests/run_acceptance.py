@@ -69,8 +69,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "skills" / "_lib"))
 
 import box_lock  # noqa: E402
-from unit_history import ledger  # noqa: E402
-
 from acceptance.architecture_guards import (  # noqa: E402
     _advisory_semantics_check,
     _config_map_check,
@@ -237,6 +235,7 @@ from acceptance.test_value.clone_parity_gate import _clone_spawn_parity_check  #
 from acceptance.test_value.test_value_ratchet_gate import _test_value_ratchet_check  # noqa: E402
 from acceptance.tree_boundary import _hooks_tree_boundary_check  # noqa: E402
 from acceptance.wire_checks.tool_id_leak_scanner import _tool_id_leak_unit_check  # noqa: E402
+from unit_history import ledger  # noqa: E402
 
 _RATCHET_CHECKS = (
     _static_ratchet_check, _docs_ratchet_check, _structure_ratchet_check, _comment_ratchet_check,
@@ -252,7 +251,7 @@ _SINGLE_HOME_CHECKS = (_single_home_unit_check, _git_globals_unit_checks, _dead_
 
 
 def _run_hook_checks(plan: Plan) -> None:
-    """The per-hook unit checks, in the order the gate has always printed them."""
+    """The per-hook unit checks, in the order the gate lists them."""
     # ---- hook-payload acceptance matrix + foreign-harness (Grok) parity ----
     plan.run_unit(run_hook_matrix)
 

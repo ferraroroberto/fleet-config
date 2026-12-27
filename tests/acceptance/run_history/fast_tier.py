@@ -16,7 +16,18 @@ import statistics
 import traceback
 from collections import defaultdict, deque
 from pathlib import Path
-from typing import AbstractSet, Any, Callable, Deque, Dict, FrozenSet, Iterable, List, Mapping, Tuple
+from typing import (
+    AbstractSet,
+    Any,
+    Callable,
+    Deque,
+    Dict,
+    FrozenSet,
+    Iterable,
+    List,
+    Mapping,
+    Tuple,
+)
 
 from fleet_core import runtime_files
 from unit_history import ledger
