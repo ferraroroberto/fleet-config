@@ -254,7 +254,7 @@ def printed_secret_files(command: str, base: Optional[Path], _nested: bool = Fal
     text = _CONTINUATION_RE.sub(" ", command)
     bodies = iter(heredoc_bodies(text))
     current = base
-    for segment in _segments(_lib.stripheredoc_bodies(text)):
+    for segment in _segments(_lib.strip_heredoc_bodies(text)):
         seg_bodies = [next(bodies, "") for _ in _lib.HEREDOC_RE.finditer(segment)]
         words = _command_words(_lib.shell_words(segment))
         if not words:
