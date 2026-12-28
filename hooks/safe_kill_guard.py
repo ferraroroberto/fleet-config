@@ -11,7 +11,12 @@ Triggers on `PreToolUse` for `Bash` and `PowerShell`. Blocks:
     position, owns them all.
 
   * Port-scoped kills targeting a port in `[global].never_kill_ports`
-    (sister hubs like :8000 LLM hub, :8090 whisper, :8446 session-host).
+    (sister hubs like :8000 LLM hub, :8090 whisper, :8446 session-host), or the
+    `webapp_port` of a project in `[global].never_kill_projects`.
+
+  * Any kill, by pid, by tree (`taskkill /T`) or over a computed set, that would
+    reach a live process of such a project or a session host, and the computed
+    tree walks whose targets cannot be read first (`safe_kill/launcher_rule.py`).
 
   * `git push --force[-with-lease]` (or the short `-f`) to `main` or `master` —
     decided from the *refspec being pushed* (`HEAD:main`, `+refs/heads/master`,
@@ -37,9 +42,10 @@ Triggers on `PreToolUse` for `Bash` and `PowerShell`. Blocks:
     processes pile up. `timeout N tail -f /dev/null` ends itself and passes.
 
 Allow-listed (passes through):
-  * Kills by explicit PID: `Stop-Process -Id <n>`, `taskkill /PID <n>`, `kill <n>`.
-  * Port-scoped kills against ports NOT in `never_kill_ports` —
-    `Get-NetTCPConnection -LocalPort 8445 | ... Stop-Process` works fine.
+  * Kills by explicit PID: `Stop-Process -Id <n>`, `taskkill /PID <n> [/T]`, `kill <n>`,
+    unless a protected process is among the targets.
+  * Port-scoped kills against any other port —
+    `Get-NetTCPConnection -LocalPort 8455 | ... Stop-Process` works fine.
   * `git push --force` to a feature branch (not main/master) — including one
     whose *name contains* `main`/`master`, e.g. `chore/rename-main-config-loader`.
   * A search, commit message, `echo` or `Get-Help` that only names a power
@@ -58,6 +64,7 @@ from typing import Callable, Optional, Sequence
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _lib  # noqa: E402
+from safe_kill import launcher_rule  # noqa: E402
 
 # ----- commands in command position -----
 # A line continuation, Bash `\` or PowerShell backtick before the newline: the
@@ -458,6 +465,50 @@ def named_kill(cmd: str) -> Optional[str]:
     return None
 
 
+# ----- kills that would reach app-launcher or a session host -----
+def _is_id_param(name: str) -> bool:
+    return bool(name) and "id".startswith(name)
+
+
+def _taskkill_pids(args: list[str]) -> list[str]:
+    return [args[i + 1] for i, arg in enumerate(args[:-1]) if _flag(arg) == "pid"]
+
+
+def _git_bash_kill(stem: str, args: list[str], bash: bool) -> bool:
+    """Git Bash's own `kill` takes MSYS pids, a numbering of its own, unless `-W` is given."""
+    return bash and stem == "kill" and not any(re.fullmatch(r"-[a-z]*W", a) for a in args)
+
+
+def kill_targets(cmd: str, bash: bool) -> tuple[launcher_rule.Targets, bool]:
+    """`(targets, loose)`: the pids the kills in `cmd` name, and whether some kill
+    names none itself (`$_`, a variable, a piped object)."""
+    targets = launcher_rule.Targets(set(), set(), set())
+    loose = False
+    for words in command_invocations(cmd):
+        stem, args = command_stem(words[0]), words[1:]
+        if stem == "taskkill":
+            named, chosen = _taskkill_pids(args), targets.pids
+            if any(_flag(a) == "t" for a in args):
+                chosen = targets.roots
+        elif stem in PS_KILL_CMDLETS and not _git_bash_kill(stem, args, bash):
+            named, chosen = _param_values(args, _is_id_param), targets.pids
+            named += [v for a in args if not a.startswith("-") for v in a.split(",")]
+        elif _is_kill_sink(words) and stem != "kill":
+            named, chosen = [], targets.pids
+        else:
+            continue
+        literal = {int(v) for v in named if v.strip().isdigit()}
+        chosen |= literal
+        if not literal:
+            loose = True
+            if chosen is targets.roots:
+                chosen |= launcher_rule.numbers(command_invocations(cmd))
+    if loose:
+        flat = " ".join(w for words in command_invocations(cmd) for w in words)
+        targets.parents.update(launcher_rule.parent_literals(flat))
+    return targets, loose
+
+
 # ----- host power: off, restart, sleep, hibernate -----
 # Unattended agent lanes run on this host; one that takes it down stops every
 # other lane until someone is back at the machine. Each command is read in
@@ -694,6 +745,14 @@ def main() -> None:
     if targeted:
         reg = _lib.load_registry()
         forbidden = set(reg.globals.never_kill_ports)
+        apps = {p.webapp_port: p.name for p in reg.projects if p.name in reg.globals.never_kill_projects}
+        for port in targeted:
+            if port in apps:
+                _lib.block(
+                    f"Blocked: kill targets :{port}, the live {apps[port]} web app, which runs the agent lanes. "
+                    "To restart it, use its `tray.bat --restart`; for a test server, stop the pid you started."
+                    + shell_note
+                )
         hits = sorted({p for p in targeted if p in forbidden})
         if hits:
             _lib.block(
@@ -703,7 +762,14 @@ def main() -> None:
                 "Killing it would break unrelated apps." + shell_note
             )
 
-    # 6) Powering off, restarting, sleeping or hibernating this host
+    # 6) A kill that would reach app-launcher or a session host
+    targets, loose = kill_targets(cmd, bash=tn == "Bash" and not ambiguous)
+    refusal, unconfirmed = launcher_rule.check(
+        cmd, command_invocations(cmd), targets, loose, command_stem, _lib.load_registry)
+    if refusal:
+        _lib.block(refusal + shell_note)
+
+    # 7) Powering off, restarting, sleeping or hibernating this host
     power = host_power_command(cmd)
     if power:
         _lib.block(
@@ -713,12 +779,14 @@ def main() -> None:
             "message or `Get-Help` is fine; only running it is refused."
         )
 
-    # 7) A restart that would die with the scheduled run issuing it
+    # 8) A restart that would die with the scheduled run issuing it
     if _lib.is_scheduled_run():
         restart = bare_restart(cmd, _lib.load_registry().globals.scheduled_restart_commands)
         if restart:
             _lib.block(_scheduled_restart_refusal(restart))
 
+    if unconfirmed:
+        _lib.warn(unconfirmed)
     _lib.allow()
 
 
