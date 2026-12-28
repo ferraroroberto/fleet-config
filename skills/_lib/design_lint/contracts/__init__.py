@@ -3,7 +3,7 @@
 `contracts()` is a thin orchestrator — it builds the shared `_ContractsCtx`
 once and runs `_CONTRACT_CHECKS` in numbered order. Each check lives in the
 per-concern module its subject belongs to (a11y, controls, modal, nav, icons,
-charts, states, typography, vendored_tokens, page_foot, color_scheme, dark_fills, foundations, palette, shadows, gradients, tints, radius), so adding a design.md rule
+charts, states, typography, vendored_tokens, page_foot, color_scheme, dark_fills, foundations, palette, shadows, gradients, tints, radius, stripes, counters), so adding a design.md rule
 means editing one small file and adding one row to the tuple below, not
 growing a single 1200-line section.
 """
@@ -39,6 +39,7 @@ from .controls import (
     _check_text_size,
     _check_theme_toggle,
 )
+from .counters import _check_padded_counter
 from .dark_fills import _check_dark_control_fill
 from .feedback import _check_toast_neutral
 from .foundations import (
@@ -73,6 +74,7 @@ from .palette import _check_palette_role
 from .radius import _check_radius_role
 from .shadows import _check_shadow_layer
 from .states import _check_async_lifecycle
+from .stripes import _check_accent_stripe
 from .tints import _check_tint_mix
 from .typography import (
     _check_break_all,
@@ -133,6 +135,8 @@ _CONTRACT_CHECKS: Tuple[Callable[["_ContractsCtx"], List[dict]], ...] = (
     _check_decorative_gradient,
     _check_tint_mix,
     _check_radius_role,
+    _check_accent_stripe,
+    _check_padded_counter,
 )
 
 

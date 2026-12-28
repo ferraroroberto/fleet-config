@@ -322,10 +322,22 @@ from `docs/`, so it is read. The rule is `design_lint/files.py`'s `app_files`.
     `button`/`input`/`select`/`textarea`, a token of another role. The prompt
     bubble's literal corner is read from `chat-turn.promptRounded`.
     Exception: a comment `radius-role-exempt: <reason>`.
+  - **accent-stripe** — one rule with a radius that draws exactly one side
+    (left, right, the logical pair or top) 2px or wider in an accent, status
+    or tile colour, as a border or an unblurred inset shadow. `var()` chains
+    are followed. Neutral lines and circles (a spinner) pass. Not read: a bar
+    drawn by a `::before` box, a radius or width set in another rule, and a
+    name the stylesheets never define; the rendered review judges those.
+    Exception: a comment `accent-stripe-exempt: <reason>`.
+  - **padded-counter** — `decimal-leading-zero` in CSS, or markup or
+    JavaScript text that is only `01` to `09`. Not counted: `option`, `time`,
+    `code`, `pre`, `kbd`, `samp`, SVG chart labels, a number touching `:`, `/`
+    or `-`, and padding done in JavaScript (`padStart`).
+    Exception: a comment `padded-counter-exempt: <reason>`.
   - **`OPT-IN`** — a finding of a contract that counts only where the repo's
     `[design_lint_ratchet] switch_on` names it (`design_lint/opt_in.py`;
-    `palette-role`, `shadow-layer`, `decorative-gradient`, `tint-mix` and
-    `radius-role` are five). The status it would have is in `raised_status`.
+    `palette-role`, `shadow-layer`, `decorative-gradient`, `tint-mix`,
+    `radius-role`, `accent-stripe` and `padded-counter`). The status it would have is in `raised_status`.
     `filing` never lists it: until a repo switches the contract on, the finding
     is reported and not filed.
   - **`ACCEPTED`** — a WARN/FAIL a repo already examined and accepted, via a

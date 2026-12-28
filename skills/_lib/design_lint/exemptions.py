@@ -1,4 +1,4 @@
-"""The `<rule>-exempt: <reason>` marker: one declared exception, in a CSS or JS comment.
+"""The `<rule>-exempt: <reason>` marker: one declared exception, in a CSS, JS or HTML comment.
 
 A marker covers the lines its comment sits on. A comment with no code on its own
 lines also covers the first line of code below it, so a longer reason can stand
@@ -18,7 +18,7 @@ from typing import Dict, List, Set, Tuple
 from .css import comment_spans
 
 _NON_NEWLINE_RE = re.compile(r"[^\n]")
-_COMMENT_EDGE_RE = re.compile(r"\*/\s*$|^\s*\*+(?!/)", re.M)
+_COMMENT_EDGE_RE = re.compile(r"(?:\*/|-->)\s*$|^\s*\*+(?!/)", re.M)
 
 
 @dataclass
@@ -43,7 +43,7 @@ def blank_comments(text: str, kind: str) -> str:
 
 
 def exemptions(text: str, kind: str, rule: str) -> Exemptions:
-    """The `<rule>-exempt:` markers in the comments of `text` (`kind` is `css` or `js`)."""
+    """The `<rule>-exempt:` markers in the comments of `text` (`kind` is `css`, `js` or `html`)."""
     marker = re.compile(rf"(?<![\w-]){re.escape(rule)}-exempt:(.*)", re.S)
     spans = comment_spans(text, kind)
     source, code = text.split("\n"), _blank(text, spans).split("\n")
