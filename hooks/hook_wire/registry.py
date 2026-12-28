@@ -69,6 +69,9 @@ class ProjectConfig:
 # Every fleet tray restarts with this recipe, so a machine whose projects.toml
 # does not set the key is still guarded.
 DEFAULT_SCHEDULED_RESTART_COMMANDS = ("tray.bat --restart",)
+# The app that runs every agent session. A machine whose projects.toml does not
+# set the key is still guarded.
+DEFAULT_NEVER_KILL_PROJECTS = ("app-launcher",)
 
 
 @dataclass(frozen=True)
@@ -94,6 +97,9 @@ class GlobalConfig:
     # Restarts safe_kill_guard refuses inside a scheduled run, each
     # "<script> <arg> …". An empty list turns the rule off.
     scheduled_restart_commands: Sequence[str] = DEFAULT_SCHEDULED_RESTART_COMMANDS
+    # Projects whose live processes (anything started from the checkout's
+    # `.venv`) and `webapp_port` no agent kill may reach.
+    never_kill_projects: Sequence[str] = DEFAULT_NEVER_KILL_PROJECTS
 
 
 @dataclass(frozen=True)
@@ -136,6 +142,9 @@ def load_registry(path: Optional[Path] = None) -> Registry:
     # Anything but a list keeps the default: a typo must not turn the rule off.
     restarts = (tuple(c for c in raw_restarts if isinstance(c, str) and c.strip())
                 if isinstance(raw_restarts, list) else DEFAULT_SCHEDULED_RESTART_COMMANDS)
+    raw_never = globals_table.get("never_kill_projects")
+    never_projects = (tuple(n for n in raw_never if isinstance(n, str) and n)
+                      if isinstance(raw_never, list) else DEFAULT_NEVER_KILL_PROJECTS)
 
     projects: List[ProjectConfig] = []
     for name, table in data.items():
@@ -171,6 +180,7 @@ def load_registry(path: Optional[Path] = None) -> Registry:
             secret_read_guard=secret_read_guard,
             secret_read_allow=secret_read_allow,
             scheduled_restart_commands=restarts,
+            never_kill_projects=never_projects,
         ),
     )
 

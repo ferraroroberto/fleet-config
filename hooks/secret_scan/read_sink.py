@@ -129,7 +129,7 @@ def _segments(text: str) -> Iterator[str]:
     yield text[start:]
 
 
-def _heredoc_bodies(text: str) -> List[str]:
+def heredoc_bodies(text: str) -> List[str]:
     """Every heredoc body in ``text``, in opener order (mirrors `_lib.strip_heredoc_bodies`)."""
     bodies: List[str] = []
     pending: List[str] = []
@@ -252,7 +252,7 @@ def _print_reads(verb: str, args: List[str], base: Optional[Path]) -> Iterator[P
 def printed_secret_files(command: str, base: Optional[Path], _nested: bool = False) -> Iterator[Path]:
     """Every existing secret-named file ``command`` would print, before the git and allow checks."""
     text = _CONTINUATION_RE.sub(" ", command)
-    bodies = iter(_heredoc_bodies(text))
+    bodies = iter(heredoc_bodies(text))
     current = base
     for segment in _segments(_lib.strip_heredoc_bodies(text)):
         seg_bodies = [next(bodies, "") for _ in _lib.HEREDOC_RE.finditer(segment)]
