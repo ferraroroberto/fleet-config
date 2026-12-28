@@ -201,19 +201,54 @@ try:
 except RuntimeError as exc:
     check("not installed" in str(exc), "x_session: a non-lock error propagates unchanged")
 
-check(x_reader.classify_page("https://x.com/i/flow/login?redirect=1", "", True) == "logged-out",
-      "x_reader: the login flow is logged-out")
-check(x_reader.classify_page("https://x.com/someone", "posts", False) == "logged-out",
-      "x_reader: a profile page served without a signed-in session is logged-out, not a quiet account")
-check(x_reader.classify_page("https://x.com/account/access", "", False) == "challenge",
+check(x_reader.login_state("https://x.com/i/jf/onboarding/web?mode=login", False, False, True) == "no",
+      "x_reader: the login flow is logged out")
+check(x_reader.login_state("https://x.com/someone", False, True, True) == "no",
+      "x_reader: a page offering a login is logged out, its posts notwithstanding")
+check(x_reader.login_state("https://x.com/someone", False, False, False) == "no",
+      "x_reader: no auth cookie and no account menu is logged out")
+check(x_reader.login_state("https://x.com/someone", False, False, True) == "unknown",
+      "x_reader: an unrecognised page under a held session is unknown, never logged out")
+check(x_reader.classify_page("https://x.com/account/access", "", "no") == "challenge",
       "x_reader: the access check is a challenge")
-check(x_reader.classify_page("https://x.com/someone", "posts", True) is None, "x_reader: a profile page is readable")
-raw = [{"href": "/someone/status/1?s=20", "datetime": "2026-11-06T09:00:00.000Z", "text": "new"},
-       {"href": "/someone/status/1?s=20", "datetime": "2026-11-06T09:00:00.000Z", "text": "new"},
-       {"href": "/someone/status/2", "datetime": "2025-01-01T09:00:00.000Z", "text": "old"}]
-posts = x_reader.posts_from_raw(raw, SINCE)
-check([p["link"] for p in posts] == ["https://x.com/someone/status/1"],
-      "x_reader: posts are deduped, query-stripped and held to the lookback")
+
+
+class _XContext:
+    def cookies(self, _url):
+        return [{"name": "auth_token"}]
+
+
+class _XPage:
+    """The signed-in profile page as observed: which of the reader's selectors it matches."""
+
+    PRESENT = {'button[aria-label="Account menu"]', "article"}
+    url = "https://x.com/someone"
+    context = _XContext()
+
+    def goto(self, url, wait_until):
+        pass
+
+    def wait_for_selector(self, selector, timeout):
+        pass
+
+    def query_selector(self, selector):
+        return object() if selector in self.PRESENT else None
+
+    def inner_text(self, _selector):
+        return "posts"
+
+    def evaluate(self, _script, handle):
+        return [{"href": f"/{handle}/status/2136540370943246390", "text": "a post"},
+                {"href": f"/{handle}/status/2136540370943246390", "text": "a post"},
+                {"href": f"/{handle}/status/1690019429965537281", "text": "an old pinned post"}]
+
+
+signed_in = x_reader._read_handle(_XPage(), "someone", SINCE, 0)
+check(signed_in["status"] == "ok",
+      "x_reader: the signed-in profile page reads as signed in, not logged out")
+check([(p["link"], p["published"][:7]) for p in signed_in["items"]]
+      == [("https://x.com/someone/status/2136540370943246390", "2026-12")],
+      "x_reader: posts are deduped and held to the lookback by the time in their status id")
 
 handles = [_src("x", "@a", "a"), _src("x", "@b", "b")]
 missing = scan.read_x(handles, sources.Settings(x_python=str(REPO / "no-such-python.exe")), SINCE)
