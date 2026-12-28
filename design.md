@@ -53,6 +53,15 @@ colors:   # hex values and mixes [lint: token-values]; P3 twins [review]
   tile-purple-p3: "oklch(0.55 0.22 295)"
   tile-orange-p3: "oklch(0.56 0.16 50)"
   tile-yellow-p3: "oklch(0.66 0.13 85)"
+mixes:   # theme-independent. A tinted fill takes accent-soft's strength and a hairline the accent-border ones; these surface steps and neutrals are the only other mixes [lint: tint-mix]
+  hover-wash:     "color-mix(in srgb, var(--fg-muted) 10%, transparent)"       # hover over an unselected segment
+  hover-wash-card: "color-mix(in srgb, var(--fg-muted) 10%, var(--card))"      # hover over an unpressed chip
+  segment-raised: "color-mix(in srgb, var(--fg-muted) 30%, var(--card))"       # dark only: the selected segment, a step above its 16% track
+  canvas-sunk:    "color-mix(in srgb, var(--fg) 8%, var(--card))"              # light only: the settings page under its cards
+  label-on-sunk:  "color-mix(in srgb, var(--fg) 15%, var(--fg-muted))"         # group label on canvas-sunk, which plain fg-muted fails AA on
+  meter-track:    "color-mix(in srgb, currentColor 24%, transparent)"          # level-meter track inside a filled button
+  toast-error:    "color-mix(in srgb, var(--danger) 75%, black)"               # the error toast's solid ground
+  top-glass:      "color-mix(in srgb, var(--canvas) 50%, transparent)"         # the installed app's glass under the status bar
 typography:   # sizes [lint: token-values, font-scale]; weights, line heights and case [review]
   heading-xl: { fontFamily: "system-ui, -apple-system, Segoe UI, sans-serif", fontSize: 2rem,    fontWeight: 700, lineHeight: 1.15, letterSpacing: "-0.02em" }
   heading-lg: { fontFamily: "system-ui, sans-serif", fontSize: 1.5rem,  fontWeight: 700, lineHeight: 1.2 }
@@ -206,6 +215,19 @@ colour, in either theme, carries a role's own value, points at a role with
 other way is a declared exception: a comment `palette-role-exempt: <reason>` on
 the definition's line or the line above, for a surface that is not the app's own
 (a terminal's ground, a scrim over any page). `[lint: palette-role]`
+
+**One tint strength.** A palette colour used as a tinted fill is mixed at
+`accent-soft`'s 16%, on every surface, whether written as `color-mix()` or as a
+relative colour (`rgb(from var(--x) r g b / 0.16)`). A hairline may also take the
+24% or 28% of the two accent borders. Any other mix is one of the surface steps
+and neutrals named under `mixes` above. A scale whose strength carries data (a
+heat map) declares it with `tint-mix-exempt: <reason>`. `[lint: tint-mix]`
+
+**No decorative gradient.** A gradient does a job: a mask, a fade of one colour
+to `transparent` or to the page ground, or a hard-stop pattern (hatching, a
+half-filled mark). Two colours never blend into each other on a surface; a
+gradient that must declares its job with `decorative-gradient-exempt: <reason>`.
+`[lint: decorative-gradient]`
 
 - **Greys, one per role** (8 solids + 1 mix): `canvas` `#ffffff` page;
   `canvas-subtle` `#f6f8fa` the inset and the **control fill** (text input,

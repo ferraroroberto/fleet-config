@@ -119,4 +119,71 @@ detail = run_contracts("/* shadow-layer-exempt: */\n.a { box-shadow: 0 1px 2px r
                        spec_light=LIGHT, spec_dark=DARK)["shadow-layer"]["detail"]
 check(all(part in detail for part in (".a {", ".b {", "without a reason")), f"shadow-layer names every stray: {detail}")
 
+# decorative-gradient: two visible colours blending is a finding; a mask, a one-colour fade or a hard-stop pattern is not
+for css in (".card { background: linear-gradient(135deg, var(--accent), var(--success)); }",
+            ".card { background: linear-gradient(to bottom, var(--card), transparent), var(--bg); "
+            "background-image: radial-gradient(circle at top, #d97757, var(--card)); }",
+            ":root { --glow: conic-gradient(from 90deg, var(--accent), var(--danger), var(--accent)); }",
+            ".card { background: linear-gradient(var(--card), color-mix(in srgb, var(--accent) 16%, var(--card))); }",
+            ".card { background: linear-gradient(90deg, var(--accent) 0%, var(--success) 50%, var(--success) 100%); }"):
+    status("decorative-gradient", css, "WARN")
+for css in (".list { mask-image: linear-gradient(to bottom, #000 80%, transparent); }",
+            ".list { -webkit-mask: linear-gradient(to right, var(--ink), var(--accent)); }",
+            ".fade { background: linear-gradient(to bottom, transparent, var(--card)); }",
+            ".fade { background: linear-gradient(to bottom, var(--bg), var(--accent) 100%); }",
+            ".fade { background: linear-gradient(to bottom, transparent 0%, "
+            "color-mix(in srgb, var(--bg) 8%, transparent) 25%, var(--bg) 100%); }",
+            ".g { background: linear-gradient(var(--tabbar-bg), var(--tabbar-bg)), var(--bg); }",
+            ".g { background: linear-gradient(to right, rgb(from var(--accent) r g b / 0.4), var(--accent)); }",
+            ".hatch { background: repeating-linear-gradient(45deg, var(--card) 0 4px, var(--danger) 4px 8px); }",
+            ".bar { background: linear-gradient(90deg, var(--accent) 50%, var(--success) 50%); }",
+            ".mark { background: linear-gradient(90deg, currentColor 50%, transparent 50%); }",
+            "/* decorative-gradient-exempt: the sky behind the weather icon carries the hour */\n"
+            ".sky { background: linear-gradient(var(--accent), var(--attention)); }"):
+    status("decorative-gradient", css, "PASS")
+status("decorative-gradient", ".card { background: var(--card); }", "NA")
+
+# tint-mix: a fill is at the spec's tint strength, a hairline may take the accent borders'
+SPEC = {**LIGHT, "colors.accent-soft": "color-mix(in srgb, var(--accent) 16%, transparent)",
+        "colors.accent-border-soft": "color-mix(in srgb, var(--accent) 24%, transparent)",
+        "colors.accent-border-strong": "color-mix(in srgb, var(--accent) 28%, transparent)",
+        "mixes.hover-wash": "color-mix(in srgb, var(--fg-muted) 10%, var(--card))"}
+
+
+def tint(css: str, expected: str, spec: dict = SPEC) -> None:
+    got = run_contracts(css, spec_light=spec, spec_dark=DARK)["tint-mix"]
+    check(got["status"] == expected, f"tint-mix {expected} for {css!r}: {got}")
+
+
+for css in (".a { background: color-mix(in srgb, var(--accent) 12%, transparent); }",
+            ".a { background: rgb(from var(--accent) r g b / 0.12); }",
+            ".a { background-color: rgb(from var(--danger) r g b / 12%); }",
+            ".a { background: color-mix(in srgb, var(--card) 88%, var(--accent)); }",
+            ".a { background: color-mix(in srgb, var(--success), transparent); }",
+            ".a { fill: color-mix(in oklab, currentColor 6%, var(--bg)); }",
+            ":root { --success-soft: color-mix(in srgb, var(--success) 20%, transparent); }",
+            ".a { background: color-mix(in srgb, var(--accent) var(--heat), transparent); }",
+            ".a { background: color-mix(in srgb, var(--accent) 24%, transparent); }",
+            ".a { border-color: color-mix(in srgb, var(--accent) 40%, transparent); }",
+            ":root { --panel: var(--card); } .a { background: color-mix(in srgb, var(--fg) 5%, var(--panel)); }"):
+    tint(css, "WARN")
+for css in (".a { background: color-mix(in srgb, var(--accent) 16%, transparent); }",
+            ".a { background: rgb(from var(--accent) r g b / 0.16); }",
+            ".a { border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent); }",
+            ":root { --accent-border-strong: color-mix(in srgb, var(--accent) 28%, transparent); }",
+            ".a { background: color-mix(in srgb, var(--muted) 10%, var(--card)); }",
+            ".a { background: color-mix(in srgb, var(--card) 80%, transparent); }",
+            ".a { background: color-mix(in srgb, var(--accent) 70%, black); }",
+            ".a { color: color-mix(in srgb, var(--accent) 60%, transparent); }",
+            ".a { background: linear-gradient(color-mix(in srgb, var(--accent) 8%, transparent), transparent); }",
+            "/* tint-mix-exempt: the strength is the heat value */\n"
+            ".a { background: color-mix(in srgb, var(--accent) 60%, transparent); }"):
+    tint(css, "PASS")
+
+# the strength is the spec's: changing it changes what passes
+MOVED = {**SPEC, "colors.accent-soft": "color-mix(in srgb, var(--accent) 12%, transparent)"}
+tint(".a { background: color-mix(in srgb, var(--accent) 12%, transparent); }", "PASS", MOVED)
+tint(".a { background: color-mix(in srgb, var(--accent) 16%, transparent); }", "WARN", MOVED)
+tint(".a { background: color-mix(in srgb, var(--accent) 16%, transparent); }", "WARN", LIGHT)
+
 _h.report_and_exit("test_design_lint_foundations")
