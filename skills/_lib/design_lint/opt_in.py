@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import List
 
 STATUS = "OPT-IN"
-OPT_IN_CONTRACTS = frozenset({"palette-role", "shadow-layer"})
+OPT_IN_CONTRACTS = frozenset({"palette-role", "shadow-layer", "decorative-gradient", "tint-mix"})
 
 
 def mark_opt_in(checks: List[dict]) -> List[dict]:

@@ -302,9 +302,23 @@ from `docs/`, so it is read. The rule is `design_lint/files.py`'s `app_files`.
     stray and no total; `_vendored/` and third-party `vendor/` files are not
     judged. Which layer really floats is left to the rendered review.
     Exception: a comment `shadow-layer-exempt: <reason>`.
+  - **decorative-gradient** — a gradient that blends two visible colours. It
+    passes inside a `mask`, when only one colour shows (the rest `transparent`,
+    the page ground or the same colour at another alpha) and when every change
+    of colour is a hard stop. Stylesheets only: a gradient built in JavaScript
+    or an HTML `style` attribute is not read.
+    Exception: a comment `decorative-gradient-exempt: <reason>`.
+  - **tint-mix** — a palette colour mixed with `transparent` or a surface
+    (`color-mix()`, or a relative colour with an alpha) used as a fill is
+    `accent-soft`'s percentage; on a hairline the two accent-border ones also
+    pass; anything else is a mix named under the spec's `mixes:`. Every number
+    is read from the spec. Text colours, surface translucency and percentages
+    inside a gradient are not tints. A custom property is read by its name
+    (`border`/`line`/`ring` is a hairline, `text`/`ink`/`label`/`fg` is text).
+    Exception: a comment `tint-mix-exempt: <reason>`.
   - **`OPT-IN`** — a finding of a contract that counts only where the repo's
     `[design_lint_ratchet] switch_on` names it (`design_lint/opt_in.py`;
-    `palette-role` and `shadow-layer` are two). The status it would have is in `raised_status`.
+    `palette-role`, `shadow-layer`, `decorative-gradient` and `tint-mix` are four). The status it would have is in `raised_status`.
     `filing` never lists it: until a repo switches the contract on, the finding
     is reported and not filed.
   - **`ACCEPTED`** — a WARN/FAIL a repo already examined and accepted, via a
