@@ -133,6 +133,19 @@ def read_table() -> Table:
     return {pid: Proc(pid, ppid, name, *_details(k32, pid)) for pid, (ppid, name) in found.items()}
 
 
+def command_line(pid: int) -> str:
+    """The command line of one live process, or `""` when it cannot be read. No subprocess."""
+    if sys.platform != "win32":
+        try:
+            with open(f"/proc/{pid}/cmdline", "rb") as raw:
+                return raw.read().replace(b"\0", b" ").decode("utf-8", errors="replace").strip()
+        except OSError:
+            return ""
+    import ctypes
+
+    return _details(ctypes.WinDLL("kernel32", use_last_error=True), pid)[2]
+
+
 def _details(k32: object, pid: int) -> "tuple[Optional[int], str, str]":
     """`(start time, image path, command line)` of `pid`; None and `""` for what Windows will not tell."""
     import ctypes

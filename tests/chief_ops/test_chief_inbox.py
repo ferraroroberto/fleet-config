@@ -392,6 +392,28 @@ check(chief_inbox.worker_is_busy({**busy_shell, 2: (1, "agy")}, ME) is True,
       "busy: agy is recognised as the agent above the hook")
 check(chief_inbox.worker_is_busy({}, ME) is False, "busy: an empty/unreadable table falls back to not busy")
 check(chief_inbox.worker_is_busy(None, ME) in (True, False), "busy: the real process table read never raises")
+# The agent starts every Stop hook at once, and the status line around the same time.
+_PS = "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -File C:/x/hooks/"
+_GIT_BASH = '"C:\\Program Files\\Git\\bin\\bash.exe" -c '
+hooks_only = {**base, 30: (2, "bash"), 31: (30, "powershell"), 32: (31, "python"), 40: (2, "bash"), 41: (40, "powershell")}
+COMMANDS = {30: f'{_GIT_BASH}"{_PS}run-hook.ps1 -Hook chief_waiter_stop"',
+            40: f'{_GIT_BASH}"{_PS}statusline-command.ps1"',
+            20: f'{_GIT_BASH}"source /c/x/snapshot.sh || true && grep x hooks/run-hook.ps1"'}
+
+
+def busy_among(table: dict, commands: dict) -> bool:
+    prior = getattr(chief_inbox.process_table, "command_line", None)
+    chief_inbox.process_table.command_line = lambda pid: commands.get(pid, "")
+    try:
+        return chief_inbox.worker_is_busy(table, ME)
+    finally:
+        chief_inbox.process_table.command_line = prior
+
+
+check(busy_among(hooks_only, COMMANDS) is False, "busy: a sibling Stop hook and the status line are not work")
+for name in ("bash", "pytest"):
+    check(busy_among({**hooks_only, 20: (2, name)}, COMMANDS) is True, f"busy: a real {name} child beside the hooks is busy")
+check(busy_among(hooks_only, {}) is True, "busy: a child whose command line cannot be read still counts")
 _orig_table = chief_inbox._process_table
 
 
