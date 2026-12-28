@@ -13,20 +13,24 @@ import datetime as _dt
 import email.utils
 import hashlib
 import html
+import logging
 import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, List, Optional
+from typing import Callable, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from sources import Source  # noqa: E402
 
 from src import safe_outbound  # noqa: E402 -- src/__init__.py resolves it from the pinned fleet-helpers package
+
+log = logging.getLogger(__name__)
 
 STATUS_OK = "ok"
 STATUS_NOT_READ = "not-read"
@@ -40,6 +44,8 @@ FETCH_TIMEOUT_S = 20
 # Enough of an item's text to judge relevance; the hub prompt stays small.
 TEXT_LIMIT = 500
 USER_AGENT = "inspiration-scan/1.0 (personal feed reader)"
+# YouTube answers 503 in bursts; two waits ride out a short one without stalling the run.
+RETRY_503_DELAYS_S = (5, 20)
 
 _ATOM = "{http://www.w3.org/2005/Atom}"
 _MEDIA = "{http://search.yahoo.com/mrss/}"
@@ -153,12 +159,37 @@ def parse_feed(body: bytes, source: Source) -> List[Item]:
     raise ET.ParseError(f"not an RSS or Atom document (root <{root.tag}>)")
 
 
-def fetch(url: str) -> bytes:
-    """GET a feed through the safe door: a feed host, or a redirect, naming an internal address is refused."""
-    response = safe_outbound.fetch(url, headers={"User-Agent": USER_AGENT}, timeout=FETCH_TIMEOUT_S)
+def fetch(url: str, sleep: Callable[[float], None] = time.sleep) -> bytes:
+    """GET through the safe door: a host, or a redirect, naming an internal address is refused.
+
+    A 503 is tried again after each of `RETRY_503_DELAYS_S`.
+    """
+    tries = len(RETRY_503_DELAYS_S) + 1
+    for attempt in range(1, tries + 1):
+        response = safe_outbound.fetch(url, headers={"User-Agent": USER_AGENT, "Accept-Language": "en-US,en;q=0.9"},
+                                       timeout=FETCH_TIMEOUT_S)
+        if response.status != 503 or attempt == tries:
+            break
+        delay = RETRY_503_DELAYS_S[attempt - 1]
+        log.warning("⚠️ HTTP 503 from %s, try %d of %d; retrying in %d s",
+                    urllib.parse.urlsplit(url).hostname, attempt, tries, delay)
+        sleep(delay)
     if response.status >= 400:
+        log.warning("❌ HTTP %d from %s after %d tries", response.status, urllib.parse.urlsplit(url).hostname, attempt)
         raise urllib.error.HTTPError(url, response.status, "", {}, None)  # type: ignore[arg-type]
     return response.body
+
+
+def fetch_or_reason(url: str, fetcher: Optional[Callable[[str], bytes]] = None) -> Tuple[Optional[bytes], str]:
+    """The body of `url`, or None with the reason it could not be read."""
+    try:
+        return (fetcher or fetch)(url), ""
+    except urllib.error.HTTPError as exc:
+        return None, f"HTTP {exc.code}"
+    except safe_outbound.OutboundRefused as exc:
+        return None, f"fetch refused: {exc.reason}"
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        return None, f"fetch failed: {type(exc).__name__}"
 
 
 def read_source(source: Source, since: _dt.datetime,
@@ -166,14 +197,9 @@ def read_source(source: Source, since: _dt.datetime,
     """Fetch one feed and keep items published at or after `since`."""
     if not source.url.startswith(("https://", "http://")):
         return SourceResult(source, STATUS_NOT_READ, "feed URL is not http(s)")
-    try:
-        body = (fetcher or fetch)(source.url)
-    except urllib.error.HTTPError as exc:
-        return SourceResult(source, STATUS_NOT_READ, f"HTTP {exc.code}")
-    except safe_outbound.OutboundRefused as exc:
-        return SourceResult(source, STATUS_NOT_READ, f"fetch refused: {exc.reason}")
-    except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        return SourceResult(source, STATUS_NOT_READ, f"fetch failed: {type(exc).__name__}")
+    body, failure = fetch_or_reason(source.url, fetcher)
+    if body is None:
+        return SourceResult(source, STATUS_NOT_READ, failure)
     try:
         items = parse_feed(body, source)
     except ET.ParseError:
