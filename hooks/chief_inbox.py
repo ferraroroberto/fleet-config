@@ -60,6 +60,7 @@ from typing import Any, Dict, Optional, Tuple
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _lib  # noqa: E402
 import runtime_files  # noqa: E402
+from safe_kill import process_table  # noqa: E402
 
 logger = logging.getLogger("fleet_hooks")
 
@@ -120,7 +121,6 @@ LAUNCH_SHELL_NAMES = frozenset({
 })
 # agy's model-reply step in transcript_full.jsonl (agy 1.5).
 AGY_REPLY_TYPE = "PLANNER_RESPONSE"
-PROCESS_SNAPSHOT_MAX = 20000
 
 
 def inbox_dir() -> Path:
@@ -316,34 +316,7 @@ def _process_table() -> Dict[int, Tuple[int, str]]:
     """``pid -> (ppid, lower-case name without extension)``; one read, no subprocess."""
     table: Dict[int, Tuple[int, str]] = {}
     if sys.platform == "win32":
-        import ctypes
-        from ctypes import wintypes
-
-        class ENTRY(ctypes.Structure):
-            _fields_ = [("dwSize", wintypes.DWORD), ("cntUsage", wintypes.DWORD),
-                        ("th32ProcessID", wintypes.DWORD), ("th32DefaultHeapID", ctypes.c_size_t),
-                        ("th32ModuleID", wintypes.DWORD), ("cntThreads", wintypes.DWORD),
-                        ("th32ParentProcessID", wintypes.DWORD), ("pcPriClassBase", ctypes.c_long),
-                        ("dwFlags", wintypes.DWORD), ("szExeFile", ctypes.c_wchar * 260)]
-
-        k32 = ctypes.windll.kernel32
-        k32.CreateToolhelp32Snapshot.restype = ctypes.c_void_p
-        k32.Process32FirstW.argtypes = k32.Process32NextW.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
-        k32.CloseHandle.argtypes = [ctypes.c_void_p]
-        snap = k32.CreateToolhelp32Snapshot(0x2, 0)  # TH32CS_SNAPPROCESS
-        if not snap or snap == ctypes.c_void_p(-1).value:
-            raise OSError("process snapshot failed")
-        try:
-            entry = ENTRY()
-            entry.dwSize = ctypes.sizeof(ENTRY)
-            ok = k32.Process32FirstW(snap, ctypes.byref(entry))
-            while ok and len(table) < PROCESS_SNAPSHOT_MAX:
-                table[entry.th32ProcessID] = (entry.th32ParentProcessID,
-                                              os.path.splitext(entry.szExeFile)[0].lower())
-                ok = k32.Process32NextW(snap, ctypes.byref(entry))
-        finally:
-            k32.CloseHandle(snap)
-        return table
+        return {pid: (ppid, os.path.splitext(name)[0]) for pid, (ppid, name) in process_table.snapshot().items()}
     for stat in Path("/proc").glob("[0-9]*/stat"):
         raw = stat.read_text(encoding="utf-8", errors="replace")
         name, rest = raw[raw.index("(") + 1:raw.rindex(")")], raw[raw.rindex(")") + 2:].split()

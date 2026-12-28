@@ -5,7 +5,7 @@ table is the shape that took the launcher down: a sweep root hours old, a
 launcher tray started later whose own parent has exited, and a fresh sweep child
 that was given that parent's id.
 
-Run: E:/automation/fleet-config/.venv/Scripts/python.exe tests/hooks/test_safe_kill_launcher.py
+Run with the repo venv: python tests/hooks/test_safe_kill_launcher.py
 """
 from __future__ import annotations
 

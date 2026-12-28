@@ -129,6 +129,24 @@ def _segments(text: str) -> Iterator[str]:
     yield text[start:]
 
 
+def heredoc_bodies(text: str) -> List[str]:
+    """Every heredoc body in ``text``, in opener order (mirrors `_lib.strip_heredoc_bodies`)."""
+    bodies: List[str] = []
+    pending: List[str] = []
+    current: List[str] = []
+    for line in text.split("\n"):
+        if pending:
+            if line.strip() == pending[0]:
+                pending.pop(0)
+                bodies.append("\n".join(current))
+                current = []
+            else:
+                current.append(line)
+            continue
+        pending.extend(match.group("delim") for match in _lib.HEREDOC_RE.finditer(line))
+    return bodies
+
+
 def _verb(word: str) -> str:
     name = re.split(r"[\\/]", word)[-1].lower()
     return name[:-4] if name.endswith(".exe") else name
@@ -234,9 +252,9 @@ def _print_reads(verb: str, args: List[str], base: Optional[Path]) -> Iterator[P
 def printed_secret_files(command: str, base: Optional[Path], _nested: bool = False) -> Iterator[Path]:
     """Every existing secret-named file ``command`` would print, before the git and allow checks."""
     text = _CONTINUATION_RE.sub(" ", command)
-    bodies = iter(_lib.heredoc_bodies(text))
+    bodies = iter(heredoc_bodies(text))
     current = base
-    for segment in _segments(_lib.strip_lib.heredoc_bodies(text)):
+    for segment in _segments(_lib.stripheredoc_bodies(text)):
         seg_bodies = [next(bodies, "") for _ in _lib.HEREDOC_RE.finditer(segment)]
         words = _command_words(_lib.shell_words(segment))
         if not words:

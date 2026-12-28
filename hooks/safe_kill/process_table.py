@@ -27,6 +27,8 @@ class Proc(NamedTuple):
 
 
 Table = Dict[int, Proc]
+# Far above any real process count; it only ends a walk that never would.
+SNAPSHOT_MAX = 20000
 
 _ARGV0_RE = re.compile(r'\s*(?:"([^"]*)"|(\S+))')
 _SESSION_HOST_RE = re.compile(r"launcher\.py[\"']?\s+session-host\b.*?--port[ =](\d+)", re.IGNORECASE)
@@ -86,10 +88,8 @@ def is_protected(proc: Proc, venv_roots: Iterable[str], session_host_ports: Sequ
     return bool(match) and int(match.group(1)) in session_host_ports
 
 
-def read_table() -> Table:
-    """Every running process, read without a subprocess; raises `OSError` when Windows gives no snapshot."""
-    if sys.platform != "win32":
-        return {}
+def snapshot() -> Dict[int, "tuple[int, str]"]:
+    """`pid -> (parent id, lower-case image name)` from one Windows toolhelp read; raises `OSError` when refused."""
     import ctypes
     from ctypes import wintypes
 
@@ -107,20 +107,30 @@ def read_table() -> Table:
     snap = k32.CreateToolhelp32Snapshot(0x2, 0)  # TH32CS_SNAPPROCESS
     if not snap or snap == wintypes.HANDLE(-1).value:
         raise OSError(f"process snapshot failed (error {ctypes.get_last_error()})")
-    table: Table = {}
+    found: Dict[int, "tuple[int, str]"] = {}
     try:
         entry = ENTRY()
         entry.dwSize = ctypes.sizeof(ENTRY)
         ok = k32.Process32FirstW(snap, ctypes.byref(entry))
-        while ok:
-            pid = entry.th32ProcessID
-            table[pid] = Proc(pid, entry.th32ParentProcessID, entry.szExeFile.lower(), *_details(k32, pid))
+        while ok and len(found) < SNAPSHOT_MAX:
+            found[entry.th32ProcessID] = (entry.th32ParentProcessID, entry.szExeFile.lower())
             ok = k32.Process32NextW(snap, ctypes.byref(entry))
     finally:
         k32.CloseHandle(snap)
-    if not table:
+    return found
+
+
+def read_table() -> Table:
+    """Every running process, read without a subprocess; raises `OSError` when Windows gives no snapshot."""
+    if sys.platform != "win32":
+        return {}
+    import ctypes
+
+    found = snapshot()
+    if not found:
         raise OSError("process snapshot was empty")
-    return table
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    return {pid: Proc(pid, ppid, name, *_details(k32, pid)) for pid, (ppid, name) in found.items()}
 
 
 def _details(k32: object, pid: int) -> "tuple[Optional[int], str, str]":
@@ -128,6 +138,7 @@ def _details(k32: object, pid: int) -> "tuple[Optional[int], str, str]":
     import ctypes
     from ctypes import wintypes
 
+    k32.CloseHandle.argtypes = [wintypes.HANDLE]
     k32.OpenProcess.restype = wintypes.HANDLE
     k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
     handle = k32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION

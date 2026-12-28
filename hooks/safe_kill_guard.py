@@ -686,6 +686,22 @@ def _scheduled_restart_refusal(pattern: str) -> str:
     )
 
 
+def _protected_port_refusal(targeted: list[int]) -> Optional[str]:
+    """Why a kill on the `targeted` ports is refused, or None."""
+    reg = _lib.load_registry()
+    apps = {p.webapp_port: p.name for p in reg.projects if p.name in reg.globals.never_kill_projects}
+    for port in targeted:
+        if port in apps:
+            return (f"Blocked: kill targets :{port}, the live {apps[port]} web app, which runs the agent lanes. "
+                    "To restart it, use its `tray.bat --restart`; for a test server, stop the pid you started.")
+    hits = sorted(set(targeted) & set(reg.globals.never_kill_ports))
+    if not hits:
+        return None
+    return ("Blocked: kill targets a protected port " + ", ".join(str(p) for p in hits)
+            + " (sister hub — listed in projects.toml [global].never_kill_ports). "
+            "Killing it would break unrelated apps.")
+
+
 def main() -> None:
     payload = _lib.read_stdin_json()
     if _lib.tool_name(payload) not in {"Bash", "PowerShell"}:
@@ -742,25 +758,9 @@ def main() -> None:
 
     # 5) Port-scoped kills against protected ports - PowerShell-only patterns
     targeted = _scan_port_kills(cmd) if (tn == "PowerShell" or ambiguous) else []
-    if targeted:
-        reg = _lib.load_registry()
-        forbidden = set(reg.globals.never_kill_ports)
-        apps = {p.webapp_port: p.name for p in reg.projects if p.name in reg.globals.never_kill_projects}
-        for port in targeted:
-            if port in apps:
-                _lib.block(
-                    f"Blocked: kill targets :{port}, the live {apps[port]} web app, which runs the agent lanes. "
-                    "To restart it, use its `tray.bat --restart`; for a test server, stop the pid you started."
-                    + shell_note
-                )
-        hits = sorted({p for p in targeted if p in forbidden})
-        if hits:
-            _lib.block(
-                "Blocked: kill targets a protected port "
-                + ", ".join(str(p) for p in hits)
-                + " (sister hub — listed in projects.toml [global].never_kill_ports). "
-                "Killing it would break unrelated apps." + shell_note
-            )
+    port_refusal = _protected_port_refusal(targeted) if targeted else None
+    if port_refusal:
+        _lib.block(port_refusal + shell_note)
 
     # 6) A kill that would reach app-launcher or a session host
     targets, loose = kill_targets(cmd, bash=tn == "Bash" and not ambiguous)

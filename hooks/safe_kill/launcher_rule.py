@@ -18,6 +18,8 @@ import re
 from typing import Callable, List, NamedTuple, Optional, Sequence, Set
 
 import _lib
+from secret_scan.read_sink import heredoc_bodies
+
 from safe_kill import process_table
 
 Commands = List[List[str]]
@@ -61,7 +63,7 @@ def inline_python(cmd: str, commands: Commands, stem: Callable[[str], str]) -> L
         if "-c" in args:
             source.extend(args[args.index("-c") + 1:][:1])
         elif "-" in args or all(arg.startswith("-") for arg in args):
-            source.extend(_lib.heredoc_bodies(cmd))
+            source.extend(heredoc_bodies(cmd))
             source.extend(match.group(2) for match in _HERE_STRING_BODY_RE.finditer(cmd))
     return source
 
