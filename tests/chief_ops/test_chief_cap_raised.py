@@ -70,6 +70,20 @@ try:
     check(code == 0 and f"ACKED={len(ids)}" in out, f"ack: a cap-raised id retires like any other (exit {code}, {out.strip()!r})")
     check(co.count_pending(inbox) == 0, "count_pending: nothing pending once everything is acked")
 
+    limits = [
+        ("admission_heavy_max", 4, 6, "heavy lanes max raised"),
+        ("admission_cpu_max_pct", 75, 90, "CPU busy limit raised"),
+        ("admission_free_mem_min_gb", 4, 2, "free memory minimum lowered"),
+        ("admission_new_thing", 1, 2, "admission_new_thing changed"),
+    ]
+    for n, (limit, old, new, _) in enumerate(limits):
+        event_id = f"{n}" * 32
+        publish(inbox, f"170000000001{n}-{event_id}.json", cap_event(event_id, limit=limit, old=old, new=new))
+    code, out = run_cli(inbox, "inbox")
+    for n, (limit, old, new, words) in enumerate(limits):
+        want = f"- {words} old={old} new={new} kind=cap-raised id={str(n) * 32} dispatch=-"
+        check(code == 0 and want in out.splitlines(), f"inbox: a {limit} event names the limit (want {want!r})")
+
 finally:
     remove_dir(tmp)
 

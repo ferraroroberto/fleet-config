@@ -443,8 +443,18 @@ def _part_down_lines(event: Dict[str, Any]) -> List[str]:
     return lines
 
 
+# `limit` value -> (the Settings label in words, which way the loosening moves it).
+_ADMISSION_LIMITS = {
+    "admission_heavy_max": ("heavy lanes max", "raised"),
+    "admission_cpu_max_pct": ("CPU busy limit", "raised"),
+    "admission_free_mem_min_gb": ("free memory minimum", "lowered"),
+}
+
+
 def _cap_raised_lines(event: Dict[str, Any]) -> List[str]:
-    """A `cap-raised` event's one line: the Settings worker cap went up, so the chief fills the new slots.
+    """A `cap-raised` event's one line: a Settings lane limit was loosened, so the chief fills the freed room.
+
+    `limit` names an admission setting; without it the event is the worker cap.
 
     The launcher writes it, not a worker, so there is no repo, issue or sid to
     show. A bound that is not an integer reads `-` rather than rejecting the
@@ -454,7 +464,12 @@ def _cap_raised_lines(event: Dict[str, Any]) -> List[str]:
         value = event.get(name)
         return str(value) if isinstance(value, int) and not isinstance(value, bool) else "-"
 
-    return [f"- worker cap raised old={bound('old')} new={bound('new')}"]
+    limit = event.get("limit")
+    if limit is None:
+        what = "worker cap raised"
+    else:
+        what = " ".join(_ADMISSION_LIMITS.get(str(limit), (str(limit), "changed")))
+    return [f"- {what} old={bound('old')} new={bound('new')}"]
 
 
 def _proposals_lines(event: Dict[str, Any]) -> List[str]:
