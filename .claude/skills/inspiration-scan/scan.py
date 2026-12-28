@@ -6,6 +6,7 @@
   init      copy sources.example.toml into the state root if no list exists
             (`run` does the same when the list is missing).
   login-x   open the dedicated X Chrome profile headed so the owner logs in once.
+  check-x   print X_LOGIN=yes|no|unknown for that profile.
   ideas     list the ideas the Board shows, and record what became of one
             (`ideas apply|filter`, the only writer of the ideas ledger).
 
@@ -273,8 +274,37 @@ def cmd_init() -> int:
     return 0
 
 
+def _x_settings() -> sources.Settings:
+    return sources.load_config().settings if sources.sources_path().exists() else sources.Settings()
+
+
+def _check_reply(settings: sources.Settings) -> Dict[str, str]:
+    python = x_python(settings)
+    if not python.is_file():
+        return {"login": x_reader.LOGIN_UNKNOWN, "detail": f"no Playwright Python at {python}"}
+    try:
+        proc = subprocess.run([str(python), str(SKILL_DIR / "x_reader.py"), "check",
+                               "--profile-dir", str(x_profile_dir(settings))], capture_output=True, text=True,
+                              encoding="utf-8", errors="replace",
+                              timeout=X_BASE_TIMEOUT_S + X_PER_HANDLE_TIMEOUT_S, creationflags=NO_WINDOW)
+        if proc.stdout.strip():
+            return json.loads(proc.stdout.strip().splitlines()[-1])
+    except (subprocess.TimeoutExpired, OSError, ValueError) as exc:
+        return {"login": x_reader.LOGIN_UNKNOWN, "detail": type(exc).__name__}
+    return {"login": x_reader.LOGIN_UNKNOWN, "detail": _start_failure(proc.stderr, proc.returncode)}
+
+
+def cmd_check_x() -> int:
+    """Exit 0 signed in, 1 signed out, 2 when neither could be established."""
+    reply = _check_reply(_x_settings())
+    print(f"X_LOGIN={reply['login']}")
+    if reply.get("detail"):
+        print(f"X_LOGIN_DETAIL={reply['detail']}")
+    return {x_reader.LOGIN_YES: 0, x_reader.LOGIN_NO: 1}.get(reply["login"], 2)
+
+
 def cmd_login_x() -> int:
-    settings = sources.load_config().settings if sources.sources_path().exists() else sources.Settings()
+    settings = _x_settings()
     python = x_python(settings)
     if not python.is_file():
         print(f"no Playwright Python at {python}; set settings.x_python", file=sys.stderr)
@@ -292,6 +322,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     run.add_argument("--date", help="run date YYYY-MM-DD (default: today)")
     sub.add_parser("init", help="create the source list from the example")
     sub.add_parser("login-x", help="log into X once in the dedicated Chrome profile")
+    sub.add_parser("check-x", help="report whether that profile is signed in")
     ideas.add_parser(sub)
     args = parser.parse_args(argv)
     if args.command == "ideas":
@@ -300,6 +331,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         return cmd_init()
     if args.command == "login-x":
         return cmd_login_x()
+    if args.command == "check-x":
+        return cmd_check_x()
     today = _dt.date.fromisoformat(args.date) if args.date else _dt.date.today()
     return cmd_run(today)
 

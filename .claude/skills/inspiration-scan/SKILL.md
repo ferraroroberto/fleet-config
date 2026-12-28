@@ -68,4 +68,5 @@ Each run also writes `ideas.json` and drops any idea the chief has recorded in `
 
 - `scan.py run` creates the source list from `sources.example.toml` when it is missing (`scan.py init` does the same on its own); fill in your own sources.
 - `scan.py login-x` opens the dedicated X profile headed: log in once, then close the window. Until then the digest reports X as skipped for no login.
+- `scan.py check-x` prints `X_LOGIN=yes|no|unknown` for that profile without running a scan.
 - The app-launcher Job runs `.claude/skills/inspiration-scan/run-weekly.bat` daily at 03:00; the entry shape is in [docs/skills/inspiration-scan.md](E:/automation/fleet-config/docs/skills/inspiration-scan.md).
