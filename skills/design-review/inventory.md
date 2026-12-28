@@ -52,7 +52,7 @@ The digest's Inventory sweep section has three parts:
 
 The Inventory section beneath it lists every cross-app divergence and every bespoke control that has a vendored equivalent. Each line names the vendored fix path and `/propagate-vendored`.
 
-The default is a dry run. Publish `fleet-digest.html` as a private artifact where the host has one, else print the path. Then ask the owner to approve it. Only on that approval, re-run with `--file`. That merges each single-app finding and the SURF-01/02 surface-map lines into the app's managed `design-review` issue, and the cross-app findings into fleet-config's. Lines carry ids, counts, renderings and screen ids only. A body never carries a label, a key, a screenshot path or captured page text.
+The default is a dry run. Publish `fleet-digest.html` as a private artifact where the host has one, else print the path. Then ask the owner to approve it. Only on that approval, re-run with `--file`. That merges each single-app finding and the SURF-01 to SURF-03 surface-map lines into the app's managed `design-review` issue, and the cross-app findings into fleet-config's. Lines carry ids, counts, renderings and screen ids only. A body never carries a label, a key, a screenshot path or captured page text.
 
 ## Summary block
 

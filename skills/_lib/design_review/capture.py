@@ -80,7 +80,7 @@ from fleet_core import (
 )
 from no_window import NO_WINDOW  # noqa: E402
 
-from . import measure, surface_ids  # noqa: E402
+from . import map_capture, measure, surface_ids, surface_walk  # noqa: E402
 from .evaluate import theme_mismatches  # noqa: E402
 from .plan import (  # noqa: E402
     E2E_HOOK,
@@ -351,17 +351,21 @@ def envelope(target: Target, rubric: Rubric, run_dir: Path, devices: List[str], 
     }
 
 
-def save_killed_walk_log(run_dir: Path, exc: subprocess.TimeoutExpired) -> str:
-    """Write `walk.log` for a walk killed at its timeout and return its text: it is what shows where the time went."""
+def save_killed_walk_log(run_dir: Path, exc: subprocess.TimeoutExpired, log_name: str = "walk.log") -> str:
+    """Write `log_name` for a walk killed at its timeout and return its text: it is what shows where the time went."""
     # POSIX hands the partial output over as bytes even when the spawn asked for text.
     text = exc.stderr.decode("utf-8", "replace") if isinstance(exc.stderr, bytes) else (exc.stderr or "")
-    runtime_files.save_text(run_dir / "walk.log", text, encoding="utf-8")
+    runtime_files.save_text(run_dir / log_name, text, encoding="utf-8")
     return text
 
 
 def spawn_walk(python: str, target: Target, run_dir: Path, devices: List[str], params: Dict[str, object],
-               scaffold: str, timeout: float = WALK_TIMEOUT_S, synthetic: bool = False) -> Dict[str, object]:
-    """Run `walk.py` under the target interpreter; return `{returncode, stderr_tail, timed_out}`."""
+               scaffold: str, timeout: float = WALK_TIMEOUT_S, synthetic: bool = False,
+               map_plan: Optional[Path] = None) -> Dict[str, object]:
+    """Run `walk.py` under the target interpreter; return `{returncode, stderr_tail, timed_out}`.
+
+    `map_plan` runs the surface-map walk instead of the ordinary one, logged to `map_walk.log`."""
+    log_name = "map_walk.log" if map_plan else "walk.log"
     runtime_files.save_text(run_dir / "params.json", json.dumps(params["script"]), encoding="utf-8")
     runtime_files.save_text(run_dir / "review.json", json.dumps(target.review), encoding="utf-8")
     argv = [python, str(WALK_PY), "--url", target.base_url, "--out", str(run_dir),
@@ -369,12 +373,14 @@ def spawn_walk(python: str, target: Target, run_dir: Path, devices: List[str], p
             "--params", str(run_dir / "params.json"), "--review", str(run_dir / "review.json")]
     if synthetic:
         argv.append("--synthetic")
+    if map_plan:
+        argv += ["--map-walk", str(map_plan)]
     try:
         proc = subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", errors="replace",
                               timeout=timeout, creationflags=NO_WINDOW)
     except subprocess.TimeoutExpired as exc:
-        return {"returncode": None, "stderr_tail": save_killed_walk_log(run_dir, exc)[-2000:], "timed_out": True}
-    runtime_files.save_text(run_dir / "walk.log", proc.stderr or "", encoding="utf-8")
+        return {"returncode": None, "stderr_tail": save_killed_walk_log(run_dir, exc, log_name)[-2000:], "timed_out": True}
+    runtime_files.save_text(run_dir / log_name, proc.stderr or "", encoding="utf-8")
     return {"returncode": proc.returncode, "stderr_tail": (proc.stderr or "")[-2000:], "timed_out": False}
 
 
@@ -398,7 +404,8 @@ class SyntheticInstance:
     Contract: from the target root, `<python> <command...>` boots a throwaway
     instance with synthetic data, prints `URL=<base>` on stdout once it is
     ready, and runs until its stdin reaches EOF, then cleans up after itself
-    and exits. Its stdout and stderr go to `<run_dir>/synthetic.log`.
+    and exits. A `STATES=<name>,<name>` line before the URL names the surface-map
+    states its data holds (`states`). Its stdout and stderr go to `<run_dir>/synthetic.log`.
     """
 
     def __init__(self, python: str, target: Target, block: Dict[str, object], run_dir: Path) -> None:
@@ -409,6 +416,7 @@ class SyntheticInstance:
         self.proc: Optional[subprocess.Popen] = None
         self._lines: "queue.Queue[Optional[str]]" = queue.Queue()
         self._log: List[str] = []
+        self.states: List[str] = []
 
     def _pump(self, stream) -> None:
         for line in stream:
@@ -436,6 +444,8 @@ class SyntheticInstance:
                 continue
             if line is None:
                 return {"url": None, "error": f"launcher exited ({self.proc.wait()}) before printing URL="}
+            if line.startswith("STATES="):
+                self.states = surface_walk.parse_states(line)
             if line.startswith("URL="):
                 return {"url": line[4:].strip().rstrip("/"), "error": None}
 
@@ -483,7 +493,7 @@ def measure_target(target: Target, rubric: Rubric, spec_light: Dict[str, str], d
     doc = _measure_walk(target, rubric, spec_light, devices, python_override, scaffold, run_dir, walk_timeout, synthetic)
     if e2e:
         doc["e2e"] = measure_e2e(doc, target, run_dir, scaffold)
-        doc["surface_map"] = read_surface_map(target)
+        doc.setdefault("surface_map", read_surface_map(target))
         _write(doc, run_dir)
     return doc
 
@@ -526,7 +536,13 @@ def _measure_walk(target: Target, rubric: Rubric, spec_light: Dict[str, str], de
             return doc
         target = dataclasses.replace(target, base_url=str(started["url"]))
         doc["base_url"] = target.base_url
-        return _measure(doc, target, run_dir, devices, params, python_override, scaffold, walk_timeout, True)
+        _measure(doc, target, run_dir, devices, params, python_override, scaffold, walk_timeout, True)
+        if not doc["unmeasured"]:
+            doc["surface_map"] = read_surface_map(target)
+            doc["map_walk"] = map_capture.walk_surface_map(
+                doc, run_dir, devices, instance.states,
+                lambda plan_path, timeout: spawn_walk(str(doc["interpreter"]), target, run_dir, devices, params, scaffold, timeout, True, plan_path))
+        return doc
     finally:
         record["stop"] = instance.stop()
         _write(doc, run_dir)

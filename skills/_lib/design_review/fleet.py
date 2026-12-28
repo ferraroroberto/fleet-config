@@ -354,7 +354,7 @@ def compare_inventories(targets: List[str], specs: Dict[str, Dict[str, str]], lo
 
 def _app_extra(body: str, inv: Optional[dict], target: str, surface_doc: Optional[dict]) -> Tuple[List[dict], Dict[str, str]]:
     """An app body's lines beside its rules, with statuses for those already on it: its single-app inventory
-    findings, plus the SURF-01/02 surface-map lines when `surface_doc` (the inventory sweep's evaluate doc) is given."""
+    findings, plus the SURF-01 to SURF-03 surface-map lines when `surface_doc` (the inventory sweep's evaluate doc) is given."""
     extra = inventory.summaries(inv, "app", target)
     statuses = inventory.carry_statuses(body, inv, target)
     if surface_doc is not None:
@@ -374,7 +374,7 @@ def run_fleet(rb: Rubric, specs: Dict[str, Dict[str, str]], devices: List[str], 
     `inventory_loader` / `catalog` replace the state-dir read and the scaffold catalog for the inventory comparison.
 
     The inventory sweep passes `classified` (the readers' answers for the comparison), `surface_lines` (the app
-    bodies also carry SURF-01/02) and `decorate` (adds its section to the digest before it is written)."""
+    bodies also carry SURF-01 to SURF-03) and `decorate` (adds its section to the digest before it is written)."""
     out_dir = out_dir or fleet_dir()
     stamp = out_dir.name
     targets = fleet_targets(projects_toml)

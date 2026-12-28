@@ -57,7 +57,8 @@ no `submit`, and every click is refused when its element sits inside a
                                   # venv python, run from the target root; prints
                                   # `URL=<base>` once ready, exits when stdin closes
     no_go    = [".session-open"]  # replaces the live no_go for that run only
-    startup_timeout_s = 120
+    startup_timeout_s = 120       # the launcher may also print `STATES=<name>,<name>` before `URL=`: the surface-map
+                                  # states (`walk.state`) its data holds, so the walk may open the entries that need them
     [design.review.e2e]           # optional: how `measure --e2e` runs the app's e2e suite
     command   = ["-m", "pytest", "tests/e2e", "-q"]  # argv after the target's venv python,
                                   # run from the target root (default `-m pytest tests/e2e`)
@@ -109,6 +110,8 @@ DEFAULT_DEVICES = ("iphone", "desktop", "android")
 FIT_VIEWPORTS = ({"width": 390, "height": 664}, {"width": 390, "height": 844})
 PHONE_MAX_WIDTH = 520   # a touch context at most this wide is a phone leg, the same band design.md calls the phone
 THEMES = ("light", "dark")
+MAP_OPENED, MAP_FAILED, MAP_BLOCKED = "opened", "failed", "blocked"   # what became of one surface-map entry's opening
+MAP_BANDS = ("phone", "desktop")   # the order the map walk tries a surface-map entry in: its phone leg, then its desktop one
 
 
 @dataclass
@@ -349,6 +352,14 @@ def _slug(text: str) -> str:
     while "--" in out:
         out = out.replace("--", "-")
     return out or "x"
+
+
+def map_legs(devices: List[str]) -> Dict[str, str]:
+    """The one device of each band the map walk uses: the first phone and the first desktop this run was asked for."""
+    legs: Dict[str, str] = {}
+    for name in devices:
+        legs.setdefault("phone" if "descriptor" in DEVICES[name] else "desktop", name)
+    return legs
 
 
 def device_list(names: Optional[List[str]]) -> List[str]:

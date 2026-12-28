@@ -28,6 +28,9 @@ What it does, per device x theme, and nothing else:
      dialog or else the page, measure. Every click is vetoed when the
      element about to be clicked sits inside a `no_go` selector.
 
+With `--map-walk <plan.json>` it does none of that: it opens the listed surface-map entries, on a synthetic instance only
+(`map_walk.py`), and writes one `<out>/map/<id>.json` per entry it tried.
+
 Every screen on a phone leg also records `metrics.fit` (LAYOUT-11): the open overlays' boxes, primary
 actions and sideways overflow, read as the overlay opened (before any disclosure is opened in it) at the two phone
 viewports a sheet is judged at, 390x664 and 390x844. The page is resized for that read only when an overlay is open, and put
@@ -71,6 +74,7 @@ Usage (normally via capture.py):
     <target-venv-python> walk.py --url URL --out DIR --devices iphone,desktop
         [--scaffold E:/automation/project-scaffolding] [--params params.json]
         [--review review.json]
+    <target-venv-python> walk.py --url URL --out DIR --synthetic --map-walk DIR/map_plan.json --devices iphone,desktop
     <target-venv-python> walk.py --emit-script DIR/script.js [--scaffold E:/automation/project-scaffolding]
 """
 from __future__ import annotations
@@ -87,6 +91,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import map_walk  # noqa: E402
 import measure  # noqa: E402
 import measure_js_fit  # noqa: E402
 import plan  # noqa: E402
@@ -576,12 +581,14 @@ class _Leg:
             raise NoGo(f"{label} sits inside a no_go selector")
         return loc
 
-    def guarded(self, selector: str, wait_ms: int = STEP_TARGET_WAIT_MS):
+    def guarded(self, selector: str, wait_ms: int = STEP_TARGET_WAIT_MS, visible: bool = False):
         """The first match for `selector`: absent when it never attaches in `wait_ms`, refused inside a no_go selector.
 
-        The wait only polls for the element; the one click that follows is never retried.
+        The wait only polls for the element; the one click that follows is never retried. `visible` takes the first
+        match a person could click: a surface map's selector often matches the same control in hidden panes too.
         """
-        loc = self.page.locator(selector).first
+        found = self.page.locator(selector)
+        loc = (found.locator("visible=true") if visible else found).first
         try:
             loc.wait_for(state="attached", timeout=wait_ms)
         except Exception as exc:  # noqa: BLE001 — Playwright's TimeoutError, the only way wait_for fails here
@@ -698,14 +705,10 @@ def _walk_extra_steps(leg: _Leg, review: dict) -> None:
                 leg.screens[-1]["overlay"] = True   # an absent overlay is not confirmed, never read as no overlay
 
 
-def walk_context(pw, device: str, theme: str, args: argparse.Namespace, script: str,
-                 params: dict, review: dict, shots: Path) -> List[Dict[str, object]]:
-    """Every screen for one device x theme leg: the tabs, the dialogs, the Settings gear, the extra steps."""
+def _start_leg(pw, browser, device: str, theme: str, args: argparse.Namespace, script: str, params: dict, review: dict,
+               shots: Path) -> "tuple[object, _Leg]":
+    """A fresh context and page for one device x theme leg, with nothing loaded yet: `(context, leg)`."""
     profile = plan.DEVICES[device]
-    try:
-        browser = getattr(pw, profile["engine"]).launch()
-    except Exception as exc:  # noqa: BLE001 — a missing engine is a per-device fact, not a crash
-        return [_failed(device, theme, "root", "tab", "BROWSER_FAILED", exc)]
     ctx_args: dict = dict(pw.devices[profile["descriptor"]]) if "descriptor" in profile else {"viewport": dict(profile["viewport"])}
     # security-exempt: the app under review on this PC, whose certificate names the tailnet host
     ctx = browser.new_context(ignore_https_errors=True, color_scheme=theme, **ctx_args)
@@ -726,8 +729,18 @@ def walk_context(pw, device: str, theme: str, args: argparse.Namespace, script: 
     tab_ready = {str(k): str(v) for k, v in declared_ready.items() if k and v}
     pace = load_pacer(ctx, args.url)
     phone = bool(ctx_args.get("has_touch")) and int((ctx_args.get("viewport") or {}).get("width") or 0) <= plan.PHONE_MAX_WIDTH
-    leg = _Leg(page, device, theme, args, script, params, shots, retouch, tab_selector,
-               [str(s) for s in no_go_src], inflight, tab_ready, phone, pace)
+    return ctx, _Leg(page, device, theme, args, script, params, shots, retouch, tab_selector,
+                     [str(s) for s in no_go_src], inflight, tab_ready, phone, pace)
+
+
+def walk_context(pw, device: str, theme: str, args: argparse.Namespace, script: str,
+                 params: dict, review: dict, shots: Path) -> List[Dict[str, object]]:
+    """Every screen for one device x theme leg: the tabs, the dialogs, the Settings gear, the extra steps."""
+    try:
+        browser = getattr(pw, plan.DEVICES[device]["engine"]).launch()
+    except Exception as exc:  # noqa: BLE001 — a missing engine is a per-device fact, not a crash
+        return [_failed(device, theme, "root", "tab", "BROWSER_FAILED", exc)]
+    ctx, leg = _start_leg(pw, browser, device, theme, args, script, params, review, shots)
 
     try:
         leg.open_base()
@@ -743,11 +756,36 @@ def walk_context(pw, device: str, theme: str, args: argparse.Namespace, script: 
     _walk_settings_gear(leg)
     _walk_extra_steps(leg, review)
 
-    if pace is not None:
-        log.info("✅ %s", pace.report())  # type: ignore[attr-defined]
+    if leg.pace is not None:
+        log.info("✅ %s", leg.pace.report())  # type: ignore[attr-defined]
     ctx.close()
     browser.close()
     return leg.screens
+
+
+def walk_map(pw, legs: Dict[str, str], entries: List[dict], args: argparse.Namespace, script: str, params: dict,
+             review: dict, out: Path) -> None:
+    """Open every planned surface-map entry on the phone, then the ones left on the desktop, one `map/<id>.json` each."""
+    results: Dict[str, dict] = {}
+
+    def save(surface: str, result: dict, screens: list) -> None:
+        runtime_files.save_text(out / "map" / f"{surface}.json",
+                                json.dumps({"id": surface, "result": result, "screens": screens}), encoding="utf-8")
+
+    runtime_files.make_dirs(out / "map", parents=True, exist_ok=True)
+    for band in plan.MAP_BANDS:
+        device = legs.get(band)
+        if not device or not any(band in e["bands"] for e in entries):
+            continue
+        try:
+            browser = getattr(pw, plan.DEVICES[device]["engine"]).launch()
+        except Exception as exc:  # noqa: BLE001 — a missing engine leaves this band's entries not attempted, said so
+            log.warning("BROWSER_FAILED map walk on %s: %s", device, str(exc)[:200])
+            continue
+        ctx, leg = _start_leg(pw, browser, device, plan.THEMES[0], args, script, params, review, out / "shots")
+        map_walk.walk_band(leg, band, entries, results, save, STEP_SETTLE_MS, TargetAbsent, NoGo, classify_error)
+        ctx.close()   # type: ignore[attr-defined]
+        browser.close()
 
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -764,7 +802,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--timeout-ms", type=int, default=DEFAULT_TIMEOUT_MS)
     ap.add_argument("--synthetic", action="store_true",
                     help="the URL is the target's synthetic instance: run synthetic steps under its no_go (#995)")
+    ap.add_argument("--map-walk", default=None,
+                    help="JSON plan of the surface-map entries to open instead of the ordinary walk; needs --synthetic")
     args = ap.parse_args(argv)
+    if args.map_walk and not args.synthetic:
+        ap.error("--map-walk opens triggers written for a throwaway instance: it needs --synthetic")
 
     logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stderr)
     if args.emit_script:
@@ -785,6 +827,11 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     from playwright.sync_api import sync_playwright  # noqa: E402 — the one Playwright import, target venv only
 
+    if args.map_walk:
+        todo = json.loads(Path(args.map_walk).read_text(encoding="utf-8"))
+        with sync_playwright() as pw:
+            walk_map(pw, todo["legs"], todo["open"], args, script, params, review, out)
+        return 0
     screens: List[Dict[str, object]] = []
     info: Dict[str, object] = {"engines": {}, "geometry": "loaded" if geometry else "GEOMETRY_MISSING",
                                "started": time.time()}

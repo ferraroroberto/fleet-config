@@ -318,6 +318,10 @@ def _print_summary(doc: Dict[str, object]) -> None:
     print(f"SURFACE_NO_ID={len(sid.get('no_id') or []) if sid.get('status') == 'measured' else 'unknown'}")
     never = sid.get("never_walked")
     print(f"SURFACE_NEVER_WALKED={len(never) if never is not None else 'unknown'}")
+    failed = sid.get("failed") or []
+    print(f"SURFACE_FAILED={len(failed) if sid.get('map_walked') else 'unknown'}"
+          + (f" ({','.join(f['id'] for f in failed)})" if failed else ""))
+    print(f"SURFACE_NOT_WALKABLE={len(sid.get('not_walkable') or []) if never is not None else 'unknown'}")
     j = doc.get("judgment")
     print(f"JUDGMENT={(j.get('status') or 'unknown') if isinstance(j, dict) else 'none'}")
 

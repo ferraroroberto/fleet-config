@@ -4,24 +4,32 @@ Pure: reads a `metrics.json` document, returns one JSON-able record. The scaffol
 statically, so a dialog, drill-in or state built with no id at all is invisible to it; the walk and the e2e capture
 open surfaces for real, which makes them the cross-check (project-scaffolding `docs/ux-surface-map.md`; the map is the app's `docs/ux-surfaces.yaml`).
 
-Two lists, both coverage findings and never part of the grade:
+Coverage findings, never part of the grade:
 
   * `no_id`       surfaces the run opened that carry no `data-surface`, or an id other than the one the test named
                   (`surface(page, "<name>")` takes the same name form as an id). An e2e capture is compared by its
                   name; any other screen contributes each open overlay root whose own or nearest ancestor carries
                   no id.
-  * `never_walked` map entries with an element root whose id no screen showed and no capture named.
+  * `never_walked` map entries with an element root whose id no screen showed and no capture named, each with why when
+                  the map walk knows: the state it needs is not held by the synthetic instance, or no device for it.
+  * `failed`      entries the map walk (`map_walk.py`) tried to open by their own `walk`, that did not open and that
+                  nothing else opened. A dialog the walk only forced open with `showModal()` does not count as opened.
 
-A root-less map entry (`root:` with `none: <reason>`) is exempt from both: it has no element to carry an id.
+`not_walkable` lists the entries declared `walk: none: <reason>` with their reason. It is a statement, not a finding:
+such an entry is in no other list, and is never counted as walked.
+
+A root-less map entry (`root:` with `none: <reason>`) is exempt from `no_id` and `never_walked`: it has no element to
+carry an id. It is in `failed` when a click it declares did not land.
 `status` is `unknown` when no measured screen carries the listing (metrics captured before it existed), and
 `never_walked` is `None` when the app has no map, so a missing input never reads as "nothing missed".
 
 Public surface:
 
-    read_map(root)             -> {"file", "entries": [{id, rootless}], "error"}; `file` None = no map
-    report(doc)                -> {"status", "no_id", "never_walked", "walked", "map"}
+    read_map(root)             -> {"file", "entries": [{id, rootless, walk?}], "error"}; `file` None = no map
+    opened_ids(doc)            -> {id}         (ids a screen reached by clicking showed)
+    report(doc)                -> {"status", "no_id", "never_walked", "why_not", "failed", "not_walkable", "walked", "map"}
     report_items(rep)          -> [str]        (the report's method lines)
-    summaries(rep)             -> [dict]       (filing summaries: SURF-01, SURF-02)
+    summaries(rep)             -> [dict]       (filing summaries: SURF-01, SURF-02, SURF-03)
     carry_statuses(body, rep)  -> {id: status} (for lines already on the issue body)
 
 stdlib only.
@@ -32,13 +40,13 @@ import re
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from . import measure
+from . import measure, plan, surface_walk
 
 ID_RE = re.compile(r"[a-z0-9]+(?:[.-][a-z0-9]+)*\Z")
 DEFAULT_MAP = "docs/ux-surfaces.yaml"
 SAMPLE = 8            # ids named per line in the report and the issue; the counts stay true
 SEVERITY = "P2"
-CODES = ("SURF-01", "SURF-02")
+CODES = ("SURF-01", "SURF-02", "SURF-03")
 STANDARD = "project-scaffolding docs/ux-surface-map.md (Code carries the id)"  # the convention page keeps this name
 
 _ITEM_ID = re.compile(r"^(?P<indent>\s*)-\s+id:\s*(?P<id>.*)$")
@@ -53,20 +61,23 @@ def _value(text: Optional[str]) -> str:
 
 
 def parse_map(text: str) -> List[Dict[str, object]]:
-    """`[{id, rootless}]` for every `surfaces` item of a `docs/ux-surfaces.yaml`.
+    """`[{id, rootless, walk}]` for every `surfaces` item of a `docs/ux-surfaces.yaml`.
 
-    Reads only what the comparison needs: each item's `id` (its first key, as the scaffold's template writes it) and
-    whether its `root` is `none: <reason>` (rootless) rather than `data-surface`. The scaffold ratchet validates the
+    Reads only what the comparison needs: each item's `id` (its first key, as the scaffold's template writes it),
+    whether its `root` is `none: <reason>` (rootless) rather than `data-surface`, and its `walk` when it declares one. The scaffold ratchet validates the
     full schema, so an entry with an invalid id is skipped here, but a `surfaces` item that does not open with `id:`
     raises `ValueError` naming the line rather than reading it as nothing."""
     lines = text.splitlines()
     entries: List[Dict[str, object]] = []
     in_surfaces = False
     item: Optional[tuple] = None   # (id, key_indent, root_state) while inside an item
+    walk: List[str] = []           # the lines under the item's `walk:` key
+    in_walk = False
 
     def close() -> None:
         if item is not None and ID_RE.match(item[0]):
-            entries.append({"id": item[0], "rootless": item[2] == "none"})
+            declared = surface_walk.parse_walk(walk)
+            entries.append({"id": item[0], "rootless": item[2] == "none", **({"walk": declared} if declared else {})})
 
     for number, raw in enumerate(lines, 1):
         if not raw.strip() or raw.lstrip().startswith("#"):
@@ -82,13 +93,17 @@ def parse_map(text: str) -> List[Dict[str, object]]:
         found = _ITEM_ID.match(raw)
         if found and (item is None or indent <= item[1] - 2):
             close()
-            item = (_value(found.group("id")), indent + 2, "")
+            item, walk, in_walk = (_value(found.group("id")), indent + 2, ""), [], False
             continue
         if _ITEM_START.match(raw) and (item is None or indent <= item[1] - 2):
             raise ValueError(f"line {number}: a surfaces item must open with `id:`")
         if item is None or indent < item[1]:
             continue
         key = _KEY.match(raw.strip())
+        if indent == item[1]:
+            in_walk = bool(key and key.group("key") == "walk")
+        elif in_walk:
+            walk.append(raw)
         if indent == item[1] and key and key.group("key") == "root":
             item = (item[0], item[1], "element" if _value(key.group("value")) else "pending")
         elif item[2] == "pending" and indent > item[1] and key and key.group("key") == "none":
@@ -134,6 +149,43 @@ def _capture_miss(name: str, listing: dict) -> Optional[Dict[str, object]]:
     return {"surface": name, "root": root.get("key"), "found": (others[-1] if others else None)}
 
 
+def opened_ids(doc: dict) -> set:
+    """Every id a screen showed, or a capture named, without counting a dialog the walk only forced open."""
+    out: set = set()
+    for s in doc.get("screens") or []:
+        if not isinstance(s, dict) or s.get("kind") == "dialog":
+            continue
+        if s.get("source") == "e2e" and s.get("surface"):
+            out.add(str(s["surface"]))
+        out |= (_listed(s) or {"ids": set()})["ids"]
+    return out
+
+
+def _map_walk_split(doc: dict, entries: List[dict], walked: set) -> Dict[str, object]:
+    """The map's entries nothing opened, by what is known: `never_walked` (with `why_not`), `failed`, `not_walkable`."""
+    results = (doc.get("map_walk") or {}).get("results") or {}
+    opened = opened_ids(doc)
+    out: Dict[str, object] = {"never_walked": [], "why_not": {}, "failed": [], "not_walkable": [], "unmeasured": []}
+    for e in sorted(entries, key=lambda e: str(e["id"])):
+        sid, walk, result = str(e["id"]), e.get("walk") or {}, results.get(e["id"]) or {}
+        why = {"id": sid, "reason": result.get("reason"), "detail": result.get("detail")}
+        if "none" in walk:
+            out["not_walkable"].append({"id": sid, "reason": walk["none"]})  # type: ignore[attr-defined]
+        elif sid in opened:
+            continue
+        elif result.get("status") == plan.MAP_OPENED:
+            if result.get("reason"):
+                out["unmeasured"].append(sid)  # type: ignore[attr-defined]
+        elif result.get("status") == plan.MAP_FAILED or result.get("reason") == surface_walk.BAD_WALK:
+            out["failed"].append(why)  # type: ignore[attr-defined]
+        elif result.get("status") == plan.MAP_BLOCKED and not e["rootless"]:
+            out["never_walked"].append(sid)  # type: ignore[attr-defined]
+            out["why_not"][sid] = f"{result['reason']}: {result['detail']}"  # type: ignore[index]
+        elif not e["rootless"] and sid not in walked:
+            out["never_walked"].append(sid)  # type: ignore[attr-defined]
+    return out
+
+
 def report(doc: dict) -> Dict[str, object]:
     """The record for one metrics document (see the module docstring)."""
     no_id: Dict[str, Dict[str, object]] = {}
@@ -162,14 +214,17 @@ def report(doc: dict) -> Dict[str, object]:
             if not root.get("id") and root.get("key"):
                 no_id.setdefault(f"root:{root['key']}", {"surface": None, "root": root["key"], "found": None})
     smap = doc.get("surface_map") if isinstance(doc.get("surface_map"), dict) else None
-    never: Optional[List[str]] = None
-    if smap and smap.get("file") and not smap.get("error"):
-        never = sorted(str(e["id"]) for e in smap["entries"] if not e["rootless"] and e["id"] not in walked)
+    split: Dict[str, object] = {"never_walked": None, "why_not": {}, "failed": [], "not_walkable": [], "unmeasured": []}
+    if listed and smap and smap.get("file") and not smap.get("error"):
+        split = _map_walk_split(doc, smap["entries"], walked)
+        walked -= {str(e["id"]) for e in split["not_walkable"]}  # type: ignore[attr-defined]
+    # Without the e2e suite's captures an entry whose state only a test sets up looks unopened: listed, never filed.
+    partial = isinstance(doc.get("map_walk"), dict) and "e2e" not in doc
     return {"status": "measured" if listed else "unknown",
             "map": ({"file": smap.get("file"), "entries": len(smap.get("entries") or []), "error": smap.get("error")}
                     if smap else None),
             "no_id": sorted(no_id.values(), key=lambda r: (str(r["surface"] or ""), str(r["root"] or ""))),
-            "never_walked": never if listed else None,
+            **split, "partial": partial, "map_walked": isinstance(doc.get("map_walk"), dict), "map_walk_error": (doc.get("map_walk") or {}).get("error"),
             "walked": len(walked)}
 
 
@@ -202,11 +257,33 @@ def report_items(rep: Optional[dict]) -> List[str]:
     elif rep.get("never_walked") is None:
         items.append("no surface map in this repo (docs/ux-surfaces.yaml): map entries the walk never opened are unknown")
     elif rep["never_walked"]:
-        n = rep["never_walked"]
+        n = _with_why(rep)
         items.append(f"never walked: {len(n)} map entr{'ies' if len(n) != 1 else 'y'} with an element root no screen showed "
                      f"and no capture named ({_sample(n)}); call surface(page, id) in the e2e test that opens each one. "
                      "Coverage only: the grade does not count it")
+    if rep.get("map_walk_error"):
+        items.append(f"the map walk did not finish ({rep['map_walk_error']}): the entries it never reached were not attempted")
+    failed = rep.get("failed") or []
+    if failed:
+        items.append(f"declared walkable but did not open: {len(failed)} ({_failures(failed)}); fix the entry's `walk` in the "
+                     "map, or the surface. Coverage only: the grade does not count it")
+    if rep.get("unmeasured"):
+        items.append(f"opened but closed by themselves before they could be measured: {', '.join(rep['unmeasured'])}; no rule judged them")
+    out_of_reach = rep.get("not_walkable") or []
+    if out_of_reach:
+        items.append(f"not walkable by declaration: {len(out_of_reach)} ("
+                     + "; ".join(f"{e['id']}: {e['reason']}" for e in out_of_reach) + ")")
     return items
+
+
+def _with_why(rep: dict) -> List[str]:
+    why = rep.get("why_not") or {}
+    return [f"{i} ({why[i]})" if i in why else i for i in rep.get("never_walked") or []]
+
+
+def _failures(failed: List[dict]) -> str:
+    """Every failed entry with its reason: the ids are the finding, so the list is never cut."""
+    return "; ".join(f"{f['id']}: {f['reason']}" + (f" ({f['detail']})" if f.get("detail") else "") for f in failed)
 
 
 def summaries(rep: Optional[dict]) -> List[dict]:
@@ -219,12 +296,23 @@ def summaries(rep: Optional[dict]) -> List[dict]:
         out.append({"id": CODES[0], "severity": SEVERITY, "owner": "app", "standard": STANDARD, "apps": [],
                     "title": "surfaces opened by the run carry no matching data-surface id",
                     "detail": f"{len(no_id)}: {_sample([_name(r) for r in no_id])}"})
-    never = rep.get("never_walked") or []
+    never = [] if rep.get("partial") else _with_why(rep)
     if never:
         out.append({"id": CODES[1], "severity": SEVERITY, "owner": "app", "standard": STANDARD, "apps": [],
                     "title": "surface-map entries the walk never opened",
                     "detail": f"{len(never)}: {_sample(never)}"})
+    failed = rep.get("failed") or []
+    if failed:
+        out.append({"id": CODES[2], "severity": SEVERITY, "owner": "app", "standard": STANDARD, "apps": [],
+                    "title": "surface-map entries declared walkable that did not open",
+                    "detail": f"{len(failed)}: {'; '.join(f['id'] + ' (' + str(f['reason']) + ')' for f in failed)}"})
     return out
+
+
+def _can_clear(code: str, rep: dict) -> bool:
+    if rep.get("never_walked") is None:
+        return False
+    return not rep.get("partial") if code == CODES[1] else rep.get("map_walked") is True and not rep.get("map_walk_error")
 
 
 def carry_statuses(body_lines: List[str], rep: Optional[dict]) -> Dict[str, str]:
@@ -237,8 +325,8 @@ def carry_statuses(body_lines: List[str], rep: Optional[dict]) -> Dict[str, str]
     for code in CODES:
         if code in now:
             continue
-        if code == CODES[1] and measured and rep.get("never_walked") is None:
-            out[code] = "unmeasured"       # no readable map this run, so the old list is neither confirmed nor cleared
+        if code != CODES[0] and measured and not _can_clear(code, rep):
+            out[code] = "unmeasured"       # this run could not compare, so the old list is neither confirmed nor cleared
         else:
             out[code] = "pass" if measured else "unmeasured"
     return {c: v for c, v in out.items() if any(f"**{c}**" in l for l in body_lines)}

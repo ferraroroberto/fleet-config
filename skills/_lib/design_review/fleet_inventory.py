@@ -16,7 +16,7 @@ captured run's `evaluate.json` and `metrics.json`, validates each `classify-<app
 dropped answer is reported, a missing file leaves that app's entries unclassified), re-runs the comparison with
 the valid answers and rebuilds the digest and every body in the same fleet directory. Filing is opt-in, through
 the same merge as `fleet --file`, and in both legs the app bodies also carry the surface-map lines
-(SURF-01/02, `surface_ids.py`).
+(SURF-01 to SURF-03, `surface_ids.py`).
 
 stdlib only; spawns nothing itself — `capture.measure_target` owns the walk and the suite, the skill owns the readers.
 """

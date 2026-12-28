@@ -46,7 +46,8 @@ page text to an issue, PR or comment.
   `measure`, which boots the command the target declares in
   `[design.review.synthetic]` (a throwaway copy with synthetic data), walks
   the URL it prints — steps marked `synthetic = true` included, under that
-  block's own `no_go` — and stops it. Use it for surfaces the live walk must
+  block's own `no_go`, then every surface-map entry by its declared `walk` —
+  and stops it. Use it for surfaces the live walk must
   not open, such as a session's Chat and Terminal views. A target without
   the block measures `UNMEASURED=SYNTHETIC_UNDECLARED`; a launcher that
   never prints its URL, `SYNTHETIC_FAILED`. Synthetic runs are diffed only
@@ -186,8 +187,10 @@ into the summary (fleet-config#1353). With
 `measure --e2e` it also prints `SURFACE_NO_ID=<n>|unknown` (surfaces the run
 opened with no matching `data-surface`) and
 `SURFACE_NEVER_WALKED=<n>|unknown` (map entries with an element root it never
-opened, read from the repo's `docs/ux-surfaces.yaml`); both are coverage, and
-`file` lists them as `SURF-01` / `SURF-02` in the managed issue; no map, or
+opened, read from the repo's `docs/ux-surfaces.yaml`), `SURFACE_FAILED=<n>|unknown`
+with ids (entries declared walkable that did not open) and `SURFACE_NOT_WALKABLE=`
+(declared `walk: none`, never a fault); all are coverage, and `file` lists the
+first three as `SURF-01` to `SURF-03` in the managed issue; no map, or
 a map still in Markdown (a note says to convert it), means `unknown` plus a note, never a
 refusal (fleet-config#2101). Keep
 `evaluate.json` in the run directory — #974 diffs runs from it.
