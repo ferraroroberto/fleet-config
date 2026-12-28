@@ -86,4 +86,37 @@ status("nav-fades", 'body[data-x="1"]::after { height: 3px; }', "WARN")
 status("nav-fades", 'body[data-x="1"]::before { content: none; }', "PASS")
 status("nav-fades", "body .card::before { height: 3px; }", "PASS")
 
+# shadow-layer: a shadow is a shadow token on a floating layer; a zero-blur line is a border; none is pure black
+TOKENS = ":root { --shadow: 0 8px 24px rgba(31,35,40,0.12); --segment-shadow: 0 1px 3px rgba(31,35,40,0.18); }\n"
+for css in (".card { box-shadow: 0 2px 8px rgba(31,35,40,0.2); }",
+            TOKENS + ".card { box-shadow: var(--shadow); }",
+            TOKENS + ".row-menu, .card { box-shadow: var(--shadow); }",
+            TOKENS + "body:has(.menu) .card { box-shadow: var(--shadow); }",
+            ":root { --shadow: 0 8px 24px rgba(0,0,0,0.4); }",
+            ":root { --tabbar-shadow: 0 8px 24px #000; }",
+            ".row-menu { box-shadow: var(--shadow, 0 4px 8px rgb(0 0 0 / 30%)); }",
+            ".title { text-shadow: 0 1px 2px var(--line); }",
+            ".icon { filter: drop-shadow(0 0 3px var(--bg)); }",
+            ":root { --lift: 0 2px 6px var(--line); } .menu { box-shadow: var(--lift); }",
+            ".menu { box-shadow: var(--from-nowhere); }",
+            ".card { box-shadow: 0 0 0 1px var(--line), 0 2px 6px var(--line); }"):
+    status("shadow-layer", css, "WARN")
+for css in (TOKENS + ".row-menu { box-shadow: var(--shadow); }",
+            TOKENS + ".folder-pop, .pg-tip { box-shadow: var(--shadow); }",
+            TOKENS + ".segmented { button[aria-pressed=true] { box-shadow: var(--segment-shadow); } }",
+            TOKENS + ".switch .slider::before { box-shadow: var(--segment-shadow); }",
+            ".card { box-shadow: 0 0 0 2px var(--accent); }",
+            ".field { box-shadow: inset 0 0 0 1px var(--control-border); }",
+            ":root { --ring: 0 0 0 2px var(--accent); } .x { box-shadow: var(--ring); }",
+            TOKENS + ".menu { box-shadow: 0 0 0 1px var(--card), var(--shadow); }",
+            ":root { --shadow: 0 1px 3px color-mix(in srgb, black 40%, var(--fg)); }",
+            "/* shadow-layer-exempt: the lightbox glyph floats on any photo */\n"
+            ".icon { filter: drop-shadow(0 0 3px var(--bg)); }"):
+    status("shadow-layer", css, "PASS")
+status("shadow-layer", ".card { box-shadow: none; }", "PASS")
+# one row per file, naming every stray and a marker with no reason
+detail = run_contracts("/* shadow-layer-exempt: */\n.a { box-shadow: 0 1px 2px red; }\n.b { box-shadow: 0 1px 2px red; }",
+                       spec_light=LIGHT, spec_dark=DARK)["shadow-layer"]["detail"]
+check(all(part in detail for part in (".a {", ".b {", "without a reason")), f"shadow-layer names every stray: {detail}")
+
 _h.report_and_exit("test_design_lint_foundations")
