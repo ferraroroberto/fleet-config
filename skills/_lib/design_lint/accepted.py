@@ -37,7 +37,8 @@ Three rules keep an exception from becoming permanent blindness:
 - A declared assertion is re-verified every run: each path's committed blob
   must hash identical in both repos. A mismatch, or anything that stops the
   comparison being made at all (missing sibling repo, unreadable blob), keeps
-  the finding raised — unknown is never accepted.
+  the finding raised — unknown is never accepted. The sibling path is relative
+  to the primary checkout, also when a linked worktree is the one linted.
 - Nothing is dropped. An accepted finding stays in the output as `ACCEPTED`;
   a declaration that matches nothing, or is malformed, becomes a WARN row.
 
@@ -62,6 +63,7 @@ from typing import List, Optional, Tuple
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import git_run  # noqa: E402
 from fleet_core import fleet_toml  # noqa: E402
+from worktree.ignored import primary_of  # noqa: E402
 
 ROW_ID = "accepted-exception"
 _REQUIRED = ("check", "reason")
@@ -155,7 +157,9 @@ def verify(root: Path, entry: dict) -> Tuple[str, str]:
     """(`pass` | `fail` | `unknown` | `none`, why) for an entry's assertion."""
     if "identical_to" not in entry:
         return "none", "no verifiable assertion declared"
-    upstream = (root / entry["identical_to"]).resolve()
+    # A linked worktree can sit anywhere (the update bot gates in a temp folder),
+    # so the repo's siblings are only beside its primary checkout.
+    upstream = ((primary_of(root) or root) / entry["identical_to"]).resolve()
     if not upstream.is_dir():
         return "unknown", f"{entry['identical_to']} not found"
     mismatched: List[str] = []
