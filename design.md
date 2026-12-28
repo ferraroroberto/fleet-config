@@ -445,9 +445,9 @@ modal's backdrop is a scrim, not a shadow. `[review]`
 
 `rounded.lg` (16px) for cards, `rounded.md` (12px) for buttons and inputs,
 `rounded.pill` for chips and the active nav tab, `rounded.nav` (30px) for the nav
-bar itself. Icon tiles are squircles at `rounded.md`. `[review]` A settings group
+bar itself. Icon tiles are squircles at `rounded.md`. A settings group
 takes `rounded.group` (20px) and inline code `rounded.code` (6px); `rounded.sm`
-(8px) stays for a part inside a surface, such as a menu item.
+(8px) stays for a part inside a surface, such as a menu item. `[review]`
 
 **Every corner is a role's token.** A `border-radius`, longhands included, is a
 radius token, `0`, `50%`, `inherit` or a `calc()` over a token; on a card, a
