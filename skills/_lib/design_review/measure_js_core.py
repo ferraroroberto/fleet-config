@@ -239,7 +239,11 @@ MEASURE_JS_CORE = r"""
       if (s.fontFamily === bodyFam) return;
       const rec = {sel: sel(el), family: s.fontFamily.slice(0,60)};
       (isTextEntry(el) && isMono(s.fontFamily) ? monoFields : mism).push(rec); });
-    const drawsBorder = (st) => (parseFloat(st.borderTopWidth) || 0) > 0 && rgba(st.borderTopColor)[3] > 0;
+    // The drawn edges a field's boundary can be: a full border, or the bottom line of an underlined field or row
+    // (#2758). Each is read at its own colour and held to the same floor.
+    const borderColours = (st) => ['Top', 'Bottom'].filter(k => (parseFloat(st['border' + k + 'Width']) || 0) > 0)
+      .map(k => rgba(st['border' + k + 'Color'])).filter(c => c[3] > 0);
+    const drawsBorder = (st) => borderColours(st).length > 0;
     // An inset box-shadow with no offset and no blur is a drawn edge too: the 44px-field recipe keeps the visible
     // control inside a transparent border band and draws its 1px boundary as `inset 0 0 0 1px` (#1185). Its colours.
     const insetEdges = (st) => { const v = st.boxShadow; if (!v || v === 'none') return [];
@@ -251,6 +255,11 @@ MEASURE_JS_CORE = r"""
     q(params.boundaryControls).forEach(el => {
       // A switch with visible text is a labelled toggle, identified by its label like a button (#996).
       if (el.getAttribute('role') === 'switch' && el.textContent.trim()) return;
+      // design.md control-border: inside the vendored settings-group the component draws the boundary. The
+      // selector arrives only when the app's copy was confirmed to be the scaffold's own (#2758).
+      if (params.componentOwnedControls && el.closest(params.componentOwnedControls)) return;
+      // An icon button or a menu trigger is a glyph on nothing, never a field.
+      if (el.matches('.icon-button, [aria-haspopup=menu]')) return;
       // A field whose wrapper draws the boundary (the vendored filter: a bordered label around a
       // borderless input) takes the wrapper's -- the nearest bordered ancestor hugging it, 2 levels up.
       let host = el, s = getComputedStyle(el);
@@ -260,9 +269,9 @@ MEASURE_JS_CORE = r"""
           if (drawsBorder(as) && a.getBoundingClientRect().height <= h * 2 + 2) { host = a; s = as; break; } }
       }
       const surface = host.parentElement ? bgOf(host.parentElement) : [255,255,255,1];
-      const bw = parseFloat(s.borderTopWidth) || 0; const bc = rgba(s.borderTopColor);
+      const drawn = borderColours(s).map(c => over(c, surface)).sort((a, b) => ratio(b, surface) - ratio(a, surface));
       let boundary = null, via = 'border';
-      if (bw > 0 && bc[3] > 0) boundary = over(bc, surface);
+      if (drawn.length) boundary = drawn[0];
       else {
         const edges = insetEdges(s).map(c => over(c, surface)).sort((a, b) => ratio(b, surface) - ratio(a, surface));
         if (edges.length) { boundary = edges[0]; via = 'inset-shadow'; }
@@ -305,12 +314,13 @@ MEASURE_JS_CORE = r"""
       const surface = el.parentElement ? bgOf(el.parentElement) : [255,255,255,1];
       switchesOn.push({sel: sel(el), track: own[3] > 0 ? hex(over(own, surface)) : null}); });
     // Icon buttons draw nothing at rest (#1259): a glyph-only button with a fill, border or shadow that shows
-    // against its surface is painted. A state (pressed, current, expanded, selected, checked) may draw itself.
+    // against its surface is painted. A state (pressed, current, expanded, selected, checked, disabled) may draw
+    // itself; disabled is design.md's one button-disabled recipe (#2758).
     const shows = (c, surface) => c[3] > 0.02 && Math.max(...[0,1,2].map(i => Math.abs(over(c, surface)[i] - surface[i]))) > 2;
     const textShown = (el) => [el, ...el.querySelectorAll('*')].some(e => [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())
       && (() => { const r = e.getBoundingClientRect(), st = getComputedStyle(e);
         return r.width > 2 && r.height > 2 && (st.clip === 'auto' || !st.clip) && st.clipPath === 'none'; })());
-    const STATE = '[aria-pressed=true], [aria-current]:not([aria-current=false]), [aria-expanded=true], [aria-selected=true], [aria-checked=true]';
+    const STATE = '[aria-pressed=true], [aria-current]:not([aria-current=false]), [aria-expanded=true], [aria-selected=true], [aria-checked=true], :disabled, [aria-disabled=true]';
     const iconButtons = q('button:not([role]), [role=button]').filter(el => el.querySelector('svg, img') && !textShown(el) && !el.matches(STATE));
     const painted = [];
     iconButtons.forEach(el => { const st = getComputedStyle(el); const surface = el.parentElement ? bgOf(el.parentElement) : [255,255,255,1];
