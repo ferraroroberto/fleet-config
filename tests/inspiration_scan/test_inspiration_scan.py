@@ -50,6 +50,7 @@ import score  # noqa: E402
 import sources  # noqa: E402
 import x_reader  # noqa: E402
 import x_session  # noqa: E402
+import youtube_page  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
@@ -143,6 +144,59 @@ for internal in ("http://127.0.0.1:9/feed.xml", "http://169.254.169.254/latest/m
     refused = feeds.read_source(_src("newsletter", "n", internal), SINCE)
     check(refused.status == "not-read" and refused.reason.startswith("fetch refused:") and not refused.items,
           f"feeds: an internal feed address ({internal.split('/')[2]}) is refused, not fetched")
+
+# ---- YouTube: 503 retry and the channel-page fallback ----
+
+
+def _page_entry(video_id: str, age: str) -> dict:
+    parts = [{"text": {"content": "11K"}}, {"text": {"content": age}}]
+    return {"lockupViewModel": {
+        "contentId": video_id, "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+        "metadata": {"lockupMetadataViewModel": {
+            "title": {"content": f"Video {video_id}"},
+            "metadata": {"contentMetadataViewModel": {"metadataRows": [{"metadataParts": parts}]}}}}}}
+
+
+PAGE = ("<script>var ytInitialData = " + json.dumps({"contents": [
+    _page_entry("new", "6d ago"), _page_entry("old", "2mo ago"), _page_entry("soon", "Scheduled")]})
+        + ";</script>").encode("utf-8")
+
+
+def _answers(*statuses: int):
+    queue, waits = list(statuses), []
+    real = feeds.safe_outbound.fetch
+    feeds.safe_outbound.fetch = lambda url, **kw: argparse.Namespace(status=queue.pop(0), body=b"feed")
+    try:
+        try:
+            got = feeds.fetch("https://www.youtube.com/x", sleep=waits.append)
+        except urllib.error.HTTPError as exc:
+            got = exc.code
+    finally:
+        feeds.safe_outbound.fetch = real
+    return got, waits
+
+
+check(_answers(503, 503, 200) == (b"feed", [5, 20]), "feeds: a 503 is retried after 5 s, then 20 s")
+check(_answers(503, 503, 503) == (503, [5, 20]), "feeds: a third 503 is the answer")
+check(_answers(404) == (404, []), "feeds: other statuses are not retried")
+
+
+def _feed_down(page: bytes):
+    def fetcher(url: str) -> bytes:
+        if "feeds/videos.xml" in url:
+            raise urllib.error.HTTPError(url, 503, "down", {}, None)
+        return page
+    return fetcher
+
+
+via_page = youtube_page.read_source(channel, SINCE, fetcher=_feed_down(PAGE), now=NOW)
+check(via_page.status == "ok" and [i.link for i in via_page.items] == ["https://www.youtube.com/watch?v=new"],
+      "youtube: with the feed down, the channel page lists the dated videos inside the lookback")
+check("from the channel page, feed HTTP 503" in render.health_chips([via_page])[0]["text"],
+      "youtube: the digest says the fallback was used")
+neither = youtube_page.read_source(channel, SINCE, fetcher=_feed_down(b"<html>consent</html>"), now=NOW)
+check(neither.status == "not-read" and neither.reason == "HTTP 503; channel page: no video data on the page",
+      "youtube: a channel neither path reads is not-read with both reasons")
 
 # ---- scoring ----
 

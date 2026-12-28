@@ -70,6 +70,8 @@ def health_chips(results: List[SourceResult]) -> List[Dict[str, str]]:
         reasons = sorted({f"{r.status}: {r.reason}" if r.reason else r.status
                           for r in mine if r.status != STATUS_OK})
         text = f"{label} {read}/{len(mine)} read"
+        # A read source with a reason came through a fallback; say so.
+        reasons += sorted({r.reason for r in mine if r.status == STATUS_OK and r.reason})
         if reasons:
             text += " · " + "; ".join(reasons)
         chips.append({"text": text, "cls": "ok" if read == len(mine) else "warn"})

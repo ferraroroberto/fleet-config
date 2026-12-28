@@ -41,6 +41,7 @@ import render  # noqa: E402
 import score  # noqa: E402
 import sources  # noqa: E402
 import x_reader  # noqa: E402
+import youtube_page  # noqa: E402
 from fleet_core.hooks_state import atomic_write_text  # noqa: E402
 from fleet_core.utf8_stdio import ensure_utf8_stdio  # noqa: E402
 from no_window import NO_WINDOW  # noqa: E402
@@ -222,7 +223,7 @@ def cmd_run(today: _dt.date) -> int:
         return EXIT_BAD_CONFIG
     settings = config.settings
     since = window_start(today, settings.lookback_days)
-    results = [feeds.read_source(s, since) for s in config.sources if s.kind != sources.KIND_X]
+    results = [youtube_page.read_source(s, since) for s in config.sources if s.kind != sources.KIND_X]
     results += read_x([s for s in config.sources if s.kind == sources.KIND_X], settings, since)
 
     root = sources.state_root()
