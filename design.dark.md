@@ -67,6 +67,8 @@ rounded:   # [lint: token-values]
   lg:   16px
   pill: 9999px
   nav:  30px      # the floating bottom-tab bar
+  group: 20px     # a settings group on the full Settings page
+  code: 6px       # inline code and file chips, which sit inside a line of text
 spacing:   # [lint: token-values]
   xs: 4px
   sm: 8px
@@ -95,14 +97,14 @@ components:
   nav-tab-active: { backgroundColor: "{colors.accent-soft}", borderColor: "{colors.accent-border-soft}", textColor: "{colors.accent-text}" }   # accent-soft tint, not canvas-subtle — the inset surface (true black here) reads as a black hole (project-scaffolding#159) [review]
   chip:           { backgroundColor: "{colors.neutral-soft}", textColor: "{colors.fg}", rounded: "{rounded.pill}", padding: "2px {spacing.sm}", typography: "{typography.caption}" }   # neutral chip / filter pill — structural, identical to Light (see design.md) [review]
   reference-pill: { backgroundColor: "{colors.accent-soft}", textColor: "{colors.accent-text}", borderColor: "{colors.accent-border-soft}", rounded: "{rounded.pill}", padding: "{components.chip.padding}", typography: "{components.chip.typography}" }   # a link to something openable — structural, identical to Light (see design.md) [review]
-  code-inline:    { backgroundColor: "{colors.neutral-soft}", textColor: "{colors.fg}", rounded: 6px, padding: "1px 6px", fontFamily: mono, fontSize: 0.875em }   # structural, identical to Light (see design.md) [review]
+  code-inline:    { backgroundColor: "{colors.neutral-soft}", textColor: "{colors.fg}", rounded: "{rounded.code}", padding: "1px 6px", fontFamily: mono, fontSize: 0.875em }   # structural, identical to Light (see design.md) [review]
   file-chip:      { backgroundColor: "{colors.accent-soft}", textColor: "{colors.accent-text}", borderColor: "{colors.accent-border-soft}", rounded: "{components.code-inline.rounded}", padding: "0 5px", fontFamily: mono, fontSize: "{components.code-inline.fontSize}", glyph: file }   # structural, identical to Light (see design.md) [review]
   code-listing:   { backgroundColor: "{colors.card}", borderColor: "{colors.border}", rounded: "{rounded.md}", fontFamily: mono, fontSize: 13px, lineHeight: 1.5, header: "{typography.caption}", headerColor: "{colors.fg-muted}", headerMinHeight: "{components.hit-target.min}" }   # structural, identical to Light (see design.md) [review]
   chat-turn:      { promptFill: "{colors.accent-soft}", promptBorder: "{colors.accent-border-soft}", promptText: "{colors.fg}", promptMaxWidth: "min(85%, 560px)", promptRounded: "{rounded.lg} {rounded.lg} 4px {rounded.lg}", headerMinHeight: "{rows.sm}", stepLineMinHeight: "{rows.sm}", stepLine: "{typography.body-sm}", stepLineColor: "{colors.fg-muted}", partsGap: 12px }   # structural, identical to Light (see design.md) [review]
   disclosure:     { align: left, chevron: right, closedHeight: 52px, summaryPadding: "0 14px", bodyPadding: "12px 14px 14px" }   # collapsible details/summary header — structural, identical to Light (see design.md) · closed box and chevron [lint: disclosure-box, chevron-placement]; the rest [review]
   modal:          { rounded: "{rounded.lg}", closeSize: 34px, rowPadding: "12px 0", primaryButton: "{components.button-primary}" }   # editor <dialog> — structural, identical to Light (see design.md) · close button and primary [lint: modal-header, modal-footer]; the rest [review]
   list-row:       { rowPadding: "{components.modal.rowPadding}", divider: "{colors.border-muted}" }   # repeating entries inside a card — structural, identical to Light (see design.md) [review]
-  settings-group: { pageInset: 20px, rounded: 20px, border: none, contentPadding: "0 {spacing.md}", labelSize: 1rem, labelWeight: 700, labelColor: "{colors.fg-muted}", labelCase: sentence }   # the full Settings page: inset groups — structural, identical to Light (see design.md) [review]
+  settings-group: { pageInset: 20px, rounded: "{rounded.group}", border: none, contentPadding: "0 {spacing.md}", labelSize: 1rem, labelWeight: 700, labelColor: "{colors.fg-muted}", labelCase: sentence }   # the full Settings page: inset groups — structural, identical to Light (see design.md) [review]
   action-row:     { minHeight: "{rows.md}", title: "{typography.body}", titleWeight: 600, meta: "{typography.body-sm}", metaColor: "{colors.fg-muted}", leadingToggles: 1, trailingAccessories: 1, extraVisibleActions: 1, accessorySize: "{components.hit-target.min}", destructiveColor: "{colors.danger-text}", filterAboveRows: 12, filterHeight: 44px, filterBorder: "{colors.control-border}", filterSheetAt: 2 }   # tap the row = primary action — structural, identical to Light (see design.md) [review]
   empty-state:    { iconSize: "{icons.size.feature}", gap: "{spacing.sm}", padding: "{spacing.xl} {spacing.md}", actionMinWidth: 96px, textColor: "{colors.fg-muted}" }   # icon + one-line reason + optional action, centered [review]
   icon-tile:      { rounded: "{rounded.md}", iconSize: "{icons.size.feature}", iconColor: "{colors.accent-fg}" }   # Home-screen rounded-square — one tile-* fill, centered Lucide glyph [review]
@@ -229,7 +231,8 @@ rgba(1,4,9,0.6)` and `--segment-shadow` `0 1px 3px rgba(1,4,9,0.6)`. `[review]`
 ## Shapes
 
 Unchanged from the Light theme: `rounded.lg` cards, `rounded.md` buttons/inputs,
-`rounded.pill` chips and active tab, `rounded.nav` nav bar, squircle icon tiles. `[review]`
+`rounded.pill` chips and active tab, `rounded.nav` nav bar, squircle icon tiles,
+`rounded.group` settings groups, `rounded.code` inline code. `[review]`
 
 ## Motion
 

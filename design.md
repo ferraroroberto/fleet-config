@@ -77,6 +77,8 @@ rounded:   # [lint: token-values]
   lg:   16px
   pill: 9999px
   nav:  30px      # the floating bottom-tab bar
+  group: 20px     # a settings group on the full Settings page
+  code: 6px       # inline code and file chips, which sit inside a line of text
 spacing:   # [lint: token-values]
   xs: 4px
   sm: 8px
@@ -105,14 +107,14 @@ components:
   nav-tab-active: { backgroundColor: "{colors.accent-soft}", borderColor: "{colors.accent-border-soft}", textColor: "{colors.accent-text}" }   # accent-soft tint, not canvas-subtle — the inset surface reads as a black hole in dark mode (project-scaffolding#159) [review]
   chip:           { backgroundColor: "{colors.neutral-soft}", textColor: "{colors.fg}", rounded: "{rounded.pill}", padding: "2px {spacing.sm}", typography: "{typography.caption}" }   # neutral chip / filter pill — never canvas-subtle inside a card (the dark black hole again) [review]
   reference-pill: { backgroundColor: "{colors.accent-soft}", textColor: "{colors.accent-text}", borderColor: "{colors.accent-border-soft}", rounded: "{rounded.pill}", padding: "{components.chip.padding}", typography: "{components.chip.typography}" }   # a link to something openable (folder, AI conversation, issue, URL) — the chip geometry, never resized into a control box (fleet-config#1259) [review]
-  code-inline:    { backgroundColor: "{colors.neutral-soft}", textColor: "{colors.fg}", rounded: 6px, padding: "1px 6px", fontFamily: mono, fontSize: 0.875em }   # inline code in rendered prose (a reply, a doc): mono at 0.875em of the text around it, never caption-sized; never canvas-subtle inside a card (the dark black hole) [review]
+  code-inline:    { backgroundColor: "{colors.neutral-soft}", textColor: "{colors.fg}", rounded: "{rounded.code}", padding: "1px 6px", fontFamily: mono, fontSize: 0.875em }   # inline code in rendered prose (a reply, a doc): mono at 0.875em of the text around it, never caption-sized; never canvas-subtle inside a card (the dark black hole) [review]
   file-chip:      { backgroundColor: "{colors.accent-soft}", textColor: "{colors.accent-text}", borderColor: "{colors.accent-border-soft}", rounded: "{components.code-inline.rounded}", padding: "0 5px", fontFamily: mono, fontSize: "{components.code-inline.fontSize}", glyph: file }   # code-inline that opens something (a file's diff): the reference-pill colours on the code chip's geometry; the 1px hairline replaces 1px of padding so both chips sit the same height in a line [review]
   code-listing:   { backgroundColor: "{colors.card}", borderColor: "{colors.border}", rounded: "{rounded.md}", fontFamily: mono, fontSize: 13px, lineHeight: 1.5, header: "{typography.caption}", headerColor: "{colors.fg-muted}", headerMinHeight: "{components.hit-target.min}" }   # a fenced block or a diff: the card surface on a hairline, a small header (language, copy as an unpainted `icon-button`); 13px is the one sanctioned off-scale size, for mono listings only [review]
   chat-turn:      { promptFill: "{colors.accent-soft}", promptBorder: "{colors.accent-border-soft}", promptText: "{colors.fg}", promptMaxWidth: "min(85%, 560px)", promptRounded: "{rounded.lg} {rounded.lg} 4px {rounded.lg}", headerMinHeight: "{rows.sm}", stepLineMinHeight: "{rows.sm}", stepLine: "{typography.body-sm}", stepLineColor: "{colors.fg-muted}", partsGap: 12px }   # one exchange with an agent: prompt bubble, then the agent's turn as one block on the canvas (no card) [review]
   disclosure:     { align: left, chevron: right, closedHeight: 52px, summaryPadding: "0 14px", bodyPadding: "12px 14px 14px" }   # collapsible details/summary header — the summary owns height+padding; the card's own padding is zeroed so cards align when closed · closed box and chevron [lint: disclosure-box, chevron-placement]; the rest [review]
   modal:          { rounded: "{rounded.lg}", closeSize: 34px, rowPadding: "12px 0", primaryButton: "{components.button-primary}" }   # editor <dialog> — heading-lg title + × close, label/value rows on a top-border divider, one full-width primary · close button and primary [lint: modal-header, modal-footer]; the rest [review]
   list-row:       { rowPadding: "{components.modal.rowPadding}", divider: "{colors.border-muted}" }   # repeating entries inside a card — flat rows spanning the card's width on a top hairline, never nested canvas-subtle cards (photo-ocr .history-item, post-photo-ocr#73) [review]
-  settings-group: { pageInset: 20px, rounded: 20px, border: none, contentPadding: "0 {spacing.md}", labelSize: 1rem, labelWeight: 700, labelColor: "{colors.fg-muted}", labelCase: sentence }   # the full Settings page: iOS-style inset groups, label outside and above each card (the vendored settings-group, project-scaffolding#850) [review]
+  settings-group: { pageInset: 20px, rounded: "{rounded.group}", border: none, contentPadding: "0 {spacing.md}", labelSize: 1rem, labelWeight: 700, labelColor: "{colors.fg-muted}", labelCase: sentence }   # the full Settings page: iOS-style inset groups, label outside and above each card (the vendored settings-group, project-scaffolding#850) [review]
   action-row:     { minHeight: "{rows.md}", title: "{typography.body}", titleWeight: 600, meta: "{typography.body-sm}", metaColor: "{colors.fg-muted}", leadingToggles: 1, trailingAccessories: 1, extraVisibleActions: 1, accessorySize: "{components.hit-target.min}", destructiveColor: "{colors.danger-text}", filterAboveRows: 12, filterHeight: 44px, filterBorder: "{colors.control-border}", filterSheetAt: 2 }   # a list row that does something: tap the row = primary action, one trailing kebab/chevron, destructive only in the menu [review]
   empty-state:    { iconSize: "{icons.size.feature}", gap: "{spacing.sm}", padding: "{spacing.xl} {spacing.md}", actionMinWidth: 96px, textColor: "{colors.fg-muted}" }   # icon + one-line reason + optional action, centered [review]
   icon-tile:      { rounded: "{rounded.md}", iconSize: "{icons.size.feature}", iconColor: "{colors.accent-fg}" }   # Home-screen rounded-square — one tile-* fill, centered Lucide glyph [review]
@@ -448,7 +450,16 @@ modal's backdrop is a scrim, not a shadow. `[review]`
 
 `rounded.lg` (16px) for cards, `rounded.md` (12px) for buttons and inputs,
 `rounded.pill` for chips and the active nav tab, `rounded.nav` (30px) for the nav
-bar itself. Icon tiles are squircles at `rounded.md`. `[review]`
+bar itself. Icon tiles are squircles at `rounded.md`. A settings group
+takes `rounded.group` (20px) and inline code `rounded.code` (6px); `rounded.sm`
+(8px) stays for a part inside a surface, such as a menu item. `[review]`
+
+**Every corner is a role's token.** A `border-radius`, longhands included, is a
+radius token, `0`, `50%`, `inherit` or a `calc()` over a token; on a card, a
+chip, a settings group, inline code and a plain button or field it is that role's
+token. The one number is the prompt bubble's small corner
+(`chat-turn.promptRounded`). A mark too small for any token declares itself with
+`radius-role-exempt: <reason>`. `[lint: radius-role]`
 
 ## Motion
 

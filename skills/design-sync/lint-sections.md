@@ -316,9 +316,16 @@ from `docs/`, so it is read. The rule is `design_lint/files.py`'s `app_files`.
     inside a gradient are not tints. A custom property is read by its name
     (`border`/`line`/`ring` is a hairline, `text`/`ink`/`label`/`fg` is text).
     Exception: a comment `tint-mix-exempt: <reason>`.
+  - **radius-role** — a `border-radius` value or corner longhand that is not a
+    radius token (or a variable or `calc()` over one), `0`, `50%` or a CSS-wide
+    keyword; on `.card`, `.chip`, `.settings-group`, `.code-inline` and a bare
+    `button`/`input`/`select`/`textarea`, a token of another role. The prompt
+    bubble's literal corner is read from `chat-turn.promptRounded`.
+    Exception: a comment `radius-role-exempt: <reason>`.
   - **`OPT-IN`** — a finding of a contract that counts only where the repo's
     `[design_lint_ratchet] switch_on` names it (`design_lint/opt_in.py`;
-    `palette-role`, `shadow-layer`, `decorative-gradient` and `tint-mix` are four). The status it would have is in `raised_status`.
+    `palette-role`, `shadow-layer`, `decorative-gradient`, `tint-mix` and
+    `radius-role` are five). The status it would have is in `raised_status`.
     `filing` never lists it: until a repo switches the contract on, the finding
     is reported and not filed.
   - **`ACCEPTED`** — a WARN/FAIL a repo already examined and accepted, via a

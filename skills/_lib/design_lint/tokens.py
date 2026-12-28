@@ -47,6 +47,8 @@ ALIASES: Dict[str, List[str]] = {
     "rounded.lg": ["radius", "radius-lg"],
     "rounded.pill": ["radius-pill"],
     "rounded.nav": ["radius-nav"],
+    "rounded.group": ["radius-group"],
+    "rounded.code": ["radius-code"],
     "spacing.xs": ["space-xs"],
     "spacing.sm": ["space-sm"],
     "spacing.md": ["space-md"],
@@ -70,6 +72,7 @@ ALIASES: Dict[str, List[str]] = {
 # tokens whose absence is *not* a finding (optional adoptions)
 OPTIONAL_ROLES = {
     "rounded.sm",  # home-automation deliberately dropped it
+    "rounded.group", "rounded.code",  # only an app with its own settings group or inline code
     "icons.size.inline", "icons.size.title", "icons.size.feature",
     "colors.tile-green", "colors.tile-blue", "colors.tile-purple",
     "colors.tile-orange", "colors.tile-yellow",
