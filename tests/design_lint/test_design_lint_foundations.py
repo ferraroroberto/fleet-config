@@ -186,4 +186,49 @@ tint(".a { background: color-mix(in srgb, var(--accent) 12%, transparent); }", "
 tint(".a { background: color-mix(in srgb, var(--accent) 16%, transparent); }", "WARN", MOVED)
 tint(".a { background: color-mix(in srgb, var(--accent) 16%, transparent); }", "WARN", LIGHT)
 
+# radius-role: every corner is a token, and the role's own one where the element names it
+ROUND = {**SPEC, "rounded.sm": "8px", "rounded.md": "12px", "rounded.lg": "16px", "rounded.pill": "9999px",
+         "rounded.group": "20px", "rounded.code": "6px",
+         "components.chat-turn.promptRounded": "16px 16px 4px 16px"}
+
+
+def radius(css: str, expected: str) -> None:
+    got = run_contracts(css, spec_light=ROUND, spec_dark=DARK)["radius-role"]
+    check(got["status"] == expected, f"radius-role {expected} for {css!r}: {got}")
+
+
+for css in (".a { border-radius: 10px; }",
+            ".a { border-top-left-radius: 6px; }",
+            ".a { border-radius: var(--radius-md) 4px; }",
+            ".a { border-radius: var(--mine, 10px); }",
+            ":root { --mine: 10px; } .a { border-radius: var(--mine); }",
+            ".a { border-radius: calc(10px + 2px); }",
+            ".a { border-radius: var(--radius) var(--radius) 3px var(--radius); }",
+            ".a { border-radius: 16px 16px 4px 16px; }",
+            ".chip { border-radius: var(--radius); }",
+            "button.chip:hover { border-radius: var(--radius-md); }",
+            ".list .card { border-radius: var(--radius-md); }",
+            ".card.settings-group { border-radius: var(--radius); }",
+            "button, input { border-radius: var(--radius-pill); }",
+            "textarea:focus-visible { border-bottom-right-radius: var(--radius-sm); }",
+            "/* radius-role-exempt: */\n.a { border-radius: 2px; }"):
+    radius(css, "WARN")
+for css in (".card { border-radius: var(--radius); } .card { border-radius: var(--radius-lg); }",
+            "button, input, select, textarea { border-radius: var(--radius-md); }",
+            ".chip { border-radius: var(--radius-pill); }",
+            ".card.settings-group { border-radius: var(--radius-group, 20px); }",
+            ".code-inline { border-radius: var(--radius-code); }",
+            ".a { border-radius: 0; } .b { border-radius: 50%; } .c { border-top-left-radius: inherit; }",
+            ".a { border-radius: calc(var(--radius-md) - 3px); }",
+            ".a { border-radius: var(--radius-md) / calc(var(--radius-md) + var(--inset)); }",
+            ".card { border-radius: 0 0 var(--radius) var(--radius); }",
+            ":root { --bubble: var(--radius); } .a { border-radius: var(--bubble) var(--bubble) 4px var(--bubble); }",
+            ".menu button { border-radius: var(--radius-sm, 8px); }",
+            "input[type=\"checkbox\"] { border-radius: var(--radius-sm); }",
+            "button.icon-only { border-radius: var(--radius-sm); }",
+            "input::-webkit-slider-thumb { border-radius: var(--radius-pill); }",
+            ".card-header { border-radius: var(--radius-md); }",
+            "/* radius-role-exempt: a 2px mark inside a 10px slot */\n.a { border-radius: 2px; }"):
+    radius(css, "PASS")
+
 _h.report_and_exit("test_design_lint_foundations")
