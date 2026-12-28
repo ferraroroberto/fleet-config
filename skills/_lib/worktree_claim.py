@@ -110,7 +110,7 @@ Subcommands:
 
       Also refuses (exit 2, deletes nothing) a worktree holding ignored files
       that nothing regenerates -- not a cache, not a path the primary also
-      holds -- or whose ignored files cannot be listed, naming them; save
+      holds, not declared `[worktree] disposable` -- or whose ignored files cannot be listed, naming them; save
       them, then pass `--allow-ignored`.
 
       Refuses (exit 2, deletes nothing) unless the target actually **is** a
