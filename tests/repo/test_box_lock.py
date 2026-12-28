@@ -138,6 +138,32 @@ burn.kill()
 burn.wait()
 
 
+# ---- a gate inside a gate never queues behind the burn that waits for its own parent ----
+def ask_from_child(env=None) -> int:
+    """A child process asks for the shared lock once, with no wait: 0 when granted, 3 when it would queue."""
+    return subprocess.run([sys.executable, box_lock.__file__, "run", "--mode", "shared", "--timeout-minutes", "0",
+                           "--", sys.executable, "-c", ""], env=env, capture_output=True,
+                          creationflags=NO_WINDOW).returncode
+
+
+holder_before = os.environ.get("FLEET_BOX_LOCK_HOLDER")
+burn = sleeper()
+with box_lock.held(box_lock.SHARED, "outer-gate", TINY):
+    inside = dict(os.environ)
+    stranger = {k: v for k, v in inside.items() if k != "FLEET_BOX_LOCK_HOLDER"}
+    queued_burn = box_lock.lock_dir() / f"{box_lock.QUEUE}.{box_lock.EXCLUSIVE}.{burn.pid}.5.queuedburn.json"
+    queued_burn.write_text('{"repo": "burn"}', encoding="utf-8")
+    check(ask_from_child() == 0, "a holder's child gets the shared lock at once although a burn is queued")
+    check(ask_from_child(stranger) == box_lock.TIMEOUT_EXIT, "a gate the holder did not start still queues behind the burn")
+    asking = fake_marker(box_lock.EXCLUSIVE, burn.pid, "burn")
+    check(ask_from_child() == 0, "the marker a waiting burn shows while it looks does not hold the child back")
+    asking.unlink()
+check(ask_from_child(inside) == box_lock.TIMEOUT_EXIT, "a child whose parent has released the lock queues like any gate")
+check(os.environ.get("FLEET_BOX_LOCK_HOLDER") == holder_before, "the holder's name leaves the environment with the lock")
+burn.kill()
+burn.wait()
+queued_burn.unlink()
+
 # ---- fairness: a waiting gate is not starved by a holder that re-acquires ----
 class FakeClock:
     """A clock that only moves when the waiter sleeps, so a 30-minute wait takes no time."""

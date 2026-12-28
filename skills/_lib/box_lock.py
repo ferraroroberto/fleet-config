@@ -36,6 +36,10 @@ when it still fails. A marker left behind anyway blocks nobody for long: its own
 process ignores and removes it on the next look, and the others stop counting
 it once that process is back in the queue.
 
+A shared holder names its marker in ``HOLDER_ENV`` for the processes it starts. While
+that marker is live, such a process gets the shared lock at once: a queued burn already
+waits for the parent, so waiting for the burn would block all three.
+
 A **counted** acquire (``limit``) admits at most that many holders at once and
 defers to every older ticket. ``port_sampler/guard.py`` uses it, in a folder of
 its own, to queue whole gates.
@@ -93,6 +97,8 @@ DELETE_RETRY_SECONDS = 0.1
 # older than this next to a ticket is a leftover; a younger one may be a grant and stays held.
 LEFTOVER_AFTER_SECONDS = 10.0
 QUEUE = "wait"
+# The marker name of the shared holder that started this process.
+HOLDER_ENV = "FLEET_BOX_LOCK_HOLDER"
 
 log = logging.getLogger(__name__)
 
@@ -230,6 +236,25 @@ def _blockers(mode: str, live: List[Dict[str, object]], queue: List[Dict[str, ob
     return (others if len(others) >= limit else []) + older
 
 
+def _inside_holder(live: List[Dict[str, object]]) -> bool:
+    """Did a shared holder that still holds this lock start this process?"""
+    name = os.environ.get(HOLDER_ENV)
+    return any(h["name"] == name and h["mode"] == SHARED for h in live)
+
+
+@contextlib.contextmanager
+def _named_to_children(marker: Path) -> Iterator[None]:
+    before = os.environ.get(HOLDER_ENV)
+    os.environ[HOLDER_ENV] = marker.name
+    try:
+        yield
+    finally:
+        if before is None:
+            os.environ.pop(HOLDER_ENV, None)
+        else:
+            os.environ[HOLDER_ENV] = before
+
+
 def counted_blockers(limit: int, folder: Path,
                      probe: Callable[[int], Optional[bool]] = pid_state) -> Optional[List[Dict[str, object]]]:
     """What a counted acquire would wait for if it asked now, taking nothing; ``None`` when unreadable."""
@@ -281,7 +306,8 @@ def try_acquire(mode: str, repo: str, folder: Optional[Path] = None,
         return None, None
     scanned = _scan(folder, probe)
     blockers = None if scanned is None else _blockers(mode, *scanned, marker.name, ticket, limit)
-    if blockers == []:
+    # No burn can hold the lock beside a live parent: an exclusive marker seen here is one about to back off.
+    if blockers == [] or (scanned and mode == SHARED and limit is None and _inside_holder(scanned[0])):
         return marker, None
     release(marker)
     return None, blockers
@@ -358,7 +384,8 @@ def held(mode: str, repo: str, timeout_minutes: float = DEFAULT_TIMEOUT_MINUTES,
     finally:
         dequeue(ticket, folder)
     try:
-        yield marker
+        with _named_to_children(marker) if mode == SHARED and limit is None else contextlib.nullcontext():
+            yield marker
     finally:
         release(marker)
 
