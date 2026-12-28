@@ -235,7 +235,7 @@ paths        = ["app_web/static/icon-180.png", "app_web/static/manifest.webmanif
 | `target` | optional; the finding's evidence file, repo-relative, line number dropped. Without it, the entry matches only a finding with no evidence file |
 | `detail` | required with `target`, optional without; the finding's detail string. Every `path:line` location inside it is compared with the line number dropped, so an edit above a flagged element in any named file doesn't strand the entry; the rest is an exact match. When a new problem appears in the same check, the message changes and the finding is raised again. Without `detail`, a repo-level entry accepts that check whatever its detail says |
 | `record` | optional; link to where it was triaged |
-| `identical_to` + `paths` | optional, and only as a pair: a repo path, relative to this repo's root, plus the files whose **committed** blobs must hash identical in both repos |
+| `identical_to` + `paths` | optional, and only as a pair: a repo path, relative to this repo's root in its primary checkout (a linked git worktree resolves it from there, so a temporary one still finds the sibling), plus the files whose **committed** blobs must hash identical in both repos |
 
 `skills/_lib/design_lint/accepted.py` applies it to the `contracts` output
 every run. A match becomes `status: "ACCEPTED"` and stays in the output, never
