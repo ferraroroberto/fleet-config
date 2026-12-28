@@ -1,0 +1,52 @@
+surfaces:
+  - id: home.tab
+    root: data-surface
+    walk:
+      state: initial
+  - id: home.sheet
+    root: data-surface
+    walk:
+      trigger: ".more"
+  - id: home.inner
+    root: data-surface
+    walk:
+      from: home.sheet
+      trigger: "#deeper"   # behind the sheet
+  - id: home.recent
+    root: data-surface
+    walk:
+      trigger: '#fold > summary'
+  - id: home.pinned
+    root: data-surface
+    walk:
+      trigger: "#already > summary"
+  - id: home.side
+    root: data-surface
+    walk:
+      state: wide-window
+  - id: home.toast
+    root: data-surface
+    walk:
+      trigger: "#copy"
+  - id: home.ran
+    root: data-surface
+    walk:
+      state: job-asks-first
+      trigger: "#danger"
+  - id: home.erase
+    root: data-surface
+    walk:
+      trigger: "#erase"
+  - id: home.liar
+    root: data-surface
+    walk:
+      trigger: "#liar"
+  - id: home.orphan
+    root: data-surface
+    walk:
+      trigger: ["#gone", "#never"]
+  - id: home.swipe
+    root:
+      none: a gesture has no element of its own
+    walk:
+      none: a swipe draws nothing of its own

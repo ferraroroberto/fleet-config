@@ -1,0 +1,37 @@
+<!doctype html>
+<!-- The map walk's fixture: one surface per way an entry opens, or fails to. Its map is surface_map.yaml. -->
+<html lang="en" data-theme="light">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Surface map fixture</title>
+<style>
+  button { min-height: 44px; } [hidden] { display: none; }
+  .wide-only { display: none; } @media (min-width: 1000px) { .wide-only { display: block; } }
+</style></head>
+<body>
+<main data-surface="home.tab">
+  <button id="hiddenTwin" class="more" hidden>More</button>
+  <button class="more" id="more">More</button>
+  <button id="danger">Run</button>
+  <div class="danger-zone"><button id="erase">Erase</button></div>
+  <button id="copy">Copy</button>
+  <button id="liar">Nothing</button>
+  <!-- Opens folded, and remembers what was done to it: a second visit must find it as the first did. -->
+  <details id="fold"><summary>Recent</summary><p data-surface="home.recent">One row</p></details>
+  <details id="already" open><summary>Pinned</summary><p data-surface="home.pinned">One row</p></details>
+  <p class="wide-only" data-surface="home.side">Side pane</p>
+  <p id="done" data-surface="home.ran" hidden>It ran</p>
+  <p id="toast" data-surface="home.toast" hidden>Copied</p>
+</main>
+<dialog id="sheet" data-surface="home.sheet"><p>Sheet</p><button id="deeper">Deeper</button>
+  <p id="inner" data-surface="home.inner" hidden>Inner</p></dialog>
+<dialog id="orphan" data-surface="home.orphan"><p>Only a forced open shows this</p></dialog>
+<script>
+  const el = id => document.getElementById(id);
+  const fold = el('fold');
+  if (localStorage.getItem('fold') === 'open') fold.open = true;
+  fold.addEventListener('toggle', () => localStorage.setItem('fold', fold.open ? 'open' : 'shut'));
+  el('more').addEventListener('click', () => el('sheet').showModal());
+  el('deeper').addEventListener('click', () => { el('inner').hidden = false; });
+  el('danger').addEventListener('click', () => { el('done').hidden = false; });
+  el('copy').addEventListener('click', () => { el('toast').hidden = false; setTimeout(() => { el('toast').hidden = true; }, 1800); });
+</script>
+</body></html>

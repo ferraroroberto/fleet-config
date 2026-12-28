@@ -3,7 +3,7 @@
 Speaks the contract `capture.SyntheticInstance` expects: serves this directory
 over loopback HTTP on a free port, prints `URL=<the fixture page>`, and runs
 until its stdin reaches EOF. `--fail` exits without printing a URL; `--hang`
-ignores the EOF, so the caller has to kill its process tree. Stdlib only.
+ignores the EOF, so the caller has to kill its process tree. `--page=<file>` serves another fixture page. Stdlib only.
 """
 from __future__ import annotations
 
@@ -25,10 +25,11 @@ def main(argv: list) -> int:
     if "--fail" in argv:
         print("synthetic fixture: refusing to start", flush=True)
         return 3
+    page = next((a.partition("=")[2] for a in argv if a.startswith("--page=")), "fixture.html")
     handler = functools.partial(_Quiet, directory=str(Path(__file__).resolve().parent))
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    print(f"URL=http://127.0.0.1:{server.server_address[1]}/fixture.html", flush=True)
+    print(f"URL=http://127.0.0.1:{server.server_address[1]}/{page}", flush=True)
     if "--hang" in argv:
         threading.Event().wait()
     sys.stdin.read()
