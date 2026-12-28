@@ -22,7 +22,7 @@ from typing import Dict, Iterator, List, Optional, Set, Tuple
 from ..exemptions import exemptions
 from ..files import is_third_party, read_text, rel
 from ..tokens import ALIASES
-from ._ctx import _ContractsCtx, _result
+from ._ctx import _ContractsCtx, _file_row, _result
 from ._decls import Declaration, call_end, declarations, split, words
 from .gradients import gradient_spans
 
@@ -173,7 +173,7 @@ def _problem(mix: _Mix, use: str, allowed: Dict[str, Set[float]], named: Set[Tup
     return f"a {mix.share:g}% tint on a {use} that takes {wanted}"
 
 
-def _file_row(ctx: _ContractsCtx, path: Path, found: List[Declaration], defined: Dict[str, str],
+def _file_sites(ctx: _ContractsCtx, path: Path, found: List[Declaration], defined: Dict[str, str],
               surfaces: Set[str], spec: Tuple[Dict[str, Set[float]], Set[Tuple[str, str, float]]]) -> Optional[dict]:
     where = rel(ctx.root, path)
     marks = exemptions(read_text(path), "css", RULE)
@@ -188,12 +188,7 @@ def _file_row(ctx: _ContractsCtx, path: Path, found: List[Declaration], defined:
                 selector = " ".join(d.selector.split())[:60]
                 sites.append((d.line, f"{why}: {selector} {{ {d.prop}: {d.value[:60]} }} at {where}:{d.line}"))
                 break
-    sites += [(line, f"{RULE}-exempt marker without a reason at {where}:{line}") for line in marks.bare]
-    if not sites:
-        return None
-    sites.sort()
-    return _result(RULE, "WARN", "tints off the spec's strengths (design.md Colors): "
-                   + "; ".join(text for _line, text in sites), f"{where}:{sites[0][0]}")
+    return _file_row(RULE, "tints off the spec's strengths (design.md Colors)", where, sites, marks)
 
 
 def _check_tint_mix(ctx: _ContractsCtx) -> List[dict]:
@@ -212,6 +207,6 @@ def _check_tint_mix(ctx: _ContractsCtx) -> List[dict]:
                 values.setdefault(d.prop, []).append(d.value)
     defined = {name: said[0] for name, said in values.items()}
     surfaces = _surfaces(values)
-    rows = [row for p in own if (row := _file_row(ctx, p, by_file[p], defined, surfaces, spec))]
+    rows = [row for p in own if (row := _file_sites(ctx, p, by_file[p], defined, surfaces, spec))]
     return rows or [_result(RULE, "PASS", "every tint is at a strength the spec names, "
                                           "or is a declared exception")]

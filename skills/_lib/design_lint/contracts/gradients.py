@@ -18,7 +18,7 @@ from typing import Dict, List, Optional, Set, Tuple
 from ..exemptions import exemptions
 from ..files import is_third_party, read_text, rel
 from ..tokens import ALIASES
-from ._ctx import _ContractsCtx, _result
+from ._ctx import _ContractsCtx, _file_row, _result
 from ._decls import Declaration, call_end, declarations, split, words
 from .palette import _NAMED
 
@@ -89,7 +89,7 @@ def _problem(arguments: str, ground_vars: Set[str]) -> Optional[str]:
     return "a gradient that blends two colours"
 
 
-def _file_row(ctx: _ContractsCtx, path: Path, found: List[Declaration], ground_vars: Set[str]) -> Optional[dict]:
+def _file_sites(ctx: _ContractsCtx, path: Path, found: List[Declaration], ground_vars: Set[str]) -> Optional[dict]:
     where = rel(ctx.root, path)
     marks = exemptions(read_text(path), "css", RULE)
     sites = []
@@ -102,12 +102,7 @@ def _file_row(ctx: _ContractsCtx, path: Path, found: List[Declaration], ground_v
                 selector = " ".join(d.selector.split())[:60]
                 sites.append((d.line, f"{why}: {selector} {{ {d.prop}: {d.value[:60]} }} at {where}:{d.line}"))
                 break
-    sites += [(line, f"{RULE}-exempt marker without a reason at {where}:{line}") for line in marks.bare]
-    if not sites:
-        return None
-    sites.sort()
-    return _result(RULE, "WARN", "decorative gradients (design.md Colors): "
-                   + "; ".join(text for _line, text in sites), f"{where}:{sites[0][0]}")
+    return _file_row(RULE, "decorative gradients (design.md Colors)", where, sites, marks)
 
 
 def _check_decorative_gradient(ctx: _ContractsCtx) -> List[dict]:
@@ -123,6 +118,6 @@ def _check_decorative_gradient(ctx: _ContractsCtx) -> List[dict]:
                 values.setdefault(d.prop, set()).add(d.value.lower())
     # A variable that only ever says `transparent` shows nothing either.
     ground_vars = set(_GROUND) | {name for name, said in values.items() if said == {"transparent"}}
-    rows = [row for p in own if (row := _file_row(ctx, p, by_file[p], ground_vars))]
+    rows = [row for p in own if (row := _file_sites(ctx, p, by_file[p], ground_vars))]
     return rows or [_result(RULE, "PASS", "every gradient fades one colour, draws a pattern, masks, "
                                           "or is a declared exception")]

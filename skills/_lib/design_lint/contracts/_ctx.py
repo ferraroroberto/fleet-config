@@ -9,7 +9,9 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
+
+from ..exemptions import Exemptions
 
 
 @dataclass
@@ -59,3 +61,14 @@ def _loc_at(blob: str, pos: int) -> str:
 
 def _result(check_id: str, status: str, detail: str, ev: Optional[str] = None) -> dict:
     return {"id": check_id, "status": status, "detail": detail, "evidence": ev}
+
+
+def _file_row(rule: str, heading: str, where: str, sites: List[Tuple[int, str]],
+              marks: Exemptions) -> Optional[dict]:
+    """One WARN row for a stylesheet, naming every stray and each marker with no reason; None when clean."""
+    sites = sites + [(line, f"{rule}-exempt marker without a reason at {where}:{line}") for line in marks.bare]
+    if not sites:
+        return None
+    sites.sort()
+    return _result(rule, "WARN", f"{heading}: " + "; ".join(text for _line, text in sites),
+                   f"{where}:{sites[0][0]}")

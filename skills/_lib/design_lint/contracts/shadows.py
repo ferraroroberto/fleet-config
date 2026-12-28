@@ -20,7 +20,7 @@ from typing import Dict, List, Optional
 
 from ..exemptions import exemptions
 from ..files import is_third_party, read_text, rel
-from ._ctx import _ContractsCtx, _result
+from ._ctx import _ContractsCtx, _file_row, _result
 from ._decls import Declaration, call_end, declarations, split
 
 RULE = "shadow-layer"
@@ -58,16 +58,6 @@ def _floats(selector: str) -> bool:
 
 def _is_pure_black(value: str) -> bool:
     return bool(_BLACK_RE.search(_TINTING_MIX_RE.sub("", value)))
-
-
-def call_end(value: str, opened: int) -> int:
-    """The index of the `)` closing the call whose arguments start at `opened`."""
-    depth = 1
-    for i in range(opened, len(value)):
-        depth += {"(": 1, ")": -1}.get(value[i], 0)
-        if not depth:
-            return i
-    return len(value)
 
 
 def _expand(value: str, defined: Dict[str, str], seen: frozenset = frozenset()) -> str:
@@ -127,7 +117,7 @@ def _problem(d: Declaration, value: str, defined: Dict[str, str]) -> Optional[st
     return "a pure black shadow" if _is_pure_black(value) and "var(" in value else None
 
 
-def _file_row(ctx: _ContractsCtx, path: Path, declarations: List[Declaration],
+def _file_sites(ctx: _ContractsCtx, path: Path, declarations: List[Declaration],
               defined: Dict[str, str]) -> Optional[dict]:
     where = rel(ctx.root, path)
     marks = exemptions(read_text(path), "css", RULE)
@@ -145,12 +135,7 @@ def _file_row(ctx: _ContractsCtx, path: Path, declarations: List[Declaration],
                 selector = " ".join(d.selector.split())[:60]
                 sites.append((d.line, f"{why}: {selector} {{ {d.prop}: {d.value[:60]} }} at {where}:{d.line}"))
                 break
-    sites += [(line, f"{RULE}-exempt marker without a reason at {where}:{line}") for line in marks.bare]
-    if not sites:
-        return None
-    sites.sort()
-    return _result(RULE, "WARN", "shadows off the floating layers (design.md Elevation & Depth): "
-                   + "; ".join(text for _line, text in sites), f"{where}:{sites[0][0]}")
+    return _file_row(RULE, "shadows off the floating layers (design.md Elevation & Depth)", where, sites, marks)
 
 
 def _check_shadow_layer(ctx: _ContractsCtx) -> List[dict]:
@@ -165,6 +150,6 @@ def _check_shadow_layer(ctx: _ContractsCtx) -> List[dict]:
         for d in found:
             if d.prop.startswith("--"):
                 defined.setdefault(d.prop, d.value)
-    rows = [row for p in own if (row := _file_row(ctx, p, by_file[p], defined))]
+    rows = [row for p in own if (row := _file_sites(ctx, p, by_file[p], defined))]
     return rows or [_result(RULE, "PASS", "every shadow is a shadow token on a floating layer, "
                                           "a drawn line, or a declared exception")]
