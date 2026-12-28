@@ -301,10 +301,15 @@ def _git_repo(path: Path, files: dict[str, str]) -> None:
 
 
 def lint_accepted(fleet_toml: str | None, index: str = APP_ICON_INDEX,
-                  upstream: dict[str, str] | None = None) -> dict:
+                  upstream: dict[str, str] | None = None,
+                  linked_worktree: bool = False) -> dict:
     """Run the real `contracts` CLI on a legacy-generator app repo; return
-    `{"rows": {id: row}, "warns": [accepted-exception details]}`."""
+    `{"rows": {id: row}, "warns": [accepted-exception details]}`.
+
+    `linked_worktree` lints a `git worktree add` checkout of the app placed
+    in another folder, with no upstream beside it."""
     base = Path(throwaway_dir("dl-acc-"))
+    away = Path(throwaway_dir("dl-away-")) if linked_worktree else None
     try:
         app_files = {"index.html": index, **legacy_files}
         if fleet_toml is not None:
@@ -314,16 +319,24 @@ def lint_accepted(fleet_toml: str | None, index: str = APP_ICON_INDEX,
         if upstream is not None:
             (base / "upstream").mkdir()
             _git_repo(base / "upstream", upstream)
+        app = base / "app"
+        if away is not None:
+            app = away / "checkout"
+            subprocess.run(["git", "-C", str(base / "app"), "-c",
+                            f"core.hooksPath={base / 'no-hooks'}", "worktree", "add",
+                            "-q", "--detach", str(app)], check=True, capture_output=True)
         (base / "spec.md").write_text(ACCEPT_SPEC, encoding="utf-8")
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
-            dl.main(["contracts", str(base / "app"), "--spec", str(base / "spec.md"),
+            dl.main(["contracts", str(app), "--spec", str(base / "spec.md"),
                      "--spec-dark", str(base / "spec.md")])
         out = json.loads(buf.getvalue())
         return {"rows": {c["id"]: c for c in out if c["id"] != "accepted-exception"},
                 "warns": [c["detail"] for c in out if c["id"] == "accepted-exception"]}
     finally:
         remove_dir(base)
+        if away is not None:
+            remove_dir(away)
 
 
 def accepted_toml(**overrides: object) -> str:
@@ -369,6 +382,17 @@ check(icon["status"] == "FAIL"
       and icon.get("exception", {}).get("state") == "verify-unknown",
       "assertion that cannot be established (no upstream repo) -> re-raised, "
       "unknown is never accepted")
+
+# `identical_to` names a sibling of the repo, so a linked worktree elsewhere (the
+# update bot gates in one under the temp folder) looks beside the primary checkout.
+moved = lint_accepted(accepted_toml(), upstream=UPSTREAM_SAME, linked_worktree=True)
+check(moved["rows"]["app-icon-family"]["status"] == "ACCEPTED" and not moved["warns"],
+      "linked worktree outside the fleet folder -> sibling found beside the primary")
+moved_gone = lint_accepted(accepted_toml(), linked_worktree=True)
+check(moved_gone["rows"]["app-icon-family"]["status"] == "FAIL"
+      and moved_gone["rows"]["app-icon-family"].get("exception", {}).get("state")
+      == "verify-unknown",
+      "linked worktree with a genuinely missing sibling -> still raised")
 
 unasserted = lint_accepted(accepted_toml(identical_to=None, paths=None))
 icon = unasserted["rows"]["app-icon-family"]
