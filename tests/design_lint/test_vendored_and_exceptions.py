@@ -1,4 +1,4 @@
-"""Unit tests for design_lint's vendored byte-compare, sibling duplicate detection, the shipped-spec smoke, accepted exceptions (fleet-config#836) and the retired range-tab (fleet-config#1407).
+"""Unit tests for design_lint's vendored byte-compare, sibling duplicate detection, the shipped-spec smoke, accepted exceptions (fleet-config#836), the retired range-tab (fleet-config#1407) and the use of a vendored component's markup and classes.
 
 Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/design_lint/test_vendored_and_exceptions.py`  (also invoked by tests/run_acceptance.py)
 """
@@ -16,6 +16,7 @@ from _suite import _h, check  # noqa: E402
 
 # isort: split
 import design_lint as dl  # noqa: E402
+from design_lint.opt_in import OPT_IN_CONTRACTS  # noqa: E402
 from design_lint_support import (  # noqa: E402
     APP_ICON_INDEX,
     GOOD_CSS,
@@ -554,6 +555,78 @@ rt_names = _contracts_range_tab({
     "app/static/style.css": ".time-range-tab { x: 1 }\n:root { --range-tab-bg: red; }\n/* .range-tab old */\n"})["range-tab"]
 check(rt_names["status"] == "PASS",
       "range-tab: a longer class name, a custom property and a comment are not hits (#1407)")
+
+# ---- settings-markup and vendored-class-override ----
+
+_SG = "app/static/_vendored/surfaces/settings-group/settings-group.css"
+_SG_CSS = """
+.settings-page { --settings-canvas: red; }
+dialog.settings-page { margin: 0; }
+.settings-group-label { font-weight: 700; }
+.card.settings-group { border: 0; }
+.settings-row { display: flex; }
+.settings-row-value { color: var(--muted); }
+"""
+_PAGE = """<dialog class="settings-page"><h2 class="settings-page-title">Settings</h2>
+<h3 class="settings-group-label">Display</h3>
+<section class="card settings-group"><button class="settings-row">Text size</button></section></dialog>
+"""
+_SHEET = """<dialog class="detail-dialog settings-sheet"><h3 class="overline">Senders</h3>
+<h3 class="opt-group-title">Per agent</h3><div class="settings-group settings-group--nested"></div></dialog>"""
+# The two ways an app drew its own Settings beside the linked stylesheet: a header above the card, and one inside it.
+_ABOVE = '<h2 class="settings-overline">Display</h2>\n<section class="card settings-group"></section>'
+_INSIDE = '<section class="settings-group"><h2 class="overline item-group-head">Display</h2></section>'
+
+
+def vendored_use(rule: str, html: str = _PAGE, css: str = "", js: str = "", component: bool = True) -> dict:
+    files = {"app/static/index.html": html, "app/static/app.css": css, "app/static/app.js": js}
+    return _contracts_range_tab({**files, **({_SG: _SG_CSS} if component else {})})[rule]
+
+
+for html in (_ABOVE, _INSIDE):
+    row = vendored_use("settings-markup", html)
+    check(row["status"] == "FAIL" and "no settings-page shell and no settings-group-label" in row["detail"]
+          and row["evidence"] == "app/static/index.html:1", f"settings-markup: a hand-built Settings fails: {row}")
+for kw, why in (({"html": _PAGE + _ABOVE}, "one local header beside the shared page"),
+                ({"html": _PAGE.replace("<section", '<p class="overline">More</p><section')}, "an overline in the page"),
+                ({"html": _PAGE + '<h3>Data</h3><section class="card settings-group"></section>'}, "a plain heading"),
+                ({"js": "h.className = 'settings-overline';"}, "a local overline set from JavaScript")):
+    row = vendored_use("settings-markup", **kw)
+    check(row["status"] == "FAIL" and "group header is not" in row["detail"], f"settings-markup: {why} fails: {row}")
+for kw, want, why in (({}, "PASS", "the shared markup"),
+                      ({"html": _PAGE + _SHEET}, "PASS", "headings in a detail sheet"),
+                      ({"html": "<main></main>", "js": f"root.innerHTML = `{_PAGE}`;"}, "PASS", "a page built in JavaScript"),
+                      ({"html": _PAGE + f"<!-- {_ABOVE} -->"}, "PASS", "a header in a comment"),
+                      ({"html": _ABOVE, "component": False}, "NA", "an app without the component")):
+    row = vendored_use("settings-markup", **kw)
+    check(row["status"] == want, f"settings-markup: {want} for {why}: {row}")
+
+for css in (".settings-row { min-height: 52px; }",
+            ".item-group, .settings-group { display: grid; }",
+            ".card.settings-group { margin-top: 0; }",
+            ".settings-row + .settings-row { border-top: 1px solid red; }",
+            ".settings-row .settings-row-value { max-width: 50%; }",
+            "[data-theme=\"dark\"] .settings-row { color: red; }",
+            "@media (max-width: 520px) { .settings-row::before { left: 0; } }",
+            "/* vendored-class-override-exempt: */\n.settings-row { gap: 0; }"):
+    row = vendored_use("vendored-class-override", css=css)
+    check(row["status"] == "WARN" and "(settings-group) at app/static/app.css:" in row["detail"], f"vendored-class-override: reported for {css!r}: {row}")
+for css in (".settings-page { --settings-canvas: blue; }",
+            ".card { padding: 0; }",
+            ".settings-row > .segmented { margin-left: auto; }",
+            "#remoteRow .settings-row-value { white-space: normal; }",
+            ".feature-row .settings-row { gap: 0; }",
+            ".settings-row[hidden], .settings-row:disabled { display: none; }",
+            "a.settings-row { color: inherit; }",
+            ".settings-row-date { width: 100%; }",
+            _SG_CSS,
+            "/* vendored-class-override-exempt: the select draws its own boundary */\n.settings-row { gap: 0; }"):
+    row = vendored_use("vendored-class-override", css=css)
+    check(row["status"] == "PASS", f"vendored-class-override: {css!r} passes: {row}")
+check(vendored_use("vendored-class-override", css=".settings-row { gap: 0; }", component=False)["status"] == "NA",
+      "vendored-class-override: NA with nothing vendored")
+check("vendored-class-override" in OPT_IN_CONTRACTS and "settings-markup" not in OPT_IN_CONTRACTS,
+      "the override check waits for a repo's switch_on; the Settings check counts everywhere")
 
 
 _h.report_and_exit("test_vendored_and_exceptions")

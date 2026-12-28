@@ -334,10 +334,25 @@ from `docs/`, so it is read. The rule is `design_lint/files.py`'s `app_files`.
     `code`, `pre`, `kbd`, `samp`, SVG chart labels, a number touching `:`, `/`
     or `-`, and padding done in JavaScript (`padStart`).
     Exception: a comment `padded-counter-exempt: <reason>`.
+  - **settings-markup** — an app that vendors `settings-group` FAILs when its
+    own HTML and JavaScript have no `settings-page` shell or no
+    `settings-group-label`, or build a group header another way: a heading or
+    an overline directly above or first inside a `settings-group`, an overline
+    inside the `settings-page` dialog, or a `settings-*overline` class. A
+    heading in a detail sheet (any other dialog) is not judged. NA when the
+    component is not vendored. Not opt-in: it counts in every app.
+  - **vendored-class-override** — an app rule that restyles a vendored
+    component's own class everywhere: every class in the selector belongs to
+    the component and a real property is set. The class list is read from the
+    app's `_vendored/` CSS. Not counted: a custom property, a rule scoped by an
+    app class or an id, one component placed inside another, a state or an
+    element type the component does not style, and a byte-exact second copy.
+    Exception: a comment `vendored-class-override-exempt: <reason>`.
   - **`OPT-IN`** — a finding of a contract that counts only where the repo's
     `[design_lint_ratchet] switch_on` names it (`design_lint/opt_in.py`;
     `palette-role`, `shadow-layer`, `decorative-gradient`, `tint-mix`,
-    `radius-role`, `accent-stripe` and `padded-counter`). The status it would have is in `raised_status`.
+    `radius-role`, `accent-stripe`, `padded-counter` and
+    `vendored-class-override`). The status it would have is in `raised_status`.
     `filing` never lists it: until a repo switches the contract on, the finding
     is reported and not filed.
   - **`ACCEPTED`** — a WARN/FAIL a repo already examined and accepted, via a

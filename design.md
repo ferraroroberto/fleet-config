@@ -1179,8 +1179,13 @@ hand-picked per app. `[review]`
   `settings-group.pageInset` (about 20px) from the page edge, radius about
   20px, **no border**, its content `spacing.md` inside. A **group label sits
   outside and above its card**: sentence case, 16px/700 (`labelSize`,
-  `labelWeight`), `fg-muted`, never all caps. The `overline` role is not a
-  Settings label (it stays the date-group header). Each row a lead `icons.size.title` glyph, a label, the
+  `labelWeight`), `fg-muted`, never all caps. `[review]` The page is the
+  vendored `settings-page` shell and every group label its
+  `settings-group-label`; the `overline` role is not a Settings label (it
+  stays the date-group header). `[lint: settings-markup]` An app never
+  restyles a vendored component's own class: it sets the component's custom
+  properties, or scopes a one-off by its own class or id.
+  `[lint: vendored-class-override]` Each row a lead `icons.size.title` glyph, a label, the
   current value in `fg-muted` and a chevron opening a detail sheet. A setting
   changed often stays inline (a `switch`, a segmented control). A setting
   saves as it changes (text and numbers on blur), with a `toast`; an editor
@@ -1588,7 +1593,7 @@ byte-for-byte components. `[review]`
 - **Don't** draw inline code at `caption` size or on `canvas-subtle`, and don't give each fragment of one agent turn its own card and header. `[review]`
 - **Don't** put a solid accent fill on any button except the view's primary action — secondary emphasis is the tint, never a second solid. `[review]`
 - **Don't** introduce a second accent or per-app navigation variants. `[review]`
-- **Don't** run a list section full-bleed (edge to edge), open Settings as a small pop-up, or label a Settings group in all caps. `[review]`
+- **Don't** run a list section full-bleed (edge to edge), open Settings as a small pop-up, `[review]` or label a Settings group with an `overline`. `[lint: settings-markup]`
 - **Don't** stretch a single column full-bleed on desktop — keep the centered 772px measure below 1100px, `[lint: desktop-measure]` and use the left rail + master-detail layout above it. Only a view whose content is two-dimensional (board lanes, a many-field table, a tree with attribute columns, calendar days) may span the window, and the app declares it in `wide_views`. `[review]`
 - **Don't** use status colors decoratively — they signal state only: chip only an exception, in the one status chip tone map (never a chip style per surface, never a `success` chip), and let the avatar badge alone say a process is alive. `[review]`
 - **Don't** call the browser's `confirm()`, `prompt()` or `alert()` `[lint: browser-dialog]` — confirm, rename and detail use the vendored dialog. `[review]`
