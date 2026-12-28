@@ -35,6 +35,7 @@ from pathlib import Path, PurePosixPath
 from typing import List, Optional, Tuple
 
 import git_run
+
 from worktree.worktree_config import worktree_disposable_globs
 
 # Folders every fleet tool rebuilds on demand: interpreter environments,
