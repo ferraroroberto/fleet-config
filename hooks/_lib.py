@@ -606,6 +606,24 @@ def strip_heredoc_bodies(command: str) -> str:
     return "\n".join(kept)
 
 
+def heredoc_bodies(text: str) -> list[str]:
+    """Every heredoc body in ``text``, in opener order (what `strip_heredoc_bodies` drops)."""
+    bodies: list[str] = []
+    pending: list[str] = []
+    current: list[str] = []
+    for line in text.split("\n"):
+        if pending:
+            if line.strip() == pending[0]:
+                pending.pop(0)
+                bodies.append("\n".join(current))
+                current = []
+            else:
+                current.append(line)
+            continue
+        pending.extend(match.group("delim") for match in HEREDOC_RE.finditer(line))
+    return bodies
+
+
 # Whether a `git … commit` actually runs. The old test was
 # `"git" in cmd and "commit" in cmd`, so a `gh issue create` whose body quoted a
 # trailer and said "git commit" was refused. Now `git` must sit at a command

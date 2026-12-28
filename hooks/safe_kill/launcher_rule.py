@@ -51,22 +51,6 @@ def parent_literals(text: str) -> Set[int]:
     return {int(n) for n in _PARENT_LITERAL_RE.findall(text)}
 
 
-def _heredoc_bodies(cmd: str) -> List[str]:
-    bodies: List[str] = []
-    lines = cmd.split("\n")
-    at = 0
-    while at < len(lines):
-        openers = [m.group("delim") for m in _lib.HEREDOC_RE.finditer(lines[at])]
-        at += 1
-        for delim in openers:
-            start = at
-            while at < len(lines) and lines[at].strip() != delim:
-                at += 1
-            bodies.append("\n".join(lines[start:at]))
-            at += 1
-    return bodies
-
-
 def inline_python(cmd: str, commands: Commands, stem: Callable[[str], str]) -> List[str]:
     """The Python source `cmd` hands to an interpreter: a `-c` string, or a heredoc or here-string on stdin."""
     source: List[str] = []
@@ -77,7 +61,7 @@ def inline_python(cmd: str, commands: Commands, stem: Callable[[str], str]) -> L
         if "-c" in args:
             source.extend(args[args.index("-c") + 1:][:1])
         elif "-" in args or all(arg.startswith("-") for arg in args):
-            source.extend(_heredoc_bodies(cmd))
+            source.extend(_lib.heredoc_bodies(cmd))
             source.extend(match.group(2) for match in _HERE_STRING_BODY_RE.finditer(cmd))
     return source
 
