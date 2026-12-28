@@ -427,9 +427,8 @@ check("action=unknown reason=issue unread" in out and rc == 1, "an unread issue 
 
 _LATER, _EARLIER = "2999-01-01T00:00:00Z", "2020-01-01T00:00:00Z"
 _MERGED_PR = {"state": "MERGED", "mergedAt": _LATER}
-# term-name-exempt: the owner named in a lane's report is the hand-off under test
 _HELD_REPORT = ("Merged PR #12, gate PASS. VISUAL_PROOF=fresh\nOWNER_CHECK=required APPLIED=yes label=needs-validation\n"
-                "The issue stays open: Roberto tests the audio on the iPhone.")
+                "The issue stays open: the audio needs a listen on the iPhone.")
 
 
 def held(excerpt=_HELD_REPORT, labels=("enhancement", "needs-validation"), prs=(_MERGED_PR,), dry_run=False, **world):
