@@ -7,8 +7,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from _suite import STATE, _h, check  # noqa: E402
 import git_run  # noqa: E402
+from _suite import STATE, _h, check  # noqa: E402
 from design_review import capture, measure, plan  # noqa: E402
 from design_review import evaluate as ev
 from design_review import mockups as mockups_mod  # noqa: E402

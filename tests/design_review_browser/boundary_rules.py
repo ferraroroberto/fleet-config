@@ -3,10 +3,9 @@ from __future__ import annotations
 
 import json
 
+import measure
 from _suite import REPO, STATE, _walk_failure, _walk_run, check, interp, scaffold
 from design_review_support import FIX
-
-import measure
 
 _params = measure.default_params()
 _params["componentOwnedControls"] = ".settings-group"
