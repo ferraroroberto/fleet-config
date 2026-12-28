@@ -63,6 +63,7 @@ from typing import List, Optional, Tuple
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import git_run  # noqa: E402
 from fleet_core import fleet_toml  # noqa: E402
+from worktree.ignored import primary_of  # noqa: E402
 
 ROW_ID = "accepted-exception"
 _REQUIRED = ("check", "reason")
@@ -152,31 +153,13 @@ def _blob_sha256(repo: Path, path: str) -> Optional[str]:
     return hashlib.sha256(out.stdout).hexdigest()
 
 
-def _sibling_base(root: Path) -> Path:
-    """Where a relative `identical_to` starts from: `root`, or for a linked git
-    worktree the same folder in the primary checkout. A worktree can sit
-    anywhere (the update bot gates in a temp folder), so the repo's siblings are
-    only beside the primary. Anything git cannot answer leaves `root`."""
-    try:
-        out = git_run.run_git(["-C", str(root), "rev-parse", "--path-format=absolute",
-                               "--git-dir", "--git-common-dir", "--show-prefix"], timeout=15)
-    except (OSError, subprocess.SubprocessError):
-        return root
-    lines = out.stdout.splitlines()
-    if out.returncode != 0 or len(lines) < 2:
-        return root
-    git_dir, common_dir = Path(lines[0]), Path(lines[1])
-    # Equal in a primary checkout; a bare repo has no checkout to sit beside.
-    if git_dir == common_dir or common_dir.name != ".git":
-        return root
-    return common_dir.parent / (lines[2] if len(lines) > 2 else "")
-
-
 def verify(root: Path, entry: dict) -> Tuple[str, str]:
     """(`pass` | `fail` | `unknown` | `none`, why) for an entry's assertion."""
     if "identical_to" not in entry:
         return "none", "no verifiable assertion declared"
-    upstream = (_sibling_base(root) / entry["identical_to"]).resolve()
+    # A linked worktree can sit anywhere (the update bot gates in a temp folder),
+    # so the repo's siblings are only beside its primary checkout.
+    upstream = ((primary_of(root) or root) / entry["identical_to"]).resolve()
     if not upstream.is_dir():
         return "unknown", f"{entry['identical_to']} not found"
     mismatched: List[str] = []
