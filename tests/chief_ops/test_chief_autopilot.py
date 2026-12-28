@@ -38,7 +38,7 @@ class World:
 
     def __init__(self, *, issue=None, prs_merged=True, verify=("CLEAN", ""), live=True,
                  stop_rc=0, sweep_rc=0, drain_out="DRAIN=done added=0 dispatched=0\n", boards=None,
-                 mode="on"):
+                 mode="on", branch_prs=()):
         self.root = Path(tempfile.mkdtemp(dir=_TMP))
         os.environ["CLAUDE_HOOKS_STATE_DIR"] = str(self.root / "state")
         self.inbox = self.root / "inbox"
@@ -48,7 +48,7 @@ class World:
         self.prs_merged, self.verify_result = prs_merged, verify
         self.live, self.stop_rc, self.sweep_rc, self.drain_out = live, stop_rc, sweep_rc, drain_out
         self.boards = list(boards or [])
-        self.mode = mode
+        self.mode, self.branch_prs = mode, branch_prs
         self.now = 0.0
         chief_managed.mark(_SID, "app-a", 7, dispatch_id="d1")
 
@@ -74,13 +74,18 @@ class World:
             self.calls.append(("pr", f"{repo}#{number}"))
             return self.prs_merged
 
+        def branch_prs(repo, number):
+            self.calls.append(("branch-prs", f"{repo}#{number}"))
+            return self.branch_prs
+
         def verify(repo):
             self.calls.append(("verify", repo))
             return self.verify_result
 
         def sleep(seconds):
             self.now += seconds
-        return autopilot.Facts(issue=issue, pr_merged=pr_merged, verify=verify, sleep=sleep, clock=lambda: self.now)
+        return autopilot.Facts(issue=issue, pr_merged=pr_merged, branch_prs=branch_prs, verify=verify,
+                                sleep=sleep, clock=lambda: self.now)
 
     def board(self):
         if self.boards:
@@ -393,10 +398,16 @@ for label in ("needs-owner", "needs-validation"):
 # ---- not finished: left untouched and not journalled ---------------------------------------
 
 w = World(issue={"state": "OPEN", "labels": [], "prs": []})
-w.event("e1")
+w.event("e1", excerpt="The gate is running; I'm waiting on the monitor.")
 rc, out = w.run()
 check("reason=issue open" in out and w.journal() == [] and w.files()[0] == ["1000-e1.json"],
-      "a lane whose issue is open is left, unjournalled")
+      "a mid-run lane whose issue is open is left, unjournalled")
+w = World(issue={"state": "OPEN", "labels": [], "prs": []})
+w.event("e1")
+rc, out = w.run()
+check("action=left reason=issue open" in out and w.files()[0] == ["1000-e1.json"] and "stop" not in w.kinds()
+      and [e["kind"] for e in w.journal()] == ["failed"],
+      f"an open issue whose report carries a finish line is left, and journalled (got {out!r})")
 w = World(prs_merged=False)
 w.event("e1")
 check("reason=closing PR not merged" in w.run()[1], "a closing PR that is not merged is left")
@@ -411,6 +422,64 @@ w = World(issue={"error": "gh issue view failed"})
 w.event("e1")
 rc, out = w.run()
 check("action=unknown reason=issue unread" in out and rc == 1, "an unread issue is unknown, never closed")
+
+# ---- an open issue held only for the owner's validation -----------------------------------
+
+_LATER, _EARLIER = "2999-01-01T00:00:00Z", "2020-01-01T00:00:00Z"
+_MERGED_PR = {"state": "MERGED", "mergedAt": _LATER}
+# term-name-exempt: the owner named in a lane's report is the hand-off under test
+_HELD_REPORT = ("Merged PR #12, gate PASS. VISUAL_PROOF=fresh\nOWNER_CHECK=required APPLIED=yes label=needs-validation\n"
+                "The issue stays open: Roberto tests the audio on the iPhone.")
+
+
+def held(excerpt=_HELD_REPORT, labels=("enhancement", "needs-validation"), prs=(_MERGED_PR,), dry_run=False, **world):
+    lane = World(issue={"state": "OPEN", "labels": list(labels), "prs": []}, branch_prs=prs, **world)
+    lane.event("e1", excerpt=excerpt)
+    return (lane, *lane.run(dry_run=dry_run))
+
+
+w, rc, out = held()
+check("action=closed" in out and rc == 0 and w.kinds() == ["stop", "sweep", "drain"] and w.status() == "merged"
+      and w.files() == ([], []), f"a merged lane held open for validation is closed out (got {out!r})")
+check(any(e["kind"] == "note" and e["text"].startswith("closed out app-a#7")
+          and "issue held open for validation" in e["text"] for e in w.journal()),
+      "its close-out is journalled as an issue held open for validation")
+w, rc, out = held(dry_run=True)
+check("action=would-close" in out and "held open for validation" in out and w.kinds() == ["drain"], "dry-run says so too")
+
+_HELD_LEFT = {
+    "report names no finish line": {"excerpt": "The gate is running; needs-validation comes after."},
+    "VISUAL_PROOF=missing": {"excerpt": _HELD_REPORT.replace("fresh", "missing")},
+    "OWNER_CHECK=refused": {"excerpt": "Merged. OWNER_CHECK=refused APPLIED=no"},
+    "asks a question": {"excerpt": _HELD_REPORT + "\nShould the old row go too?"},
+    "hands a step to the owner (your call)": {"excerpt": _HELD_REPORT + "\nWhich codec to keep is your call."},
+    # term-name-exempt: the owner named in a lane's report is the hand-off under test
+    "hands a step to the owner (roberto)": {"excerpt": _HELD_REPORT + "\nRoberto must restart the hub first."},
+    "issue open, labelled needs-owner": {"labels": ("needs-owner", "needs-validation")},
+    "issue open, no PR merged since dispatch": {"prs": ()},
+    "issue open, no PR merged since dispatch ": {"prs": ({"state": "MERGED", "mergedAt": _EARLIER},)},
+    "issue open, a PR for it is still open": {"prs": (_MERGED_PR, {"state": "OPEN", "mergedAt": None})},
+    "verify dirty: on a feature branch": {"verify": ("DIRTY", "on a feature branch")},
+}
+for reason, kwargs in _HELD_LEFT.items():
+    w, rc, out = held(**kwargs)
+    check(f"action=left reason={reason.strip()}" in out and "stop" not in w.kinds() and w.files()[0] == ["1000-e1.json"],
+          f"held for validation, but {reason.strip()}: left for the chief (got {out!r})")
+w, rc, out = held(prs=None)
+check("action=unknown reason=issue open, its PRs unread" in out and "stop" not in w.kinds() and rc == 1,
+      "an unread PR list is unknown, never closed")
+
+_GH_PRS = [{"state": "MERGED", "mergedAt": _LATER, "headRefName": "feat/7-card"},
+           {"state": "MERGED", "mergedAt": _LATER, "headRefName": "feat/70-other"},
+           {"state": "OPEN", "mergedAt": None, "headRefName": "chore/bump-7-card"}]
+prior_gh = autopilot.git_run.run_gh
+try:
+    for returncode, want in ((0, _GH_PRS[:1]), (1, None)):
+        autopilot.git_run.run_gh = lambda *_a, rc=returncode, **_k: argparse.Namespace(
+            returncode=rc, stdout=json.dumps(_GH_PRS))
+        check(autopilot.fetch_branch_prs("app-a", 7) == want, f"only the issue's own branches count (gh exit {returncode})")
+finally:
+    autopilot.git_run.run_gh = prior_gh
 
 # ---- the ledger: a judged event is not read again ----------------------------------------
 

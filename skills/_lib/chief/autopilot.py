@@ -17,9 +17,14 @@ leaves every other event exactly where the chief's `inbox` finds it.
    (`OWNER_CHECK=`, `ACCEPTANCE=done`, `PRIMARY=live`, a merged PR...), no
    `VISUAL_PROOF=`, `OWNER_CHECK=` or `MAC_PREMERGE=` line reads missing,
    refused, skipped or unknown, and the lane hands no check or question to
-   the owner. The event's `busy` flag is not read: a finished lane's session
-   still has child processes, so every turn-end carries it. A fact that
+   the owner. The event's `busy` flag is not read: it says a child process
+   was running at the turn's end, not whether the lane finished. A fact that
    cannot be read is `unknown`, never a pass.
+   One open issue is finished too: the lane shipped and left it open only for
+   the owner to try (`needs-validation`, and no `needs-owner`). GitHub links no
+   closing PR to it, so the proof is a PR from the issue's own branch
+   (`<type>/<N>-...`) merged since this dispatch, with none still open. Its
+   report may hand over that test, but not a restart or a decision.
 3. **Close it out.** Only then is that one event claimed, by id
    (`mailbox.claim_one`), and the existing verbs run in order: `stop` (when
    the session is still live), `plan set --status merged` (when the plan has
@@ -37,8 +42,8 @@ whichever of the two readers wakes first.
 
 Every close-out, every event left for a reason and every unknown writes one
 journal entry with `"actor": "autopilot"` (docs/chief-journal.md). An event
-that is simply not finished (its issue still open, a human-started session)
-is printed only. Each event is reserved by id in `chief-autopilot.json`
+that is simply not finished (its issue still open and no finish line in the
+report, a human-started session) is printed only. Each event is reserved by id in `chief-autopilot.json`
 (state dir, pruned after a day) before it is judged, so the launcher's pass
 and the chief's `inbox` never both judge it, and no later pass re-reads GitHub
 or re-journals it; a dry-run verdict is kept under its own key. An `unknown`
@@ -81,7 +86,10 @@ from . import commands, digest, drain, journal, launcher, mailbox, plan_cli, rai
 ACTOR = "autopilot"
 LEDGER_FILENAME = "chief-autopilot.json"
 WORKER_KINDS = ("turn-end", "session-end")
-OWNER_LABELS = frozenset({"needs-owner", "needs-validation"})
+VALIDATION_LABEL = "needs-validation"
+OWNER_LABELS = frozenset({"needs-owner", VALIDATION_LABEL})
+# A lane that just ended merged its PR minutes ago, so it is among the repo's newest.
+BRANCH_PR_LIMIT = 50
 GH_TIMEOUT_SECONDS = 30.0
 # A spawn the launcher did not confirm can take this long to reach the Board.
 UNCONFIRMED_POLL_SECONDS = 60.0
@@ -104,6 +112,8 @@ _HANDOFF = re.compile(
     r"|not yet live|your call|your decision|waiting (?:on|for) you)\b",
     re.IGNORECASE,
 )
+# In a report held for validation, a hand-off sentence that asks for more than trying the change.
+_MORE_THAN_A_TRY = re.compile(r"\b(?:restart|needs-owner|your call|your decision)\b", re.IGNORECASE)
 _QUESTION_LINE = re.compile(r"\?[\s*_`)\]]*$")
 # "The owner check printed OWNER_CHECK=none": a line that names the owner check and reads
 # none or clean reports that there is no owner step, so its "owner check" is no hand-off.
@@ -141,7 +151,7 @@ _SENTENCE_BREAK = re.compile(
     r"(\n\s*\n|\n(?=\s*(?:[-*+]|\d+[.)])\s)|;\s*|,\s+(?:and|but)\s+|(?<=[.!?])\s+)", re.IGNORECASE)
 # The closing lines /issue-finish prints; the excerpt is only the report's tail, so any one
 # counts. A report with none of them is a mid-run note ("waiting for the gate"). The event's
-# `busy` flag cannot tell the two apart: a finished lane's session still has child processes.
+# `busy` flag cannot tell the two apart: a lane can pause with no child process running.
 _FINISHED = re.compile(
     r"OWNER_CHECK=|PARITY=|ACCEPTANCE=done|PRIMARY=live|GATE-RESULT: PASS|branch[- ]residue"
     r"|worktree (?:is |was )?removed|(?<!not )\b(?:squash-)?merged\b",
@@ -156,6 +166,7 @@ class Verdict:
     action: str  # close | left | unknown | not-finished
     reason: str
     journal: bool = True
+    held: bool = False  # close, and the issue stays open for the owner's validation
 
 
 @dataclass
@@ -163,6 +174,8 @@ class Facts:
     """The outside reads, replaceable in tests: GitHub, the checkout and the launcher."""
     issue: Callable[[str, int], Dict[str, Any]] = field(default_factory=lambda: fetch_issue)
     pr_merged: Callable[[str, int], Optional[bool]] = field(default_factory=lambda: fetch_pr_merged)
+    branch_prs: Callable[[str, int], Optional[List[Dict[str, Any]]]] = field(
+        default_factory=lambda: fetch_branch_prs)
     verify: Callable[[str], Tuple[str, str]] = field(default_factory=lambda: verify_merged)
     sleep: Callable[[float], None] = time.sleep
     clock: Callable[[], float] = time.monotonic
@@ -208,6 +221,24 @@ def fetch_pr_merged(repo: str, number: int) -> Optional[bool]:
     try:
         return json.loads(res.stdout).get("state") == "MERGED"
     except (ValueError, AttributeError):
+        return None
+
+
+def fetch_branch_prs(repo: str, number: int) -> Optional[List[Dict[str, Any]]]:
+    """The repo's recent PRs, any state, from a `<type>/<number>-...` branch; None when unread."""
+    try:
+        res = git_run.run_gh(
+            ["pr", "list", "--repo", f"{launcher.DEFAULT_OWNER}/{repo}", "--state", "all",
+             "--limit", str(BRANCH_PR_LIMIT), "--json", "state,mergedAt,headRefName"],
+            timeout=GH_TIMEOUT_SECONDS, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if res.returncode != 0:
+        return None
+    try:
+        own = re.compile(rf"[^/]+/{number}-")
+        return [pr for pr in json.loads(res.stdout) if own.match(str(pr.get("headRefName") or ""))]
+    except (ValueError, AttributeError, TypeError):
         return None
 
 
@@ -263,8 +294,24 @@ def _without_host_restart_note(excerpt: str) -> str:
     return "".join(out)
 
 
-def report_gap(event: Dict[str, Any]) -> Optional[str]:
-    """Why the lane's report does not show everything done; None when it does."""
+def _names_finish_line(event: Dict[str, Any]) -> bool:
+    excerpt = event.get("excerpt")
+    return isinstance(excerpt, str) and bool(_FINISHED.search(excerpt))
+
+
+def _handoff(prose: str, held: bool) -> Optional[str]:
+    """The phrase that hands the owner a step. `held`: trying the change is expected, more is not."""
+    for part in _SENTENCE_BREAK.split(prose) if held else [prose]:
+        match = _HANDOFF.search(part)
+        if match and (not held or _MORE_THAN_A_TRY.search(part)):
+            return match.group(0).lower()
+    return None
+
+
+def report_gap(event: Dict[str, Any], held: bool = False) -> Optional[str]:
+    """Why the lane's report does not show everything done; None when it does.
+
+    `held`: the issue is open for the owner's validation, so the report may say so."""
     excerpt = event.get("excerpt")
     if not isinstance(excerpt, str) or not excerpt.strip():
         return "no report excerpt"
@@ -272,18 +319,18 @@ def report_gap(event: Dict[str, Any]) -> Optional[str]:
         return "report names no finish line"
     markers = _MARKER.findall(excerpt)
     for name, value in markers:
-        if value.lower() not in _MARKER_OK[name]:
+        if value.lower() not in _MARKER_OK[name] and not (held and f"{name}={value.lower()}" == "OWNER_CHECK=required"):
             return f"{name}={value}"
     prose = _without_host_restart_note(_without_clear_owner_check(excerpt))
     # The machine line beats prose here too: the words alone do not show the check passed.
     if any(name == "MAC_PREMERGE" and value.lower() == "pass" for name, value in markers):
         prose = _without_passed_mac_check(prose)
-    # The machine line beats prose: past the loop above, any OWNER_CHECK line reads none.
-    if any(name == "OWNER_CHECK" for name, _ in markers):
+    # The machine line beats prose here as well.
+    if any(name == "OWNER_CHECK" and value.lower() == "none" for name, value in markers):
         prose = _without_negated_handoff(prose)
-    match = _HANDOFF.search(prose)
-    if match:
-        return f"hands a step to the owner ({match.group(0).lower()})"
+    step = _handoff(prose, held)
+    if step:
+        return f"hands a step to the owner ({step})"
     if any(_QUESTION_LINE.search(line.rstrip()) for line in excerpt.splitlines()):
         return "asks a question"
     return None
@@ -304,6 +351,33 @@ def managed_gap(event: Dict[str, Any], managed: Optional[Dict[str, Any]]) -> Opt
     return None
 
 
+def judge_open(event: Dict[str, Any], issue: Dict[str, Any], dispatched_at: str, facts: Facts) -> Verdict:
+    """An open issue: close the lane only when it shipped and the issue waits on the owner's validation."""
+    finish_line = _names_finish_line(event)
+    labels = OWNER_LABELS.intersection(issue.get("labels") or [])
+    if VALIDATION_LABEL not in labels:
+        return Verdict("not-finished", "issue open", journal=finish_line)
+    if labels != {VALIDATION_LABEL}:
+        return Verdict("not-finished", "issue open, labelled needs-owner", journal=finish_line)
+    report = report_gap(event, held=True)
+    if report is not None:
+        return Verdict("not-finished", report, journal=finish_line)
+    repo, number = str(event["repo"]), int(event["number"])
+    prs = facts.branch_prs(repo, number)
+    if prs is None:
+        return Verdict("unknown", "issue open, its PRs unread")
+    if any(pr.get("state") == "OPEN" for pr in prs):
+        return Verdict("not-finished", "issue open, a PR for it is still open")
+    # Both stamps are `YYYY-MM-DDTHH:MM:SSZ`, so they compare as text. An earlier round's PR is no proof.
+    if not (dispatched_at and any(pr.get("state") == "MERGED" and str(pr.get("mergedAt") or "") >= dispatched_at
+                                  for pr in prs)):
+        return Verdict("not-finished", "issue open, no PR merged since dispatch")
+    status, why = facts.verify(repo)
+    if status != "CLEAN":
+        return Verdict("unknown" if status == "UNKNOWN" else "left", f"verify {status.lower()}: {why}")
+    return Verdict("close", "merged and verified; issue held open for validation", held=True)
+
+
 def judge(event: Dict[str, Any], managed: Optional[Dict[str, Any]], facts: Facts) -> Verdict:
     """Close only on every fact; cheap reads first, GitHub and the checkout last."""
     gap = managed_gap(event, managed)
@@ -314,7 +388,8 @@ def judge(event: Dict[str, Any], managed: Optional[Dict[str, Any]], facts: Facts
     if issue.get("error"):
         return Verdict("unknown", f"issue unread: {issue['error']}")
     if issue.get("state") != "CLOSED":
-        return Verdict("not-finished", "issue open", journal=False)
+        row = (managed or {}).get(str(event.get("launcher_sid") or "")) or {}
+        return judge_open(event, issue, str(row.get(chief_managed.STAMP_FIELD) or ""), facts)
     if issue.get("stateReason") not in (None, "", "COMPLETED"):
         return Verdict("left", f"issue closed as {str(issue['stateReason']).lower()}")
     report = report_gap(event)
@@ -516,7 +591,7 @@ def _record_verdict(args: argparse.Namespace, verdict: Verdict, ref: str, plan_p
     if args.dry_run:
         what = "close out" if verdict.action == "close" else "leave for the chief"
         _journal("note", f"would: {what} {ref}: {verdict.reason}", ref, plan_path)
-    elif verdict.action in ("left", "unknown"):
+    elif verdict.action in ("left", "unknown", "not-finished"):
         _journal("failed", f"left {ref} for the chief: {verdict.reason}", ref, plan_path)
 
 
@@ -554,6 +629,7 @@ def _act_on(args: argparse.Namespace, inbox: Path, path: Path, event: Dict[str, 
     if action == "close":
         action, reason = close_lane(args, inbox, path, event, plan_path)
         if action == "closed":
+            reason += "; issue held open for validation" if verdict.held else ""
             _journal("note", f"closed out {ref}: {reason}", ref, plan_path)
         elif action == "unknown":
             _journal("failed", f"left {ref} for the chief: {reason}", ref, plan_path)

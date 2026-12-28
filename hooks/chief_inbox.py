@@ -49,6 +49,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import stat
 import sys
 import time
@@ -105,6 +106,10 @@ BUSY_CHILD_NAMES = frozenset({
     "cmd", "powershell", "pwsh", "bash", "sh", "zsh", "python", "pythonw", "python3",
     "node", "npm", "npx", "pytest", "git", "curl", "uv", "pip",
 })
+# How the harness starts a hook or the status line. The agent runs every hook of an event at once,
+# so another one is always beside this one. Nothing may come before it that joins commands: a tool
+# call opens with `source ... || true &&`, so one that only names these files stays work.
+_HARNESS_CHILD = re.compile(r"[^;&|]*(?:run-hook\.ps1|hook_dispatch\.py|statusline-command\.ps1)\b", re.IGNORECASE)
 # Names that identify the agent process itself when walking up from the hook.
 AGENT_NAMES = frozenset({"claude", "codex", "grok", "pi", "agy"})
 # Agents a lane may start a headless probe of. The npm-installed CLIs (Pi,
@@ -327,6 +332,8 @@ def _process_table() -> Dict[int, Tuple[int, str]]:
 def worker_is_busy(table: Optional[Dict[int, Tuple[int, str]]] = None, start_pid: Optional[int] = None) -> bool:
     """True when the agent above this hook still has a shell/test/node child running.
 
+    A direct child that is another hook or the status line is skipped with everything under it;
+    one whose command line cannot be read still counts as work.
     Never raises: any failure, or no recognisable agent ancestor, returns False
     (today's behaviour: the event is written untagged).
     """
@@ -349,7 +356,8 @@ def worker_is_busy(table: Optional[Dict[int, Tuple[int, str]]] = None, start_pid
         children: Dict[int, list] = {}
         for child, (ppid, _name) in table.items():
             children.setdefault(ppid, []).append(child)
-        stack = [c for c in children.get(agent, []) if c not in chain]
+        stack = [c for c in children.get(agent, [])
+                 if c not in chain and not _HARNESS_CHILD.match(process_table.command_line(c))]
         seen = set()
         while stack:
             cur = stack.pop()
