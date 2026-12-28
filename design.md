@@ -91,6 +91,7 @@ components:
   switch:         { width: 44px, height: 26px, rounded: "{rounded.pill}", thumbSize: 20px, trackOff: "{colors.control-border}", trackOn: "{colors.accent-fill}", thumbColor: "{colors.accent-fg}" }   # shadcn Switch — no text label; on = the app's accent (fleet-config#1200), never green · on-track [lint: switch-on-accent]; the rest [review]
   nav-bar:        { backgroundColor: "{colors.card}", rounded: "{rounded.nav}", height: 61px, margin: 21px, maxTabs: 5 }   # · maxTabs [lint: nav-tabs]; the rest [review]
   nav-glass:      { tabbarBg: "rgba(255,255,255,0.62)", tabbarBorder: "rgba(0,0,0,0.08)", tabbarPill: "rgba(0,0,0,0.07)" }   # the bar's clear glass: tint, rim, active capsule (Navigation contract) [lint: palette-role]
+  elevation:      { shadow: "0 8px 24px rgba(31,35,40,0.12)", tabbarShadow: "0 8px 28px -6px rgba(20,24,40,0.2), 0 1px 4px rgba(20,24,40,0.06)", segmentShadow: "0 1px 3px rgba(31,35,40,0.18)" }   # the three shadow tokens --shadow, --tabbar-shadow, --segment-shadow (Elevation & Depth); tinted, never pure black [lint: shadow-layer]
   nav-tab:        { textColor: "{colors.fg-muted}", rounded: "{rounded.pill}", height: 53px }   # [review]
   nav-tab-active: { backgroundColor: "{colors.accent-soft}", borderColor: "{colors.accent-border-soft}", textColor: "{colors.accent-text}" }   # accent-soft tint, not canvas-subtle — the inset surface reads as a black hole in dark mode (project-scaffolding#159) [review]
   chip:           { backgroundColor: "{colors.neutral-soft}", textColor: "{colors.fg}", rounded: "{rounded.pill}", padding: "2px {spacing.sm}", typography: "{typography.caption}" }   # neutral chip / filter pill — never canvas-subtle inside a card (the dark black hole again) [review]
@@ -397,11 +398,24 @@ fleet-config#294). `[review]`
 
 ## Elevation & Depth
 
-Cards sit one step above the canvas via surface color + a hairline border, not
-heavy shadows. The bottom-nav bar is the *only* element with a real shadow +
-backdrop blur, because it is the only thing that floats over scrolling content.
-The one transient exception is the `toast`, which reuses the nav-bar's glass
-treatment so the two floating layers read as one family. `[review]`
+Cards sit one step above the canvas via surface color + a hairline border, never
+a shadow. **A shadow marks a layer that floats over other content**, and there
+are three kinds: `[lint: shadow-layer]`
+
+- **menus, popovers, toasts and the sheets and dialogs over the page** —
+  `--shadow`: `0 8px 24px rgba(31,35,40,0.12)` `[lint: shadow-layer]`
+- **the bottom-nav bar** — `--tabbar-shadow`: `0 8px 28px -6px
+  rgba(20,24,40,0.2), 0 1px 4px rgba(20,24,40,0.06)` `[lint: shadow-layer]`
+- **the raised choice of a segmented control, and a switch thumb** —
+  `--segment-shadow`: `0 1px 3px rgba(31,35,40,0.18)` `[lint: shadow-layer]`
+
+A shadow is always one of these tokens, on one of these layers; a shadow of its
+own on a card, a row or a button is drift. **No shadow is pure black:** each
+value is tinted. A zero-blur line (a focus ring, an inset boundary, a day mark)
+is a border, not depth, and is drawn with whatever colour its border would take.
+`[lint: shadow-layer]` Backdrop blur belongs to the nav bar and the `toast`,
+which reuses the bar's glass so the two floating layers read as one family; a
+modal's backdrop is a scrim, not a shadow. `[review]`
 
 ## Shapes
 
@@ -508,7 +522,7 @@ identically; treat every bullet as a hard requirement, not a suggestion. `[revie
   full-screen layer), a hairline rim all round (`--tabbar-border`: light
   `rgba(0,0,0,0.08)`, dark `rgba(255,255,255,0.14)`), and a soft drop shadow
   (`--tabbar-shadow`: light `0 8px 28px -6px rgba(20,24,40,0.2), 0 1px 4px
-  rgba(20,24,40,0.06)`, dark `0 10px 30px -6px rgba(0,0,0,0.6)`). The active
+  rgba(20,24,40,0.06)`, dark `0 10px 30px -6px rgba(1,4,9,0.6)`). The active
   tab sits on a capsule (`--tabbar-pill`: light `rgba(0,0,0,0.07)`, dark
   `rgba(255,255,255,0.14)`) that springs to the tapped tab; the capsule token
   is required, because with it undefined the active tab has no capsule. The
@@ -1170,7 +1184,7 @@ hand-picked per app. `[review]`
   (Energy / Money), a forecast day, the text size. It is one `rounded.md`
   track on `neutral-soft` with a 3px inset, holding equal borderless
   segments at `control` height, and the **selected segment is the state**:
-  raised on the `card` surface with a soft shadow, label in `fg`,
+  raised on the `card` surface with `--segment-shadow`, label in `fg`,
   `aria-pressed="true"`. The state is never a colour, so an armed mode is
   not red. It is never a sentence above controls that look disabled, and
   never a row of faded buttons with the current one undrawn. Labels are one
@@ -1325,7 +1339,7 @@ hand-picked per app. `[review]`
   nav (nav height + 2× nav margin + `env(safe-area-inset-bottom)`) so the nav
   never hides it, and above every overlay. The surface is the **nav-bar's glass**:
   the translucent card fill and its hairline, `backdrop-filter: blur(20px)
-  saturate(1.25)` (with the `-webkit-` twin), `rounded.md`, the theme shadow.
+  saturate(1.25)` (with the `-webkit-` twin), `rounded.md`, `--shadow`.
   Text is `fg`, `label` at weight 700, line-height 1.5, centred, padded
   `12px 18px`. **`width: max-content`** with `max-width: min(100vw - 24px,
   560px)` makes it one line whenever the message fits (without it the box
@@ -1349,7 +1363,7 @@ hand-picked per app. `[review]`
   `canvas-subtle` in light, `border-muted` in dark (the values the vendored CSS
   reads from its `--card-2`, which falls back to `card` where an app defines
   none) — on a `border` hairline, `rounded.md`, `4px` padding, `2px` between
-  rows, the theme shadow, at least 200px wide. Rows are `rounded.sm`; hover
+  rows, `--shadow`, at least 200px wide. Rows are `rounded.sm`; hover
   tints with `accent-soft` only where a pointer exists, and the keyboard ring is
   the app-wide 2px `accent` focus ring drawn inside the row so the menu's border
   never clips it. **An optional header:** one `body-sm` line above the

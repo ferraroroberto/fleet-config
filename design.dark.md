@@ -90,6 +90,7 @@ components:
   switch:         { width: 44px, height: 26px, rounded: "{rounded.pill}", thumbSize: 20px, trackOff: "{colors.control-border}", trackOn: "{colors.accent-fill}", thumbColor: "{colors.accent-fg}" }   # shadcn Switch — no text label; on = the app's accent (fleet-config#1200), never green · on-track [lint: switch-on-accent]; the rest [review]
   nav-bar:        { backgroundColor: "{colors.card}", rounded: "{rounded.nav}", height: 61px, margin: 21px, maxTabs: 5 }   # · maxTabs [lint: nav-tabs]; the rest [review]
   nav-glass:      { tabbarBg: "rgba(42,45,52,0.55)", tabbarBorder: "rgba(255,255,255,0.14)", tabbarPill: "rgba(255,255,255,0.14)" }   # the bar's clear glass: tint, rim, active capsule (Navigation contract) [lint: palette-role]
+  elevation:      { shadow: "0 8px 24px rgba(1,4,9,0.6)", tabbarShadow: "0 10px 30px -6px rgba(1,4,9,0.6)", segmentShadow: "0 1px 3px rgba(1,4,9,0.6)" }   # the three shadow tokens (Elevation & Depth); tinted, never pure black [lint: shadow-layer]
   nav-tab:        { textColor: "{colors.fg-muted}", rounded: "{rounded.pill}", height: 53px }   # [review]
   nav-tab-active: { backgroundColor: "{colors.accent-soft}", borderColor: "{colors.accent-border-soft}", textColor: "{colors.accent-text}" }   # accent-soft tint, not canvas-subtle — the inset surface (true black here) reads as a black hole (project-scaffolding#159) [review]
   chip:           { backgroundColor: "{colors.neutral-soft}", textColor: "{colors.fg}", rounded: "{rounded.pill}", padding: "2px {spacing.sm}", typography: "{typography.caption}" }   # neutral chip / filter pill — structural, identical to Light (see design.md) [review]
@@ -218,8 +219,12 @@ sits one step above the canvas like any other card. `[review]`
 This is where dark differs most: depth comes from **surface lightness**, not
 shadow. `card` reads as elevated because it is lighter than `canvas`, reinforced
 by the `border` hairline. Shadows are nearly invisible on a black canvas, so the
-floating bottom-nav bar leans on its backdrop blur + a faint border rather than a
-drop shadow to separate from content. `[review]`
+floating bottom-nav bar leans on its backdrop blur + a faint border rather than
+its drop shadow to separate from content. The floating layers, the three tokens
+and the rule that no shadow is pure black are those of
+[`design.md`](design.md); the dark values are `--shadow`
+`0 8px 24px rgba(1,4,9,0.6)`, `--tabbar-shadow` `0 10px 30px -6px
+rgba(1,4,9,0.6)` and `--segment-shadow` `0 1px 3px rgba(1,4,9,0.6)`. `[review]`
 
 ## Shapes
 
@@ -251,7 +256,7 @@ at `layout.wide` (1100px) and up. The dark theme changes the
 *colors* of these elements (the focus ring uses the brighter dark `accent`; the
 bar tokens are `--tabbar-bg` `rgba(42,45,52,0.55)`, `--tabbar-border`
 `rgba(255,255,255,0.14)`, `--tabbar-pill` `rgba(255,255,255,0.14)` and
-`--tabbar-shadow` `0 10px 30px -6px rgba(0,0,0,0.6)`), never their *behavior*. `[review]`
+`--tabbar-shadow` `0 10px 30px -6px rgba(1,4,9,0.6)`), never their *behavior*. `[review]`
 
 ## Components
 
@@ -286,7 +291,7 @@ are the multi-column variant and the desktop (Qt) mapping; the shortcut hint is
 the `segmented` selected fill is the other value that changes: 30% `fg-muted`
 over `card` (`#353b43`), a step above the `neutral-soft` track (`#262c34`),
 because `card` itself is darker than the track and would read pressed in, not
-raised (`fg` on it 9.6:1); the soft shadow and `aria-pressed` are unchanged;
+raised (`fg` on it 9.6:1); `--segment-shadow` and `aria-pressed` are unchanged;
 the `row-swipe` thresholds, the question row, the
 launch pad's recency order, the labelled segmented sort, the unpainted
 icon-only verb, the nav badge's every-tab feed, the build line of a pane
