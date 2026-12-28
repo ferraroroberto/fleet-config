@@ -71,6 +71,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import browser_verify  # noqa: E402
 import git_run  # noqa: E402
 import ux_surface  # noqa: E402
+from design_lint.copy_state import BEHIND, DELETED, EDITED  # noqa: E402
+from design_lint.vendored import vendored  # noqa: E402
 from fleet_core import (
     fleet_toml,  # noqa: E402
     hooks_state,  # noqa: E402
@@ -268,8 +270,40 @@ def vendored_components(scaffold_root: Optional[str]) -> Dict[str, object]:
     return {"components": {k: out[k] for k in sorted(out)}, "error": None}
 
 
+SETTINGS_GROUP = "settings-group"
+
+
+def settings_group_state(root: Optional[Path], scaffold_root: Optional[str]) -> Dict[str, Optional[str]]:
+    """Whether the app's `settings-group` is the scaffold's component, by bytes: `{state, selector, why}`.
+
+    `state` is `vendored` (identical, or only behind the scaffold), `not-vendored` (never adopted or changed in the
+    app) or `not-confirmed` (could not be compared). Only `vendored` carries a `selector`, so COLOR-03 measures
+    the controls in any other copy."""
+    def verdict(state: str, why: str) -> Dict[str, Optional[str]]:
+        return {"state": state, "selector": f".{SETTINGS_GROUP}" if state == "vendored" else None, "why": why}
+
+    if not root or not scaffold_root:
+        return verdict("not-confirmed", "no app checkout" if not root else "no scaffold checkout")
+    result = vendored(Path(root), Path(scaffold_root), only=SETTINGS_GROUP)
+    entry = (result.get("components") or {}).get(SETTINGS_GROUP)
+    if not entry:
+        return verdict("not-confirmed", str(result.get("error") or "the scaffold has no settings-group component"))
+    status = entry["status"]
+    if status == "IDENTICAL":
+        return verdict("vendored", "identical to the scaffold's")
+    if status == "NOT_ADOPTED":
+        return verdict("not-vendored", "settings-group is not vendored")
+    states = {s["state"] for s in entry.get("copy_state", {}).values()}
+    if states & {EDITED, DELETED}:
+        return verdict("not-vendored", "the app's copy was changed")
+    if status == "FORKED" and states == {BEHIND}:
+        return verdict("vendored", "an earlier scaffold version")
+    return verdict("not-confirmed", "the copy could not be compared with the scaffold")
+
+
 def script_params(rubric: Rubric, spec_light: Dict[str, str], review: Optional[Dict[str, object]] = None,
-                  catalog: Optional[Dict[str, object]] = None) -> Dict[str, object]:
+                  catalog: Optional[Dict[str, object]] = None,
+                  settings_group: Optional[Dict[str, Optional[str]]] = None) -> Dict[str, object]:
     """`{"script": <what the page script receives>, "resolved": <rubric params>}`.
 
     `review` is the target's `[design.review]` block: its `exclude_selectors` ride into the script's params,
@@ -287,6 +321,7 @@ def script_params(rubric: Rubric, spec_light: Dict[str, str], review: Optional[D
         exclude_selectors=exclude_selectors(review or {}),
         components=(catalog or {}).get("components"),
         components_error=(catalog or {}).get("error"),
+        settings_group=settings_group,
     )
     return {"script": script, "resolved": resolved}
 
@@ -464,7 +499,8 @@ def _measure_walk(target: Target, rubric: Rubric, spec_light: Dict[str, str], de
                   python_override: Optional[str], scaffold: str, run_dir: Path, walk_timeout: float,
                   synthetic: bool) -> Dict[str, object]:
     """The walk, live or on the synthetic instance: the document `measure_target` returns without `e2e`."""
-    params = script_params(rubric, spec_light, target.review, vendored_components(scaffold))
+    owned = settings_group_state(target.root, scaffold)
+    params = script_params(rubric, spec_light, target.review, vendored_components(scaffold), owned)
     doc = envelope(target, rubric, run_dir, devices, params, target_commit(target))
     if not synthetic:
         return _measure(doc, target, run_dir, devices, params, python_override, scaffold, walk_timeout, False)

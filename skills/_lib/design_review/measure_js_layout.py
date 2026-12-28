@@ -71,7 +71,9 @@ MEASURE_JS_LAYOUT = r"""  // ---- layout
     // nothing. Structural and narrow: the label is the entire text, so "+ Add" or "Archive +3" is still a verb.
     const COUNT_CHIP = /^\+\s*\d+(?:\s+more)?$/i;
     const ROW_VERB_NOT = '[role=tab], [role=switch], [role=checkbox], [role=radio], [role=menuitem], [role=option], summary, '
-      + '[aria-pressed=true], [aria-current]:not([aria-current=false]), [aria-expanded=true], [aria-selected=true], [aria-checked=true]';
+      + '[aria-pressed=true], [aria-current]:not([aria-current=false]), [aria-expanded=true], [aria-selected=true], [aria-checked=true], '
+      // A consequential decision (approve, deny, answer) keeps its labelled button; the markup declares it (#2758).
+      + '[data-row-action=decision]';
     q(ROWISH).forEach(row => {
       // A week of a month grid is not an action row: the WAI-ARIA grid pattern's rows (#1017).
       if ((row.tagName === 'TR' || row.getAttribute('role') === 'row') && row.closest('[role=grid], [role=treegrid]')) return;
@@ -98,7 +100,8 @@ MEASURE_JS_LAYOUT = r"""  // ---- layout
       // A row verb draws nothing at rest (#1420): a visible button in a row's own controls with a fill, border or
       // shadow that shows against the row's surface is painted, text or glyph alike. The row's tap-target control
       // (`main`), a switch, tab, checkbox, radio or menu item, a count chip ("+3 more", #1429) and a control in a
-      // pressed, current, expanded, selected or checked state are not verbs; a state may draw itself.
+      // pressed, current, expanded, selected or checked state are not verbs; a state may draw itself. Nor is a declared
+      // decision action (`data-row-action="decision"`).
       const verbHost = !row.closest('nav, [role=navigation], [role=menu], [role=menubar], [role=listbox], [role=tablist], [role=tree]');
       if (verbHost) extras.forEach(c => {
         if (!c.matches('button, [role=button]') || c.matches(ROW_VERB_NOT) || c.closest(ROWISH) !== row) return;

@@ -201,7 +201,12 @@ background and the pair drops under AA in both themes. So: `[review]`
   `control-border`, which clears WCAG 1.4.11's 3:1 against `card`. Card
   hairlines and dividers keep the quieter `border` / `border-muted`. Nav tabs
   take no `control-border`: unselected tabs are exempt (see the Navigation
-  contract's unselected-tab rule). `[review]`
+  contract's unselected-tab rule). An underlined field's bottom line is a
+  boundary too, at the same 3:1. An input, select or switch **inside the
+  vendored `settings-group`** is part of that component: its boundary is the
+  group container, by the component's definition, so it draws none of its own
+  (the iOS grouped-settings look). The rule applies unchanged everywhere
+  else, a copy of the component changed in the app included. `[review]`
 - **Chips** fill with `neutral-soft` and set their text in `fg`; `fg-muted`
   on it falls under AA. A **reference pill** (a chip that links somewhere)
   is `accent-text` on `accent-soft`, the `button-tint` pairing. `[review]`
@@ -892,7 +897,7 @@ hand-picked per app. `[review]`
   done check that a second tap undoes, grocery-shopping-automation#254), a
   tabular time value, or, in a **date-keyed row**, a **date tile**, and **at most one other visible trailing item**: a
   value (a `meter`, a sparkline), or the row's dominant verb. **Every
-  visible verb is a plain icon button** (`icon-button`, owner decision
+  non-consequential visible verb is a plain icon button** (`icon-button`, owner decision
   2026-10-14, fleet-config#1420, which supersedes the row clause of
   fleet-config#1386): glyph only, like the kebab, at the real 44px square, with
   no fill, border or shadow at rest. Hover and press change the glyph colour
@@ -908,7 +913,11 @@ hand-picked per app. `[review]`
   Keys and Keyboard `i-keyboard` (the keyboard-keys button, on a row or not),
   Move the calendar, Complete the check (the done-check lead: the circle until done, then the circle-check) (`COMP-09` reads this map from
   its `verb_glyphs` constant: a control named for one of these verbs and drawn with
-  its glyph is a glyph a reader knows; fleet-config#1428, #1431). **Delete and Remove are never a visible verb on
+  its glyph is a glyph a reader knows; fleet-config#1428, #1431). A **decision action** (approve, deny, answer a question or a gate)
+  records a consequential choice, so it keeps a labelled button, which makes
+  the decision legible and hard to mis-tap; it declares itself
+  `data-row-action="decision"`. A destructive action is not a decision.
+  **Delete and Remove are never a visible verb on
   a row**, with no exception: a sheet's editing list (a quick-add list) is a list
   of rows too. They sit last in the row menu after a divider (see Destructive
   actions below) or behind an explicit edit mode (owner decision 2026-10-14,
@@ -1277,8 +1286,8 @@ hand-picked per app. `[review]`
   route: a `::before` that grows it, or real 44px geometry (the action-row
   kebab). Two side by side sit far enough apart that their targets touch and
   never overlap. Focus is the app-wide `:focus-visible` ring. A state may draw
-  itself: a pressed, current, expanded, selected or checked control is not at
-  rest. **A glyph alone must be one a reader already knows**: a close ×,
+  itself: a pressed, current, expanded, selected, checked or disabled control
+  is not at rest. A disabled one draws the one `button-disabled` recipe. **A glyph alone must be one a reader already knows**: a close ×,
   search, settings gear, plus, chevron, menu, pencil, trash, copy, refresh,
   play, stop, or the keyboard of a keyboard-keys button, named for what it
   does. A named segment of a segmented control is the other exception (see
