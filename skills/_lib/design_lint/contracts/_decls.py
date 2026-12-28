@@ -17,6 +17,7 @@ class Declaration:
     value: str
     selector: str
     line: int
+    block: int = 0  # offset of the `{` that opens the rule
 
 
 def declarations(text: str) -> Iterator[Declaration]:
@@ -24,6 +25,7 @@ def declarations(text: str) -> Iterator[Declaration]:
     code = blank_comments(text, "css")
     plain = _OPAQUE_RE.sub(lambda m: " " * len(m.group(0)), code)
     preludes: List[str] = []
+    opened: List[int] = []
     pos = 0
     for delim in re.finditer(r"[{};]", plain):
         m = _DECL_RE.fullmatch(plain, pos, delim.start())
@@ -31,11 +33,13 @@ def declarations(text: str) -> Iterator[Declaration]:
             selector = " ".join(p.strip() for p in preludes if not p.strip().startswith("@"))
             prop = m.group(1) if m.group(1).startswith("--") else m.group(1).lower()
             yield Declaration(prop, " ".join(m.group(2).split()), selector,
-                              text.count("\n", 0, m.start(1)) + 1)
+                              text.count("\n", 0, m.start(1)) + 1, opened[-1] if opened else 0)
         elif delim.group() == "{":
             preludes.append(code[pos:delim.start()])
+            opened.append(delim.start())
         if delim.group() == "}" and preludes:
             preludes.pop()
+            opened.pop()
         pos = delim.end()
 
 

@@ -50,9 +50,11 @@ def _regex_literal_ok(last_sig: Optional[str]) -> bool:
 
 
 def comment_spans(text: str, kind: str) -> List[Tuple[int, int]]:
-    """(start, end) of every comment in a `css` or `js` source, for a reader that needs the comment text."""
+    """(start, end) of every comment in a `css`, `html` or `js` source, for a reader that needs the comment text."""
     if kind == "css":
         return [m.span() for m in re.finditer(r"/\*.*?\*/", text, re.S)]
+    if kind == "html":
+        return [m.span() for m in re.finditer(r"<!--.*?-->", text, re.S)]
     spans: List[Tuple[int, int]] = []
     _strip_js_comments(text, spans=spans)
     return spans
