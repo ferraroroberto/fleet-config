@@ -326,12 +326,16 @@ def default_params(
     exclude_selectors: Sequence[str] = (),
     components: Optional[Dict[str, object]] = None,
     components_error: Optional[str] = None,
+    settings_group: Optional[Dict[str, Optional[str]]] = None,
 ) -> Dict[str, object]:
     """The parameter object the script receives; recorded verbatim in
     `metrics.json` so a consumer can see which floors a run measured with.
 
     `components` is `capture.vendored_components()`'s map (`{name: {roots, parts}}`);
-    `None` makes the `inventory` section `unmeasured`, with `components_error` as the reason."""
+    `None` makes the `inventory` section `unmeasured`, with `components_error` as the reason.
+
+    `settings_group` is `capture.settings_group_state()`: its `selector` (None unless the app's copy is confirmed
+    to be the scaffold's) marks the controls COLOR-03 leaves to the component. The whole state is recorded."""
     return {
         "hitMin": float(hit_min),
         "hitTol": HIT_TOLERANCE_PX,
@@ -353,6 +357,8 @@ def default_params(
         "excludeSelectors": [str(s) for s in exclude_selectors],
         "components": components,
         "componentsError": components_error,
+        "componentOwnedControls": (settings_group or {}).get("selector"),
+        "settingsGroup": settings_group,
     }
 
 

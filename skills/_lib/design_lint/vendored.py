@@ -107,11 +107,12 @@ def _compare_component(comp: Path, app_comp: Path, lf: bool) -> Dict[str, object
     return {"status": status, "files": files}
 
 
-def vendored(root: Path, scaffold: Path, surface: str = "web-app") -> Dict[str, object]:
+def vendored(root: Path, scaffold: Path, surface: str = "web-app",
+             only: Optional[str] = None) -> Dict[str, object]:
     """Byte-compare the app's _vendored component copies against the scaffold.
 
     `surface` picks the scaffold's reference set: the PWA components for a web
-    app, the site components for a web page. A web page whose `_vendored` folder
+    app, the site components for a web page. `only` compares that one component. A web page whose `_vendored` folder
     shares no component with the site set cannot be compared and reports an
     `error` (not confirmed) rather than an empty, clean-looking result.
     """
@@ -125,6 +126,8 @@ def vendored(root: Path, scaffold: Path, surface: str = "web-app") -> Dict[str, 
 
     app_comps = vendored_components(app_dir) if app_dir else {}
     for _, comp in sorted(vendored_components(ref_dir).items()):
+        if only and comp.name != only:
+            continue
         app_comp = app_comps.get(comp.name)
         if not app_comp or not app_comp.is_dir():
             comps[comp.name] = {"status": "NOT_ADOPTED", "files": {}, "copy_state": {}}

@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 
 from _suite import STATE, _h, check  # noqa: E402
+import git_run  # noqa: E402
 from design_review import capture, measure, plan  # noqa: E402
 from design_review import evaluate as ev
 from design_review import mockups as mockups_mod  # noqa: E402
@@ -368,7 +369,7 @@ check(all(s == "pass" for s in statuses_c.values()), f"compliant: every rule pas
 check(all(v["score"] == 100.0 and v["grade"] == "A" and not v["unmeasured"] for v in out_c["categories"].values()),
       "compliant: every category 100/A, measured")
 check(out_c["overall"] == {"score": 100.0, "grade": "A", "unmeasured": False}, "compliant: overall A")
-check(out_c["schema_version"] == 1 and out_c["rubric_version"] == "1.46.0" and out_c["target"] == "fixture-app"
+check(out_c["schema_version"] == 1 and out_c["rubric_version"] == "1.47.0" and out_c["target"] == "fixture-app"
       and out_c["commit"].startswith("0000") and out_c["generated_at"].endswith("Z"), "evaluate envelope keys")
 check([s["id"] for s in out_c["screens"]] == ["desktop-light-home", "iphone-light-home", "desktop-light-dialog-edit"],
       "evaluate echoes the screen list")
@@ -661,5 +662,43 @@ check(measure.section_errors({"text": {"error": "boom"}, "nav": {}}) == {"text":
       "section_errors lists errored + missing sections")
 check("null" in measure.build_script(None) and "el => {" in measure.build_script("el => { return {}; }"), "build_script splices geometry or null")
 check(measure.default_params()["hitMin"] == 44.0 and measure.default_params(hit_min=48)["hitMin"] == 48.0, "default_params floors")
+
+# ---- COLOR-03: the settings-group is the scaffold's component only when its bytes say so (fleet-config#2758) ------------
+_sg = STATE / "sg"
+_sg_rel = "app/webapp/static/_vendored/surfaces/settings-group/settings-group.css"
+
+
+def _sg_put(repo: str, text: str) -> Path:
+    path = _sg / repo / _sg_rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return _sg / repo
+
+
+_sg_scaffold = _sg_put("scaffold", ".settings-group { border: 0; }\n")
+# A throwaway repo: this box's global commit hooks and signing stay out of it.
+_sg_git = ["-C", str(_sg_scaffold), "-c", "user.name=t", "-c", "user.email=t@t", "-c", f"core.hooksPath={_sg / 'nohooks'}",
+           "-c", "commit.gpgsign=false"]
+git_run.run_git([*_sg_git, "init", "-q"], check=True)
+git_run.run_git([*_sg_git, "add", "-A"], check=True)
+git_run.run_git([*_sg_git, "commit", "-qm", "one"], check=True)
+_sg_old = _sg_put("behind", ".settings-group { border: 0; }\n")
+_sg_put("scaffold", ".settings-group { border: 0; border-radius: 20px; }\n")
+git_run.run_git([*_sg_git, "commit", "-qam", "two"], check=True)
+_sg_cases = {"same": _sg_put("same", ".settings-group { border: 0; border-radius: 20px; }\n"), "behind": _sg_old,
+             "edited": _sg_put("edited", ".settings-group { border: 1px solid red; }\n"), "bare": _sg / "bare", "none": None}
+_sg_cases["bare"].mkdir()
+for _name in ("same", "behind", "edited"):
+    git_run.run_git(["-C", str(_sg_cases[_name]), "init", "-q"], check=True)
+_sg_got = {k: capture.settings_group_state(v, str(_sg_scaffold)) for k, v in _sg_cases.items()}
+check({k: (v["state"], v["selector"]) for k, v in _sg_got.items()}
+      == {"same": ("vendored", ".settings-group"), "behind": ("vendored", ".settings-group"), "edited": ("not-vendored", None),
+          "bare": ("not-vendored", None), "none": ("not-confirmed", None)},
+      f"COLOR-03: only an identical or merely behind copy is left to the component; a changed or absent one, and an app "
+      f"with no checkout, are measured -- {_sg_got}")
+_sg_params = capture.script_params(rubric, src_specs["light"], None, None, _sg_got["same"])["script"]
+check(_sg_params["componentOwnedControls"] == ".settings-group" and _sg_params["settingsGroup"]["state"] == "vendored"
+      and capture.script_params(rubric, src_specs["light"])["script"]["componentOwnedControls"] is None,
+      "the selector and the state ride into the script's params; with no state nothing is left out")
 
 _h.report_and_exit("test_component_rules_and_evaluate")

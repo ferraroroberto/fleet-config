@@ -1,0 +1,64 @@
+<!doctype html>
+<!-- Static fixture for COLOR-03, COMP-05 and COMP-14's state and component cases (fleet-config#2758). Controls inside
+     the settings-group component are not measured; a bare field outside it still fails. A bottom border is a drawn edge,
+     on the field or on its hugging wrapper, held to the same 3:1. An icon-button trigger has no field boundary to
+     measure. A disabled icon button may draw the disabled recipe. A row verb declared data-row-action="decision" keeps
+     its label and paint. Asserted by tests/design_review_browser/boundary_rules.py. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>design_review boundary fixture</title>
+<style>
+  html, body { margin: 0; background: #ffffff; color: #1f2328; font-family: system-ui, sans-serif; font-size: 16px; }
+  body { padding: 16px; }
+  input, select, button { font: inherit; }
+  .bare { border: 0; background: transparent; display: block; margin: 8px 0; height: 44px; }
+  .under-ok { border: 0; border-bottom: 1px solid #656d76; background: transparent; display: block; margin: 8px 0; height: 44px; }
+  .under-faint { border: 0; border-bottom: 1px solid #eeeeee; background: transparent; display: block; margin: 8px 0; height: 44px; }
+  .wrap-under { display: flex; border-bottom: 1px solid #656d76; margin: 8px 0; }
+  .wrap-under input { flex: 1; }
+  .card { background: #ffffff; border: 0; border-radius: 20px; }
+  .icon-button { width: 44px; height: 44px; border: 0; background: transparent; padding: 0; }
+  .icon-button svg { width: 16px; height: 16px; }
+  .recipe { width: 44px; height: 44px; background: #f6f8fa; border: 1px solid #d1d9e0; padding: 0; }
+  .recipe svg { width: 16px; height: 16px; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li.row { display: flex; align-items: center; gap: 8px; min-height: 52px; }
+  .main { flex: 1; text-align: left; background: none; border: 0; }
+  .tint { background: #ddf4ff; border: 1px solid #54aeff66; color: #0969da; height: 44px; padding: 0 12px; border-radius: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <section class="card settings-group">
+    <label class="settings-row">Model <select id="in-group-select" class="bare"><option>One</option></select></label>
+    <label class="settings-row">Name <input id="in-group-input" class="bare" value="x"></label>
+    <button type="button" id="in-group-switch" class="bare" role="switch" aria-checked="false" aria-label="Sync"></button>
+  </section>
+
+  <input id="bare-outside" class="bare" aria-label="Bare field" value="x">
+  <input id="under-ok" class="under-ok" aria-label="Underlined" value="x">
+  <input id="under-faint" class="under-faint" aria-label="Faint underline" value="x">
+  <div class="wrap-under"><input id="under-wrapped" class="bare" aria-label="Wrapped underline" value="x"></div>
+
+  <button type="button" id="kebab-switch" class="icon-button" role="switch" aria-checked="false" aria-label="More">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2"/></svg></button>
+
+  <button type="button" id="disabled-native" class="recipe" disabled aria-label="Terminal">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5"/></svg></button>
+  <button type="button" id="disabled-aria" class="recipe" aria-disabled="true" aria-label="Chat">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5"/></svg></button>
+  <button type="button" id="enabled-painted" class="recipe" aria-label="Refresh">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5"/></svg></button>
+
+  <ul>
+    <li class="row" id="f-approve"><button type="button" class="main">Request one</button>
+      <button type="button" class="tint" data-row-action="decision">Approve</button>
+      <button type="button" class="tint" data-row-action="decision">Deny</button></li>
+    <li class="row" id="f-plain"><button type="button" class="main">Request two</button>
+      <button type="button" class="tint">Run</button></li>
+  </ul>
+</main>
+</body>
+</html>

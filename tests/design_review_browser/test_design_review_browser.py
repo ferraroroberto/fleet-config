@@ -37,5 +37,7 @@ else:
     import sheet_fit  # noqa: F401
     # isort: split
     import spacing_rules  # noqa: F401
+    # isort: split
+    import boundary_rules  # noqa: F401
 
 _h.report_and_exit("test_design_review_browser", skip_code=SKIP_EXIT)
