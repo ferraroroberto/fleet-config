@@ -593,6 +593,18 @@ def worktree_read_safe_config_keys(repo: Path) -> list:
     return _worktree_key_list(repo, "read_safe_config_keys") or []
 
 
+def worktree_disposable_globs(repo: Path) -> list:
+    """Globs of gitignored paths a repo declares as throwaway run output:
+
+        [worktree]
+        disposable = ["webapp/e2e-autoboot-*"]
+
+    `worktree.ignored` does not count a match as work a teardown would lose.
+    Undeclared, malformed and empty all mean the same: nothing is disposable.
+    """
+    return _worktree_key_list(repo, "disposable") or []
+
+
 def worktree_primary_instance_ok(repo: Path) -> bool:
     """True if a repo declares that running out of its primary checkout is fine:
 

@@ -321,6 +321,7 @@ blank_config_keys     = ["mirror.dir", "mirror.backup_dir"]
 secret_config_keys    = ["auth.token"]
 read_safe_config_keys = ["projects_dir", "apps_scan_root"]
 primary_instance_ok   = false
+disposable            = ["webapp/e2e-autoboot-*"]
 ```
 
 | Field | Meaning |
@@ -330,6 +331,7 @@ primary_instance_ok   = false
 | `secret_config_keys` | dotted keys in a copied config whose values must never be reproduced in a worktree (a live credential, a secrets sub-table) — removed outright from the worktree's copy, whatever the value's type. Additive: applied on top of whichever blanking mode is in force, never disabling the default heuristic (fleet-config#839) |
 | `read_safe_config_keys` | dotted keys the app only ever **reads**, exempted from the default blanking heuristic so a side instance booted out of the worktree can actually reach them. Additive and fail-closed: an undeclared key is still blanked, and an explicit `blank_config_keys` entry wins over a read-safe one (fleet-config#937) |
 | `primary_instance_ok` | literal `true` if this repo's lanes genuinely run out of the primary checkout (`life-os`, whose gitignored identity/context/state exist only there). Read by `side-instance-preflight`; anything but a literal `true` — absent, a string, malformed — refuses, because the refusal is the default (fleet-config#937) |
+| `disposable` | globs of gitignored throwaway run output, relative to the repo root. The worktree sweep and `remove-worktree` do not keep a tree for a match; every other ignored file still does. Read from the primary checkout; `*` stays inside one path segment, so name the files, never a blanket `*.log` |
 
 `.venv` is always junctioned first and remains the *only* target when this
 table (or `.fleet.toml` itself) is absent — an undeclared repo behaves
