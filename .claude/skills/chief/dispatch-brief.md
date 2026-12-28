@@ -107,6 +107,8 @@ A drained lane differs from a hand-briefed one only by what
    line (fleet-config#2118).** Record the PID of every throwaway process you
    start and stop only those PIDs: a name or command-line match also stops
    other lanes' processes. `safe_kill_guard.py` refuses the name-based forms.
+   For a tree use `taskkill /T /F /PID <root>`, never psutil's recursive
+   children: that walk can adopt app-launcher through a reused parent id.
 8. **No plan gate: build straight through.** `/issue-start`'s plan gate is
    waived for this run. Post your plan as a short comment on the issue, then
    build, gate and ship with `/issue-finish`. Stop for the owner only when the
