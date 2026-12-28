@@ -7,7 +7,6 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-import git_run  # noqa: E402
 from _suite import STATE, _h, check  # noqa: E402
 from design_review import capture, measure, plan  # noqa: E402
 from design_review import evaluate as ev
@@ -37,6 +36,7 @@ from design_review_support import (
 from design_review_support import (
     specs as _specs,
 )
+from git_run import run_git  # noqa: E402
 
 
 # ---- COMP-10: an empty-state block holds a button or link; a populated screen is not measured, never a pass (#1367) ----
@@ -679,17 +679,17 @@ _sg_scaffold = _sg_put("scaffold", ".settings-group { border: 0; }\n")
 # A throwaway repo: this box's global commit hooks and signing stay out of it.
 _sg_git = ["-C", str(_sg_scaffold), "-c", "user.name=t", "-c", "user.email=t@t", "-c", f"core.hooksPath={_sg / 'nohooks'}",
            "-c", "commit.gpgsign=false"]
-git_run.run_git([*_sg_git, "init", "-q"], check=True)
-git_run.run_git([*_sg_git, "add", "-A"], check=True)
-git_run.run_git([*_sg_git, "commit", "-qm", "one"], check=True)
+run_git([*_sg_git, "init", "-q"], check=True)
+run_git([*_sg_git, "add", "-A"], check=True)
+run_git([*_sg_git, "commit", "-qm", "one"], check=True)
 _sg_old = _sg_put("behind", ".settings-group { border: 0; }\n")
 _sg_put("scaffold", ".settings-group { border: 0; border-radius: 20px; }\n")
-git_run.run_git([*_sg_git, "commit", "-qam", "two"], check=True)
+run_git([*_sg_git, "commit", "-qam", "two"], check=True)
 _sg_cases = {"same": _sg_put("same", ".settings-group { border: 0; border-radius: 20px; }\n"), "behind": _sg_old,
              "edited": _sg_put("edited", ".settings-group { border: 1px solid red; }\n"), "bare": _sg / "bare", "none": None}
 _sg_cases["bare"].mkdir()
 for _name in ("same", "behind", "edited"):
-    git_run.run_git(["-C", str(_sg_cases[_name]), "init", "-q"], check=True)
+    run_git(["-C", str(_sg_cases[_name]), "init", "-q"], check=True)
 _sg_got = {k: capture.settings_group_state(v, str(_sg_scaffold)) for k, v in _sg_cases.items()}
 check({k: (v["state"], v["selector"]) for k, v in _sg_got.items()}
       == {"same": ("vendored", ".settings-group"), "behind": ("vendored", ".settings-group"), "edited": ("not-vendored", None),
