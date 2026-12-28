@@ -26,9 +26,10 @@ is mechanical, so it lives here rather than being re-typed as
                 younger than the grace period (a lane may not have published its
                 marker yet)
   has-work      dirty tree, ignored files nothing regenerates (not a cache, not
-                a path the primary also holds; `ignored=<count>`), or commits
-                whose content is neither upstream nor in a merged PR -- the
-                only class the chief asks about
+                a path the primary also holds, not declared disposable;
+                `ignored=<count>`), or commits whose content is neither
+                upstream nor in a merged PR -- the only class the chief asks
+                about
   orphan-empty  an empty folder that is not a git worktree
   unknown       anything the sweep could not establish (unreadable git or
                 worktree list, a PR lookup that failed, an unreadable board,

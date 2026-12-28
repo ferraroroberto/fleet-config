@@ -8,7 +8,8 @@ Both read them from the one `git status` the sweep already makes to count dirt
 (`STATUS_ARGS`): its `!!` lines are the ignored entries, every other line dirt.
 
 An ignored entry is regenerable, and so not counted, when any path component is
-a known cache or environment folder (`REGENERABLE_NAMES`), or when the primary
+a known cache or environment folder (`REGENERABLE_NAMES`), when it matches a
+glob the repo declares under `[worktree] disposable`, or when the primary
 checkout holds the same path: setup junctions `.venv` and any declared extra
 target from the primary and copies `.env` and runtime config from it, and a
 folder such as `logs/` exists there too. Git collapses a wholly ignored folder
@@ -17,16 +18,24 @@ primary also holds counts as that folder, which is the trade for not walking
 every cache on each sweep. A path git still quotes (a `"` or control
 character in it) never matches the primary, so it counts: kept, not deleted.
 
+The disposable globs are read from the primary's `.fleet.toml`, not the
+worktree's: a tree cut before the declaration landed is judged by it too, and a
+branch cannot declare its own output away. They match git's entry segment by
+segment, so `*` never crosses a `/`, and a folder git collapsed to one entry is
+dropped only by a glob naming the folder itself.
+
 stdlib only (plus the sibling helpers).
 """
 
 from __future__ import annotations
 
 import os
+from fnmatch import fnmatchcase
 from pathlib import Path, PurePosixPath
 from typing import List, Optional, Tuple
 
 import git_run
+from worktree.worktree_config import worktree_disposable_globs
 
 # Folders every fleet tool rebuilds on demand: interpreter environments,
 # bytecode and test/lint caches, package installs and build output.
@@ -70,13 +79,23 @@ def primary_of(wt: Path) -> Optional[Path]:
     return Path(os.path.normpath(common)).parent
 
 
+def _matches(rel: str, glob: str) -> bool:
+    """`rel` against `glob`, one path segment at a time."""
+    parts, wanted = PurePosixPath(rel).parts, PurePosixPath(glob).parts
+    return len(parts) == len(wanted) and all(map(fnmatchcase, parts, wanted))
+
+
 def precious(ignored: List[str], primary: Optional[Path]) -> Optional[List[str]]:
     """The `ignored` entries nothing regenerates; None without a primary to compare against."""
     if primary is None:
         return None
-    return [rel for rel in ignored
+    kept = [rel for rel in ignored
             if not any(part in REGENERABLE_NAMES for part in PurePosixPath(rel).parts)
             and not (primary / rel).exists()]
+    if not kept:
+        return kept
+    globs = worktree_disposable_globs(primary)
+    return [rel for rel in kept if not any(_matches(rel, glob) for glob in globs)]
 
 
 def precious_ignored(wt: Path, primary: Optional[Path]) -> Optional[List[str]]:
