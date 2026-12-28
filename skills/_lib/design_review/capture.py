@@ -80,7 +80,7 @@ from fleet_core import (
 )
 from no_window import NO_WINDOW  # noqa: E402
 
-from . import measure, surface_ids, surface_walk  # noqa: E402
+from . import map_capture, measure, surface_ids, surface_walk  # noqa: E402
 from .evaluate import theme_mismatches  # noqa: E402
 from .plan import (  # noqa: E402
     E2E_HOOK,
@@ -89,7 +89,6 @@ from .plan import (  # noqa: E402
     Target,
     e2e_block,
     exclude_selectors,
-    map_legs,
     screen_id,
     synthetic_block,
 )
@@ -100,8 +99,6 @@ WALK_PY = Path(__file__).resolve().parent / "walk.py"
 DEFAULT_SCAFFOLD = "E:/automation/project-scaffolding"
 PROBE_TIMEOUT_S = 5.0
 WALK_TIMEOUT_S = 1800.0
-MAP_BASE_TIMEOUT_S = 120.0    # the map walk's browser starts
-MAP_ENTRY_TIMEOUT_S = 40.0    # per entry: a load, a few clicks and two captures, with room for the ones tried on both legs
 SYNTHETIC_STOP_S = 30.0   # a launcher gets this long to clean up after its stdin closes
 TASKKILL_TIMEOUT_S = 30.0  # a tree kill returns in well under a second; this bounds a wedged one
 SCHEMA_VERSION = measure.SCHEMA_VERSION
@@ -542,42 +539,13 @@ def _measure_walk(target: Target, rubric: Rubric, spec_light: Dict[str, str], de
         _measure(doc, target, run_dir, devices, params, python_override, scaffold, walk_timeout, True)
         if not doc["unmeasured"]:
             doc["surface_map"] = read_surface_map(target)
-            doc["map_walk"] = walk_surface_map(doc, target, run_dir, devices, params, scaffold, instance.states)
+            doc["map_walk"] = map_capture.walk_surface_map(
+                doc, run_dir, devices, instance.states,
+                lambda plan_path, timeout: spawn_walk(str(doc["interpreter"]), target, run_dir, devices, params, scaffold, timeout, True, plan_path))
         return doc
     finally:
         record["stop"] = instance.stop()
         _write(doc, run_dir)
-
-
-def walk_surface_map(doc: Dict[str, object], target: Target, run_dir: Path, devices: List[str], params: Dict[str, object],
-                     scaffold: str, held: List[str]) -> Dict[str, object]:
-    """Open each map entry by its own `walk` on the running synthetic instance; its screens join `doc["screens"]`.
-
-    Returns `{states, results: {id: {status, reason, detail}}, planned, returncode, timed_out, error}`. An entry the
-    ordinary walk already measured (by clicking to it, not by forcing a dialog open) is not opened again. One the plan
-    cannot open is `blocked` with its reason. An entry planned and absent from `results` was not attempted."""
-    entries = (doc["surface_map"] or {}).get("entries") or []  # type: ignore[attr-defined]
-    seen = surface_ids.opened_ids(doc)
-    legs = map_legs(devices)
-    plan_ = surface_walk.resolve(entries, held, list(legs))
-    results: Dict[str, dict] = {i: {"status": "blocked", **why} for i, why in plan_["blocked"].items()}  # type: ignore[attr-defined]
-    todo = [e for e in plan_["open"] if e["rootless"] or e["id"] not in seen]  # type: ignore[attr-defined]
-    rec: Dict[str, object] = {"states": held, "results": results, "planned": len(todo), "returncode": None,
-                              "timed_out": False, "error": None}
-    if not todo:
-        return rec
-    plan_path = run_dir / "map_plan.json"
-    runtime_files.save_text(plan_path, json.dumps({"legs": legs, "open": todo}, indent=1), encoding="utf-8")
-    walk = spawn_walk(str(doc["interpreter"]), target, run_dir, devices, params, scaffold,
-                      MAP_BASE_TIMEOUT_S + MAP_ENTRY_TIMEOUT_S * len(todo), True, map_plan=plan_path)
-    rec["returncode"], rec["timed_out"] = walk["returncode"], walk["timed_out"]
-    for path in sorted((run_dir / "map").glob("*.json")):
-        done = json.loads(path.read_text(encoding="utf-8"))
-        results[str(done["id"])] = done["result"]
-        doc["screens"].extend(done["screens"])  # type: ignore[attr-defined]
-    if walk["timed_out"] or walk["returncode"] != 0:
-        rec["error"] = "ran out of time" if walk["timed_out"] else f"exit {walk['returncode']}: {str(walk['stderr_tail'])[-300:]}"
-    return rec
 
 
 def _measure(doc: Dict[str, object], target: Target, run_dir: Path, devices: List[str], params: Dict[str, object],

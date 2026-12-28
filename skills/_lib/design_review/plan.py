@@ -110,6 +110,7 @@ DEFAULT_DEVICES = ("iphone", "desktop", "android")
 FIT_VIEWPORTS = ({"width": 390, "height": 664}, {"width": 390, "height": 844})
 PHONE_MAX_WIDTH = 520   # a touch context at most this wide is a phone leg, the same band design.md calls the phone
 THEMES = ("light", "dark")
+MAP_OPENED, MAP_FAILED, MAP_BLOCKED = "opened", "failed", "blocked"   # what became of one surface-map entry's opening
 MAP_BANDS = ("phone", "desktop")   # the order the map walk tries a surface-map entry in: its phone leg, then its desktop one
 
 

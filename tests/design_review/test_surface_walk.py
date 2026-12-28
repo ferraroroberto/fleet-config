@@ -3,14 +3,12 @@ lists an entry that opened, failed, was not attempted or is declared not walkabl
 
 The browser half is `tests/design_review_browser/surface_map_walk.py`.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/design_review/test_surface_walk.py`  (also invoked by tests/run_acceptance.py)
+Run by tests/run_acceptance.py.
 """
 from __future__ import annotations
 
-import sys
-
 from _suite import _h, check
-from design_review import capture, plan, surface_ids, surface_walk
+from design_review import capture, map_capture, plan, surface_ids, surface_walk
 from design_review_support import FIX
 
 ENTRIES = surface_ids.parse_map((FIX / "surface_map.yaml").read_text(encoding="utf-8"))
@@ -78,23 +76,17 @@ check(surface_ids.carry_statuses(LINES, report(ALL, {}, e2e={})) == {"SURF-02": 
 
 # A map walk that dies keeps the entries it finished; the rest read as not attempted.
 run = capture.run_dir_for("map-walk-partial")
-target = plan.Target("t", None, "http://127.0.0.1:9")
 
 
-def _dying_walk(*_a: object, **_k: object) -> dict:
+def _dying_walk(_plan: object, _timeout: float) -> dict:
     (run / "map").mkdir()
     (run / "map" / "home.sheet.json").write_text(
         '{"id": "home.sheet", "result": {"status": "opened", "reason": null, "detail": null}, "screens": []}', encoding="utf-8")
     return {"returncode": None, "timed_out": True, "stderr_tail": ""}
 
 
-real, capture.spawn_walk = capture.spawn_walk, _dying_walk
-try:
-    partial = {"screens": [screen(["home.tab"])], "interpreter": sys.executable,
-               "surface_map": {"file": "m.yaml", "entries": ENTRIES, "error": None}}
-    partial["map_walk"] = capture.walk_surface_map(partial, target, run, ["iphone", "desktop"], {}, "", [])
-finally:
-    capture.spawn_walk = real
+partial = {"screens": [screen(["home.tab"])], "surface_map": {"file": "m.yaml", "entries": ENTRIES, "error": None}}
+partial["map_walk"] = map_capture.walk_surface_map(partial, run, ["iphone", "desktop"], [], _dying_walk)
 out = surface_ids.report(partial)
 check(partial["map_walk"]["error"] == "ran out of time" and "home.sheet" not in out["never_walked"] and "home.inner" in out["never_walked"]
       and out["failed"] == [] and any("did not finish" in i for i in surface_ids.report_items(out)),

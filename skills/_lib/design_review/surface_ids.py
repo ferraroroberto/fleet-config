@@ -40,7 +40,7 @@ import re
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from . import measure, surface_walk
+from . import measure, plan, surface_walk
 
 ID_RE = re.compile(r"[a-z0-9]+(?:[.-][a-z0-9]+)*\Z")
 DEFAULT_MAP = "docs/ux-surfaces.yaml"
@@ -173,12 +173,12 @@ def _map_walk_split(doc: dict, entries: List[dict], walked: set) -> Dict[str, ob
             out["not_walkable"].append({"id": sid, "reason": walk["none"]})  # type: ignore[attr-defined]
         elif sid in opened:
             continue
-        elif result.get("status") == "opened":
+        elif result.get("status") == plan.MAP_OPENED:
             if result.get("reason"):
                 out["unmeasured"].append(sid)  # type: ignore[attr-defined]
-        elif result.get("status") == "failed" or result.get("reason") == surface_walk.BAD_WALK:
+        elif result.get("status") == plan.MAP_FAILED or result.get("reason") == surface_walk.BAD_WALK:
             out["failed"].append(why)  # type: ignore[attr-defined]
-        elif result.get("status") == "blocked" and not e["rootless"]:
+        elif result.get("status") == plan.MAP_BLOCKED and not e["rootless"]:
             out["never_walked"].append(sid)  # type: ignore[attr-defined]
             out["why_not"][sid] = f"{result['reason']}: {result['detail']}"  # type: ignore[index]
         elif not e["rootless"] and sid not in walked:

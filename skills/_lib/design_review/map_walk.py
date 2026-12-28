@@ -27,9 +27,7 @@ import plan
 log = logging.getLogger("design_review.walk")
 
 SHOW_WAIT_MS = 5000      # how long the surface may take to show after its last click
-SETTLE_MS = 400          # after it shows: an entry animation or a sheet's slide
 THEME_SETTLE_MS = 400    # after the in-place theme flip
-OPENED, FAILED = "opened", "failed"
 NOT_SHOWN = "SURFACE_NOT_SHOWN"
 NOT_MEASURED = "CLOSED_BEFORE_MEASURED"
 TRIGGER_ABSENT = "TRIGGER_NOT_FOUND"
@@ -39,24 +37,26 @@ _OPEN_SUMMARY_JS = "el => el.tagName === 'SUMMARY' && !!el.parentElement && el.p
 
 
 def _click_through(leg, entry: dict, settle_ms: int) -> None:
-    for selector in entry["clicks"]:
+    for at, selector in enumerate(entry["clicks"]):
+        if at:
+            leg.page.wait_for_timeout(settle_ms)
         target = leg.guarded(selector, visible=True)
         if target.evaluate(_OPEN_SUMMARY_JS):
             continue
         target.click()
-        leg.page.wait_for_timeout(settle_ms)
 
 
-def _wait_shown(leg, surface: str) -> bool:
-    """Wait for the surface to show. Running out of time decides nothing: the measurement's own listing does."""
+def _wait_shown(leg, entry: dict, settle_ms: int) -> bool:
+    """Wait for the surface to show, then for it to settle. Running out of time decides nothing: the measurement's own listing does."""
     shown = True
     try:
-        leg.page.locator(f'[data-surface="{surface}"]').locator("visible=true").first.wait_for(
-            state="attached", timeout=SHOW_WAIT_MS)
+        if not entry["rootless"]:
+            leg.page.locator(f'[data-surface="{entry["id"]}"]').locator("visible=true").first.wait_for(
+                state="attached", timeout=SHOW_WAIT_MS)
     except Exception as exc:  # noqa: BLE001 — a surface inside a folded section shows only once the capture opens it
         shown = False
-        log.info("%s not on screen after its clicks: %s", surface, str(exc).splitlines()[0][:120])
-    leg.page.wait_for_timeout(SETTLE_MS)
+        log.info("%s not on screen after its clicks: %s", entry["id"], str(exc).splitlines()[0][:120])
+    leg.page.wait_for_timeout(settle_ms)
     return shown
 
 
@@ -89,20 +89,27 @@ def _measure(leg, entry: dict) -> bool:
 
 def _attempt(leg, entry: dict, settle_ms: int, absent: type, no_go: type, classify: Callable) -> Dict[str, object]:
     """Open one entry on this leg: `{status, reason, detail}`."""
+    phone = leg.phone
     try:
-        leg.page.evaluate(_CLEAR_STORAGE_JS)
-        leg.open_base()
-        _click_through(leg, entry, settle_ms)
-        shown = entry["rootless"] or _wait_shown(leg, entry["id"])
-        if _measure(leg, entry):
-            return {"status": OPENED, "reason": None, "detail": None}
+        # Reading an overlay's fit resizes the phone, and some popovers close on any resize. One that showed and was gone
+        # when measured is opened once more and measured at the size it opened at, without the fit reading.
+        for leg.phone in (True, False) if phone else (False,):
+            leg.page.evaluate(_CLEAR_STORAGE_JS)
+            leg.open_base()
+            _click_through(leg, entry, settle_ms)
+            shown = _wait_shown(leg, entry, settle_ms)
+            if _measure(leg, entry):
+                return {"status": plan.MAP_OPENED, "reason": None, "detail": None}
+            if not shown:
+                break
         if shown:
-            return {"status": OPENED, "reason": NOT_MEASURED, "detail": "it closed by itself before it could be measured"}
-        return {"status": FAILED, "reason": NOT_SHOWN, "detail": "its clicks landed, but no visible element carries its id"}
+            return {"status": plan.MAP_OPENED, "reason": NOT_MEASURED, "detail": "it closed by itself before it could be measured"}
+        return {"status": plan.MAP_FAILED, "reason": NOT_SHOWN, "detail": "its clicks landed, but no visible element carries its id"}
     except Exception as exc:  # noqa: BLE001 — one entry's failure is its own result; the walk goes on
         reason = TRIGGER_ABSENT if isinstance(exc, absent) else "NO_GO" if isinstance(exc, no_go) else classify(exc)
-        return {"status": FAILED, "reason": reason, "detail": re.sub(r"\s+", " ", str(exc))[:200]}
+        return {"status": plan.MAP_FAILED, "reason": reason, "detail": re.sub(r"\s+", " ", str(exc))[:200]}
     finally:
+        leg.phone = phone
         for extra in leg.page.context.pages:
             if extra is not leg.page:
                 extra.close()
@@ -117,10 +124,10 @@ def walk_band(leg, band: str, entries: List[dict], results: Dict[str, dict], sav
     seen: Dict[str, str] = {}
     for entry in entries:
         before = results.get(entry["id"])
-        if band not in entry["bands"] or (before and (before["status"] == OPENED or before["reason"] == "NO_GO")):
+        if band not in entry["bands"] or (before and (before["status"] == plan.MAP_OPENED or before["reason"] == "NO_GO")):
             continue
         if not entry["rootless"] and entry["id"] in seen:
-            results[entry["id"]] = {"status": OPENED, "reason": None, "detail": f"shown on {seen[entry['id']]}", "device": leg.device}
+            results[entry["id"]] = {"status": plan.MAP_OPENED, "reason": None, "detail": f"shown on {seen[entry['id']]}", "device": leg.device}
             save(entry["id"], results[entry["id"]], [])
             continue
         count = len(leg.screens)
@@ -128,8 +135,8 @@ def walk_band(leg, band: str, entries: List[dict], results: Dict[str, dict], sav
         for screen in leg.screens[count:]:
             for shown in _shown_ids(screen):
                 seen.setdefault(shown, str(screen["id"]))
-        if result["status"] == OPENED or before is None:
+        if result["status"] == plan.MAP_OPENED or before is None:
             results[entry["id"]] = result
             save(entry["id"], result, leg.screens[count:])
-        log.log(logging.INFO if result["status"] == OPENED else logging.WARNING, "map %s %s on %s: %s %s", result["status"],
+        log.log(logging.INFO if result["status"] == plan.MAP_OPENED else logging.WARNING, "map %s %s on %s: %s %s", result["status"],
                 entry["id"], leg.device, result["reason"] or "", result["detail"] or "")

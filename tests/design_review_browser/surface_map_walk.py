@@ -28,8 +28,8 @@ got = {i: (r["status"], r["reason"]) for i, r in results.items()}
 rep = surface_ids.report(doc)
 shots = {(s["surface"], s["device"], s["theme"]) for s in doc["screens"] if s.get("source") == "map"}
 
-check({(i, "iphone", t) for i in ("home.sheet", "home.inner") for t in ("light", "dark")} <= shots,
-      f"a trigger and a surface behind it open and are measured in both themes, past a hidden twin of the trigger -- {got} {proc.stderr[-300:]}")
+check({(i, "iphone", t) for i in ("home.sheet", "home.inner", "home.popover") for t in ("light", "dark")} <= shots,
+      f"a trigger and a surface behind it open and are measured in both themes, past a hidden twin of the trigger, and a popover that closes on a resize is measured too -- {got} {proc.stderr[-300:]}")
 check(rep["never_walked"] == ["home.ran"], f"a folded section, one already open and a window-size state all open -- {rep['never_walked']} {got}")
 check(not any("home.ran" in ((s.get("metrics") or {}).get("coverage") or {}).get("surface_ids", []) for s in doc["screens"])
       and got.get("home.ran") == ("blocked", "STATE_NOT_HELD"),

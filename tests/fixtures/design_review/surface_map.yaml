@@ -28,6 +28,10 @@ surfaces:
     root: data-surface
     walk:
       trigger: "#copy"
+  - id: home.popover
+    root: data-surface
+    walk:
+      trigger: "#pick"
   - id: home.ran
     root: data-surface
     walk:

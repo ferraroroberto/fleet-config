@@ -13,6 +13,8 @@
   <button id="danger">Run</button>
   <div class="danger-zone"><button id="erase">Erase</button></div>
   <button id="copy">Copy</button>
+  <button id="pick">Folder</button>
+  <div id="popover" role="menu" data-surface="home.popover" hidden><button role="menuitem">Open</button></div>
   <button id="liar">Nothing</button>
   <!-- Opens folded, and remembers what was done to it: a second visit must find it as the first did. -->
   <details id="fold"><summary>Recent</summary><p data-surface="home.recent">One row</p></details>
@@ -32,6 +34,8 @@
   el('more').addEventListener('click', () => el('sheet').showModal());
   el('deeper').addEventListener('click', () => { el('inner').hidden = false; });
   el('danger').addEventListener('click', () => { el('done').hidden = false; });
-  el('copy').addEventListener('click', () => { el('toast').hidden = false; setTimeout(() => { el('toast').hidden = true; }, 1800); });
+  el('copy').addEventListener('click', () => { el('toast').hidden = false; setTimeout(() => { el('toast').hidden = true; }, 1000); });
+  el('pick').addEventListener('click', () => { el('popover').hidden = false; });
+  window.addEventListener('resize', () => { el('popover').hidden = true; });
 </script>
 </body></html>
