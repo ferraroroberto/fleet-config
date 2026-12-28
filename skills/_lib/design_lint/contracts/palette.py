@@ -21,7 +21,7 @@ from ..css import DARK_SELECTOR_HINTS, normalize_value
 from ..exemptions import blank_comments, exemptions
 from ..files import is_third_party, read_text, rel
 from ..tokens import ALIASES
-from ._ctx import _ContractsCtx, _result
+from ._ctx import _ContractsCtx, _file_row, _result
 
 RULE = "palette-role"
 _ROLE_OF = {f"--{name}": role for role, names in ALIASES.items() if role.startswith("colors.") for name in names}
@@ -142,17 +142,12 @@ def _is_role_value(d: _Definition, ctx: _ContractsCtx) -> bool:
     return _canonical(d.shown) in {_canonical(spec[key]) for key in (role, f"{role}-p3") if key in spec}
 
 
-def _file_row(ctx: _ContractsCtx, path: Path, definitions: List[_Definition], defined: Set[str]) -> Optional[dict]:
+def _file_sites(ctx: _ContractsCtx, path: Path, definitions: List[_Definition], defined: Set[str]) -> Optional[dict]:
     where = rel(ctx.root, path)
     marks = exemptions(read_text(path), "css", RULE)
     sites = [(d.line, f"{d.name}: {d.shown[:60]} ({d.theme}) at {where}:{d.line}") for d in definitions
              if _off_palette(d.value, defined) and not _is_role_value(d, ctx) and d.line not in marks.reasons]
-    sites += [(line, f"{RULE}-exempt marker without a reason at {where}:{line}") for line in marks.bare]
-    if not sites:
-        return None
-    sites.sort()
-    return _result(RULE, "WARN", "colour variables off the palette (design.md Colors): "
-                   + "; ".join(text for _line, text in sites), f"{where}:{sites[0][0]}")
+    return _file_row(RULE, "colour variables off the palette (design.md Colors)", where, sites, marks)
 
 
 def _check_palette_role(ctx: _ContractsCtx) -> List[dict]:
@@ -162,6 +157,6 @@ def _check_palette_role(ctx: _ContractsCtx) -> List[dict]:
     if not any(by_file[p] for p in own):
         return [_result(RULE, "NA", "no custom property found")]
     defined = {d.name for found in by_file.values() for d in found} | set(_ROLE_OF)
-    rows = [row for p in own if (row := _file_row(ctx, p, by_file[p], defined))]
+    rows = [row for p in own if (row := _file_sites(ctx, p, by_file[p], defined))]
     return rows or [_result(RULE, "PASS", "every colour variable is a palette role, derives from one, "
                                           "or is a declared exception")]
