@@ -76,6 +76,7 @@ Every rule the packaged conventions ratchet knows, and whether this repo turns i
 | `sleep-poll` | off | not enabled yet; it reads test modules, so turning it on is its own change |
 | `state-monkeypatch` | off | not enabled yet; it reads test modules, so turning it on is its own change |
 | `no-constant-getter` | off | not enabled yet; turning it on is its own change |
+| `loopback-env` | off | not enabled yet; an HTTP call to a loopback address that still reads the environment's proxy and CA settings, so turning it on is its own change |
 | `static-mount` | always | the package runs it in every enabled stage with no switch; this repo mounts no `StaticFiles`, so it has no hit |
 | `hub-client-id` | on | a call to the local LLM hub with no `X-Client-Id: fleet-config/<feature>` header cannot be attributed to the feature that sent it; `hooks/conversation/hub_client.complete()` takes the feature as a required argument; the baseline is empty |
 
