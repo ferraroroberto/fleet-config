@@ -598,6 +598,7 @@ def _adopt_archived(cfg: CaptureConfig, existing: Path, out_dir: Path) -> Path:
         return existing
     try:
         runtime_files.make_dirs(out_dir, parents=True, exist_ok=True)
+        # security-exempt: the capture folder the owner configured, with the name of a file already in it
         existing.replace(target)
     except OSError as exc:
         logger.warning("Capture adopt failed: %s", type(exc).__name__)
