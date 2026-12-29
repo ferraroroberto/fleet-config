@@ -1,7 +1,7 @@
 """Typography contracts.
 
-Form controls inheriting the body font, uppercase only through the spec's
-legal caps role, and `word-break: break-all` only on opaque strings. All three
+Form controls inheriting the body font, uppercase only through a caps role the
+spec makes legal (today none), and `word-break: break-all` only on opaque strings. All three
 WARN, never FAIL: they landed after the apps they flag, which fix them in
 their own lanes.
 """
@@ -60,28 +60,40 @@ def _check_form_font_inherit(ctx: _ContractsCtx) -> List[dict]:
 
 
 def _check_uppercase_role(ctx: _ContractsCtx) -> List[dict]:
-    # 26. caps only through the spec's legal role — design.md Typography
-    #     makes `overline` (list group headers) the one uppercase use.
-    #     Any other `text-transform: uppercase` WARNs.
+    # 26. caps only through a role the spec makes legal, and design.md
+    #     Typography makes none. A list group header (`overline`) still in
+    #     capitals is its own opt-in row, so an app that has not adopted the
+    #     sentence-case role yet keeps a green gate.
     #     App-authored CSS only: a bundled library's labels aren't the app's.
     legal = [k.split(".")[1] for k, v in ctx.spec_light.items()
              if k.startswith("typography.") and k.endswith(".textTransform") and v == "uppercase"]
     stray: List[str] = []
-    first = None
+    heads: List[str] = []
+    first = first_head = None
     for sel, decls, pos in _rules(ctx.css_own):
         if decls.get("text-transform", "").lower() != "uppercase":
             continue
         if legal and any(role in sel for role in legal):
             continue
+        if "overline" in sel:
+            heads.append(sel.splitlines()[-1].strip()[:60])
+            first_head = first_head or _loc_at(ctx.css_own, pos)
+            continue
         stray.append(sel.splitlines()[-1].strip()[:60])
         first = first or _loc_at(ctx.css_own, pos)
+    if heads:
+        caps = _result("overline-caps", "WARN",
+                       f"{len(heads)} list group header rule(s) still in capitals: the `overline` role is sentence "
+                       "case, 14px/600, no added tracking (design.md Typography): " + "; ".join(heads[:6]), first_head)
+    else:
+        caps = _result("overline-caps", "PASS", "no list group header is set in capitals")
     if stray:
         allowed = ", ".join(legal) if legal else "none — the spec legalizes no caps role"
         return [_result("uppercase-role", "WARN",
                          f"{len(stray)} rule(s) uppercase text outside the legal caps role "
                          f"({allowed}); chips are sentence case and units are never "
-                         "transformed (design.md Typography): " + "; ".join(stray[:6]), first)]
-    return [_result("uppercase-role", "PASS", "no uppercase text outside the legal caps role")]
+                         "transformed (design.md Typography): " + "; ".join(stray[:6]), first), caps]
+    return [_result("uppercase-role", "PASS", "no uppercase text outside the legal caps role"), caps]
 
 
 def _check_break_all(ctx: _ContractsCtx) -> List[dict]:

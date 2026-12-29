@@ -39,8 +39,8 @@ check(dr.evaluate is ev and callable(ev.evaluate), "the package exports the eval
 
 # ---- rubric: the real file loads and names only metrics that exist ----------
 
-check(rubric.version == "1.47.0", "rubric meta.version stamped")
-check(len(rubric.rules) == 53, f"53 seed rules loaded (got {len(rubric.rules)})")
+check(rubric.version == "1.48.0", "rubric meta.version stamped")
+check(len(rubric.rules) == 59, f"59 seed rules loaded (got {len(rubric.rules)})")
 check(rubric.categories == ["typography", "color", "touch", "navigation", "layout", "components", "a11y"],
       "categories in rubric order")
 check(rb.check_metric_names(rubric, measure.metric_paths()) == [], "every rule metric is a script path or a derived metric")
@@ -158,7 +158,7 @@ for _theme, _tokens in src_specs.items():
 _new = {k for k in src_specs["light"] if k.startswith("colors.")} ^ {k for k in src_specs["dark"] if k.startswith("colors.")}
 check(not _new, f"both themes define the same colour token names (differs: {sorted(_new)})")
 
-# ---- type scale (#964): whole pixels, body-sm for secondary lines, one caps role ----
+# ---- type scale (#964): whole pixels, body-sm for secondary lines, no caps role ----
 
 _typo = {t: {k: v for k, v in s.items() if k.startswith("typography.")} for t, s in src_specs.items()}
 check(_typo["light"] == _typo["dark"], "typography is identical in both themes")
@@ -168,7 +168,8 @@ check(sorted({int(p) for p in _px.values()}) == [12, 14, 16, 20, 24, 32], f"scal
 check(_px.get("body-sm") == 14 and _typo["light"].get("typography.body-sm.fontWeight") == "400",
       "body-sm is a 14px regular role for secondary lines")
 _caps = [k.split(".")[1] for k, v in _typo["light"].items() if k.endswith(".textTransform") and v == "uppercase"]
-check(_caps == ["overline"], f"overline is the only uppercase role (got {_caps})")
+check(_caps == [], f"no role is set in capitals (got {_caps})")
+check(_px.get("overline") == 14 and "typography.overline.letterSpacing" not in _typo["light"], "a list group header is 14px with no added tracking")
 
 # ---- action-row contract (#965): one trailing accessory, destructive in the menu ----
 

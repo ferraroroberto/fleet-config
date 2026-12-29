@@ -1,0 +1,48 @@
+<!doctype html>
+<!-- States. "good" names what it reads and why it failed, beside rows that hold a dash until they load; "silent" shows nothing until its data lands and stays blank when
+     it fails; "about" reads no data; "boot" is a tab that exists only once a read has answered. "good" also holds an empty
+     block in words, "silent" one that is only an icon. Asserted by tests/e2e/design_review_browser/tells_rules.py. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>design_review tells fixture</title>
+<style>
+  html, body { margin: 0; background: #ffffff; color: #1f2328; font: 16px system-ui, sans-serif; }
+  main { padding: 16px; } h2 { font-size: 20px; margin: 0 0 8px; } p { margin: 0 0 8px; } ul { list-style: none; margin: 0 0 24px; padding: 0; }
+  li { padding: 12px 0; min-height: 24px; } button { font: inherit; min-height: 48px; padding: 0 16px; border: 1px solid #d1d9e0; border-radius: 8px; background: #f6f8fa; color: #1f2328; }
+  .solid { background: #0969da; border-color: #0969da; color: #ffffff; } .tint { background: rgba(9, 105, 218, .16); color: #0550ae; }
+  .chip { font-size: 12px; padding: 2px 8px; border-radius: 9999px; } .chip[data-tone] { background: rgba(101, 109, 118, .16); }
+  .kicker { font-size: 12px; margin: 0 0 4px; }
+</style>
+</head>
+<body>
+  <div role="tablist">
+    <button role="tab" data-tab="good" aria-controls="pane-good" aria-selected="true">Good</button>
+    <button role="tab" data-tab="silent" aria-controls="pane-silent" aria-selected="false">Silent</button>
+    <button role="tab" data-tab="about" aria-controls="pane-about" aria-selected="false">About</button>
+    <button role="tab" data-tab="boot" aria-controls="pane-boot" aria-selected="false" style="display: none">Boot</button>
+  </div>
+  <main>
+    <section id="pane-good" role="tabpanel"><h2>Runs</h2><ul id="good-rows" aria-busy="true"><li>–</li><li>–</li></ul><p id="good-line"></p>
+      <div class="empty-state">No drafts yet <button>Write one</button></div></section>
+    <section id="pane-silent" role="tabpanel" hidden><h2>Hosts</h2><ul id="silent-rows"></ul>
+      <div class="empty-state"><svg width="24" height="24"><circle cx="12" cy="12" r="10"></circle></svg></div></section>
+    <section id="pane-about" role="tabpanel" hidden><h2>About</h2><p>A small tool that keeps your runs in order.</p></section>
+    <section id="pane-boot" role="tabpanel" hidden><h2>Boot</h2><p>Only here once the app has started.</p></section>
+  </main>
+  <script>
+    const tabs = [...document.querySelectorAll('[role=tab]')], by = (id) => document.getElementById(id);
+    const fill = (id, rows) => { by(id).innerHTML = rows.map(r => '<li>' + r + '</li>').join(''); };
+    const read = () => fetch('states-data.json').then(r => { if (!r.ok) throw new Error('read'); return r.json(); });
+    const load = { good: () => { by('good-line').textContent = 'Reading your runs…';
+        read().then(d => { fill('good-rows', d.rows); by('good-rows').removeAttribute('aria-busy'); by('good-line').textContent = ''; }, () => { by('good-line').textContent = 'Could not read your runs.'; }); },
+      silent: () => read().then(d => fill('silent-rows', d.rows), () => {}) };
+    tabs.forEach(t => t.addEventListener('click', () => {
+      tabs.forEach(o => { o.setAttribute('aria-selected', String(o === t)); by('pane-' + o.dataset.tab).hidden = o !== t; });
+      if (load[t.dataset.tab]) load[t.dataset.tab](); }));
+    load.good();
+    read().then(() => { tabs[3].style.display = ''; }, () => {});
+  </script>
+</body>
+</html>

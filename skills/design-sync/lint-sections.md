@@ -199,9 +199,12 @@ from `docs/`, so it is read. The rule is `design_lint/files.py`'s `app_files`.
       Chrome). Vendored CSS counts, since the scaffold base ships the rule
       (project-scaffolding#266). A scoped `.card button` is not the reset.
     - **uppercase-role** — `text-transform: uppercase` on any selector that
-      is not the spec's legal caps role. The allowed role is read from the
-      spec (`typography.*.textTransform`, today `overline`, #964).
-      App-authored CSS only.
+      is not a caps role the spec makes legal. The allowed roles are read from
+      the spec (`typography.*.textTransform`, today none). App-authored CSS
+      only.
+    - **overline-caps** — an `overline` list group header still set in
+      capitals; the role is sentence case. Opt-in: it reports `OPT-IN` until
+      the repo's `switch_on` names it.
     - **break-all** — `word-break: break-all` on a selector that is not a
       path, hash, URL or code string. Names want `overflow-wrap: anywhere`.
     - **glyph-icons** — arrow (U+2190–21FF) and geometric-shape
@@ -351,7 +354,7 @@ from `docs/`, so it is read. The rule is `design_lint/files.py`'s `app_files`.
   - **`OPT-IN`** — a finding of a contract that counts only where the repo's
     `[design_lint_ratchet] switch_on` names it (`design_lint/opt_in.py`;
     `palette-role`, `shadow-layer`, `decorative-gradient`, `tint-mix`,
-    `radius-role`, `accent-stripe`, `padded-counter` and
+    `radius-role`, `accent-stripe`, `padded-counter`, `overline-caps` and
     `vendored-class-override`). The status it would have is in `raised_status`.
     `filing` never lists it: until a repo switches the contract on, the finding
     is reported and not filed.

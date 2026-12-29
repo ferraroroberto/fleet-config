@@ -121,9 +121,8 @@ MEASURE_JS_CORE = r"""
     // the heading's next three visible siblings; the scan stops at another heading. Prose is a block of at least three
     // words and twenty characters of its own text (a p, blockquote, li or dd by its whole text), never a control, so a
     // stat value, a badge, a button, a list or an empty spacer is not body text and a heading with none is not measured.
-    // Equal is not smaller, and 0.5px of rounding is not either. A heading drawn in capitals is the `overline` role, a 12px
-    // group header: the one place design.md allows caps (TYPE-05 polices the rest), so its small size is the role, not a
-    // heading below its body.
+    // Equal is not smaller, and 0.5px of rounding is not either. A heading whose class names the `overline` role is a list
+    // group header, a label-sized line by design, so its small size is the role, not a heading below its body.
     const HEADING = 'h1, h2, h3, h4, h5, h6, [role=heading]';
     const NOT_PROSE = 'button, a, input, select, textarea, summary, label, [role=button], [role=tab], [role=link], [role=menuitem]';
     const BLOCK_PROSE = new Set(['P', 'BLOCKQUOTE', 'LI', 'DD']);
@@ -133,7 +132,7 @@ MEASURE_JS_CORE = r"""
       const t = proseText(el); return t.length >= 20 && t.split(' ').length >= 3; };
     const inverted = [];
     q(HEADING).forEach(h => { let seenSib = 0;
-      if (getComputedStyle(h).textTransform === 'uppercase') return;
+      if ([...h.classList].some(c => /(^|-)overline$/.test(c))) return;
       for (let sib = h.nextElementSibling; sib && seenSib < 3; sib = sib.nextElementSibling) {
         if (!visible(sib)) continue; seenSib++;
         if (sib.matches(HEADING)) break;
@@ -598,8 +597,9 @@ MEASURE_JS_CORE = r"""
       const m = msgOf(el); return !(/(…|\.\.\.)$/.test(m) || /^(loading|reading|checking|connecting)\b/i.test(m)); });
     const hasAction = (el) => [...el.querySelectorAll(ACTION)].some(c => visible(c) && !c.disabled && c.getAttribute('aria-disabled') !== 'true');
     const noAction = emptyBlocks.filter(el => !hasAction(el)).map(el => ({sel: sel(el), text: msgOf(el).slice(0, 40)}));
+    const wordless = emptyBlocks.filter(el => !/\p{L}/u.test(msgOf(el))).map(el => ({sel: sel(el), text: ''}));
     return { toast_count: toasts.length, toasts_tinted: tinted.slice(0,CAP), toasts_tinted_count: tinted.length,
-      empty_state_count: emptyBlocks.length, empty_states_no_action: noAction.slice(0,CAP) };
+      empty_state_count: emptyBlocks.length, empty_states_no_action: noAction.slice(0,CAP), empty_states_wordless: wordless.slice(0,CAP) };
   });
 
 """
