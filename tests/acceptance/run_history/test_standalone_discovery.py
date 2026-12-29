@@ -63,7 +63,7 @@ finally:
 
 # ---- this repo ----
 found = dict((rel, name) for name, rel in sd._STANDALONE_UNIT_CHECKS)
-check(found.get("chief_ops/test_lane_rows.py") == "lane_rows" and found.get("chief_ops/test_rails_columns.py") == "rails_columns",
+check(found.get("unit/chief_ops/test_lane_rows.py") == "lane_rows" and found.get("unit/chief_ops/test_rails_columns.py") == "rails_columns",
       "the two chief suites that had no row now run")
 check(len(set(found.values())) == len(found), "every unit name is unique")
 

@@ -4,7 +4,7 @@
 (`/design-review`, reads the rendered page) each check the same design rules,
 so each rule parameter is defined once here and both legs import it. The rubric
 TOML cannot import, so its copy of a parameter is pinned to these constants by
-`tests/design_review/` instead.
+`tests/unit/design_review/` instead.
 """
 from __future__ import annotations
 

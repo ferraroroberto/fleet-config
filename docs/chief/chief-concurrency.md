@@ -19,11 +19,11 @@ Check new or changed chief orchestration code against this list before it ships:
 - [ ] A cache filled from a thread pool computes each key once. `if key not in cache: cache[key] = lookup(key)` lets two threads that both miss run the lookup twice. Hold a per-key lock across the check and the set, and guard the table of locks itself, as `_once` in `skills/_lib/branch_residue.py` does.
 - [ ] A failed lookup returns `unknown`, never an empty or passing answer.
 - [ ] The number of `gh`, `git` and HTTP calls is a fact about the input, not about thread timing. The spawn budget fails a unit whose count rises ([ratchets.md](../ratchets.md)).
-- [ ] A test holds the first lookup open until a second caller arrives (a barrier with a short timeout) and asserts one run. It fails without the lock. `tests/repo/test_branch_residue.py` has the pattern.
+- [ ] A test holds the first lookup open until a second caller arrives (a barrier with a short timeout) and asserts one run. It fails without the lock. `tests/unit/repo/test_branch_residue.py` has the pattern.
 
 ## Timing-dependent tests
 
-- [ ] A wait takes an injected `clock` and `sleep`, and the test drives them with a fake, as `box_lock.held` and `FakeClock` in `tests/repo/test_box_lock.py` do. No assertion bounds wall-clock time that a loaded box can overrun.
+- [ ] A wait takes an injected `clock` and `sleep`, and the test drives them with a fake, as `box_lock.held` and `FakeClock` in `tests/unit/repo/test_box_lock.py` do. No assertion bounds wall-clock time that a loaded box can overrun.
 - [ ] Threads and processes are ordered by an `Event`, a `Barrier` or a readiness file, never by a fixed `sleep`. Every wait has a generous timeout, and the test asserts the signal arrived before it reads what the signal guards.
 - [ ] A watchdog or stall window counts from fixture readiness, not from process launch (`tests/_lib/readiness_clock.py`).
 - [ ] A child process is reaped before its temporary directory is removed.

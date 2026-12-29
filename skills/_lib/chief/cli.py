@@ -21,7 +21,6 @@ from . import (
     compact,
     dispatch,
     doctor,
-    drain,
     handover,
     heal,
     journal,
@@ -32,6 +31,7 @@ from . import (
     proposals,
     timings,
 )
+from .drain import drain
 
 
 def build_parser(description: str) -> argparse.ArgumentParser:

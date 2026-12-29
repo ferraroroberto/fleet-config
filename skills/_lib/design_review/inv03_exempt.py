@@ -7,7 +7,7 @@ a control, so without a list INV-03 keeps naming it and the app's finding never 
 An entry names a shape, the one app that owns it and the control keys the capture gives it (`<tag>#<id>`,
 else `<tag>.<first class>`, else `<tag>[role=<role>]`). A control is exempt only when both its app and its key match, so the same class in a second
 app stays divergent and reopens the decision (`reopened_by`). The table in docs/skills/design-review-core.md is the
-readable record of this list; tests/design_checks/test_design_inventory.py fails when the two disagree.
+readable record of this list; tests/unit/design_checks/test_design_inventory.py fails when the two disagree.
 
 stdlib only.
 """

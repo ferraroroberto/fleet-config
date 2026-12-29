@@ -65,7 +65,7 @@ Subcommands
       `ACKED=<n>`, plus `ACK_MISSING=<id>` and exit 1 for an id with no file.
 
   drain [--dry-run] [--plan-file PATH] [--base-url URL]
-      Run after `wake` every turn (`chief/drain.py`). With
+      Run after `wake` every turn (`chief/drain/drain.py`). With
       Settings' `auto_drain` on, queues open audit-managed issues that need no
       owner step and dispatches queued rows into free slots in plan order: its
       own with the per-kind brief, a hand-queued one only with its `brief` file,

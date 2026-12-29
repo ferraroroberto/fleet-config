@@ -22,4 +22,4 @@ The same transcript proof also ends a successful send as `DELIVERED` ahead of th
 
 `say` and `stop` resolve an 8-char prefix against `/api/board`. That read takes the same bounded retry (a GET has no side effect), so a launcher that restarts between the chief's call and the lookup is waited out before anything is sent. A read that still fails with a refused connection passes the id through unchanged; a raw timeout or reset still ends as `UNCONFIRMED=`.
 
-The code is `skills/_lib/chief/say_recovery.py` (the transcript evidence and the send loop) and `skills/_lib/chief/launcher.py` (`transient_failure`, `request_with_recovery`, `post_session_input`); the proof is `tests/chief_ops/test_session_commands.py`, driven with injected transport failures.
+The code is `skills/_lib/chief/say_recovery.py` (the transcript evidence and the send loop) and `skills/_lib/chief/launcher.py` (`transient_failure`, `request_with_recovery`, `post_session_input`); the proof is `tests/unit/chief_ops/test_session_commands.py`, driven with injected transport failures.

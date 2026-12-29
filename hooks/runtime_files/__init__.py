@@ -2,7 +2,7 @@
 
 ``hooks/`` and ``skills/`` are junctioned into the agent homes as two independent units and
 a hook must import with nothing but its own directory on ``sys.path``, so this package
-repeats the guard instead of importing it. ``tests/repo/test_runtime_files.py`` holds every
+repeats the guard instead of importing it. ``tests/unit/repo/test_runtime_files.py`` holds every
 function here to the same code as the skills copy; see that module for what the guard
 refuses and why ``hooks/state`` is allowed.
 

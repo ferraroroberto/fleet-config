@@ -56,7 +56,7 @@ same sentinel from a normal synchronous run, useful for direct/manual
 invocations and tests.
 
 The correctness-critical piece (`fleet_repo_scan.is_fleet_repo`) is pure and
-unit-tested (`tests/audit/test_fleet_audit_scan.py`) independent of the
+unit-tested (`tests/unit/audit/test_fleet_audit_scan.py`) independent of the
 filesystem/git/gh I/O around it. stdlib + the `git`/`gh` CLIs only.
 """
 

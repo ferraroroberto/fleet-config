@@ -26,7 +26,7 @@ Subcommands
         never fold into `open`.
 
 The decision (`window_state`) is pure and unit-tested with a fixed clock in
-`tests/claude_progress/test_run_window.py`. stdlib + `hooks_state.state_dir()`.
+`tests/unit/claude_progress/test_run_window.py`. stdlib + `hooks_state.state_dir()`.
 """
 
 from __future__ import annotations

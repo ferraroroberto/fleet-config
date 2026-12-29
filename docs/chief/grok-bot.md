@@ -42,7 +42,7 @@ App Launcher's Settings > Chief has a Grok Bot switch (`settings.grokbot_enabled
 | `relay.py send`, `relay.py ask` | `REFUSED reason=disabled`, nothing sent | `REFUSED reason=unknown`, nothing sent |
 | `attention.py` | quiet (the owner's choice) | an `UNKNOWN grokbot` line, exit 3 |
 
-`relay.py read` and `status.py status` ignore the switch. `tests/grokbot/test_switch.py` covers every case against a fake launcher response.
+`relay.py read` and `status.py status` ignore the switch. `tests/unit/grokbot/test_switch.py` covers every case against a fake launcher response.
 
 ## The board digest
 
@@ -75,8 +75,8 @@ A miss prints `MISS at=<UTC time>`, never text. A source it cannot read, several
 
 ## Test seams
 
-`tests/grokbot/test_relay.py` runs the relay against a loopback fake launcher that records every POST, so no real session is messaged.
+`tests/unit/grokbot/test_relay.py` runs the relay against a loopback fake launcher that records every POST, so no real session is messaged.
 
-`tests/grokbot/test_audit.py` runs the audit over a temp transcript replica, relay log and mailbox.
+`tests/unit/grokbot/test_audit.py` runs the audit over a temp transcript replica, relay log and mailbox.
 
-`tests/grokbot/test_status.py` drives every state from a fake process table, a temp status file, a fake launcher and a fake notifier, and replaces `subprocess` for the whole file so a real app start or a real message fails the test. The `GROKBOT_EXE` and `GROKBOT_STATUS_FILE` environment variables point the helper at other files; the chief test suites set them to nothing so they never read the real app.
+`tests/unit/grokbot/test_status.py` drives every state from a fake process table, a temp status file, a fake launcher and a fake notifier, and replaces `subprocess` for the whole file so a real app start or a real message fails the test. The `GROKBOT_EXE` and `GROKBOT_STATUS_FILE` environment variables point the helper at other files; the chief test suites set them to nothing so they never read the real app.

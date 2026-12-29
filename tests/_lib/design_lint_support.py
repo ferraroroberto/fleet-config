@@ -1,4 +1,4 @@
-"""Fixtures shared by the design_lint contract suites in `tests/design_lint/`.
+"""Fixtures shared by the design_lint contract suites in `tests/unit/design_lint/`.
 
 `run_contracts` runs `design_lint.contracts` over synthetic CSS/markup written to a throwaway tree;
 `GOOD_CSS` is the passing baseline most contract checks mutate. The app-icon, pre-modal and

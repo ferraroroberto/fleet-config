@@ -16,7 +16,7 @@ checks the commit's staged files against them. It expires after `--minutes`
 
 The marker is one JSON file per repo under `<hooks state>/main-commit-allow/`.
 The guard is in `hooks/` and cannot import this tier, so it spells the same
-directory, key and fields; `tests/hooks/test_main_commit_guard.py` grants through
+directory, key and fields; `tests/unit/hooks/test_main_commit_guard.py` grants through
 this module and checks the hook honours it.
 
 Exit 0 on success, 2 on a refused grant (bad argument, not a git repo).

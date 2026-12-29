@@ -23,7 +23,7 @@ Layout, in dependency order (no module imports a later one):
   proposals.py  violations grouped into rule proposals (no cleanup issue is filed)
   cli.py        argparse + the `cmd_*` handlers
 
-The names below are the public surface the `tests/prompt_audit/` suites drive.
+The names below are the public surface the `tests/unit/prompt_audit/` suites drive.
 """
 
 from __future__ import annotations

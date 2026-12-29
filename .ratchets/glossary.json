@@ -76,11 +76,11 @@
     {"key": "tests/acceptance/checks_notify.py", "counts": {"avoided-word": 5}},
     {"key": "tests/acceptance/checks_session_state.py", "counts": {"avoided-word": 1}},
     {"key": "tests/acceptance/prose_guards/skill_rule_checks.py", "counts": {"avoided-word": 2}},
-    {"key": "tests/audit/test_context_audit.py", "counts": {"avoided-word": 1}},
-    {"key": "tests/chief_ops/test_board_and_delivery.py", "counts": {"avoided-word": 1}},
+    {"key": "tests/unit/audit/test_context_audit.py", "counts": {"avoided-word": 1}},
+    {"key": "tests/unit/chief_ops/test_board_and_delivery.py", "counts": {"avoided-word": 1}},
     {"key": "tests/cleanup_fleet_all_flow.mjs", "counts": {"avoided-word": 1}},
-    {"key": "tests/owner_check/test_owner_check.py", "counts": {"avoided-word": 3}},
-    {"key": "tests/prompt_audit/_suite.py", "counts": {"avoided-word": 1}},
+    {"key": "tests/unit/owner_check/test_owner_check.py", "counts": {"avoided-word": 3}},
+    {"key": "tests/unit/prompt_audit/_suite.py", "counts": {"avoided-word": 1}},
     {"key": "tests/run_acceptance.py", "counts": {"avoided-word": 1}},
     {"key": "tests/web_review/test_browser_verify.py", "counts": {"avoided-word": 1}}
   ]
