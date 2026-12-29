@@ -7,7 +7,7 @@ lacks an ignored file the working tree has; a clone that cannot be made, a skipp
 a green exit with no ledger row are each `not-confirmed` (exit 3), never green; old summaries are pruned;
 the weekly unit table names real files, and the gate no longer lists the moved units.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/weekly_burst/test_burst.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/weekly_burst/test_burst.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

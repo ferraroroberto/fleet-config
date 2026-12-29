@@ -6,7 +6,7 @@ Triggers on `PreToolUse` for native `Edit`/`Write`/`MultiEdit` and Codex
 (`main`/`master`, or whatever `origin/HEAD` says) **and** the process is a
 launcher-dispatched session (the `APP_LAUNCHER_SESSION_ID` env var App
 Launcher injects into Board/Job children — same idiom `session_state.py`
-reads). A bare interactive session (Roberto typing in a terminal) carries no
+reads). A bare interactive session (the owner typing in a terminal) carries no
 such env var and is never touched.
 
 Why: `global-CLAUDE.md`'s "never commit to `main` directly" rule already

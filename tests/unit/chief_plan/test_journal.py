@@ -2,7 +2,7 @@
 
 Every part runs against a throwaway state dir; the real chief-journal.jsonl is never touched.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/chief_plan/test_journal.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/chief_plan/test_journal.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 

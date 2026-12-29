@@ -1,6 +1,6 @@
 """chief_ops dispatch: the refusals, cmd_dispatch end to end with briefs, timeouts and fleet-wide jobs, assert_loopback, the board digest, issue refs and repo paths.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_dispatch.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_dispatch.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 
@@ -31,23 +31,23 @@ check(
     "refuse_dispatch's occupied check is case-insensitive",
 )
 check(
-    co.refuse_dispatch("whatsapp-radar", "start", occupied, 3, 3, False) is not None,
+    co.refuse_dispatch("app-four", "start", occupied, 3, 3, False) is not None,
     "refuse_dispatch refuses at/over the worker cap",
 )
 check(
-    co.refuse_dispatch("whatsapp-radar", "start", occupied, 4, 3, False) is not None,
+    co.refuse_dispatch("app-four", "start", occupied, 4, 3, False) is not None,
     "refuse_dispatch refuses over the worker cap",
 )
 check(
-    co.refuse_dispatch("whatsapp-radar", "yolo", occupied, 1, 3, False) is not None,
+    co.refuse_dispatch("app-four", "yolo", occupied, 1, 3, False) is not None,
     "refuse_dispatch refuses yolo without --yolo-confirmed",
 )
 check(
-    co.refuse_dispatch("whatsapp-radar", "yolo", occupied, 1, 3, True) is None,
+    co.refuse_dispatch("app-four", "yolo", occupied, 1, 3, True) is None,
     "refuse_dispatch allows yolo with --yolo-confirmed",
 )
 check(
-    co.refuse_dispatch("whatsapp-radar", "start", occupied, 1, 3, False) is None,
+    co.refuse_dispatch("app-four", "start", occupied, 1, 3, False) is None,
     "refuse_dispatch allows a clear dispatch",
 )
 
@@ -104,7 +104,7 @@ def _run_dispatch(cards, env_sid, repo="fleet-config", number=838, brief_file=No
                 raise start_exc
             launched = f"/issue-{body['mode']} {body['number']}"
             if "brief" in body:
-                launched += " --brief E:/automation/app-launcher/webapp/briefs/0f.md"
+                launched += " --brief E:/sample/app-launcher/webapp/briefs/0f.md"
             result = {"session": {"session_id": "spawned-1"}, "launched": launched}
             if echo_effort and "effort" in body:
                 result["effort"] = body["effort"]
@@ -277,7 +277,7 @@ check(rc == 1 and posted == [],
       "cmd_dispatch: outside a launcher session nothing is excluded -- the "
       "guard does not weaken for a hand-run chief_ops")
 
-rc, posted = _run_dispatch([_chief_card], _CHIEF_SID, repo="photo-ocr")
+rc, posted = _run_dispatch([_chief_card], _CHIEF_SID, repo="app-three")
 check(rc == 0 and len(posted) == 1,
       "cmd_dispatch: an unoccupied repo is unaffected by the exclusion")
 
@@ -398,7 +398,7 @@ _brief_tmp = Path(tempfile.mkdtemp(prefix="chief-brief-"))
 try:
     _brief = _brief_tmp / "brief.md"
     _brief.write_text("Queue: #944 then #953.\nShip each on green.\n", encoding="utf-8")
-    rc, posted = _run_dispatch([_chief_card], _CHIEF_SID, repo="photo-ocr",
+    rc, posted = _run_dispatch([_chief_card], _CHIEF_SID, repo="app-three",
                                brief_file=str(_brief))
     check(rc == 0 and len(posted) == 1
           and posted[0].get("brief", "").startswith("Queue: #944 then #953.\nShip each on green.\n"),
@@ -406,7 +406,7 @@ try:
     check("LAUNCHED=/issue-start 838 --brief " in _run_dispatch.last_output,
           "cmd_dispatch --brief-file: echoes the launcher's actual launch command")
 
-    rc, posted = _run_dispatch([_chief_card], _CHIEF_SID, repo="photo-ocr")
+    rc, posted = _run_dispatch([_chief_card], _CHIEF_SID, repo="app-three")
     check(rc == 0 and "brief" not in posted[0],
           "cmd_dispatch: no --brief-file -> no `brief` key, POST body unchanged")
 
@@ -439,7 +439,7 @@ try:
     for _name, _expect in (("absent.md", "REFUSED=brief file unreadable"),
                            ("empty.md", "REFUSED=brief file is empty"),
                            ("blank.md", "REFUSED=brief file is empty")):
-        rc, posted = _run_dispatch([_chief_card], _CHIEF_SID, repo="photo-ocr",
+        rc, posted = _run_dispatch([_chief_card], _CHIEF_SID, repo="app-three",
                                    brief_file=str(_brief_tmp / _name))
         check(rc == 1 and posted == [] and _run_dispatch.last_requested == []
               and _expect in _run_dispatch.last_output,
@@ -539,7 +539,7 @@ check(not _HOLD.exists(), "at cap 1 and above no owner-asked hold is taken")
 # instead of tracebacking -- the blind retry spawned a second lane. The POST
 # gets its own long timeout, like JOBS_TIMEOUT, well above the observed 41 s.
 
-_run_dispatch([_chief_card], _CHIEF_SID, repo="photo-ocr")
+_run_dispatch([_chief_card], _CHIEF_SID, repo="app-three")
 check(getattr(co.dispatch, "DISPATCH_TIMEOUT", 0) >= 90.0
       and _run_dispatch.start_timeout == getattr(co.dispatch, "DISPATCH_TIMEOUT", None),
       "cmd_dispatch: the start POST uses DISPATCH_TIMEOUT (>= 90 s), not the 10 s default (#1329)")
@@ -549,7 +549,7 @@ for _label, _exc in (
     ("connect timeout (URLError wrapping one)", co.urllib.error.URLError(TimeoutError("timed out"))),
 ):
     try:
-        rc, posted = _run_dispatch([_chief_card], _CHIEF_SID, repo="photo-ocr", start_exc=_exc)
+        rc, posted = _run_dispatch([_chief_card], _CHIEF_SID, repo="app-three", start_exc=_exc)
     except Exception as _raised:  # noqa: BLE001 - the pre-fix traceback is what's under test
         check(False, f"cmd_dispatch: {_label} must not raise ({type(_raised).__name__})")
         continue
@@ -560,7 +560,7 @@ for _label, _exc in (
 
 # A refused connection is a real failure, not an unconfirmed spawn: it still raises.
 try:
-    _run_dispatch([_chief_card], _CHIEF_SID, repo="photo-ocr",
+    _run_dispatch([_chief_card], _CHIEF_SID, repo="app-three",
                   start_exc=co.urllib.error.URLError(ConnectionRefusedError("refused")))
     check(False, "cmd_dispatch: a refused connection must still raise, not read as unconfirmed")
 except co.urllib.error.URLError:
@@ -571,7 +571,7 @@ except co.urllib.error.URLError:
 for _code in (500, 502, 503, 504):
     _http = co.urllib.error.HTTPError(co.DEFAULT_BASE_URL, _code, "Service Unavailable", None, None)
     try:
-        rc, posted = _run_dispatch([_chief_card], _CHIEF_SID, repo="photo-ocr", start_exc=_http)
+        rc, posted = _run_dispatch([_chief_card], _CHIEF_SID, repo="app-three", start_exc=_http)
     except Exception as _raised:  # noqa: BLE001 - the pre-fix raise is what's under test
         check(False, f"cmd_dispatch: HTTP {_code} must not raise ({type(_raised).__name__})")
         continue
@@ -585,7 +585,7 @@ for _code in (500, 502, 503, 504):
 for _code in (400, 404, 409):
     _http = co.urllib.error.HTTPError(co.DEFAULT_BASE_URL, _code, "Rejected", None, None)
     try:
-        _run_dispatch([_chief_card], _CHIEF_SID, repo="photo-ocr", start_exc=_http)
+        _run_dispatch([_chief_card], _CHIEF_SID, repo="app-three", start_exc=_http)
         check(False, f"cmd_dispatch: HTTP {_code} must still raise, not read as unconfirmed")
     except co.urllib.error.HTTPError:
         check(True, f"cmd_dispatch: HTTP {_code} stays a plain failure")
@@ -630,39 +630,39 @@ try:
     _plain_brief = _fw_tmp / "plain.md"
     _plain_brief.write_text("Queue: #12 then #13.\n", encoding="utf-8")
 
-    rc, posted = _run_dispatch([_chief_card], _CHIEF_SID, repo="photo-ocr",
+    rc, posted = _run_dispatch([_chief_card], _CHIEF_SID, repo="app-three",
                                brief_file=str(_plain_brief), jobs=_JOBS_CLEANUP_RUNNING)
     check(rc == 0 and len(posted) == 1
           and "WARNING=fleet-job-running job=cleanup-fleet-all-weekly" in _run_dispatch.last_output,
           "#1078 dispatch: a per-issue lane during a fleet job still dispatches, with the warning")
 
-    rc, posted = _run_dispatch([_chief_card], _CHIEF_SID, repo="photo-ocr",
+    rc, posted = _run_dispatch([_chief_card], _CHIEF_SID, repo="app-three",
                                brief_file=str(_fw_brief), jobs=_JOBS_CLEANUP_RUNNING)
     check(rc == 1 and posted == [] and "REFUSED=" in _run_dispatch.last_output
           and "cleanup-fleet-all-weekly" in _run_dispatch.last_output
           and "--allow-during-fleet-job" in _run_dispatch.last_output,
           "#1078 dispatch: a fleet-wide brief during a fleet job is refused, no POST, override named")
 
-    rc, posted = _run_dispatch([_chief_card], _CHIEF_SID, repo="photo-ocr",
+    rc, posted = _run_dispatch([_chief_card], _CHIEF_SID, repo="app-three",
                                brief_file=str(_fw_brief), jobs=_JOBS_CLEANUP_RUNNING,
                                allow_during_fleet_job=True)
     check(rc == 0 and len(posted) == 1
           and "WARNING=fleet-job-running" in _run_dispatch.last_output,
           "#1078 dispatch: --allow-during-fleet-job lets a fleet-wide brief through, still warned")
 
-    rc, posted = _run_dispatch([_chief_card], _CHIEF_SID, repo="photo-ocr",
+    rc, posted = _run_dispatch([_chief_card], _CHIEF_SID, repo="app-three",
                                brief_file=str(_fw_brief), jobs={"jobs": [_job("insights-weekly", True)]})
     check(rc == 0 and len(posted) == 1 and "WARNING=" not in _run_dispatch.last_output,
           "#1078 dispatch: no fleet job running -> no warning, fleet-wide brief dispatches")
 
-    rc, posted = _run_dispatch([_chief_card], _CHIEF_SID, repo="photo-ocr",
+    rc, posted = _run_dispatch([_chief_card], _CHIEF_SID, repo="app-three",
                                brief_file=str(_plain_brief), jobs=OSError("connection refused"))
     check(rc == 0 and len(posted) == 1
           and "WARNING=fleet-jobs-unknown" in _run_dispatch.last_output
           and "connection refused" in _run_dispatch.last_output,
           "#1078 dispatch: an unreadable jobs API is its own `unknown` warning, never 'none running'")
 
-    rc, posted = _run_dispatch([_chief_card], _CHIEF_SID, repo="photo-ocr",
+    rc, posted = _run_dispatch([_chief_card], _CHIEF_SID, repo="app-three",
                                brief_file=str(_fw_brief), jobs=OSError("connection refused"))
     check(rc == 1 and posted == [],
           "#1078 dispatch: a fleet-wide brief with fleet-job state unknown is refused, not waved through")
@@ -732,7 +732,7 @@ board = {
     "columns": {
         "backlog": [{"number": 1}, {"number": 2}],
         "claude_turn": [_session_card()],
-        "your_turn": [_session_card(project="whatsapp-radar", status="needs-you")],
+        "your_turn": [_session_card(project="app-four", status="needs-you")],
         "other": [
             {"kind": "job", "job_name": "audit-fleet", "state": "failed"},
             {"repo": "app-launcher", "number": 528, "title": "tint follow-up"},
@@ -877,7 +877,7 @@ check(co._fmt_age(None) == "?", "_fmt_age tolerates unparseable input")
 
 # ---- resolve_repo_path --------------------------------------------------------
 
-fake_repos = {"app-launcher": "/fleet/app-launcher", "photo-ocr": "/fleet/photo-ocr"}
+fake_repos = {"app-launcher": "/fleet/app-launcher", "app-three": "/fleet/app-three"}
 
 check(
     co.resolve_repo_path("app-launcher", fake_repos) == Path("/fleet/app-launcher").resolve(),

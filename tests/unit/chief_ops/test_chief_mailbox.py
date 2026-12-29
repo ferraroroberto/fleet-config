@@ -9,7 +9,7 @@ A claimed file that cannot be read yet is never dropped by either reader
 (fleet-config#1465), driven with injected read failures; the real race is
 the opt-in `tests/harness/probe_claim_race.py`.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_chief_mailbox.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_chief_mailbox.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

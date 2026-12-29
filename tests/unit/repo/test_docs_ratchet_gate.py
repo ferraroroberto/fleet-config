@@ -14,7 +14,7 @@ The script's own counting rules are the scaffold's tests/test_docs_ratchet.py
 and are not repeated here. The script needs only git and the stdlib, so there
 is no prerequisite to skip over.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_docs_ratchet_gate.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_docs_ratchet_gate.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

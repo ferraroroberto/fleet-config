@@ -7,7 +7,7 @@ malformed input writing nothing, one event per due reminder however often it is
 evaluated, an unreadable fact reported as unknown, and other kinds rendering
 unchanged beside it. Nothing touches the real plan, `chief-inbox` or a launcher.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_chief_reminders.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_chief_reminders.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

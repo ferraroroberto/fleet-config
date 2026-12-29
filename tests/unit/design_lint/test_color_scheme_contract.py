@@ -1,6 +1,6 @@
 """Unit tests for design_lint's color-scheme-theme contract: `color-scheme` resolves from the chosen `data-theme`, not the OS.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/design_lint/test_color_scheme_contract.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/design_lint/test_color_scheme_contract.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

@@ -5,7 +5,7 @@
   2. `check.py` exits 1 on a stale `config.data.js` (the check reports it as a SKIP, which this
      skill must treat as a failure) and 0 on a snapshot `build_data.py` just produced.
 
-Run: E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/audit/test_config_map_check.py
+Run: E:/sample/fleet-config/.venv/Scripts/python.exe tests/unit/audit/test_config_map_check.py
 Exit 0 = all pass.
 """
 

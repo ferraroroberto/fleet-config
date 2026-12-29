@@ -18,7 +18,7 @@ into the compliant count.
 Standalone (like test_context_purge_check) so the gate is testable without the
 live fleet on disk, and reachable from the one acceptance gate.
 
-Run: E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/audit/test_context_audit.py
+Run: E:/sample/fleet-config/.venv/Scripts/python.exe tests/unit/audit/test_context_audit.py
 Exit 0 = all pass.
 """
 
@@ -234,7 +234,7 @@ with tempfile.TemporaryDirectory() as td:
         d = fleet / name
         d.mkdir()
         if worktree:
-            (d / ".git").write_text("gitdir: E:/automation/real/.git/worktrees/x\n", encoding="utf-8")
+            (d / ".git").write_text("gitdir: E:/sample/real/.git/worktrees/x\n", encoding="utf-8")
         else:
             (d / ".git").mkdir()
         if claude_md:

@@ -3,7 +3,7 @@
 Throwaway repo folders with made-up glossary words, so no real term is asserted
 and the glossary ratchet has nothing to count here.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_glossary_check.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_glossary_check.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

@@ -16,7 +16,7 @@ otherwise have to take on trust, and the ones the issue was filed about:
   * **validate() rejects run data that would make the digest lie** -- most
     importantly a `status`/`unreached` pair that contradicts itself.
 
-Run: E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/audit/test_context_purge_digest.py
+Run: E:/sample/fleet-config/.venv/Scripts/python.exe tests/unit/audit/test_context_purge_digest.py
 Exit 0 = all pass.
 """
 
@@ -62,7 +62,7 @@ RUN = {
     "unreached": [],
     "repos": [
         {
-            "repo": "life-os", "status": "shipped", "pr": "https://x/pull/1",
+            "repo": "app-one", "status": "shipped", "pr": "https://x/pull/1",
             "merge": {"state": "merged", "sha": "abc1234def56",
                       "primary": {"state": "left", "reason": "live session open"}},
             "risk": {"always_on": True, "shape_change": "large", "checked": True},
@@ -84,7 +84,7 @@ RUN = {
             "not_fixed": [{"summary": "context-audit defect", "reason": "code, out of scope"}],
         },
         {
-            "repo": "photo-ocr", "status": "skipped", "pr": None,
+            "repo": "app-three", "status": "skipped", "pr": None,
             "risk": {"always_on": False, "shape_change": "small", "checked": True},
             "files": [_file("CLAUDE.md", action="untouched", note="nothing to cut")],
             "descriptions": [], "decisions": [], "not_fixed": [],
@@ -148,10 +148,10 @@ check(digest.coverage_line(digest.headline(_clone(repos=[]))) == "no files rewri
 # ---- risk ranking ----------------------------------------------------------
 
 ranked = [r["repo"] for r in digest.ranked_repos(RUN)]
-check(ranked == ["life-os", "photo-ocr"],
+check(ranked == ["app-one", "app-three"],
       "ranking: always-on + large + unverified outranks not-always-on + small + verified")
 # Purpose-built so cost-order and alphabetical-order genuinely disagree: the
-# original fixture happened to rank life-os before photo-ocr, which is also
+# original fixture happened to rank app-one before app-three, which is also
 # alphabetical, so it proved nothing about the ordering rule.
 _rank_run = _clone(repos=[
     {"repo": "aaa-safe", "status": "shipped",
@@ -206,7 +206,7 @@ check(any("action" in e for e in digest.validate(_bad_action)),
 
 md = digest.render_markdown(RUN)
 check("20260815T010000" in md, "markdown: the run id is on the page")
-check("| `life-os` | `CLAUDE.md` |" in md, "markdown: per-file rows are rendered")
+check("| `app-one` | `CLAUDE.md` |" in md, "markdown: per-file rows are rendered")
 check("not probed" in md, "markdown: an explicitly unprobed file says 'not probed'")
 check("62 → 44" in md, "markdown: description word counts are before → after")
 check("long text" in md and "short text" in md,
@@ -214,7 +214,7 @@ check("long text" in md and "short text" in md,
 check("dropped sparring nuance" in md, "markdown: reviewer decisions are collected")
 check("context-audit defect" in md and "out of scope" in md,
       "markdown: deliberately-not-fixed findings survive with their reason")
-check("docs/notes.md" in md and "photo-ocr/CLAUDE.md" in md,
+check("docs/notes.md" in md and "app-three/CLAUDE.md" in md,
       "markdown: assessed-but-untouched files are listed so 'not in the diff' cannot "
       "read as 'not looked at'")
 
@@ -275,7 +275,7 @@ check("overflow-x:auto" in html.replace(" ", ""),
       "html: wide tables scroll inside their own container")
 check("<script" not in html and "http://" not in html and "https://cdn" not in html,
       "html: self-contained -- no external fetches, which a strict CSP would block")
-check("&lt;" in html or "life-os" in html, "html: content is escaped, not injected raw")
+check("&lt;" in html or "app-one" in html, "html: content is escaped, not injected raw")
 
 _xss = _clone()
 _xss["repos"][0]["descriptions"][0]["before"] = "<img src=x onerror=alert(1)>"
@@ -395,14 +395,14 @@ check(any("primary.reason" in e for e in digest.validate(_left_no_reason)),
 # Blast radius is derived from the path, never from memory.
 check("fleet-wide" in digest.blast_radius("fleet-config", "global-CLAUDE.md"),
       "blast_radius: global-CLAUDE.md reaches every agent fleet-wide")
-check(digest.blast_radius("life-os", "CLAUDE.md") == "every session started in `life-os`",
+check(digest.blast_radius("app-one", "CLAUDE.md") == "every session started in `app-one`",
       "blast_radius: a repo CLAUDE.md reaches that repo only")
 check("every repo" in digest.blast_radius("fleet-config", "skills/issue-start/SKILL.md")
       and "/issue-start" in digest.blast_radius("fleet-config", "skills/issue-start/SKILL.md"),
       "blast_radius: a global-tier SKILL.md is always-on everywhere via its description")
-check("`/recap` in `life-os`" in digest.blast_radius("life-os", ".claude/skills/recap/SKILL.md"),
+check("`/recap` in `app-one`" in digest.blast_radius("app-one", ".claude/skills/recap/SKILL.md"),
       "blast_radius: a project SKILL.md reaches whoever invokes it in that repo")
-check("fleet-wide" not in digest.blast_radius("life-os", "global-CLAUDE.md"),
+check("fleet-wide" not in digest.blast_radius("app-one", "global-CLAUDE.md"),
       "blast_radius: only fleet-config's global-CLAUDE.md is the fleet-wide file")
 
 # The change report: magnitude, blast radius, revert, live checkout.
@@ -411,7 +411,7 @@ check("### What changed" in md_applied, "markdown: the change report section is 
 check("4,000 to 3,000 (-1,000, 25%)" in md_applied,
       "markdown: token magnitude carries the delta and the percentage cut")
 check("200 to 150 (-50)" in md_applied, "markdown: the line delta is reported")
-check("every session started in `life-os`" in md_applied,
+check("every session started in `app-one`" in md_applied,
       "markdown: the blast radius is stated per file")
 check("git revert abc1234def" in md_applied,
       "markdown: the revert pointer names the merged SHA")
@@ -433,7 +433,7 @@ _failed["repos"][0]["merge"] = {"state": "not-merged", "reason": "probe regressi
 check("NOT merged -- probe regression" in digest.render_markdown(_failed),
       "markdown: an unmerged repo says NOT merged and why")
 chat_failed = digest.render_chat(_failed)
-check("NOT merged: life-os (probe regression)" in chat_failed,
+check("NOT merged: app-one (probe regression)" in chat_failed,
       "chat: a rewrite that was not merged is a hard flag naming the reason")
 check("Merged to main: 0 of 1" in chat_failed, "chat: the merged count leads")
 check("Merged to main: 1 of 1" in chat and len(chat.splitlines()) <= 8,

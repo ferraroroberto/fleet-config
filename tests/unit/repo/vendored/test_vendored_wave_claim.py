@@ -6,7 +6,7 @@ a second holder is refused while the first holds the claim, the same holder may 
 release, an unusable claim directory reports `unknown` rather than free, and the CLI prints
 the `REFUSED=wave-running` line with a non-zero exit. No real fleet state is touched.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/repo/vendored/test_vendored_wave_claim.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/repo/vendored/test_vendored_wave_claim.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

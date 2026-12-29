@@ -1,6 +1,6 @@
 """worktree_claim's decision logic: the claim FSM, owner and land-primary guards, the live-service probe and worktree_add args.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/worktree_claim/test_claim_and_landing.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/worktree_claim/test_claim_and_landing.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 
@@ -21,8 +21,8 @@ from throwaway_dir import remove_dir  # noqa: E402
 
 # ---- worktree_path: sibling convention, prefix-matches cwd_prefix ----
 
-repo = Path("E:/automation/fleet-config")
-check(wc.worktree_path(repo, "143") == Path("E:/automation/fleet-config-wt-143"),
+repo = Path("E:/sample/fleet-config")
+check(wc.worktree_path(repo, "143") == Path("E:/sample/fleet-config-wt-143"),
       "worktree_path sibling <repo>-wt-<N>")
 check(str(wc.worktree_path(repo, "7")).startswith(str(repo)),
       "worktree_path prefix-matches the repo cwd_prefix (notify_on_idle naming)")
@@ -256,7 +256,7 @@ check(ok is False and "fix/599-y" in reason and "main" in reason,
 check(wc.land_primary_check(None, "647", dirty=False,
                             current_branch="master", main_branch="master", behind=1,
                             service=NO_SERVICE)[0] is True,
-      "land_primary_check: non-'main' default branch (life-os) is detected, not assumed")
+      "land_primary_check: non-'main' default branch (app-one) is detected, not assumed")
 
 ok, reason = wc.land_primary_check(None, "647", dirty=False,
                                    current_branch="", main_branch="main", behind=1,
@@ -428,34 +428,34 @@ finally:
 _toml_base = Path(tempfile.mkdtemp(prefix="wc-toml-"))
 try:
     missing = _toml_base / "nope.toml"
-    check(sp.declared_service(Path("E:/automation/app-launcher"), missing)[0] is True,
+    check(sp.declared_service(Path("E:/sample/app-launcher"), missing)[0] is True,
           "declared_service: unreadable projects.toml -> declared, i.e. refuse (never a silent pass)")
-    ok, reason = sp.service_state(Path("E:/automation/app-launcher"), missing)
+    ok, reason = sp.service_state(Path("E:/sample/app-launcher"), missing)
     check(ok is False and "could not read hooks/projects.toml" in reason,
           f"service_state: a table it cannot read names that as the reason (got {reason!r})")
 
     broken = _toml_base / "broken.toml"
     broken.write_text("[unclosed\n", encoding="utf-8")
-    ok, reason = sp.service_state(Path("E:/automation/app-launcher"), broken)
+    ok, reason = sp.service_state(Path("E:/sample/app-launcher"), broken)
     check(ok is False and "could not read hooks/projects.toml" in reason,
           "service_state: a malformed table refuses too -- a failed parse is not a declaration")
 
     declaring = _toml_base / "ok.toml"
     declaring.write_text(
-        '[app-launcher]\ncwd_prefix = "E:/automation/app-launcher"\n'
+        '[app-launcher]\ncwd_prefix = "E:/sample/app-launcher"\n'
         'webapp_port = 8445\ntray_cmd = "tray.bat"\napi_version_path = "/api/version"\n'
-        '[fleet-config]\ncwd_prefix = "E:/automation/fleet-config"\n', encoding="utf-8")
-    check(sp.declared_service(Path("E:/automation/app-launcher"), declaring)
+        '[fleet-config]\ncwd_prefix = "E:/sample/fleet-config"\n', encoding="utf-8")
+    check(sp.declared_service(Path("E:/sample/app-launcher"), declaring)
           == (True, 8445, "/api/version", ""),
           "declared_service: tray_cmd + port + api path are read straight off the table")
-    check(sp.declared_service(Path("E:\\automation\\app-launcher"), declaring)[0] is True,
+    check(sp.declared_service(Path("E:\\sample\\app-launcher"), declaring)[0] is True,
           "declared_service: a backslash path matches a forward-slash cwd_prefix (same tree)")
-    check(sp.declared_service(Path("E:/automation/fleet-config"), declaring)[0] is False,
+    check(sp.declared_service(Path("E:/sample/fleet-config"), declaring)[0] is False,
           "declared_service: no tray_cmd and no port -> no service (#647 intact)")
     ported = _toml_base / "ported.toml"
-    ported.write_text('[app-launcher]\ncwd_prefix = "E:/automation/app-launcher"\nwebapp_port = 8445\n',
+    ported.write_text('[app-launcher]\ncwd_prefix = "E:/sample/app-launcher"\nwebapp_port = 8445\n',
                       encoding="utf-8")
-    check(sp.declared_service(Path("E:/automation/app-launcher"), ported) == (True, 8445, None, ""),
+    check(sp.declared_service(Path("E:/sample/app-launcher"), ported) == (True, 8445, None, ""),
           "declared_service: a port with no tray_cmd is still a declared service")
 
     # fleet-config#686: a repo *absent from the table entirely* is not the
@@ -463,14 +463,14 @@ try:
     # first cut conflated both under `declared=False`, so an undeclared repo
     # (task-os, live on :8448 while unregistered for days) landed exactly
     # like a genuine known absence instead of refusing as unknown.
-    check(sp.declared_service(Path("E:/automation/task-os"), declaring)[0] is True,
+    check(sp.declared_service(Path("E:/sample/task-os"), declaring)[0] is True,
           "declared_service: absent from the table -> unknown (routes to refuse), not a known absence")
-    ok, reason = sp.service_state(Path("E:/automation/task-os"), declaring)
+    ok, reason = sp.service_state(Path("E:/sample/task-os"), declaring)
     check(ok is False and "not declared in hooks/projects.toml" in reason,
           f"service_state: an undeclared repo refuses, naming the missing declaration (got {reason!r})")
     ok, reason = wc.land_primary_check(None, "686", dirty=False,
                                        current_branch="main", main_branch="main", behind=1,
-                                       service=sp.service_state(Path("E:/automation/task-os"), declaring))
+                                       service=sp.service_state(Path("E:/sample/task-os"), declaring))
     check(ok is False and "not declared in hooks/projects.toml" in reason,
           "land_primary_check: an undeclared repo never reaches PRIMARY=live")
 
@@ -478,7 +478,7 @@ try:
     # must keep landing unconditionally through the same service_state path,
     # or every merge to this repo stops deploying through the ~/.claude
     # junctions (#647).
-    check(sp.service_state(Path("E:/automation/fleet-config"), declaring)[0] is True,
+    check(sp.service_state(Path("E:/sample/fleet-config"), declaring)[0] is True,
           "service_state: registered with no tray_cmd still lands (#647 regression guard)")
 
     # The fleet root is a junction, so the table spells a repo under the alias

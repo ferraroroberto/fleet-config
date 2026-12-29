@@ -1,6 +1,6 @@
 """Unit tests for design_lint's vendored byte-compare, sibling duplicate detection, the shipped-spec smoke, accepted exceptions (fleet-config#836), the retired range-tab (fleet-config#1407) and the use of a vendored component's markup and classes.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/design_lint/test_vendored_and_exceptions.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/design_lint/test_vendored_and_exceptions.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

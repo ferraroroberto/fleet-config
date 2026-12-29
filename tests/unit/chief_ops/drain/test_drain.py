@@ -2,7 +2,7 @@
 filling free slots from the top of drain's own rows against a fake launcher (fleet-config#1881). The switch and intake decisions are in test_drain_intake.py.
 No live launcher, no `gh`, no real lane: the launcher transport, the issue fetch and the
 owner-label read are replaced, and every state file lives in a throwaway directory.
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/drain/test_drain.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/drain/test_drain.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 
@@ -29,8 +29,8 @@ from chief.drain import drain  # noqa: E402
 _TMP = Path(tempfile.mkdtemp(prefix="chief_drain_"))
 _TOML = _TMP / "projects.toml"
 _TOML.write_text(
-    '[site]\ncwd_prefix = "E:/automation/site"\nauto_ship = false\n\n'
-    '[app-a]\ncwd_prefix = "E:/automation/app-a"\n',
+    '[site]\ncwd_prefix = "E:/sample/site"\nauto_ship = false\n\n'
+    '[app-a]\ncwd_prefix = "E:/sample/app-a"\n',
     encoding="utf-8",
 )
 os.environ["CLAUDE_HOOKS_STATE_DIR"] = str(_TMP / "state")

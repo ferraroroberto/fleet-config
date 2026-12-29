@@ -7,7 +7,7 @@ as `not_found` (exit 3) rather than an empty, clean-looking lint. Synthetic
 trees only (`repo_files` falls back to a walk without git); the spec is the
 repo's own `design.web.md`.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/design_lint/test_web_page.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/design_lint/test_web_page.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 

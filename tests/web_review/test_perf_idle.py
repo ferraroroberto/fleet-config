@@ -2,7 +2,7 @@
 
 The clock and the process table are frozen fakes, so nothing real is read, slept on or signalled.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/web_review/test_perf_idle.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/web_review/test_perf_idle.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 

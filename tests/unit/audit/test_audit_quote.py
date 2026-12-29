@@ -3,7 +3,7 @@
 A `/codebase-audit` finding must quote the line it is about, and the quote is
 checked against the named file before filing. Synthetic repo only.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/audit/test_audit_quote.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/audit/test_audit_quote.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

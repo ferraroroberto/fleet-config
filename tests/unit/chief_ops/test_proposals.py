@@ -5,7 +5,7 @@ the one `kind=proposals` mailbox event, against a fake launcher, fake `gh` reads
 No live launcher, no `gh`, no scheduled learning-log run: the launcher transport and both `gh`
 reads are replaced, the inbox and every state file live in a throwaway directory.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_proposals.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_proposals.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 
@@ -63,13 +63,13 @@ check(not proposals.same_idea("Retry flaky gh reads", "Document the ledger archi
 check(proposals.title_overlap("", "anything here") == 0.0, "a title with no tokens overlaps nothing")
 check(proposals.week_id(_NOW).startswith(str(_NOW.isocalendar()[0]) + "-W"), "week ids are ISO years and weeks")
 
-for bad, why in ((dict(cand(), repo="life-os"), "repo-not-public"),
+for bad, why in ((dict(cand(), repo="app-one"), "repo-not-public"),
                  (dict(cand(), title=" "), "bad-title"),
                  (dict(cand(), type="feature"), "bad-type"),
                  (dict(cand(), reason=""), "bad-reason"),
                  (dict(cand(), reason="x" * 301), "bad-reason"),
                  (dict(cand(), evidence=[]), "no-evidence"),
-                 (dict(cand(), evidence=["life-os#4"]), "bad-evidence-ref"),
+                 (dict(cand(), evidence=["app-one#4"]), "bad-evidence-ref"),
                  (dict(cand(), evidence=["not a ref"]), "bad-evidence-ref"),
                  ("text", "not-an-object")):
     check(proposals.candidate_problem(bad, _PUBLIC) == why, f"candidate refused as {why}")
@@ -203,7 +203,7 @@ _reset()
 gh = FakeGh(titles={"app-a": ["Document the ledger archive cap"]})
 cands = [cand(), cand(title="Document the ledger archive cap in the readme", evidence=("app-a#11",)),
          cand(title="Cap the digest at four bullets", repo="app-b", type_="chore", evidence=("app-b#3",)),
-         cand(title="Private thing", repo="life-os")]
+         cand(title="Private thing", repo="app-one")]
 rc, out = _run(FakeLauncher(), gh, "publish", "--file", _file(cands), "--week", "2020-W45")
 event = json.loads(_events()[0].read_text(encoding="utf-8")) if _events() else {}
 check(rc == 0 and len(_events()) == 1 and "PROPOSALS_PUBLISHED=2" in out, f"one event, two kept (got {out!r})")
@@ -213,7 +213,7 @@ check(event.get("kind") == "proposals" and event.get("v") == 2 and event.get("we
       and [c["repo"] for c in event["candidates"]] == ["app-a", "app-b"]
       and all(c["reason"] and c["evidence"] and c["pid"] for c in event["candidates"]),
       f"the event carries the kept candidates with reason, evidence and a pid (got {event!r})")
-check(not any("life-os" in json.dumps(e) for e in (event, _ledger())) and "life-os" not in gh.title_reads,
+check(not any("app-one" in json.dumps(e) for e in (event, _ledger())) and "app-one" not in gh.title_reads,
       "a private repo's candidate never reaches the event, the ledger or a gh read")
 check(len(_ledger()) == 2 and all(e["answer"] == "pending" and e["event_id"] == event["id"] for e in _ledger()),
       "both kept proposals are in the ledger as pending")

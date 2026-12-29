@@ -5,7 +5,7 @@ delay: a late `sleep` for the scheduler leg, a slow loopback server for the
 HTTP leg. Evidence capture is faked for the rate-limit logic, and its cheap
 real sources (PDH, memory status, netstat) are run once for their shape.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/claude_progress/test_stall_probe.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/claude_progress/test_stall_probe.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 

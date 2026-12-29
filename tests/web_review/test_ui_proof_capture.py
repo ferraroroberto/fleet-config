@@ -10,7 +10,7 @@ Capture artefacts are covered too: `shoot.py`'s leg runs against a fake browser 
 touch and tap; the pointer is off the clicked element at screenshot time), and real config provisioning
 of a second checkout shows which settings are blank reaching the proof page the judge reads.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/web_review/test_ui_proof_capture.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/web_review/test_ui_proof_capture.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

@@ -11,7 +11,7 @@ agreed answers and uncatalogued findings every judge raised, the judgment never
 moves a grade, and the `judge-prompt` / `judge-merge` / `render` CLI legs.
 No browser, no agent spawned.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/design_checks/test_design_judgment.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/design_checks/test_design_judgment.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 
@@ -181,7 +181,7 @@ yes_ev["answers"][0]["evidence"] = None
 d, e = jm.validate_answers(yes_ev, rubric, metrics)
 check(d["status"] == "partial" and any("evidence is required for a 'yes'" in x["reason"] for x in d["dropped"]), "a yes without evidence is dropped, the rest kept")
 # fleet-config#1158: five of the seven recorded `unmeasured` judgments (voice-transcriber#210 twice, task-os#278,
-# photo-ocr#126, app-launcher 2026-09-26) failed on ONE cause: the judge cited the `-full` page PNG's stem
+# app-three#126, app-launcher 2026-09-26) failed on ONE cause: the judge cited the `-full` page PNG's stem
 # ("iphone-light-history-full") as evidence, the filename the prompt itself lists, and the whole checklist was lost.
 full_stem = json.loads(json.dumps(ok_payload))
 full_stem["answers"][2]["evidence"] = "iphone-light-home-full"
@@ -204,7 +204,7 @@ empty_rubric = rb.validate_rubric(_base)
 d, e = jm.validate_answers(ok_payload, empty_rubric, metrics)
 check(d["status"] == "unmeasured" and "no [[judgment]] entries" in e[0], "a rubric without a checklist cannot be judged")
 
-# fleet-config#1185: Roberto's decision (2026-10-03) reverses the all-or-nothing contract of #973 -- drop only what is
+# fleet-config#1185: the owner's decision (2026-10-03) reverses the all-or-nothing contract of #973 -- drop only what is
 # malformed, keep the valid answers, say what was dropped and why. Shapes recorded in the local run ledger: a `maybe`
 # answer (app-launcher) and uncatalogued entries without `severity` (facilitation-suite#164).
 part_payload = json.loads((FIX / "judge_answers_partial.json").read_text(encoding="utf-8"))

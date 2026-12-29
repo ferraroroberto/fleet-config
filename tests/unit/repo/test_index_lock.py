@@ -16,7 +16,7 @@ answer while the repo is frozen against every write. Any future refactor that
 tries to detect this by "just checking whether git commands fail" will fail
 here, which is the intent.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_index_lock.py`
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_index_lock.py`
 (also invoked by tests/run_acceptance.py)
 """
 

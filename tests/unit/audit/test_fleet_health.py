@@ -22,7 +22,7 @@ below is pinned here so the scheduled run stops depending on rediscovery:
    every peer classified `no-address` until an overlay was hand-applied. The
    inventory now carries `ip` per machine, so it is the single source.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/audit/test_fleet_health.py`
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/audit/test_fleet_health.py`
 (also invoked by tests/run_weekly_units.py)
 """
 

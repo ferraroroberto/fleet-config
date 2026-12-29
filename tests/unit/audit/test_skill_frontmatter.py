@@ -11,7 +11,7 @@ Two halves:
      purge. `issue-yolo`'s broken description sat on a branch reporting PASS
      precisely because nothing looked.
 
-Run: E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/audit/test_skill_frontmatter.py
+Run: E:/sample/fleet-config/.venv/Scripts/python.exe tests/unit/audit/test_skill_frontmatter.py
 Exit 0 = all pass.
 """
 

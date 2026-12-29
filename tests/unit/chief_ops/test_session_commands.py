@@ -1,6 +1,6 @@
 """chief_ops session commands: say/stop prefix resolution, say --verify transport recovery, the wake doorbell, and context + self-compact with the launcher stubbed.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_session_commands.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_session_commands.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 

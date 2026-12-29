@@ -23,7 +23,7 @@ The `--delete` half is `tests/unit/residue/test_branch_residue_delete.py` and `t
 Real throwaway git repos (bare origin + clone), `gh` lookups injected, nothing
 outside a temp dir and no live repo's branches read or written.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_branch_residue.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_branch_residue.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

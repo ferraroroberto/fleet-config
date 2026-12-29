@@ -5,7 +5,7 @@ No live launcher, no `gh`, no real Job: the launcher transport and the PR read a
 the primary checkout is a temp repo named in a temp projects.toml, and every state file lives
 in a throwaway directory.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_heal.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_heal.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 

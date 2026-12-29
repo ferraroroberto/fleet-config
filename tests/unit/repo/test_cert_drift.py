@@ -6,7 +6,7 @@ trees (the walk fallback, so no git init needed). The drift/clean trees here ARE
 the acceptance cases: a tailnet self-signed-only app trips it; a LAN-only app and
 an already-migrated app come back clean.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_cert_drift.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_cert_drift.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations
@@ -176,7 +176,7 @@ try:
     check(m["ts_cert"]["present"], "migrated tree: ts-cert provisioner detected")
     check(cd.classify(bool(m["tailnet"]["present"]), bool(m["self_signed"]["present"]),
                       bool(m["ts_cert"]["present"]))[0] == "clean",
-          "migrated tree -> clean (acceptance: grocery-shopping-automation)")
+          "migrated tree -> clean (acceptance: app-seven)")
 
     l = cd.gather_signals(lan_tree)
     check(not l["tailnet"]["present"] and l["self_signed"]["present"],

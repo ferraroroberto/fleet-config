@@ -10,7 +10,7 @@ Three layers:
   3. `section.build_near`, pure -- deltas against the stored prior state, `(new)` without a prior reading, no
      deltas when the prior state could not be read, and the state lines round-tripping through `parse_near_state`.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/structure_census/test_near_limit.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/structure_census/test_near_limit.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

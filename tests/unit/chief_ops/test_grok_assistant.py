@@ -7,7 +7,7 @@ whole-string glob, a path rule is a glob where `*` stops at `/`, and a deny
 beats every allow. The poller runs against a fake Telegram transport and a
 temp home. No `grok`, no network, no real token.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_grok_assistant.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_grok_assistant.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

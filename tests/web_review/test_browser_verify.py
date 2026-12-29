@@ -5,7 +5,7 @@ launch kwargs, the KEY_VIEWS x light/dark capture plan, the distinct capability
 failures, the venv/probe command construction, and the `plan` CLI's emission
 contract (it classifies rather than dumping the whole failure legend).
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/web_review/test_browser_verify.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/web_review/test_browser_verify.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

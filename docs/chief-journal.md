@@ -59,4 +59,4 @@ The plan is written before its journal line. A journal error (a locked or unwrit
 
 - A missing file is an empty journal.
 - Skip a line that does not parse, and ignore fields you do not know.
-- Entries are in time order; show newest first. A reader that remembers when Roberto last looked shows the entries after that time.
+- Entries are in time order; show newest first. A reader that remembers when the owner last looked shows the entries after that time.

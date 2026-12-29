@@ -3,7 +3,7 @@
 Measuring and filing are stubbed (the real legs have their own suite in test_perf_review.py): the sweep owns the
 population, the per-app box lock, the unmeasured states and the digest, and those are what is pinned here.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/web_review/test_perf_sweep.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/web_review/test_perf_sweep.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 

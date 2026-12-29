@@ -5,7 +5,7 @@ the launcher's outbox endpoint (app-launcher#1530), so every distinct outcome --
 sent, each refusal, each unavailable condition -- is checked through the real
 urllib error paths with no live launcher and no real file sent.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_send_file.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_send_file.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

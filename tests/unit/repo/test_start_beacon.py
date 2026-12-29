@@ -6,7 +6,7 @@ takes at a normal start. Calling it twice matches Windows 3.14, where a venv's
 site-packages is processed twice (the #1114 probe). The host must print its own
 output and exit 0 whether the ledger is writable or not.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_start_beacon.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_start_beacon.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 

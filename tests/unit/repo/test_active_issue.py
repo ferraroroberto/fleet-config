@@ -56,12 +56,12 @@ try:
         check(first["repo"] == "app-launcher", "add: canonical repo recorded")
         check(set(state_rows.read_rows(target)) == {"app-launcher#528"}, "add: keyed by repo#number")
 
-        ai.add_marker(tmp / "photo-ocr-wt-7", 73, "fix/73-x", now=NOW, path=target)
-        check(set(state_rows.read_rows(target)) == {"app-launcher#528", "photo-ocr#73"},
+        ai.add_marker(tmp / "app-three-wt-7", 73, "fix/73-x", now=NOW, path=target)
+        check(set(state_rows.read_rows(target)) == {"app-launcher#528", "app-three#73"},
               "add: unrelated rows preserved")
 
         removed = ai.remove_marker(tmp / "app-launcher", 528, now=NOW, path=target)
-        check(removed is not None and set(state_rows.read_rows(target)) == {"photo-ocr#73"},
+        check(removed is not None and set(state_rows.read_rows(target)) == {"app-three#73"},
               "remove: target cleared, unrelated row preserved")
         check(ai.remove_marker(tmp / "app-launcher", 999, now=NOW, path=target) is None,
               "remove: absent marker is idempotent")

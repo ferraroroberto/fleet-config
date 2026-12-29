@@ -4,7 +4,7 @@ No live launcher: `launcher._request` is replaced for every read. Covers the res
 range, wrong type, missing, unreachable), the `inbox` re-offer window, the `timings` verb, the Stop hook's hold
 window and the scheduled runner's stall limit (fleet-config#2238).
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_chief_timings.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_chief_timings.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 

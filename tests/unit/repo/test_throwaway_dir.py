@@ -2,7 +2,7 @@
 
 Each exit path runs in a child interpreter, because the cleanup is an `atexit` hook and only a real process exit fires it.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_throwaway_dir.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_throwaway_dir.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 

@@ -1,6 +1,6 @@
 """A run whose only post-exit leftovers are read-only search tools is reaped with a warning, not failed with exit 118.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/claude_progress/test_reap_read_only_search.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/claude_progress/test_reap_read_only_search.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 

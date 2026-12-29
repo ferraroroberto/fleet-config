@@ -3,7 +3,7 @@ facts against a stubbed preview, preview resolution, and a whole metrics documen
 
 The browser leg (the same rules measured in a real page) is `tests/e2e/design_review_web_browser/`.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/design_review/test_web_page.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/design_review/test_web_page.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 

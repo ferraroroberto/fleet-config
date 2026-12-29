@@ -5,7 +5,7 @@ including the degrade-don't-block path where one repo's fetch raises, then
 the `fetch` CLI wiring with `gh` monkeypatched out entirely -- no network
 touched.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_gh_issue_fetch.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_gh_issue_fetch.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

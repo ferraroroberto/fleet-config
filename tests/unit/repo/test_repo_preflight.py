@@ -18,7 +18,7 @@ test that proves fleet-config#642's acceptance criteria mechanically:
 Also exercises the `check`/`partition` CLI wiring with the real git calls
 monkeypatched out -- no repo touched, no network.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_repo_preflight.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_repo_preflight.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations
@@ -71,12 +71,12 @@ check(state == rp.OFF_BRANCH and "feat/12-thing" in reason and "main" in reason,
       "classify_repo: off the default branch -> off-branch, naming both branches")
 
 state, reason = rp.classify_repo(
-    facts(extra_worktrees=("E:/automation/website-wt-9",))
+    facts(extra_worktrees=("E:/sample/website-wt-9",))
 )
 check(state == rp.WORKTREE and "website-wt-9" in reason,
       "classify_repo: a pre-existing worktree -> worktree, naming the path")
 
-# life-os's default branch is `master`, not `main` -- detected, never assumed.
+# app-one's default branch is `master`, not `main` -- detected, never assumed.
 state, _ = rp.classify_repo(facts(current_branch="master", default_branch="master"))
 check(state == rp.AVAILABLE,
       "classify_repo: a repo whose default branch is `master` is available on `master`")
@@ -84,7 +84,7 @@ check(state == rp.AVAILABLE,
 # Deterministic reporting when a repo fails more than one check at once.
 state, _ = rp.classify_repo(
     facts(porcelain_empty=False, current_branch="feat/x",
-          extra_worktrees=("E:/automation/x-wt-1",))
+          extra_worktrees=("E:/sample/x-wt-1",))
 )
 check(state == rp.DIRTY,
       "classify_repo: a repo failing several checks reports the first one, deterministically")
@@ -92,31 +92,31 @@ check(state == rp.DIRTY,
 
 # ---- parse_worktree_list ----
 
-PORCELAIN_PRIMARY_ONLY = "worktree E:/automation/website\nHEAD abc123\nbranch refs/heads/main\n"
+PORCELAIN_PRIMARY_ONLY = "worktree E:/sample/website\nHEAD abc123\nbranch refs/heads/main\n"
 check(rp.parse_worktree_list(PORCELAIN_PRIMARY_ONLY) == (),
       "parse_worktree_list: the primary alone is not an extra worktree")
 
 PORCELAIN_WITH_EXTRA = (
-    "worktree E:/automation/website\nHEAD abc123\nbranch refs/heads/main\n\n"
-    "worktree E:/automation/website-wt-12\nHEAD def456\nbranch refs/heads/fix/12-x\n\n"
-    "worktree E:/automation/website-wt-13\nHEAD 789abc\nbranch refs/heads/fix/13-y\n"
+    "worktree E:/sample/website\nHEAD abc123\nbranch refs/heads/main\n\n"
+    "worktree E:/sample/website-wt-12\nHEAD def456\nbranch refs/heads/fix/12-x\n\n"
+    "worktree E:/sample/website-wt-13\nHEAD 789abc\nbranch refs/heads/fix/13-y\n"
 )
 check(rp.parse_worktree_list(PORCELAIN_WITH_EXTRA)
-      == ("E:/automation/website-wt-12", "E:/automation/website-wt-13"),
+      == ("E:/sample/website-wt-12", "E:/sample/website-wt-13"),
       "parse_worktree_list: every worktree past the primary, in git's own order")
 
 
 # ---- partition_working_set ----
 
 WORKING_SET = [
-    {"repo": "photo-ocr", "number": 44, "bucket": "documentation"},
+    {"repo": "app-three", "number": 44, "bucket": "documentation"},
     {"repo": "website", "number": 12, "bucket": "documentation"},
     {"repo": "website", "number": 14, "bucket": "slop"},
     {"repo": "local-llm-hub", "number": 451, "bucket": "bug"},
 ]
 
 _VERDICTS = {
-    "photo-ocr": (rp.AVAILABLE, "", None),
+    "app-three": (rp.AVAILABLE, "", None),
     "website": (rp.DIRTY, "working tree not clean -- in-progress work, never stashed", None),
     "local-llm-hub": (rp.UNKNOWN, "git status --porcelain failed (exit 128)", None),
 }
@@ -145,12 +145,12 @@ def counting_lookup(repo: str):
 
 
 rp.partition_working_set(WORKING_SET, counting_lookup)
-check(calls == ["photo-ocr", "website", "local-llm-hub"],
+check(calls == ["app-three", "website", "local-llm-hub"],
       "partition: each distinct repo is resolved exactly once, however many issues it carries")
 
 # A failed fetch is a note, never a verdict.
 noted = rp.partition_working_set(
-    [{"repo": "photo-ocr", "number": 44}],
+    [{"repo": "app-three", "number": 44}],
     lambda repo: (rp.AVAILABLE, "", "git fetch origin failed (exit 128): could not resolve host"),
 )
 check(len(noted["dispatch"]) == 1 and "could not resolve host" in noted["dispatch"][0]["note"],
@@ -202,7 +202,7 @@ check(first["dispatch"] == [] and len(second["dispatch"]) == 2,
 
 pass_number["n"] = 0
 third = rp.partition_working_set(
-    [{"repo": "photo-ocr", "number": 44}],
+    [{"repo": "app-three", "number": 44}],
     lambda repo: (rp.DIRTY, "went dirty since pre-flight", None),
 )
 check(third["dispatch"] == [],
@@ -233,7 +233,7 @@ def _run_check_cli(state, reason, note=None):
     with patch.object(rp, "check", return_value=(state, reason, note)):
         out_buf = io.StringIO()
         with contextlib.redirect_stdout(out_buf):
-            rp.main(["check", "E:/automation/website"])
+            rp.main(["check", "E:/sample/website"])
         return out_buf.getvalue()
 
 
@@ -246,7 +246,7 @@ check("STATE=available" in out and "REASON=" not in out,
 
 # A path that isn't there is `missing`, not a crash -- exercised through the
 # real `check`, since that branch short-circuits before any git call.
-state, reason, note = rp.check(Path("E:/automation/definitely-not-a-repo-642"))
+state, reason, note = rp.check(Path("E:/sample/definitely-not-a-repo-642"))
 check(state == rp.MISSING and "no such path" in reason and note is None,
       "check: a nonexistent path is `missing`, with no git call attempted")
 
