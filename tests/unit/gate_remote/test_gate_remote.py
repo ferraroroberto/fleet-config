@@ -22,8 +22,9 @@ REPO = Path(__file__).resolve().parent.parent.parent.parent
 sys.path.insert(0, str(REPO / "skills" / "_lib"))
 import box_lock  # noqa: E402
 import gate_evidence as ge  # noqa: E402
-from gate_remote import route, settings  # noqa: E402
+from gate_remote import history, route, settings  # noqa: E402
 from git_run import run_git  # noqa: E402
+from lane_log import store as lane_store  # noqa: E402
 from port_sampler import guard  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
@@ -239,12 +240,52 @@ def stages_kept_here(b: Bench) -> None:
     check(sorted(b.stages) == ["fleet_ratchets.probe_fake_ratchet", PRIVATE.partition(":")[0]],
           f"the left-out ratchet and the probe ratchet run here, other stages do not -- {b.stages}")
     detail = ge.check(b.repo, "gate")[1]
-    check("personal_data" not in detail and SHOTS in detail, f"a stage run here is not listed as missing -- {detail}")
+    check("NOT_RUN=stage scripts/ratchets/personal_data" not in detail and SHOTS in detail, f"a stage run here is not listed as missing -- {detail}")
     check(ge.mac_nightly_state(b.repo)[:2] == ("unverified", ["src/p.py"]), "the Mac nightly line is read from it")
     b.stage_code = 1
     _, _, err, where = b.gate("always", [PASS])
     check(where == "local" and "did not pass on this PC" in err, f"one that fails here sends the gate here -- {err}")
     b.stage_code = 0
+
+
+def host_history(b: Bench) -> None:
+    """Every run leaves its host, and a report counts runs and merges per host without guessing."""
+    since = lane_store.parse_ts("2000-01-01T00:00:00Z")
+    b.busy(0)
+    b.stage_code = 0
+    lane_store.events_file().unlink()
+    b.gate("off")
+    b.gate("always", [PASS])
+    here, there = history.gates(lane_store.read_rows(lane_store.events_file()), since)
+    tree = ge.tree_hash(b.repo)[0]
+    check((here["where"], there["where"]) == ("local", "box.a") and here["wtree"] == there["wtree"] == tree
+          and isinstance(there["seconds"], int), f"a local and a routed run each leave host, tree and time -- {here} {there}")
+    detail = ge.check(b.repo, "gate")[1]
+    check("GATE_HOST=box.a wall=" in detail and "also run on the PC:" in detail, f"check gives the PR's line -- {detail}")
+    check("GATE_HOST=unknown wall=unknowns" in ge.host_note({}), "a record from before the log is unknown, never local")
+    with mock.patch.object(ge.lane_store, "record_gate", side_effect=OSError("full")):
+        code, _, err, _ = b.gate("off")
+    check(code == 0 and "lane log not written" in err, f"a failed write is said and never fails the gate -- {err}")
+    old = {"ts": "2026-01-01T00:00:00Z", "kind": "gate", "label": "gate", "exit": 0}
+    red = {**there, "where": "box-b", "exit": 1, "wtree": "red"}
+    lines = history.report([here, there, old, red], [history.Merge("r", tree), history.Merge("r", "red")], ["gone"])
+    check(lines[0] == "GATE_HISTORY=ok runs=4 box-b=1 (25%) box.a=1 (25%) local=1 (25%) unknown=1 (25%)", f"runs per host -- {lines}")
+    check(lines[-2:] == ["MERGES=2 box.a=1 (50%) unmatched=1 (50%)", "NOT_READ=gone"],
+          f"a merge counts for the host that passed its tree, a red proves none -- {lines}")
+    check(history.report([])[0].startswith("GATE_HISTORY=unknown"), "no rows is unknown, not zero use")
+    fleet = b.root / "fleet"
+    for name in ("demo", "empty"):
+        (fleet / name).mkdir(parents=True)
+        run_git(["-C", str(fleet / name), "init", "-q", "-b", "main"])
+        run_git(["-C", str(fleet / name), "remote", "add", "origin", f"https://github.com/ferraroroberto/{name}.git"])
+    tree = run_git(["-C", str(fleet / "demo"), "write-tree"]).stdout.strip()
+    commit = run_git(["-C", str(fleet / "demo"), "-c", "user.name=t", "-c", "user.email=t@example.com",
+                      "commit-tree", tree, "-m", "x"]).stdout.strip()
+    run_git(["-C", str(fleet / "demo"), "update-ref", "refs/remotes/origin/main", commit])
+    projects = b.root / "projects.toml"
+    projects.write_text("[demo]\n[empty]\n[global]\narchitecture_ignore = []\n", encoding="utf-8")
+    got = history.merges(fleet, since, projects)
+    check(got == ([history.Merge("demo", tree)], ["empty"]), f"merges are read by tree, an unreadable repo is named -- {got}")
 
 
 def settings_checks(b: Bench) -> None:
@@ -282,6 +323,7 @@ try:
         unknown_runs_here(bench)
         queued_gate_moves(bench)
         stages_kept_here(bench)
+        host_history(bench)
         settings_checks(bench)
 finally:
     remove_dir(bench.repo)

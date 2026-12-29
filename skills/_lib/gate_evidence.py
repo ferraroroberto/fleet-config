@@ -62,6 +62,10 @@ Subcommands
           UNKNOWN   the tree hash could not be computed (exit 2)
         STALE names the changed paths on stderr.
 
+  history --since <YYYY-MM-DD> [--root <folder of the fleet's repos>]
+        Gate runs per host, each host's median time, and the merges whose tree a gate on that host
+        passed. A run with no host recorded is ``unknown``, a merge with no matching run ``unmatched``.
+
   check-red [--label red] [--repo <path>]
         Did the recorded run of ``L`` FAIL on a tree other than the current one (a bug fix's test seen red
         before the fix)? Prints exactly one of RED (exit 0), NOT_RED (the record passed or
@@ -97,7 +101,7 @@ import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, Iterator, List, Optional, Tuple
+from typing import Dict, Iterator, List, Optional, Sequence, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fleet_core import (
@@ -108,6 +112,7 @@ from fleet_core import (
 from fleet_core.process_tree import end_tree  # noqa: E402
 from fleet_core.state_rows import pid_state  # noqa: E402
 from fleet_core.utf8_stdio import ensure_utf8_stdio  # noqa: E402
+from gate_remote import history as gate_history  # noqa: E402
 from gate_remote import route as gate_route  # noqa: E402
 from gate_remote import settings as gate_settings  # noqa: E402
 from git_run import run_git  # noqa: E402
@@ -436,12 +441,14 @@ def _run_on_host(repo: Path, label: str, argv: List[str], units: bool, timeout_s
         before = tree_hash(repo)
         return before
 
+    started = time.monotonic()
     done = gate_route.send(repo, label, settings, own_reason=own_reason, tree_of=tree_of,
                            busy=lambda: port_guard.wait_reason(settings.max_local), say=_note, queued=queued)
     if done is None:
         return None
-    _log_gate_run(repo, label, done.code)
-    where = {"where": done.where, "not_run": done.not_run, "skipped": done.skipped, "ran_here": done.ran_here}
+    seconds = time.monotonic() - started
+    _log_gate_run(repo, label, done.code, done.where, seconds, before[0], done.ran_here)
+    where = {"where": done.where, "seconds": round(seconds), "not_run": done.not_run, "skipped": done.skipped, "ran_here": done.ran_here}
     return done.code, _record(repo, label, argv, done.code, before, where, mac_nightly_paths(done.output), done.probe_read)
 
 
@@ -464,7 +471,7 @@ def _run_in_slot(repo: Path, label: str, argv: List[str], units: bool, timeout_s
         print(f"gate_evidence: could not start {argv[0]!r}: {exc}", file=sys.stderr)
         code = 127
     seconds = time.monotonic() - started
-    facts: Dict[str, object] = {"where": gate_route.LOCAL}
+    facts: Dict[str, object] = {"where": gate_route.LOCAL, "seconds": round(seconds)}
     stopped = _early_stop(run_dir) if run_dir else ""
     if stopped:
         facts["early_stop"] = stopped
@@ -472,7 +479,7 @@ def _run_in_slot(repo: Path, label: str, argv: List[str], units: bool, timeout_s
     partly = _partly_run(run_dir) if run_dir else []
     if partly:
         facts["partly_run"] = partly
-    _log_gate_run(repo, label, code)
+    _log_gate_run(repo, label, code, gate_route.LOCAL, seconds, before[0])
     line = _record(repo, label, argv, code, before, facts, probes, scanned)
     if run_dir is not None:
         _record_units(run_dir, label, before[0], code, seconds)
@@ -529,10 +536,11 @@ def _record(repo: Path, label: str, argv: List[str], code: int, hashed: Tuple[Op
     return f"EVIDENCE=recorded label={label} exit={code} wtree={after[:12]} where={facts['where']}{partly}{early}"
 
 
-def _log_gate_run(repo: Path, label: str, code: int) -> None:
-    """Count this run for the lane log (a red is a non-zero exit); never changes the gate's result."""
+def _log_gate_run(repo: Path, label: str, code: int, where: str, seconds: float, wtree: Optional[str],
+                  ran_here: Sequence[str] = ()) -> None:
+    """Count this run for the lane log and the host history; never changes the gate's result."""
     try:
-        lane_store.record_gate(repo, label, code)
+        lane_store.record_gate(repo, label, code, where=where, seconds=seconds, wtree=wtree, ran_here=ran_here)
     except (OSError, ValueError, TimeoutError) as exc:
         print(f"gate_evidence: lane log not written: {type(exc).__name__}", file=sys.stderr)
 
@@ -570,12 +578,14 @@ def check(repo: Path, label: str, expect_cmd: Optional[str] = None) -> Tuple[str
 
 
 def host_note(record: Dict[str, object]) -> str:
-    """For a record from a gate host, where it ran and what did not run there; empty for a local one."""
-    where = record.get("where", gate_route.LOCAL)
-    if where == gate_route.LOCAL:
-        return ""
+    """The ``GATE_HOST=`` line a PR's Validation section carries and, for a gate host, what did not run there."""
+    where = record.get("where", "unknown")
+    again = ", ".join(str(stage) for stage in record.get("ran_here") or [])
+    line = f"\nGATE_HOST={where} wall={record.get('seconds', 'unknown')}s" + (f" also run on the PC: {again}" if again else "")
+    if where in (gate_route.LOCAL, "unknown"):
+        return line
     rows = [str(row) for row in record.get("not_run") or []]
-    lines = [f"\nwhere={where} not_run={len(rows)} tests_skipped_there={record.get('skipped')}"]
+    lines = [line, f"where={where} not_run={len(rows)} tests_skipped_there={record.get('skipped')}"]
     # A left-out stage is a whole check, so every one is named; the tests are capped.
     stages = [row for row in rows if row.startswith("stage ")]
     tests = [row for row in rows if not row.startswith("stage ")]
@@ -640,6 +650,19 @@ def mac_nightly_state(repo: Path, label: str = "gate") -> Tuple[str, List[str], 
     return "none", [], ""
 
 
+def _print_history(since: str, root: Path) -> int:
+    """Gate runs per host and the merges that relied on each; exit 2 when nothing is recorded or the date is bad."""
+    start = lane_store.parse_ts(f"{since}T00:00:00Z")
+    if start is None:
+        print("GATE_HISTORY=unknown reason=--since is not a YYYY-MM-DD date")
+        return 2
+    rows = gate_history.gates(lane_store.read_rows(lane_store.events_file()), start)
+    landed, unread = gate_history.merges(root, start) if rows else ([], [])
+    lines = gate_history.report(rows, landed, unread)
+    print("\n".join(lines))
+    return 0 if rows else 2
+
+
 _CHECK_EXIT = {"FRESH": 0, "STALE": 1, "MISSING": 1, "UNKNOWN": 2}
 _CHECK_RED_EXIT = {"RED": 0, "NOT_RED": 1, "SAME_TREE": 1, "MISSING": 1, "UNKNOWN": 2}
 
@@ -668,7 +691,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     mac = sub.add_parser("mac-nightly")
     mac.add_argument("--label", default="gate")
     mac.add_argument("--repo", type=Path, default=Path.cwd())
+    past = sub.add_parser("history")
+    past.add_argument("--since", required=True, help="a UTC date, YYYY-MM-DD")
+    past.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[3], help="the folder of the fleet's repos")
     args = parser.parse_args(raw)
+    if args.cmd == "history":
+        return _print_history(args.since, args.root)
     repo = args.repo.resolve()
 
     if args.cmd == "run":
