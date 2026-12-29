@@ -22,8 +22,12 @@ A setting that cannot be read or used keeps today's value (off, 2 gates) and pri
 
 Only the repo's own gate is sent: the label is `gate`, the repo has a `[ci.remote_gate]` table, and the run reports no per-unit history (`--units`, `run_acceptance.py`) and has no `--timeout-s`. A gate started inside a gate stays with its parent. The host runs the commands of that table, not the command passed to `run`; how a host works and how to add one is project-scaffolding's `docs/testing/remote-gate-hosts.md`.
 
+Every gate-bearing repo has the table. One whose gate cannot run off this PC has only `skip_reason = "..."` in it, and the route line prints that reason. A repo is also kept here while a ratchet it enables is in neither `commands` nor `not_run`, and the line names the ratchet, so one added later is never silently missing from a remote pass.
+
+**A queued gate asks again.** When every host was busy or unreachable and the gate waits for a local slot, it asks each host every 30 seconds whether it is idle (one short SSH command) and goes to the first that is. If another gate gets there first, it returns to its old place in the queue, with the time already waited counted. After any other unknown it stays here. The tree is hashed again when it leaves, so an edit made while queued is what the host tests.
+
 - **A pass or a fail** counts only for exactly the tree hashed here. A fail is a red gate, with the end of the host's log on stderr.
-- **Unknown** is never a result. A host that is busy, unreachable or not set up is skipped for the next one; any other unknown (a tree mismatch, a run past its time) ends the search. The gate then runs here at once, in the normal queue.
+- **Unknown** is never a result. A host that is busy, unreachable or not set up is skipped for the next one; any other unknown (a tree mismatch, a run past its time) ends the search. The gate then goes to the normal queue here.
 - **Two things still run here after a host's pass**: each ratchet the table lists in `not_run` (the personal data ratchet's terms never leave this PC), and the probe fake ratchet where the repo enables it, because the Mac nightly line below is read from its output. If one does not pass, the whole gate runs here.
 
 Every decision prints one `GATE_ROUTE=<alias|local> ...` line on stderr. The record gains `where` (the alias, or `local`), and for a host `not_run` (stages and tests it did not run), `skipped` (its own count, `unknown` when no pytest run reported) and `ran_here`. `check` accepts such a record like any other and names the gaps on stderr: `where=<alias> not_run=<n>`, then one `NOT_RUN=` line each. A host's address is never printed or recorded. Tested in `tests/unit/gate_remote/test_gate_remote.py`.

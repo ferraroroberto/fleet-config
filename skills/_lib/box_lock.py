@@ -348,7 +348,8 @@ def held(mode: str, repo: str, timeout_minutes: float = DEFAULT_TIMEOUT_MINUTES,
          report: Callable[[str], None] = log.info,
          clock: Callable[[], float] = time.monotonic,
          sleep: Callable[[float], None] = time.sleep, limit: Optional[int] = None,
-         admit: Callable[[], Optional[str]] = lambda: None, name: str = "box load lock") -> Iterator[Path]:
+         admit: Callable[[], Optional[str]] = lambda: None, name: str = "box load lock",
+         waiting: Callable[[], None] = lambda: None, since_ns: Optional[int] = None) -> Iterator[Path]:
     """Hold the lock in ``mode`` for the body, waiting at most ``timeout_minutes``.
 
     The first busy look queues a ticket (see the module doc), so the wait is in
@@ -357,6 +358,8 @@ def held(mode: str, repo: str, timeout_minutes: float = DEFAULT_TIMEOUT_MINUTES,
     without real time. ``limit`` makes it a counted acquire. ``admit`` is asked
     once the lock is free and returns why the caller must still wait, or ``None``;
     the caller keeps its place in the queue meanwhile. ``name`` labels the lines.
+    ``waiting`` runs before each sleep and may raise to give up the wait; a caller that
+    comes back passes its first arrival as ``since_ns`` and gets its old place.
     """
     deadline = clock() + timeout_minutes * 60
     last_report = None
@@ -372,7 +375,7 @@ def held(mode: str, repo: str, timeout_minutes: float = DEFAULT_TIMEOUT_MINUTES,
                 release(marker)
             why = refusal or f"held by {describe_holders(blockers)}"
             if ticket is None:
-                ticket = enqueue(mode, repo, folder)
+                ticket = enqueue(mode, repo, folder, time.time_ns if since_ns is None else lambda: since_ns)
             now = clock()
             if now >= deadline:
                 raise BoxLockTimeout(
@@ -380,6 +383,7 @@ def held(mode: str, repo: str, timeout_minutes: float = DEFAULT_TIMEOUT_MINUTES,
             if last_report is None or now - last_report >= REPORT_EVERY_SECONDS:
                 report(f"ℹ️ {name}: waiting for a {mode} slot -- {why}")
                 last_report = now
+            waiting()
             sleep(min(poll_seconds * random.uniform(0.5, 1.5), max(0.0, deadline - now)))
     finally:
         dequeue(ticket, folder)

@@ -115,8 +115,14 @@ def wait_reason(limit: int, read: Callable[[], Reading] = port_use, folder: Opti
 def slot(repo: str, read: Callable[[], Reading] = port_use, folder: Optional[Path] = None,
          probe: Callable[[int], Optional[bool]] = pid_state, say: Callable[[str], None] = log.info,
          clock: Callable[[], float] = time.monotonic,
-         sleep: Callable[[float], None] = time.sleep, limit: int = MAX_GATES) -> Iterator[Dict[str, str]]:
-    """Hold a gate slot for the body; yields the environment the gate's processes need."""
+         sleep: Callable[[float], None] = time.sleep, limit: int = MAX_GATES,
+         waiting: Callable[[], None] = lambda: None, since_ns: Optional[int] = None,
+         waited_s: float = 0.0) -> Iterator[Dict[str, str]]:
+    """Hold a gate slot for the body; yields the environment the gate's processes need.
+
+    ``waiting`` runs on every look that finds no slot and may raise to leave the queue. A gate that
+    comes back passes ``since_ns`` (its first arrival) and ``waited_s`` to keep its place and its deadline.
+    """
     if nested(probe):
         say("PORT_GUARD=nested the gate that started this one holds the slot")
         yield {}
@@ -133,8 +139,9 @@ def slot(repo: str, read: Callable[[], Reading] = port_use, folder: Optional[Pat
     with contextlib.ExitStack() as stack:
         try:
             marker = stack.enter_context(box_lock.held(
-                box_lock.SHARED, repo, MAX_WAIT_MINUTES, folder=folder, probe=probe, report=say, clock=clock,
-                sleep=sleep, limit=limit, admit=ports_full, name="port guard"))
+                box_lock.SHARED, repo, max(0.0, MAX_WAIT_MINUTES - waited_s / 60), folder=folder, probe=probe, report=say, clock=clock,
+                sleep=sleep, limit=limit, admit=ports_full, name="port guard",
+                waiting=waiting, since_ns=since_ns))
         except box_lock.BoxLockTimeout as exc:
             say(f"⚠️ PORT_GUARD=timeout {exc}; starting the gate anyway")
             # Counted although it is over the bound, so the gates behind it still see it running.
@@ -142,7 +149,7 @@ def slot(repo: str, read: Callable[[], Reading] = port_use, folder: Optional[Pat
             if marker is not None:
                 stack.callback(box_lock.release, marker)
         else:
-            waited = f"waited={clock() - started:.0f}s"
+            waited = f"waited={waited_s + clock() - started:.0f}s"
             if last.percent is None:
                 say(f"⚠️ PORT_GUARD=unknown {waited} port use not read ({last.detail}); "
                     f"only the bound of {limit} gates applied")

@@ -48,6 +48,10 @@ fleet_glossary = { src = "docs/fleet-glossary.md", sha = "de45032e921213d76be5b5
 start_here_ratchet_doc = { src = "docs/ratchets/writing/start-here-ratchet.md", sha = "de45032e921213d76be5b5deb5b2468c784ba83c", dest = "docs/ratchets/writing/start-here-ratchet.md" }
 security_ratchet_doc = { src = "docs/ratchets/safety/security-ratchet.md", sha = "de45032e921213d76be5b5deb5b2468c784ba83c", dest = "docs/ratchets/safety/security-ratchet.md" }
 
+# The gate stays on this PC: `gate_remote/route.py` reads the reason and prints it.
+[ci.remote_gate]
+skip_reason = "its test-value ratchet reads the per-unit run history a gate writes on the PC, and its tests drive PowerShell and the PC's hook wiring"
+
 [static_ratchet]
 enabled  = true
 baseline = ".ratchets/static.json"

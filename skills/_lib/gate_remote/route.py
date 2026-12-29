@@ -13,12 +13,17 @@ leaves to this PC are run here after a host's pass, so that pass never hides the
   host's log.
 
 One that does not pass here ends in the whole gate running here.
+
+A gate that no host took, and that then queues for a local slot, asks again: `Queued.look` runs while
+it waits and raises `HostFree` once a host says it is idle, and the caller sends the gate there. The
+question is one short ssh command, so a busy host costs no bundle.
 """
 
 from __future__ import annotations
 
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -43,6 +48,14 @@ RUN_TIMEOUT_S = 3000
 STAGE_TIMEOUT_S = 900
 # A remote run prints nothing until its verdict; this keeps it from looking like a hang.
 REPORT_EVERY_S = 60
+# How often a queued gate asks whether a host is idle. The wait it can save is minutes long.
+RETRY_EVERY_S = 30
+PROBE_CONNECT_S = 5
+PROBE_TIMEOUT_S = 15
+# The host half takes this folder as its lock and refuses while the Actions runner has a job
+# (project-scaffolding's remote_gate_host.py). It checks both again itself, so a race only costs a "busy".
+# The [.] keeps pgrep from finding this command's own line.
+PROBE = 'if [ -d "$HOME/.mac-ci-lock" ] || pgrep -f "Runner[.]Worker" >/dev/null 2>&1; then echo held; else echo idle; fi'
 LOG_LINES = 80
 EXITS = {"pass": 0, "fail": 1, "unknown": 3}
 # The host never started on the gate, so the next one is worth asking. Any other unknown is about
@@ -52,7 +65,7 @@ NEXT_HOST_REASONS = {"busy", "unreachable", "no-host", "bad-host", "no-python", 
 _VERDICT = re.compile(r"^REMOTE_GATE=(?P<word>pass|fail|unknown) reason=(?P<reason>[a-z-]+) host=\S+ "
                       r"tree=(?P<tree>\S+) skipped=(?P<skipped>\d+|unknown) seconds=\d+(?: detail=(?P<detail>.*))?$")
 _SKIP_MARK = "REMOTE_GATE_SKIP="
-_RATCHET_SCRIPT = re.compile(r"^scripts/ratchets/\w+_ratchet\.py$")
+_RATCHET_SCRIPT = re.compile(r"^scripts/(?:ratchets/)?\w+_ratchet\.py$")
 _RATCHET_MODULE = re.compile(r"^fleet_ratchets\.\w+_ratchet$")
 PROBE_TABLE = "probe_fake_ratchet"
 
@@ -76,6 +89,14 @@ class Stage(NamedTuple):
     probe: bool = False
 
 
+class HostFree(Exception):
+    """A host is idle while the gate waits here: leave the queue and send it to `host`."""
+
+    def __init__(self, host: Host) -> None:
+        super().__init__(host.alias)
+        self.host = host
+
+
 class Result(NamedTuple):
     code: int
     where: str
@@ -95,7 +116,25 @@ def table_of(repo: Path) -> Tuple[Optional[Dict[str, Any]], str]:
     if error:
         return None, ".fleet.toml could not be read"
     found = (fleet_toml.table(data, "ci") or {}).get("remote_gate")
+    if isinstance(found, dict) and "skip_reason" in found:
+        return None, f"the repo keeps its gate here: {found['skip_reason']}"
     return (found, "") if isinstance(found, dict) else (None, "repo not adopted ([ci.remote_gate])")
+
+
+def uncovered(repo: Path, table: Dict[str, Any]) -> List[str]:
+    """The ratchets `repo` enables that its table neither runs on the host nor lists in `not_run`.
+
+    Without this a ratchet added to the repo later would be missing from every remote pass, and nothing would say so.
+    The probe fake ratchet is left out: this PC always runs it (see the module doc).
+    """
+    commands = table.get("commands")
+    rows = [" ".join(_strings(row)) for row in commands] if isinstance(commands, list) else []
+    named = "\n".join([*rows, *_strings(table.get("not_run"))])
+    if "run_ratchets" in named:
+        return []
+    return [name for name, block in (fleet_toml.load(repo) or {}).items()
+            if name.endswith("_ratchet") and isinstance(block, dict) and block.get("enabled") is True
+            and name != PROBE_TABLE and not re.search(rf"(?<![a-z_]){name}(?![a-z])", named)]
 
 
 def _strings(value: Any) -> List[str]:
@@ -107,10 +146,12 @@ def _probe_enabled(repo: Path) -> bool:
 
 
 def local_stages(repo: Path, table: Dict[str, Any]) -> List[Stage]:
-    """The stages this PC runs beside a host's pass (see the module doc). A ratchet takes no arguments."""
-    python = next((p for p in (repo / ".venv/Scripts/python.exe", repo / ".venv/bin/python") if p.is_file()), None)
-    if python is None:
-        return []
+    """The stages this PC runs beside a host's pass (see the module doc). A ratchet takes no arguments.
+
+    A repo without a venv keeps its ratchets as scripts, which this interpreter can run.
+    """
+    python = next((p for p in (repo / ".venv/Scripts/python.exe", repo / ".venv/bin/python") if p.is_file()),
+                  Path(sys.executable))
     stages = []
     for entry in _strings(table.get("not_run")):
         name = entry.partition(":")[0].strip()
@@ -215,15 +256,54 @@ def _finish(repo: Path, host: Host, verdict: Verdict, table: Dict[str, Any], say
                   any(stage.probe for stage in stages))
 
 
+def host_idle(host: Host) -> bool:
+    """Does `host` say it could take a gate now? No answer, or any other one, is not idle."""
+    env = native_ssh_first({**os.environ})
+    program = shutil.which("ssh", path=next((v for k, v in env.items() if k.upper() == "PATH"), None))
+    if program is None:
+        return False
+    try:
+        # security-exempt: no shell here, and `--` keeps the owner's own host setting from being read as an option
+        done = subprocess.run([program, "-o", "BatchMode=yes", "-o", f"ConnectTimeout={PROBE_CONNECT_S}", "--",
+                               host.destination, PROBE],
+                              stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", env=env, timeout=PROBE_TIMEOUT_S, creationflags=NO_WINDOW)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return done.returncode == 0 and done.stdout.strip() == "idle"
+
+
+class Queued:
+    """The hosts a gate waiting for a local slot may still go to; none once `send` ruled hosts out."""
+
+    def __init__(self, idle: Callable[[Host], bool] = host_idle, clock: Callable[[], float] = time.monotonic) -> None:
+        self.hosts: Tuple[Host, ...] = ()
+        self._idle, self._clock = idle, clock
+        self._asked = clock()
+
+    def look(self) -> None:
+        """Raise `HostFree` for the first idle host, asking at most every `RETRY_EVERY_S`."""
+        if not self.hosts or self._clock() - self._asked < RETRY_EVERY_S:
+            return
+        host = next((h for h in self.hosts if self._idle(h)), None)
+        self._asked = self._clock()
+        if host is not None:
+            raise HostFree(host)
+
+
 def send(repo: Path, label: str, settings: Settings, *, own_reason: str, tree_of: Callable[[], Tuple[Optional[str], str]],
-         busy: Callable[[], Optional[str]], say: Say, scaffold: Path = e2e_route.DEFAULT_SCAFFOLD,
+         busy: Callable[[], Optional[str]], say: Say, queued: Optional[Queued] = None, scaffold: Path = e2e_route.DEFAULT_SCAFFOLD,
          run: Run = run_runner,
          stage_run: Callable[[Path, Stage], Tuple[Optional[int], str]] = run_stage) -> Optional[Result]:
     """Run the gate on a host when the settings, the repo and a free host allow it; `None` means run it here.
 
     `own_reason` is the caller's reason to keep this run here, or empty. `busy` says why the gate
-    would wait for a local slot, or `None` when one is free.
+    would wait for a local slot, or `None` when one is free. `queued` is given the hosts to ask again
+    if this run ends up waiting here: all of them, or none when the run may not leave or a host was spent on it.
     """
+    if queued is not None:
+        queued.hosts = ()
+
     def here(reason: str) -> None:
         say(f"GATE_ROUTE={LOCAL} reason={reason}")
 
@@ -236,10 +316,15 @@ def send(repo: Path, label: str, settings: Settings, *, own_reason: str, tree_of
     table, why = table_of(repo)
     if table is None:
         return here(why)
+    missing = uncovered(repo, table)
+    if missing:
+        return here(f"[ci.remote_gate] does not cover {', '.join(missing)}")
     if not settings.hosts:
         return here("no gate host registered")
     if not (scaffold / RUNNER_REL).is_file():
         return here("the project-scaffolding checkout has no remote_gate.py")
+    if queued is not None:
+        queued.hosts = settings.hosts
     waiting = busy()
     if settings.mode != ALWAYS and waiting is None:
         return here("a local slot is free")
@@ -249,6 +334,8 @@ def send(repo: Path, label: str, settings: Settings, *, own_reason: str, tree_of
     for host in settings.hosts:
         say(f"ℹ️ gate route: sending to {host.alias} mode={settings.mode} ({waiting or 'a local slot is free'})")
         verdict = _ask(repo, host, scaffold, tree, run, say)
+        if queued is not None and verdict.reason not in NEXT_HOST_REASONS:
+            queued.hosts = ()
         if verdict.word != "unknown":
             say(f"GATE_ROUTE={host.alias} verdict={verdict.word} reason={verdict.reason} "
                 f"tree={tree[:12]} skipped={verdict.skipped}")
