@@ -289,7 +289,8 @@ try:
     proc = mock.Mock(returncode=partly, stdout="SKIPPED 1 check(s):", stderr="", stack_dump=None)
     tally = Tally()
     with mock.patch.object(shared, "_run_suite", return_value=proc), contextlib.redirect_stdout(io.StringIO()) as said:
-        tally.run_suite("half_suite", "half.py")
+        # Not `run_suite`: it reports a unit, and under the gate that stub would join the run's own report.
+        tally.add(*shared._subprocess_unit_check("half_suite", "half.py"), unit="half_suite")
     check(tally.partly_units == ["half_suite"] and tally.skipped == 0 and tally.failures == 0
           and "PARTLY" in said.getvalue(), f"the gate says partly run ({tally.partly_units}, {said.getvalue()!r})")
 
