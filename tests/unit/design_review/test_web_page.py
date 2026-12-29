@@ -16,8 +16,7 @@ import struct
 import sys
 
 from _suite import REPO, _h, check  # noqa: E402
-from acceptance.shared import SKIP_EXIT  # noqa: E402
-from check_harness import CheckHarness  # noqa: E402
+from check_harness import PARTLY_EXIT, CheckHarness  # noqa: E402
 from design_lint.spec import parse_spec  # noqa: E402
 from design_review import evaluate, report  # noqa: E402
 from design_review import rubric as rubric_mod
@@ -514,8 +513,8 @@ _code_nb, _fails_nb, _skips_nb = _browser_verdict({
         {"id": "desktop-light-home", "status": "error", "reason": _NO_BUF},
     ],
 })
-check(_code_nb == SKIP_EXIT and not _fails_nb and len(_skips_nb) == 1 and "ERR_NO_BUFFER_SPACE" in _skips_nb[0],
-      f"persisted ERR_NO_BUFFER_SPACE reports SKIP_EXIT (not verified), never a product fail: {(_code_nb, _fails_nb, _skips_nb)}")
+check(_code_nb == PARTLY_EXIT and not _fails_nb and len(_skips_nb) == 1 and "ERR_NO_BUFFER_SPACE" in _skips_nb[0],
+      f"persisted ERR_NO_BUFFER_SPACE reports partly run (not verified), never a product fail: {(_code_nb, _fails_nb, _skips_nb)}")
 
 _code_perf_nb, _fails_perf_nb, _skips_perf_nb = _browser_verdict({
     **_base_doc,
@@ -523,8 +522,8 @@ _code_perf_nb, _fails_perf_nb, _skips_perf_nb = _browser_verdict({
         {"id": "phone-light-home", "status": "ok", "metrics": {"perf": {"lcp_ms": {"error": f"cold load: {_NO_BUF}"}}}},
     ],
 })
-check(_code_perf_nb == SKIP_EXIT and not _fails_perf_nb and len(_skips_perf_nb) == 1,
-      f"persisted cold-load ERR_NO_BUFFER_SPACE reports SKIP_EXIT: {(_code_perf_nb, _fails_perf_nb, _skips_perf_nb)}")
+check(_code_perf_nb == PARTLY_EXIT and not _fails_perf_nb and len(_skips_perf_nb) == 1,
+      f"persisted cold-load ERR_NO_BUFFER_SPACE reports partly run: {(_code_perf_nb, _fails_perf_nb, _skips_perf_nb)}")
 
 _code_other, _fails_other, _skips_other = _browser_verdict({
     **_base_doc,
