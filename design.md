@@ -70,7 +70,7 @@ typography:   # sizes [lint: token-values, font-scale]; weights, line heights an
   body-sm:    { fontFamily: "system-ui, sans-serif", fontSize: 0.875rem, fontWeight: 400, lineHeight: 1.45 }   # 14px — every secondary line: paths, status, "last run", row meta, helper copy
   label:      { fontFamily: "system-ui, sans-serif", fontSize: 0.875rem, fontWeight: 600, lineHeight: 1.1 }   # 14px — field and control labels, button text
   caption:    { fontFamily: "system-ui, sans-serif", fontSize: 0.75rem, fontWeight: 600, lineHeight: 1.1 }   # 12px — chips, badges and timestamps only
-  overline:   { fontFamily: "system-ui, sans-serif", fontSize: 0.75rem, fontWeight: 600, lineHeight: 1.1, letterSpacing: "0.06em", textTransform: uppercase }   # 12px — list group headers only (date groups); the one legal caps use, never a Settings group label (that is `settings-group.label*`)
+  overline:   { fontFamily: "system-ui, sans-serif", fontSize: 0.875rem, fontWeight: 600, lineHeight: 1.1 }   # 14px in fg-muted — list group headers only (date groups), in sentence case with no added tracking; never a Settings group label (that is `settings-group.label*`)
 rounded:   # [lint: token-values]
   sm:   8px
   md:   12px
@@ -314,12 +314,17 @@ introduce ad-hoc sizes. `[lint: font-scale]`
   **`heading-md`** titles a section or group inside a view. A heading is never
   rendered smaller than the body text it introduces (measured as `TYPE-07`,
   fleet-config#1341). `[review]`
-- **Caps are legal in one place.** `[review]` `text-transform: uppercase` goes through
-  the `overline` role only, and only for list group headers (e.g. date
-  groups). `[lint: uppercase-role]` Chips and badges are sentence case. Numbers and units are never
-  transformed: "3M 33S" reads as mega, not minutes. Everywhere else, use
-  weight, not case, for hierarchy. The rule is about how the label reads,
-  not how it is made: a button, tab or heading whose characters are already
+- **No label is set in capitals.** No role carries
+  `text-transform: uppercase`. A list group header (e.g. a date
+  group) is the `overline` role: sentence case, 14px/600 in `fg-muted`, with
+  no added letter spacing. Chips and badges are sentence case. Numbers and units are never
+  transformed: "3M 33S" reads as mega, not minutes. Use weight, size and
+  colour, not case, for hierarchy. `[lint: uppercase-role, overline-caps]`
+- **No eyebrow.** A short label directly above a larger heading, set in
+  capitals, wide tracking or the accent colour, is decoration: the heading
+  names the view on its own, and a fact worth keeping goes in the context line
+  under it (measured as `TYPE-08`). `[review]`
+- **How a label reads, not how it is made**, is what counts: a button, tab or heading whose characters are already
   typed in capitals breaks it the same as `text-transform` does, and only an
   acronym (an API, a PDF, a language chip such as ES) is exempt (measured as
   `TYPE-05`, fleet-config#1365). And each kind of label (buttons, tabs, menu
@@ -480,16 +485,20 @@ Every data-backed surface declares exactly one of **five lifecycle states** —
 the whole `data-state` vocabulary for async surfaces (home-automation#409): `[lint: async-lifecycle]`
 
 - **loading** says what it is reading (`Reading security status…`) via the
-  canonical `empty-state` block — never a blank pane. `[review]`
+  canonical `empty-state` block — never a blank pane (measured on a synthetic
+  run as `COMP-21`). `[review]`
 - **empty** is the *true-empty* message ("no schedules yet"), also the
-  `empty-state` block — visually distinct from loading and from failure. `[review]`
+  `empty-state` block — visually distinct from loading and from failure, and
+  always in words (`COMP-23`). `[review]`
 - **stale** (a background refresh failed *after* a good read) **preserves the
   last-known content**, labels it inline
   `Last updated <time> · live data unavailable`, and **disables
   freshness-sensitive actions** — stale state is never actionable (an
   arm/disarm button acting on stale data is a hazard, not a convenience). `[review]`
 - **error** (no good data yet) is an `empty-state` block with a Lucide glyph,
-  a one-line reason, and **at most one** concise Retry action. `[review]`
+  a one-line reason, and **at most one** concise Retry action; a failed read is
+  never drawn as the empty state or left blank (measured on a synthetic run as
+  `COMP-22`). `[review]`
 
 Feedback stays at the right altitude: **passive/background status renders
 inline beside the affected surface; a global toast is reserved for
@@ -1093,7 +1102,9 @@ hand-picked per app. `[review]`
   alive (voice-transcriber#265). An app may swap the dot for
   one role glyph (a crown for a coordinating session) on the same corner. `[review]`
 - **status chip** — the `chip` geometry in **one tone map,
-  for exceptions only**; a normal state gets no chip. **Neutral**
+  for exceptions only**; a normal state gets no chip: it is a plain word on the
+  row's meta line. When over half the rows of a list of four or more carry a
+  chip, the chip marks nothing (measured as `COMP-20`). **Neutral**
   (`neutral-soft`, `fg`): a plain fact (detached, paused, stale). **Accent**
   (`accent-soft`, `accent-text`): work in progress. **Attention** (16%
   `attention` tint, `attention-text`): needs the user soon or ahead of plan
@@ -1589,9 +1600,9 @@ byte-for-byte components. `[review]`
 - **Don't** show a destructive action as a visible per-row button, split a row into icon columns with vertical rules, or put controls inside a disclosure `summary`. `[review]`
 - **Don't** mix a second icon set or hand-draw a one-off glyph — use the matching Lucide icon. `[lint: icon-set, glyph-icons]`
 - **Don't** declare one manifest icon as both `any` and `maskable`, `[lint: app-icon-family]` or redraw the app identity independently for the tray. `[review]`
-- **Don't** set a line people read in `caption`, `[review]` or uppercase anything but an `overline` group header `[lint: uppercase-role]` — secondary lines are `body-sm`, and numbers and units are never transformed. `[review]`
+- **Don't** set a line people read in `caption`, `[review]` or set any label in capitals, an `overline` group header included, `[lint: uppercase-role, overline-caps]` or put an eyebrow above a heading — secondary lines are `body-sm`, and numbers and units are never transformed. `[review]`
 - **Don't** draw inline code at `caption` size or on `canvas-subtle`, and don't give each fragment of one agent turn its own card and header. `[review]`
-- **Don't** put a solid accent fill on any button except the view's primary action — secondary emphasis is the tint, never a second solid. `[review]`
+- **Don't** put a solid accent fill on any button except the view's primary action — secondary emphasis is the tint, never a second solid (measured as `COMP-19`; an open dialog is its own view). `[review]`
 - **Don't** introduce a second accent or per-app navigation variants. `[review]`
 - **Don't** run a list section full-bleed (edge to edge), open Settings as a small pop-up, `[review]` or label a Settings group with an `overline`. `[lint: settings-markup]`
 - **Don't** stretch a single column full-bleed on desktop — keep the centered 772px measure below 1100px, `[lint: desktop-measure]` and use the left rail + master-detail layout above it. Only a view whose content is two-dimensional (board lanes, a many-field table, a tree with attribute columns, calendar days) may span the window, and the app declares it in `wide_views`. `[review]`

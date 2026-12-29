@@ -8,7 +8,7 @@
        edge   what is not "the body text a heading introduces", each beside a small heading:
               a stat tile (12px h3, then a 28px value of two characters), a header row (a 14px h2 with only a
               button beside it), a heading whose next sibling is another heading, a hidden paragraph, a
-              paragraph four siblings away, a 14px h3 above a short 18px badge, and a 12px uppercase h3 (the
+              paragraph four siblings away, a 14px h3 above a short 18px badge, and a 12px h3 (the
               overline group-header role) above 14px helper text                                  -> no hit
      The next visible body-text sibling: among the next three visible sibling elements of the heading, the first
      one that is a prose block (p, blockquote, li, dd, or a div/span with its own text) of at least three words and
@@ -35,7 +35,6 @@
   .stat .value { font-size: 28px; font-weight: 700; display: block; }
   .row { display: flex; align-items: center; gap: 8px; }
   .badge { display: block; font-size: 18px; }
-  .over { text-transform: uppercase; letter-spacing: 0.06em; }
   [hidden] { display: none; }
 </style>
 <script>
@@ -55,7 +54,7 @@
         + '<h2 class="s14">Archive</h2><h3 class="s14">Older takes</h3><p hidden>This paragraph is hidden from view entirely.</p>'],
       ['Options', '<h3 class="s14">Far away</h3><div class="cap">One</div><div class="cap">Two</div><div class="cap">Three</div><p>This paragraph is four siblings away from its heading.</p>'
         + '<h3 class="s14">Status</h3><span class="badge">Beta</span>'
-        + '<h3 class="s12 over">Group header</h3><p class="s14">An overline group header sits at 12px above 14px helper text.</p>'],
+        + '<h3 class="s12 overline">Group header</h3><p class="s14">An overline group header sits at 12px above 14px helper text.</p>'],
     ],
   };
   addEventListener('DOMContentLoaded', () => {

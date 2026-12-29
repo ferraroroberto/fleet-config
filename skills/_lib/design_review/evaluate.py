@@ -66,6 +66,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 from . import fit_rule, gap_rule, measure, plan, surface_ids
 from .rubric import Rubric, Rule, resolve_params, resolve_threshold
+from .tells import rules as tells_rules
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # skills/_lib, as design_review.rubric does
 from design_lint.colormath import _hex, parse_color, spec_pairs  # noqa: E402
@@ -153,11 +154,11 @@ def _filtered_count(m: dict, section: str, key: str, rule: Rule, default_allow: 
 
 
 def _d_uppercase(m: dict, rule: Rule, ctx: dict) -> Derived:
-    """TYPE-05: a run drawn in capitals outside the overline role, whether `text-transform` made it so or the
+    """TYPE-05: a run drawn in capitals (no role allows them), whether `text-transform` made it so or the
     characters typed in the markup already are. A literal run is a button, tab, menu item or heading label
     with no lowercase letter whose every word is not on the rule's `acronyms` allow-list (an API, a PDF, a language
     chip). A run from before the `casing` section existed, or one whose section failed, is read as `text.uppercase` alone."""
-    value, items, why = _filtered_count(m, "text", "uppercase", rule, r"overline")
+    value, items, why = _filtered_count(m, "text", "uppercase", rule, r"(?!)")
     if why is not None:
         return value, items, why
     labels = measure.metric_value(m, "casing.labels")
@@ -598,9 +599,23 @@ def _d_kv_wide(m: dict, rule: Rule, ctx: dict) -> Derived:
     return gap_rule.kv_wide(m, NOT_APPLICABLE)
 
 
+def _d_chip_dense(m: dict, rule: Rule, ctx: dict) -> Derived:
+    return tells_rules.chip_dense_lists(m, int(rule.params.get("min_rows", 4)), float(rule.params.get("share", 0.5)), NOT_APPLICABLE)
+
+
+def _d_eyebrows(m: dict, rule: Rule, ctx: dict) -> Derived:
+    return tells_rules.eyebrows(m, ctx.get("specs") or {}, NOT_APPLICABLE)
+
+
 DERIVED: Dict[str, Callable[[dict, Rule, dict], tuple]] = {
     "spacing.stack_gap_violations": _d_stack_gaps,
     "spacing.kv_wide_violations": _d_kv_wide,
+    "tells.extra_primary_count": lambda m, rule, ctx: tells_rules.extra_primaries(m, NOT_APPLICABLE),
+    "tells.chip_dense_lists": _d_chip_dense,
+    "tells.eyebrow_count": _d_eyebrows,
+    "states.loading_wordless": lambda m, rule, ctx: tells_rules.driven_state(m, "loading", ctx, NOT_APPLICABLE),
+    "states.error_wordless": lambda m, rule, ctx: tells_rules.driven_state(m, "error", ctx, NOT_APPLICABLE),
+    "states.empty_wordless": lambda m, rule, ctx: tells_rules.wordless_empty(m, ctx, NOT_APPLICABLE),
     "fit.violation_count": _d_fit_violations,
     "targets.small_share": _d_small_share,
     "targets.overlap_count": _d_overlap_count,
@@ -933,6 +948,7 @@ def evaluate(doc: dict, rubric: Rubric, specs: Dict[str, Dict[str, str]],
                isinstance(s, dict) and s.get("status") == "ok" and isinstance(s.get("metrics"), dict)
                and bool(measure.metric_value(s["metrics"], "layout.turn_headers"))
                for s in doc.get("screens") or []),
+           **tells_rules.run_context(doc.get("screens") or []),
            "header_contexts": _header_contexts(doc.get("screens") or []),
            "casing_outliers": _casing_outliers(casing_labels),
            "casing_vocab": _casing_vocab(casing_labels),

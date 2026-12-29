@@ -60,7 +60,7 @@ typography:   # sizes [lint: token-values, font-scale]; weights, line heights an
   body-sm:    { fontFamily: "system-ui, sans-serif", fontSize: 0.875rem, fontWeight: 400, lineHeight: 1.45 }   # 14px — every secondary line: paths, status, "last run", row meta, helper copy
   label:      { fontFamily: "system-ui, sans-serif", fontSize: 0.875rem, fontWeight: 600, lineHeight: 1.1 }   # 14px — field and control labels, button text
   caption:    { fontFamily: "system-ui, sans-serif", fontSize: 0.75rem, fontWeight: 600, lineHeight: 1.1 }   # 12px — chips, badges and timestamps only
-  overline:   { fontFamily: "system-ui, sans-serif", fontSize: 0.75rem, fontWeight: 600, lineHeight: 1.1, letterSpacing: "0.06em", textTransform: uppercase }   # 12px — list group headers only (date groups); the one legal caps use, never a Settings group label
+  overline:   { fontFamily: "system-ui, sans-serif", fontSize: 0.875rem, fontWeight: 600, lineHeight: 1.1 }   # 14px in fg-muted — list group headers only (date groups), in sentence case with no added tracking; never a Settings group label
 rounded:   # [lint: token-values]
   sm:   8px
   md:   12px
@@ -205,8 +205,8 @@ is showing. `[lint: text-size]`
 ## Typography
 
 Unchanged from the Light theme: `[review]` the same system font stack, the same eight
-roles on the same whole-pixel scale, and the same caps rule (`overline` group
-headers only). `[lint: font-stack, font-scale, uppercase-role]`
+roles on the same whole-pixel scale, and the same case rule (no label in
+capitals, `overline` included). `[lint: font-stack, font-scale, uppercase-role, overline-caps]`
 
 ## Layout
 

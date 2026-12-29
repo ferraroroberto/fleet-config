@@ -46,7 +46,8 @@ page text to an issue, PR or comment.
   `measure`, which boots the command the target declares in
   `[design.review.synthetic]` (a throwaway copy with synthetic data), walks
   the URL it prints — steps marked `synthetic = true` included, under that
-  block's own `no_go`, then every surface-map entry by its declared `walk` —
+  block's own `no_go`, every tab again with its reads held and then failing, then
+  every surface-map entry by its declared `walk` —
   and stops it. Use it for surfaces the live walk must
   not open, such as a session's Chat and Terminal views. A target without
   the block measures `UNMEASURED=SYNTHETIC_UNDECLARED`; a launcher that

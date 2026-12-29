@@ -1,0 +1,26 @@
+<!doctype html>
+<!-- Nothing that can be confirmed: a gradient button beside a filled one, a list still loading, and a label above a heading
+     whose ink is a clipped background. Asserted by tests/e2e/design_review_browser/tells_rules.py. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>design_review tells fixture</title>
+<style>
+  html, body { margin: 0; background: #ffffff; color: #1f2328; font: 16px system-ui, sans-serif; }
+  main { padding: 16px; } h2 { font-size: 20px; margin: 0 0 8px; } p { margin: 0 0 8px; } ul { list-style: none; margin: 0 0 24px; padding: 0; }
+  li { padding: 12px 0; min-height: 24px; } button { font: inherit; min-height: 48px; padding: 0 16px; border: 1px solid #d1d9e0; border-radius: 8px; background: #f6f8fa; color: #1f2328; }
+  .solid { background: #0969da; border-color: #0969da; color: #ffffff; } .tint { background: rgba(9, 105, 218, .16); color: #0550ae; }
+  .chip { font-size: 12px; padding: 2px 8px; border-radius: 9999px; } .chip[data-tone] { background: rgba(101, 109, 118, .16); }
+  .kicker { font-size: 12px; margin: 0 0 4px; }
+</style>
+</head>
+<body>
+  <main>
+    <p class="kicker" id="clipped" style="background: linear-gradient(90deg, #0969da, #8250df); -webkit-background-clip: text; background-clip: text; color: transparent">Your week</p>
+    <h2>Plans</h2>
+    <button class="solid">Save</button> <button id="gradient" style="background-image: linear-gradient(#0969da, #0550ae); color: #ffffff">Launch</button>
+    <ul id="loading-list" aria-busy="true"><li>Backup</li><li>Sync</li><li>Report</li><li>Cleanup</li></ul>
+  </main>
+</body>
+</html>

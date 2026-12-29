@@ -1,0 +1,44 @@
+<!doctype html>
+<!-- No tell. One filled button beside a tint, a ghost, a pressed toggle, a disabled button and a second filled button inside
+     a closed disclosure; a dialog with its own filled button; a chip on exactly half of a four-row list, a chip on every row
+     of a three-row list, and lists of links, counts, monograms and unpainted words; a plain muted label, a breadcrumb link
+     and a list group header above headings or rows. Asserted by tests/e2e/design_review_browser/tells_rules.py. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>design_review tells fixture</title>
+<style>
+  html, body { margin: 0; background: #ffffff; color: #1f2328; font: 16px system-ui, sans-serif; }
+  main { padding: 16px; } h2 { font-size: 20px; margin: 0 0 8px; } p { margin: 0 0 8px; } ul { list-style: none; margin: 0 0 24px; padding: 0; }
+  li { padding: 12px 0; min-height: 24px; } button { font: inherit; min-height: 48px; padding: 0 16px; border: 1px solid #d1d9e0; border-radius: 8px; background: #f6f8fa; color: #1f2328; }
+  .solid { background: #0969da; border-color: #0969da; color: #ffffff; } .tint { background: rgba(9, 105, 218, .16); color: #0550ae; }
+  .chip { font-size: 12px; padding: 2px 8px; border-radius: 9999px; } .chip[data-tone] { background: rgba(101, 109, 118, .16); }
+  .kicker { font-size: 12px; margin: 0 0 4px; }
+</style>
+</head>
+<body>
+  <main>
+    <p class="kicker" id="plain-label" style="color: #59636e">Updated today</p>
+    <h2>Plans</h2>
+    <button id="save" class="solid">Save</button> <button class="tint">Allow</button> <button>Deny</button>
+    <button class="solid" aria-pressed="true">Pinned</button> <button class="solid" disabled>Send</button>
+    <details class="fold"><summary>More</summary><button id="folded" class="solid">Apply</button></details>
+    <a href="#top" id="crumb" style="font-size: 12px; color: #0969da">All plans</a>
+    <h2>Runs</h2>
+    <ul id="half-list">
+      <li>Backup <span class="chip" data-tone="attention">Late</span></li><li>Sync <span class="chip" data-tone="danger">Failed</span></li>
+      <li>Report</li><li>Cleanup</li>
+    </ul>
+    <ul id="short-list">
+      <li>One <span class="chip" data-tone="neutral">Done</span></li><li>Two <span class="chip" data-tone="neutral">Done</span></li><li>Three <span class="chip" data-tone="neutral">Done</span></li>
+    </ul>
+    <h3 class="overline" style="font-size: 14px; margin: 0">Tomorrow</h3>
+    <ul id="other-list">
+      <li><a class="chip" data-tone="neutral" href="#a">Issue</a></li><li>Inbox <span class="chip" data-tone="neutral">12</span></li>
+      <li><span style="display: inline-block; width: 28px; height: 28px; border-radius: 50%; background: #ddf4ff">Ab</span> Person</li><li>Host <span class="chip">Up</span></li>
+    </ul>
+  </main>
+  <dialog id="confirm"><h2>Save the plan?</h2><button>Cancel</button> <button id="confirm-save" class="solid">Save</button></dialog>
+</body>
+</html>
