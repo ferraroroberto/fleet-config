@@ -36,6 +36,9 @@ Subcommands
         is counted; one ledger row per unit per run is appended to
         ``<hooks state>/gate-unit-ledger.jsonl`` (see ``unit_history/ledger.py``).
 
+        A unit that ran only part of its checks is listed under ``partly_run`` in the record; the line gains
+        ``partly_run=<n>`` and ``check`` names them beside FRESH.
+
         A units gate that stops after its fast tier leaves its reason in the file ``FLEET_GATE_EARLY_STOP``
         names. That run is a failure whatever the command exited with: ``early_stop`` is kept in the
         record, the line gains ``result=failed,early_stop`` and ``check`` never answers FRESH for it.
@@ -447,6 +450,9 @@ def _run_in_slot(repo: Path, label: str, argv: List[str], units: bool, timeout_s
     if stopped:
         facts["early_stop"] = stopped
         code = code or 1  # checks were left unrun, so an exit 0 would claim what nothing established
+    partly = _partly_run(run_dir) if run_dir else []
+    if partly:
+        facts["partly_run"] = partly
     _log_gate_run(repo, label, code)
     line = _record(repo, label, argv, code, before, facts, probes, scanned)
     if run_dir is not None:
@@ -463,6 +469,12 @@ def _early_stop(run_dir: Path) -> str:
         return report.read_text(encoding="utf-8").strip() or "no reason given"
     except (OSError, ValueError) as exc:
         return f"the reason could not be read ({type(exc).__name__})"
+
+
+def _partly_run(run_dir: Path) -> List[str]:
+    """The units this run's report names as partly run."""
+    rows = unit_ledger.read_report(run_dir / unit_ledger.UNITS_FILE)
+    return sorted(str(r.get("unit")) for r in rows if r.get("status") == unit_ledger.PARTLY)
 
 
 def _record(repo: Path, label: str, argv: List[str], code: int, hashed: Tuple[Optional[str], str],
@@ -494,7 +506,8 @@ def _record(repo: Path, label: str, argv: List[str], code: int, hashed: Tuple[Op
                    "utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), **facts}
     _store(evidence_path, data)
     early = " result=failed,early_stop" if facts.get("early_stop") else ""
-    return f"EVIDENCE=recorded label={label} exit={code} wtree={after[:12]} where={facts['where']}{early}"
+    partly = f" partly_run={len(facts['partly_run'])}" if facts.get("partly_run") else ""
+    return f"EVIDENCE=recorded label={label} exit={code} wtree={after[:12]} where={facts['where']}{partly}{early}"
 
 
 def _log_gate_run(repo: Path, label: str, code: int) -> None:
@@ -532,7 +545,9 @@ def check(repo: Path, label: str, expect_cmd: Optional[str] = None) -> Tuple[str
     if record.get("wtree") != current:
         paths = changed_paths(repo, str(record.get("wtree")), current)
         return "STALE", "changed since the recorded run: " + (", ".join(paths) or "unknown paths")
-    return "FRESH", f"recorded {record.get('utc')}: {record.get('cmd')}{host_note(record)}"
+    partly = record.get("partly_run")
+    partly_note = f"; partly run: {', '.join(partly)}" if partly else ""
+    return "FRESH", f"recorded {record.get('utc')}: {record.get('cmd')}{partly_note}{host_note(record)}"
 
 
 def host_note(record: Dict[str, object]) -> str:

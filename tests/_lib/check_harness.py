@@ -38,9 +38,13 @@ from loopback import PORT_POOL_HEADLINE, is_port_pool_failure
 # that ends a stuck suite and the gate can read it back.
 STACK_DUMP_ENV = "FLEET_SUITE_STACK_DUMP"
 
+# The exit of a suite that passed some checks and skipped others: neither a pass nor a skip.
+PARTLY_EXIT = 4
+
 
 class CheckHarness:
     def __init__(self) -> None:
+        self.passed = 0
         self.fails: List[str] = []
         self.skips: List[str] = []
         self.port_pool: List[str] = []
@@ -76,7 +80,9 @@ class CheckHarness:
                 path.parent.rmdir()
 
     def check(self, cond: bool, msg: str) -> None:
-        if not cond:
+        if cond:
+            self.passed += 1
+        else:
             if is_port_pool_failure(msg):
                 # A browser that could not connect because the host ran out of loopback ports failed on capacity,
                 # not on the page under test: name it so a gate reader does not debug the page.
@@ -99,8 +105,10 @@ class CheckHarness:
         """Print a pass/fail/skip summary; exit 1 if any check failed, else 0.
         Skips never fail the suite (see `skip()`) but are always listed, so a
         run that verified nothing for a given fact is never silently green.
+        A run with both passed and skipped checks and no failure exits
+        `PARTLY_EXIT`, which the gate reports as partly run.
 
-        `skip_code` is the exit code when there were skips and no failures.
+        `skip_code` is the exit code when there were skips and nothing ran.
         The acceptance gate only echoes a suite's stdout on a non-zero exit, so
         a suite whose skips must surface there passes `shared.SKIP_EXIT`,
         which the gate reports as SKIP with the listing, not as a bare `OK`
@@ -118,8 +126,11 @@ class CheckHarness:
             print(f"SKIPPED {len(self.skips)} check(s):")
             for s in self.skips:
                 print(f"  - {s}")
+            if self.passed:
+                print(f"{label}: partly run -- checks that ran pass; the skipped ones were NOT verified")
+                raise SystemExit(PARTLY_EXIT)
             if skip_code:
-                print(f"{label}: checks that ran pass; the skipped ones were NOT verified")
+                print(f"{label}: nothing ran; the skipped checks were NOT verified")
                 raise SystemExit(skip_code)
         print(f"{label}: all checks pass")
         raise SystemExit(0)

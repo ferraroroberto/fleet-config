@@ -25,13 +25,16 @@ class Tally:
         self.total = 0
         self.skipped = 0
         self.failed_units: List[str] = []
+        self.partly_units: List[str] = []
 
-    def add(self, failures: int, total: int, skipped: int = 0, *, unit: str) -> None:
+    def add(self, failures: int, total: int, skipped: int = 0, partly: int = 0, *, unit: str) -> None:
         self.failures += failures
         self.total += total
         self.skipped += skipped
         if failures:
             self.failed_units.append(unit)
+        if partly:
+            self.partly_units.append(unit)
 
     def run_unit(self, check_fn: Callable[[], Tuple[int, int]]) -> None:
         """Call one check function and fold its own `(failures, total)` into

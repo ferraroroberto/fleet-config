@@ -12,17 +12,17 @@ from design_review_support import specs as _specs
 from loopback import QuietStaticHandler
 
 # inventory over the scaffold's own component gallery, served read-only from its checkout (#1497)
-_demo_dir = scaffold / "app" / "webapp" / "static" / "_vendored"
+_demo_root = scaffold / "app" / "webapp" / "static" / "_vendored"  # the page links ../<component>/, so serve the parent
 _inv_cat = capture.vendored_components(str(scaffold))
-if not (_demo_dir / "demo.html").is_file() or _inv_cat["components"] is None:
+if not (_demo_root / "demo" / "demo.html").is_file() or _inv_cat["components"] is None:
     _h.skip(f"browser leg: no project-scaffolding demo.html or component catalog ({_inv_cat['error']}) -- inventory NOT verified")
 else:
     import functools
     import http.server
     import threading
-    _inv_srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(QuietStaticHandler, directory=str(_demo_dir)))
+    _inv_srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(QuietStaticHandler, directory=str(_demo_root)))
     threading.Thread(target=_inv_srv.serve_forever, daemon=True).start()
-    _inv_url = f"http://127.0.0.1:{_inv_srv.server_address[1]}/demo.html"
+    _inv_url = f"http://127.0.0.1:{_inv_srv.server_address[1]}/demo/demo.html"
     (STATE / "inv-params.json").write_text(json.dumps(measure.default_params(components=_inv_cat["components"])), encoding="utf-8")
     (STATE / "inv-params-none.json").write_text(json.dumps(measure.default_params(components_error="no scaffold checkout")), encoding="utf-8")
     _inv_out = {}

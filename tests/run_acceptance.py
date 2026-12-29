@@ -633,10 +633,12 @@ def _run_all(fail_fast: bool, workers: Optional[int]) -> int:
         print(f"EARLY STOP  {stopped}")
     for name in tally.failed_units:
         print(f"FAILED UNIT  {name}")
+    for name in tally.partly_units:
+        print(f"PARTLY RUN  {name}")
     if stopped:
         print("This run is a failure, never a pass: fix these and run the gate again, or add --no-fail-fast to see "
               "the slower units too")
-    print(f"Total: {tally.total} | Failed: {tally.failures} | Skipped: {tally.skipped}")
+    print(f"Total: {tally.total} | Failed: {tally.failures} | Skipped: {tally.skipped} | Partly run: {len(tally.partly_units)}")
     return 0 if tally.failures == 0 and not stopped else 1
 
 

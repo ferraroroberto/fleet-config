@@ -22,6 +22,7 @@ from unit_history.ledger import (
     CURRENT_UNIT_ENV,
     FAIL,
     OUTPUT_TAIL_CHARS,
+    PARTLY,
     PASS,
     SKIP,
     UNIT_REPORT_ENV,
@@ -97,9 +98,11 @@ def _bound(text: str, already_cut: bool) -> str:
 def _status(outcome: dict) -> str:
     if "result" not in outcome:
         return FAIL  # the unit raised before it reported
-    failures, total, skipped = outcome["result"]
+    failures, total, skipped, *partly = outcome["result"]
     if failures:
         return FAIL
+    if any(partly):
+        return PARTLY
     return SKIP if skipped and not total else PASS
 
 
