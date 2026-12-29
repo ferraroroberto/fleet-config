@@ -8,7 +8,7 @@ of that bucket is that every signal a mock would provide reads healthy, so a
 mocked test of it would prove nothing. `--only` keeps that walk to a single
 local fixture, so it stays offline and fast.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/audit/test_fleet_audit_scan.py`
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/audit/test_fleet_audit_scan.py`
 (also invoked by tests/run_acceptance.py)
 """
 

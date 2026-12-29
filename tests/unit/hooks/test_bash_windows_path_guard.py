@@ -7,7 +7,7 @@ escapes that quote instead of closing it, shifting quote parity for the rest
 of the command -- is pinned against the exact command that surfaced the bug,
 not just re-derived from the detection logic that was already correct.
 
-Run: E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/hooks/test_bash_windows_path_guard.py
+Run: E:/sample/fleet-config/.venv/Scripts/python.exe tests/unit/hooks/test_bash_windows_path_guard.py
 Exit 0 = all pass.
 """
 
@@ -40,29 +40,29 @@ check = _h.check
 # which escapes it instead of closing the string. The second, genuinely
 # quoted path lands unquoted as a result and is what the detector flags.
 REPRO_CMD = (
-    r'ls "E:\automation\life-os\.claude\skills\general\memory\" 2>/dev/null; '
+    r'ls "E:\sample\app-one\.claude\skills\general\memory\" 2>/dev/null; '
     r'echo "---"; '
-    r'ls "E:\automation\life-os\.claude\skills\general\conversations\" 2>/dev/null'
+    r'ls "E:\sample\app-one\.claude\skills\general\conversations\" 2>/dev/null'
 )
 
 # ---- find_broken_quote_path: pure logic ----
 broken = guard.find_broken_quote_path(REPRO_CMD)
 check(broken is not None, "broken-quote path detected in the repro command")
 check(
-    broken is not None and broken.group(0) == "E:\\automation\\life-os\\.claude\\skills\\general\\memory\\",
+    broken is not None and broken.group(0) == "E:\\sample\\app-one\\.claude\\skills\\general\\memory\\",
     "broken-quote path is the FIRST (memory) path, not the flagged (conversations) one",
 )
 
 check(
-    guard.find_broken_quote_path(r'echo "E:\automation"') is None,
+    guard.find_broken_quote_path(r'echo "E:\sample"') is None,
     "a cleanly closed double-quoted path -> no broken-quote match",
 )
 check(
-    guard.find_broken_quote_path(r"ls E:\automation\foo") is None,
+    guard.find_broken_quote_path(r"ls E:\sample\foo") is None,
     "an unquoted path with no adjacent quote at all -> no broken-quote match",
 )
 check(
-    guard.find_broken_quote_path(r"echo 'E:\automation\'") is None,
+    guard.find_broken_quote_path(r"echo 'E:\sample\'") is None,
     "single-quoted trailing backslash is not the double-quote-escape shape -> no match",
 )
 check(
@@ -78,7 +78,7 @@ check(
 hits = guard.find_unsafe_drive_paths(REPRO_CMD)
 check(len(hits) == 1, "exactly one unsafe (unquoted) path detected in the repro command")
 check(
-    bool(hits) and hits[0].group(0) == "E:\\automation\\life-os\\.claude\\skills\\general\\conversations\\",
+    bool(hits) and hits[0].group(0) == "E:\\sample\\app-one\\.claude\\skills\\general\\conversations\\",
     "the unsafe hit is the second (conversations) path",
 )
 
@@ -109,7 +109,7 @@ check(
 
 # A plain unquoted path with no broken-quote shape anywhere still gets the
 # original message, with no spurious Root cause clause appended.
-plain_exit, plain_stderr = _run(r"ls E:\automation\fleet-config")
+plain_exit, plain_stderr = _run(r"ls E:\sample\fleet-config")
 check(plain_exit == 2, "plain unquoted path is still blocked (exit 2)")
 check(
     "Root cause" not in plain_stderr,
@@ -117,7 +117,7 @@ check(
 )
 
 # A cleanly double-quoted path is still allowed outright.
-clean_exit, _ = _run(r'echo "E:\automation"')
+clean_exit, _ = _run(r'echo "E:\sample"')
 check(clean_exit == 0, "cleanly double-quoted path -> still allowed")
 
 _h.report_and_exit("test_bash_windows_path_guard")

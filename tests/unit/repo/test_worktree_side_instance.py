@@ -18,7 +18,7 @@ out of a worktree:
      not be written the same port, the loser must be told who holds it, and a
      torn-down lane must not strand one.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_worktree_side_instance.py`
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_worktree_side_instance.py`
 (also invoked by tests/run_acceptance.py)
 """
 
@@ -93,7 +93,7 @@ check(wc.side_instance_decision(True, {"WORKTREE_CLAIM_ALLOW_PRIMARY": "yes"}, F
       "side_instance_decision: only the literal '1' opens the env hatch")
 check(wc.side_instance_decision(True, _NO_ENV, True)[0] == wc.SIDE_OK,
       "side_instance_decision: a repo may declare its own primary lanes legitimate "
-      "(life-os, whose gitignored state exists only in the primary clone)")
+      "(app-one, whose gitignored state exists only in the primary clone)")
 check("primary" in wc.side_instance_decision(True, _NO_ENV, False)[1]
       and "worktree" in wc.side_instance_decision(True, _NO_ENV, False)[1],
       "side_instance_decision: the refusal says what is wrong AND what to do instead")
@@ -136,16 +136,16 @@ try:
         return target
 
     LIVE = {
-        "projects_dir": "E:\\automation",
-        "sessions_state_file": "C:\\Users\\rober\\.claude\\hooks\\state\\sessions-state.json",
-        "nested": {"life_os_dir": "E:\\automation\\life-os"},
+        "projects_dir": "E:\\sample",
+        "sessions_state_file": "C:\\Users\\sample\\.claude\\hooks\\state\\sessions-state.json",
+        "nested": {"life_os_dir": "E:\\sample\\app-one"},
         "port": 8445,
     }
 
     dst = _config(**LIVE)
     wcfg.blank_machine_bound_config(dst, None, ["projects_dir"])
     got = json.loads(dst.read_text(encoding="utf-8"))
-    check(got["projects_dir"] == "E:\\automation",
+    check(got["projects_dir"] == "E:\\sample",
           "read_safe_config_keys: a declared read path survives the heuristic (#937)")
     check(got["sessions_state_file"] == "",
           "read_safe_config_keys: an UNDECLARED write path is still blanked -- "
@@ -158,7 +158,7 @@ try:
     dst = _config(**LIVE)
     wcfg.blank_machine_bound_config(dst, None, ["nested"])
     check(json.loads(dst.read_text(encoding="utf-8"))["nested"]["life_os_dir"]
-          == "E:\\automation\\life-os",
+          == "E:\\sample\\app-one",
           "read_safe_config_keys: a declared sub-table covers its children, the same "
           "spelling secret_config_keys uses for a whole table")
 
@@ -177,11 +177,11 @@ try:
     # The preflight's own re-check of an already-provisioned config. Lives in
     # worktree_config now, next to the blanking helpers it calls
     # (fleet-config#1065) -- worktree_claim no longer reaches into them.
-    clean = {"projects_dir": "E:\\automation", "sessions_state_file": ""}
+    clean = {"projects_dir": "E:\\sample", "sessions_state_file": ""}
     check(wcfg._unsafe_config_keys(dict(clean), None, ["projects_dir"]) == [],
           "_unsafe_config_keys: a declared read path in a provisioned config is clean")
-    restored = {"projects_dir": "E:\\automation",
-                "sessions_state_file": "C:\\Users\\rober\\.claude\\hooks\\state\\x.json"}
+    restored = {"projects_dir": "E:\\sample",
+                "sessions_state_file": "C:\\Users\\sample\\.claude\\hooks\\state\\x.json"}
     check(wcfg._unsafe_config_keys(dict(restored), None, ["projects_dir"])
           == ["sessions_state_file"],
           "_unsafe_config_keys: a hand-restored WRITE path is reported unsafe -- the "
@@ -304,7 +304,7 @@ try:
         res = _preflight(primary)
         check(res.returncode == 0 and "primary_instance_ok" in res.stdout,
               "preflight CLI: a repo-declared exception is honoured end to end, so "
-              "life-os-shaped operational lanes keep working")
+              "app-one-shaped operational lanes keep working")
 
         res = _preflight(_cli_base / "no-such-tree")
         check(res.returncode == 2 and "SIDE_INSTANCE=unknown" in res.stdout,
@@ -364,7 +364,7 @@ try:
             # Hand-restore a write path, exactly as a lane did on 2026-09-19.
             cfg.write_text(json.dumps({
                 "port": 8987,
-                "sessions_state_file": "C:\\Users\\rober\\.claude\\hooks\\state\\x.json",
+                "sessions_state_file": "C:\\Users\\sample\\.claude\\hooks\\state\\x.json",
             }), encoding="utf-8")
             res = _preflight(wt)
             check(res.returncode == 1 and "CONFIG_UNSAFE=" in res.stdout

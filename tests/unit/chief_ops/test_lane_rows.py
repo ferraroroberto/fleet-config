@@ -2,7 +2,7 @@
 
 Every case runs against a temp plan file and a stubbed launcher; the live chief plan is never touched.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_lane_rows.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_lane_rows.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 

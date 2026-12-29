@@ -1,6 +1,6 @@
 """Unit tests for design_lint's icon contracts (fleet-config#284): emoji vs Lucide, comment and char-class immunity, vendored-bundle scope, the app-icon family and chevron placement.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/design_lint/test_icon_contracts.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/design_lint/test_icon_contracts.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations
@@ -88,7 +88,7 @@ finally:
     remove_dir(_ic394)
 
 # a regex literal's character class can contain a quote/backtick (e.g. the
-# real life-os.js `.replace(/`([^`]+)`/g, ...)` markdown-code-span rule) —
+# real app-one.js `.replace(/`([^`]+)`/g, ...)` markdown-code-span rule) —
 # the odd backtick count must NOT be read as opening a template literal that
 # then swallows every real // comment for the rest of the file.
 check(dl.strip_comments(
@@ -99,7 +99,7 @@ check(dl.strip_comments(
     "\n"
     "code();"),
     "strip_comments(js): a backtick inside a regex char class doesn't fake-open a "
-    "template literal that swallows the following // comment (life-os.js real case)")
+    "template literal that swallows the following // comment (app-one.js real case)")
 
 # adjacent HTML `<!--...-->` blocks, each carrying an emoji — locks in that
 # the non-greedy <!--.*?--> regex pairs each opener with its own closer
@@ -189,9 +189,9 @@ finally:
 # ---- #940: third-party vendor/ CSS is out of scope for the app-authored
 #      contracts, and `_vendored/` is emphatically still in scope ----
 
-# Leaflet's real popup close button (home-automation#738): a hardcoded #757575
+# Leaflet's real popup close button (app-two#738): a hardcoded #757575
 # on a `button` selector is a button-tiers FAIL, and 24x24 is under the 44px
-# hit-target floor. Neither is home-automation's to fix.
+# hit-target floor. Neither is app-two's to fix.
 LEAFLET_CSS = """
 .leaflet-container a.leaflet-popup-close-button {
   position: absolute; top: 0; right: 0; border: none;

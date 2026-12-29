@@ -4,7 +4,7 @@
 against a temp `--state-dir` with an injected `now`, so no real clock, no real
 `~/.claude/hooks/state` file and no real run is involved.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/claude_progress/test_run_window.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/claude_progress/test_run_window.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

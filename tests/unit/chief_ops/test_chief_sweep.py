@@ -8,7 +8,7 @@ wrong. `--apply` runs the real `worktree_claim.remove_worktree` against the
 throwaway tree, with the hooks state dir pointed at a temp folder so no live
 registry is touched.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_chief_sweep.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_chief_sweep.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

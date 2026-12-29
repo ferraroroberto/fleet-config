@@ -29,7 +29,7 @@ What it pins, for **every** caller rather than once generically:
 driver work identically before and after the refactor. Nothing in the shipped
 code carries a test backdoor.
 
-Run: E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/audit/test_delivery_check_contract.py
+Run: E:/sample/fleet-config/.venv/Scripts/python.exe tests/unit/audit/test_delivery_check_contract.py
 Exit 0 = all pass.
 """
 

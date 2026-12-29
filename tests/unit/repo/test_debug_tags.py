@@ -4,7 +4,7 @@ The diff parser is pure; `scan` runs against a throwaway upstream + clone so `or
 resolves like a real fleet repo. No real repo is touched. Tag literals are built by
 concatenation so this file never carries a tagged line itself.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_debug_tags.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_debug_tags.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

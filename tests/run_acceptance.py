@@ -2,7 +2,7 @@
 
 Run from the repo root (invoke the resolved Python path directly — a bare
 ``py``/``python`` is not reliably on ``PATH`` on this machine):
-    E:/automation/fleet-config/.venv/Scripts/python.exe tests/run_acceptance.py
+    E:/sample/fleet-config/.venv/Scripts/python.exe tests/run_acceptance.py
 
 Exit 0 if all cases pass, 1 otherwise. Prints a single line per case.
 

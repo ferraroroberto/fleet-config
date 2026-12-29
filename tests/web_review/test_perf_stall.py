@@ -4,7 +4,7 @@ A sweep that shared its window with a backup read every route, `/` included, ove
 nothing. The stall is injected as a delay on a local fixture server and timed by the real endpoint timer, so no live
 app, no perf sweep and no CPU burn is involved.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/web_review/test_perf_stall.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/web_review/test_perf_stall.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 

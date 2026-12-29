@@ -3,7 +3,7 @@
 No live git — these exercise manifest discovery, diff-intersection against
 `source_globs`, the unmapped-surface heuristic, and the README-marker check.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/audit/test_docs_shots_plan.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/audit/test_docs_shots_plan.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

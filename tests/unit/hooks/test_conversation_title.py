@@ -13,7 +13,7 @@ stubbed, so no hub call is made. Covers the issue's acceptance criteria:
 plus the writer's contract: the CLI call shape, its refusals and the
 corrupt-sidecar guard.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/hooks/test_conversation_title.py`
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/hooks/test_conversation_title.py`
 (also invoked by tests/run_acceptance.py)
 """
 

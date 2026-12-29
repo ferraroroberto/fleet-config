@@ -3,7 +3,7 @@
 No live Chrome — these exercise URL-scheme detection, file:// URL building,
 query-string appending, target-URL resolution, and the DIMS-log parser.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/web_review/test_html_shot.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/web_review/test_html_shot.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations
@@ -27,8 +27,8 @@ check = _h.check
 
 check(hs.is_url("http://localhost:8000/board"), "http url detected")
 check(hs.is_url("https://example.com"), "https url detected")
-check(hs.is_url("file:///E:/automation/fleet-config/x.html"), "file url detected")
-check(not hs.is_url("E:/automation/fleet-config/x.html"), "a plain windows path is not a url")
+check(hs.is_url("file:///E:/sample/fleet-config/x.html"), "file url detected")
+check(not hs.is_url("E:/sample/fleet-config/x.html"), "a plain windows path is not a url")
 check(not hs.is_url("architecture/system-map.html"), "a plain relative path is not a url")
 check(not hs.is_url("/settings"), "a bare route (no scheme) is not a url")
 
@@ -44,7 +44,7 @@ check(not hs.is_loopback_https_url("https://example.com"), "external HTTPS never
 
 # ---- to_file_url ----
 
-url = hs.to_file_url(Path("E:/automation/fleet-config/architecture/system-map.html"))
+url = hs.to_file_url(Path("E:/sample/fleet-config/architecture/system-map.html"))
 check(url.startswith("file:///"), "file url has the file:/// prefix")
 check("\\" not in url, "file url has no backslashes")
 check(url.endswith("system-map.html"), "file url preserves the filename")
@@ -63,7 +63,7 @@ check(hs.append_query("file:///x.html", "") == "file:///x.html", "empty query ->
 
 # ---- build_target_url ----
 
-built = hs.build_target_url(Path("E:/automation/fleet-config/architecture/system-map.html"), "placeholders=1")
+built = hs.build_target_url(Path("E:/sample/fleet-config/architecture/system-map.html"), "placeholders=1")
 check(built.startswith("file:///") and built.endswith("?placeholders=1"),
       "a Path target builds a file:// url with the query appended")
 

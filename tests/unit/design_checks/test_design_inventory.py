@@ -11,7 +11,7 @@ a dry run with a fake filing layer that sends nothing. No filing line carries a
 label, a control key or a screenshot path. With no inventory anywhere the
 digest, the bodies and the per-app scores are what they were before.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/design_checks/test_design_inventory.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/design_checks/test_design_inventory.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 

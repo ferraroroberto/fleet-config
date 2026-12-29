@@ -1,6 +1,6 @@
 """Unit tests for skills/_lib/fleet_core/fleet_toml.py, the one `.fleet.toml` reader (fleet-config#1062).
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_fleet_toml.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_fleet_toml.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

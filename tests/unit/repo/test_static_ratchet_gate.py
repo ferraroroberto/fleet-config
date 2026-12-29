@@ -14,7 +14,7 @@ A missing prerequisite (no ruff in any known venv, no `npx`) fails layer 3; it i
 never a skip. The detectors' own key and mode behaviour is the scaffold's
 tests/test_static_ratchet.py and is not repeated here.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_static_ratchet_gate.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_static_ratchet_gate.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

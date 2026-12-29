@@ -5,7 +5,7 @@ the four-bullet template), the path-token filter, the diff-touch matcher, and
 the three-state (`yes`/`no`/`unknown`) touch decision that feeds
 /issue-finish's "merged but not yet live" wording.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/e2e/test_deploy_coverage.py`
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/e2e/test_deploy_coverage.py`
 (also invoked by tests/run_acceptance.py)
 """
 

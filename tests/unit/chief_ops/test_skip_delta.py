@@ -8,7 +8,7 @@ The anchor case is the one that motivated the helper: the 2026-09-12
 app-launcher merge round, where a fresh-checkout gate skipped two more tests
 than the primary-checkout run and printed the same green.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_skip_delta.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_skip_delta.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

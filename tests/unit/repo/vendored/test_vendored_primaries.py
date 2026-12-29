@@ -6,7 +6,7 @@ repo with a recipe (landed, then restarted), one without (stale, not restarted),
 session-host ports (owner-restart), a down or unknown service, a failed or unconfirmed restart,
 a level tree, `--dry-run`, and the single `STALE_PRIMARIES=` line.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/repo/vendored/test_vendored_primaries.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/repo/vendored/test_vendored_primaries.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

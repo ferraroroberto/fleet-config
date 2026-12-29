@@ -1,6 +1,6 @@
 """Unit tests for skills/_lib/pr_body/check.py (fleet-config#1913).
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_pr_body.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_pr_body.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations
@@ -99,7 +99,7 @@ for name in ("session_transcript.py", "session_transcript", "session_identifier"
 for label, snippet in (("an id ending a sentence", f"Resumed from {FAKE_ID}."),
                        ("an id used as a file name", f"See {FAKE_ID}.jsonl")):
     check(rules(CLEAN + "\n" + snippet)[0] == ["attribution"], f"{label} is refused")
-check(rules(CLEAN + "\nCo-Authored-By: Roberto <r@example.com>\n") == ([], []), "a human co-author passes")
+check(rules(CLEAN + "\nCo-Authored-By: the owner <r@example.com>\n") == ([], []), "a human co-author passes")
 check(rules(CLEAN + "\nThe hook blocks a `Co-Authored-By: Claude` trailer.\n") == ([], []), "an attribution quoted as code passes")
 
 # --- merge danger absorbed from merge_danger/check.py

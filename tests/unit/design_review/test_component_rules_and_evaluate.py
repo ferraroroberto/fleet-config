@@ -1,6 +1,6 @@
 """Unit tests for design_review's component, text and layout rules, then evaluate on the compliant and violating fixtures (fleet-config#971).
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/design_review/test_component_rules_and_evaluate.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/design_review/test_component_rules_and_evaluate.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 
@@ -461,7 +461,7 @@ check(stamped["status"] == "unmeasured"
       f"A11Y-02: only the boot stamp seen -> unmeasured, naming the fix, never a pass or a false fail -- {stamped['status']}: {stamped['reason']}")
 unstamped = _a11y02(lambda a, s: a.update(text_size_stamped=False))
 check(unstamped["status"] == "fail", "A11Y-02: no stamp and no control is still a real failure")
-# Roberto's 2026-10-03 decision (fleet-config#1211): every fleet app carries the text-size control, whether or not it locks zoom.
+# the owner's 2026-10-03 decision (fleet-config#1211): every fleet app carries the text-size control, whether or not it locks zoom.
 unlocked = _a11y02(lambda a, s: a.update(zoom_locked=False, text_size_control=False))
 check(unlocked["status"] == "fail" and len(unlocked["evidence"]) == 2,
       f"A11Y-02: an app with zoom NOT locked and no text-size control fails -- {unlocked['status']} (#1211)")

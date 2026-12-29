@@ -4,7 +4,7 @@ Exercises the pure due/fresh/delegated status logic with a fixed `today`, the
 seed watchlist.toml's shape, and the mark round-trip against a temp state dir
 via SOTA_WATCH_STATE_DIR (no real ~/.claude/sota-watch is touched).
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/audit/test_watchlist.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/audit/test_watchlist.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

@@ -27,7 +27,7 @@ DEFAULT_WORKER_CAP = 3
 SPAWN_SETTLE = timedelta(seconds=120)
 
 # What the cap counts, from the launcher's `worker_cap_scope` setting: `chief`
-# only the sessions the chief dispatched (so a session Roberto opened himself
+# only the sessions the chief dispatched (so a session the owner opened himself
 # never takes a lane slot), `all` every live session. An absent value is
 # `chief`; any other value is an unreadable setting, never silently either.
 WORKER_CAP_SCOPES = ("chief", "all")
@@ -483,7 +483,7 @@ def fleet_job_refusal(
 def owner_check_refusal(repo: str, number: int, issue: Dict[str, Any]) -> Tuple[Optional[str], Optional[str]]:
     """`(refusal, warning)` from an issue-state row (`launcher.fetch_issue_state`).
 
-    A `needs-owner` issue waits on a step of Roberto's, so it is refused. A row
+    A `needs-owner` issue waits on a step of the owner's, so it is refused. A row
     that could not be read is only warned: `/issue-start`'s owner gate is the
     hard stop and refuses an unknown state there.
     """
@@ -491,7 +491,7 @@ def owner_check_refusal(repo: str, number: int, issue: Dict[str, Any]) -> Tuple[
         return None, f"owner-check-unknown reason={issue['error']}"
     labels = {str(lab.get("name")) for lab in issue.get("labels") or []}
     if owner_block.LABELS[owner_block.BEFORE_START] in labels:
-        return (f"needs-owner: {repo}#{number} waits on a step of Roberto's; "
+        return (f"needs-owner: {repo}#{number} waits on a step of the owner's; "
                 f"owner_check gate {repo}#{number} prints the reason"), None
     return None, None
 

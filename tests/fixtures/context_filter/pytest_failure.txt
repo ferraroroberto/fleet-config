@@ -1,6 +1,6 @@
 ============================= test session starts =============================
 platform win32 -- Python 3.12.4, pytest-8.4.0, pluggy-1.5.0
-rootdir: E:\automation\family-accounting
+rootdir: E:\sample\family-accounting
 collected 312 items
 
 tests/test_accounts.py .................................................. [ 16%]

@@ -3,7 +3,7 @@
 The numstat parser and file filter are pure; `measure` runs against a throwaway
 upstream + clone so `origin/main` resolves like a real fleet repo. No real repo is touched.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_instruction_delta.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_instruction_delta.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

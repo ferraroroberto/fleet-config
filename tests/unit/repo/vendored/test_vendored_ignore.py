@@ -5,7 +5,7 @@ regeneration, that a stale, missing or malformed block is reported as its own st
 `vendored_drift.scan_fleet` and `plan.plan_wave` carry that state to the wave, and that
 this repo's own `.ignore` matches its own manifest. Throwaway repos only.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/repo/vendored/test_vendored_ignore.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/repo/vendored/test_vendored_ignore.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

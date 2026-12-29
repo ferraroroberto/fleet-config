@@ -107,7 +107,7 @@ no padding.
     mechanism that makes it hold (hook refusal, lint, test, code path) before
     any prose; added instruction text states why no mechanism can do it.
   - **Owner validation** — every issue, one line:
-    `**Owner validation:** required|none — <why>; try: <what Roberto does>`.
+    `**Owner validation:** required|none — <why>; try: <what the owner does>`.
     When `required`, add directly under it `- run: <where>: <exact command, URL or screen>`
     (one per step) and `- expect: <what success looks like>`; `classify` prints `ASK=` while
     they are missing and refuses (exit 2) a vague one. A command that does not exist yet is

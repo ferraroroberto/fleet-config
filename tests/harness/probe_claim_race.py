@@ -8,7 +8,7 @@ the real race (no injection) between two `inbox` readers
 pins the same rule deterministically with injected read failures
 (tests/unit/chief_ops/test_chief_mailbox.py).
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/harness/probe_claim_race.py [--iterations 400]`
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/harness/probe_claim_race.py [--iterations 400]`
 Exit 0 when no event was lost, 1 otherwise (the failing iterations are printed).
 """
 from __future__ import annotations

@@ -6,7 +6,7 @@ nothing, a signature counts as recurring only at three sessions in thirty days,
 an unrecognised log is counted unmeasured rather than clean, and nothing but
 counts and signatures reaches the page.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/audit/test_retro_fleet.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/audit/test_retro_fleet.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

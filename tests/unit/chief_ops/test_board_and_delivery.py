@@ -1,6 +1,6 @@
 """chief_ops' board reading and message delivery: repo occupancy, standing sessions, the caller's id, worker counts, find_chief, and the say --verify / exchange classifier in steer_delivery.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_board_and_delivery.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_board_and_delivery.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 
@@ -28,9 +28,9 @@ from chief import commands  # noqa: E402
 
 occ = co.repo_occupancy({
     "claude_turn": [_session_card()],
-    "your_turn": [_session_card(project="whatsapp-radar", status="needs-you")],
+    "your_turn": [_session_card(project="app-four", status="needs-you")],
 })
-check(set(occ) == {"app-launcher", "whatsapp-radar"}, "repo_occupancy keys both alive cards")
+check(set(occ) == {"app-launcher", "app-four"}, "repo_occupancy keys both alive cards")
 check(occ["app-launcher"]["session_id"] == "abc12345-0000", "repo_occupancy carries session_id")
 
 occ_dead = co.repo_occupancy({
@@ -217,14 +217,14 @@ check([row["session_id"] for row in _listed["app-two"]] == ["first-lane", "secnd
 # ---- Telegram channel sessions are standing, not workers (fleet-config#1212) --
 #
 # The session-host tags the three always-on Telegram channel sessions (cwd
-# life-os) with a `telegram:<profile>` board label. They never claim the
-# checkout, so before the fix they made life-os permanently undispatchable and
+# app-one) with a `telegram:<profile>` board label. They never claim the
+# checkout, so before the fix they made app-one permanently undispatchable and
 # also ate three slots of the worker cap.
 
 _TG_LABELS = ("telegram:health", "telegram:school", "telegram:house")
 _tg_only = {
     "claude_turn": [
-        _session_card(project="life-os", label=lbl, session_id=f"tg-{i}")
+        _session_card(project="app-one", label=lbl, session_id=f"tg-{i}")
         for i, lbl in enumerate(_TG_LABELS)
     ],
     "your_turn": [],
@@ -238,36 +238,36 @@ check(
     "alive_worker_count: telegram:* channel sessions do not use up lane capacity (#1212)",
 )
 check(
-    co.refuse_dispatch("life-os", "start", co.repo_occupancy(_tg_only),
+    co.refuse_dispatch("app-one", "start", co.repo_occupancy(_tg_only),
                        co.alive_worker_count(_tg_only), 3, False) is None,
-    "dispatch into life-os is not refused by its standing telegram sessions (#1212)",
+    "dispatch into app-one is not refused by its standing telegram sessions (#1212)",
 )
 
 _tg_plus_worker = {
     "claude_turn": [
-        _session_card(project="life-os", label="telegram:health", session_id="tg-0"),
-        _session_card(project="life-os", label="", session_id=_WORKER_SID),
+        _session_card(project="app-one", label="telegram:health", session_id="tg-0"),
+        _session_card(project="app-one", label="", session_id=_WORKER_SID),
     ],
     "your_turn": [],
 }
 check(
-    co.repo_occupancy(_tg_plus_worker).get("life-os", {}).get("session_id") == _WORKER_SID,
-    "repo_occupancy: a normal life-os session still occupies it beside a telegram one (#1212)",
+    co.repo_occupancy(_tg_plus_worker).get("app-one", {}).get("session_id") == _WORKER_SID,
+    "repo_occupancy: a normal app-one session still occupies it beside a telegram one (#1212)",
 )
 check(
     co.alive_worker_count(_tg_plus_worker) == 1,
     "alive_worker_count: only the normal session counts beside a telegram one (#1212)",
 )
 check(
-    "life-os" in co.repo_occupancy({
-        "claude_turn": [_session_card(project="life-os", label="my-telegram:notes")],
+    "app-one" in co.repo_occupancy({
+        "claude_turn": [_session_card(project="app-one", label="my-telegram:notes")],
         "your_turn": [],
     }),
     "repo_occupancy: the exclusion is the `telegram:` prefix, not a substring (#1212)",
 )
 check(
-    "life-os" in co.repo_occupancy({
-        "claude_turn": [_session_card(project="life-os", label=None)],
+    "app-one" in co.repo_occupancy({
+        "claude_turn": [_session_card(project="app-one", label=None)],
         "your_turn": [],
     }),
     "repo_occupancy: a card with no label (None) still occupies (#1212)",
@@ -294,7 +294,7 @@ check(
 # ---- alive_worker_count ------------------------------------------------------
 
 count = co.alive_worker_count({
-    "claude_turn": [_session_card(label="chief"), _session_card(project="photo-ocr")],
+    "claude_turn": [_session_card(label="chief"), _session_card(project="app-three")],
     "your_turn": [_session_card(project="voice-transcriber", status="needs-you")],
 })
 check(count == 2, "alive_worker_count excludes the chief's own card")
@@ -316,7 +316,7 @@ _external_board = {
 check(co.alive_worker_count(_external_board) == 0,
       "alive_worker_count excludes an external (state-only) card, like repo_occupancy (#932)")
 check(
-    co.refuse_dispatch("whatsapp-radar", "start", co.repo_occupancy(_external_board),
+    co.refuse_dispatch("app-four", "start", co.repo_occupancy(_external_board),
                        co.alive_worker_count(_external_board), 3, False) is None,
     "dispatch is not capped out by external cards the occupancy gate ignores (#932)",
 )
@@ -325,7 +325,7 @@ count_self = co.alive_worker_count(
     {
         "claude_turn": [
             _session_card(project="fleet-config", label="", session_id=_CHIEF_SID),
-            _session_card(project="photo-ocr", session_id="other-1"),
+            _session_card(project="app-three", session_id="other-1"),
         ],
         "your_turn": [],
     },

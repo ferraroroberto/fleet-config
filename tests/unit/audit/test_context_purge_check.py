@@ -4,7 +4,7 @@ Standalone (like test_audit_issue / test_ux_surface) so the purge's mechanical
 preservation rules — marked-block byte-identity and quoted-trigger survival —
 are testable on their own and reachable from the one acceptance gate.
 
-Run: E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/audit/test_context_purge_check.py
+Run: E:/sample/fleet-config/.venv/Scripts/python.exe tests/unit/audit/test_context_purge_check.py
 Exit 0 = all pass.
 """
 
@@ -308,7 +308,7 @@ gate = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(gate)
 HASHES = {
     "fleet-config/global-CLAUDE.md": "a1b2c3d4e5f6",
-    "life-os/CLAUDE.md": "0123456789ab",
+    "app-one/CLAUDE.md": "0123456789ab",
 }
 block = gate.render_ledger_block(HASHES, "2026-07-07")
 check(block.startswith(gate.BLOCK_MARKER), "render: marker first line")
@@ -320,11 +320,11 @@ check("last-run-at" not in parsed, "parse: last-run-at line is not an entry")
 current = dict(HASHES)
 to_purge, unchanged = gate.diff_ledger(current, HASHES)
 check(to_purge == [] and len(unchanged) == 2, "diff: identical -> nothing to purge")
-current["life-os/CLAUDE.md"] = "ffffffffffff"  # modified
-current["photo-ocr/CLAUDE.md"] = "eeeeeeeeeeee"  # never assessed
+current["app-one/CLAUDE.md"] = "ffffffffffff"  # modified
+current["app-three/CLAUDE.md"] = "eeeeeeeeeeee"  # never assessed
 to_purge, unchanged = gate.diff_ledger(current, HASHES)
-check("life-os/CLAUDE.md" in to_purge, "diff: modified file re-enters to_purge")
-check("photo-ocr/CLAUDE.md" in to_purge, "diff: never-assessed file is to_purge")
+check("app-one/CLAUDE.md" in to_purge, "diff: modified file re-enters to_purge")
+check("app-three/CLAUDE.md" in to_purge, "diff: never-assessed file is to_purge")
 check(unchanged == ["fleet-config/global-CLAUDE.md"], "diff: untouched file stays unchanged")
 SURFACE = {"a/CLAUDE.md": "aaaaaaaaaaaa", "b/CLAUDE.md": "bbbbbbbbbbbb",
            "c/CLAUDE.md": "cccccccccccc"}
@@ -372,15 +372,15 @@ _prs = [
         "files": ["CLAUDE.md"], "head_hashes": {"CLAUDE.md": "aaaaaaaaaaaa"},
     },
     {
-        "repo": "life-os", "number": 200, "title": "chore: compress",
-        "url": "https://github.com/ferraroroberto/life-os/pull/200",
+        "repo": "app-one", "number": 200, "title": "chore: compress",
+        "url": "https://github.com/ferraroroberto/app-one/pull/200",
         "created_at": "2026-08-01T00:00:00Z", "state": "MERGED",
         "mergedAt": "2026-08-01T01:00:00Z",
         "files": ["CLAUDE.md"], "main_hashes": {"CLAUDE.md": "ffffffffffff"},
     },
     {
-        "repo": "photo-ocr", "number": 5, "title": "chore: compress",
-        "url": "https://github.com/ferraroroberto/photo-ocr/pull/5",
+        "repo": "app-three", "number": 5, "title": "chore: compress",
+        "url": "https://github.com/ferraroroberto/app-three/pull/5",
         "created_at": "2026-09-01T00:00:00Z", "state": "OPEN", "mergedAt": None,
         "files": ["CLAUDE.md"],
     },
@@ -388,13 +388,13 @@ _prs = [
 plan = gate.plan_reconcile(_ledger, _prs, _dt.date(2026, 9, 5))
 check(plan["updates"]["automation/CLAUDE.md"] is None,
       "plan_reconcile: a closed-unmerged PR's file is marked for deletion, not left suppressing")
-check(plan["updates"]["life-os/CLAUDE.md"] == "ffffffffffff",
+check(plan["updates"]["app-one/CLAUDE.md"] == "ffffffffffff",
       "plan_reconcile: a merged PR's file with no ledger entry is filled with its merge-commit hash")
-check(len(plan["backlog"]) == 1 and plan["backlog"][0]["repo"] == "photo-ocr",
+check(len(plan["backlog"]) == 1 and plan["backlog"][0]["repo"] == "app-three",
       "plan_reconcile: an open PR is left untouched and reported in the backlog")
 check(plan["backlog"][0]["age_days"] == 4,
       "plan_reconcile: the backlog carries each open PR's age")
-check("photo-ocr/CLAUDE.md" not in plan["updates"],
+check("app-three/CLAUDE.md" not in plan["updates"],
       "plan_reconcile: an open PR's file is not added to updates at all -- neither "
       "confirmed nor deleted, the 'in flight' third state")
 _no_entry_plan = gate.plan_reconcile({}, [_prs[0]], _dt.date(2026, 9, 5))
@@ -420,20 +420,20 @@ _plan_merged_first = gate.plan_reconcile(
 check(_plan_merged_first["updates"]["fleet-config/CLAUDE.md"] == "111111111111",
       "plan_reconcile: order-independent -- merged wins whichever PR is fetched first")
 _two_merges = [
-    {"repo": "whatsapp-radar", "number": 257, "title": "old merge",
+    {"repo": "app-four", "number": 257, "title": "old merge",
      "url": "https://x/257", "created_at": "2026-08-14T00:00:00Z",
      "state": "MERGED", "mergedAt": "2026-08-15T05:41:13Z",
      "files": ["CLAUDE.md"], "main_hashes": {"CLAUDE.md": "aaaaaaaaaaaa"}},
-    {"repo": "whatsapp-radar", "number": 300, "title": "newer merge",
+    {"repo": "app-four", "number": 300, "title": "newer merge",
      "url": "https://x/300", "created_at": "2026-08-29T00:00:00Z",
      "state": "MERGED", "mergedAt": "2026-08-30T00:00:00Z",
      "files": ["CLAUDE.md"], "main_hashes": {"CLAUDE.md": "bbbbbbbbbbbb"}},
 ]
 _plan_two_merges_a = gate.plan_reconcile({}, _two_merges, _dt.date(2026, 9, 5))
-check(_plan_two_merges_a["updates"]["whatsapp-radar/CLAUDE.md"] == "bbbbbbbbbbbb",
+check(_plan_two_merges_a["updates"]["app-four/CLAUDE.md"] == "bbbbbbbbbbbb",
       "plan_reconcile: the chronologically later merge wins (in-order fetch)")
 _plan_two_merges_b = gate.plan_reconcile({}, list(reversed(_two_merges)), _dt.date(2026, 9, 5))
-check(_plan_two_merges_b["updates"]["whatsapp-radar/CLAUDE.md"] == "bbbbbbbbbbbb",
+check(_plan_two_merges_b["updates"]["app-four/CLAUDE.md"] == "bbbbbbbbbbbb",
       "plan_reconcile: the chronologically later merge wins even fetched first "
       "(reverse-order fetch) -- proves the sort, not fetch order, decides it")
 _out_of_surface_prs = [

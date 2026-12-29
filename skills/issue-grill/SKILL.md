@@ -33,7 +33,7 @@ From the research, list every open decision the issue body needs, with its prere
 - **Error and empty states**
 - **Test level** (unit, acceptance, e2e, none) and where the tests go
 - **Enforcement**, when the issue changes agent behaviour: the hook, lint, test or code path that makes it hold
-- **Owner validation**: whether Roberto must try it, and what he does
+- **Owner validation**: whether the owner must try it, and what he does
 - **Acceptance criteria**, each decidable pass/fail
 - **Placement**: the target folder from `docs/layout.md` when new files appear
 - **Split**: one PR, or Step N/M issues

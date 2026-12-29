@@ -2,7 +2,7 @@
 
 Sources are faked, so no launcher, `gh` or app is touched. A static scan proves the module has no write path.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/grokbot/test_attention.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/grokbot/test_attention.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations
@@ -53,8 +53,8 @@ check(code == 3 and "UNKNOWN board" in text and "ATTENTION=none" not in text,
 
 # board source against a fake launcher response
 board = {"columns": {
-    "your_turn": [{"session_id": "ab" * 16, "alive": True, "project": "life-os", "status": "needs-you"},
-                  {"session_id": "cd" * 16, "alive": True, "project": "life-os", "label": "telegram:owner"}],
+    "your_turn": [{"session_id": "ab" * 16, "alive": True, "project": "app-one", "status": "needs-you"},
+                  {"session_id": "cd" * 16, "alive": True, "project": "app-one", "label": "telegram:owner"}],
     "other": [{"kind": "job", "job_name": "audit-fleet", "state": "failed"},
               {"kind": "job", "job_name": "ok", "state": "success"}]}}
 with mock.patch.object(attention.launcher, "_request", return_value=board) as req:

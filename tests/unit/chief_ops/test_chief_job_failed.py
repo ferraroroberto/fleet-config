@@ -10,7 +10,7 @@ counted as pending by file name like every kind, and v1, v2 and needs-input
 events rendering unchanged beside it. Nothing touches the real
 `chief-inbox` or a live launcher.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_chief_job_failed.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_chief_job_failed.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ def job_event(event_id: str, **fields) -> dict:
     return {"v": 2, "id": event_id, "kind": "job-failed", "event": "JobFailed",
             "job_id": "job-tracker", "job_name": "Job tracker snapshot", "run_id": "20261022-050000",
             "exit_code": 1, "outcome": "failed", "trigger": "schedule",
-            "script_path": "E:/automation/life-os/run.bat", "repo": "life-os",
+            "script_path": "E:/sample/app-one/run.bat", "repo": "app-one",
             "launcher_sid": None, "number": None, "agent": None, "dispatch_id": None,
             "ts": stamp(120), "excerpt": "Traceback\nValueError: stale", "excerpt_source": "job-output",
             **fields}
@@ -51,8 +51,8 @@ def silent_event(event_id: str, **fields) -> dict:
             "ts": stamp(30), **fields}
 
 
-HEAD = "- job Job tracker snapshot failed exit=1 run=20261022-050000 repo=life-os"
-DETAIL = "  job_id=job-tracker trigger=schedule script=E:/automation/life-os/run.bat"
+HEAD = "- job Job tracker snapshot failed exit=1 run=20261022-050000 repo=app-one"
+DETAIL = "  job_id=job-tracker trigger=schedule script=E:/sample/app-one/run.bat"
 
 tmp = Path(tempfile.mkdtemp(prefix="chief_job_failed_"))
 try:
@@ -90,15 +90,15 @@ try:
     at = lines.index(f"{HEAD} kind=job-failed id={JOB_ID} dispatch=-")
     check(lines[at + 1:at + 5] == [DETAIL, "  excerpt (job-output, 27 chars):", "  | Traceback", "  | ValueError: stale"],
           f"inbox: the detail line and the excerpt lines follow the head line (got {lines[at + 1:at + 5]})")
-    check("- job Nightly sync failed exit=1 run=20261022-050000 repo=life-os outcome=not-confirmed "
+    check("- job Nightly sync failed exit=1 run=20261022-050000 repo=app-one outcome=not-confirmed "
           f"kind=job-failed id={NOT_CONFIRMED_ID} dispatch=-" in lines,
           "inbox: a not-confirmed run is marked outcome=not-confirmed, never a bare failure")
-    check("  job_id=job-tracker trigger=webhook script=E:/automation/life-os/run.bat" in lines,
+    check("  job_id=job-tracker trigger=webhook script=E:/sample/app-one/run.bat" in lines,
           "inbox: the webhook trigger renders as-is")
     reaped = f"- job Reaped job failed exit=- run=20261022-050000 repo=- kind=job-failed id={REAPED_ID} dispatch=-"
     check(reaped in lines, "inbox: a null exit_code and repo read '-'")
     at = lines.index(reaped)
-    check(lines[at + 1:at + 3] == ["  job_id=job-tracker trigger=some-future-trigger script=E:/automation/life-os/run.bat",
+    check(lines[at + 1:at + 3] == ["  job_id=job-tracker trigger=some-future-trigger script=E:/sample/app-one/run.bat",
                                    "  excerpt: unavailable (output.log is missing or empty)"],
           f"inbox: an unknown trigger renders as-is and an absent excerpt says why (got {lines[at + 1:at + 3]})")
     check("- fleet-config#999: turn ended (claude) sid=a1b2c3d4 age=2m kind=? id=0a1b2c3d dispatch=-" in lines,

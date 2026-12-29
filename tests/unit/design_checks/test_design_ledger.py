@@ -14,7 +14,7 @@ fleet digest (a rule failing in two apps promoted once, not filed twice;
 an accepted app excluded), and the `ledger` / `file` / `fleet` CLI legs
 against fixtures (two dead-port apps -> unmeasured, never started).
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/design_checks/test_design_ledger.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/design_checks/test_design_ledger.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 
@@ -257,7 +257,7 @@ promoted = filing.route(violating, {}, promoted={"TOUCH-01"})
 check([s["id"] for s in promoted["promoted"]] == ["TOUCH-01"] and "TOUCH-01" not in [s["id"] for s in promoted["app"]], "a promoted id leaves the app list")
 check(filing.route(violating, {"TOUCH-01": {"reason": "r", "record": None}}, promoted={"TOUCH-01"})["promoted"] == [], "accepted wins over promoted")
 
-# fleet-config#1163 (photo-ocr#129): TYPE-02, A11Y-02 and COLOR-03 are owned by the scaffold/spec, but the fix already
+# fleet-config#1163 (app-three#129): TYPE-02, A11Y-02 and COLOR-03 are owned by the scaffold/spec, but the fix already
 # ships (`_vendored/base`, `_vendored/text-size`, the `control-border` token), so the app can adopt it today. They
 # stay on the spec/scaffold lists (the fleet digest reads those) and are also routed to the app as adoptable.
 # COMP-05 (#1259) joins them: the vendored icon button and the transparent `--close-bg` default already ship.

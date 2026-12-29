@@ -3,7 +3,7 @@
 Beside the unit cases, one structural check: no renderer re-implements the
 STALE-to-stderr tail, so a fifth copy fails here instead of drifting.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_check_or_write.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_check_or_write.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

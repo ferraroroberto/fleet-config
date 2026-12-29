@@ -5,7 +5,7 @@ Standalone, against throwaway hook modules in a temp dir, because these shapes
 dispatcher must still treat each the way the hook's own process was treated.
 The real-hook differential lives in tests/acceptance/checks_dispatch.py.
 
-Run: E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/hooks/test_hook_dispatch.py
+Run: E:/sample/fleet-config/.venv/Scripts/python.exe tests/unit/hooks/test_hook_dispatch.py
 Exit 0 = all pass.
 """
 

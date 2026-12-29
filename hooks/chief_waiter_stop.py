@@ -44,7 +44,7 @@ The idle-slot gate comes right after it: `chief_ops.py slots-idle` prints
 count) and `SLOTS_COVERED=<id>` when an open `plan ask --id slots-idle` answers for it, or when
 The owner removed that ask with `plan dismiss` and the idle count has not changed since. A count
 above zero, or `unknown`, with no cover holds the turn end once per ten minutes
-(`chief-slots-nudge`), so the chief can only end the turn by filling the slot or asking Roberto.
+(`chief-slots-nudge`), so the chief can only end the turn by filling the slot or asking the owner.
 At worker cap 0 (ad-hoc mode) `slots-idle` prints `SLOTS_IDLE=0`, so nothing holds; with the
 launcher's `chief_ask_when_lane_free` not on it prints `SLOTS_IDLE=off reason=ask-off` for slots
 nothing queued can fill, which allows too.
@@ -287,7 +287,7 @@ def slots_refusal(now: Optional[float] = None) -> Optional[str]:
             "ending the turn: take the next agreed item (an umbrella's open rows, a pending wave), file any "
             "missing per-repo issue with a brief, `plan add` it (`--children` expands an umbrella), then run "
             "`chief_ops.py drain` again. Only when no agreed work is left, file `plan ask --id slots-idle` "
-            "with candidates for Roberto.")
+            "with candidates for the owner.")
 
 
 def lane_hold(payload: Dict[str, Any]) -> None:

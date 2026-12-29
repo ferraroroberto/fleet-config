@@ -8,7 +8,7 @@ backfill over an already-captured session is a no-op; and discovery is scoped
 to the target project's own ``cwd`` (an unrelated project's transcript, even
 sharing a store, is never captured).
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/hooks/test_conversation_backfill.py`
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/hooks/test_conversation_backfill.py`
 (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
@@ -159,7 +159,7 @@ try:
     check(len(list(demo_dir.glob("*.md"))) == 1, "dry-run against an up-to-date session creates no file")
 
     # ---- dry-run against a genuinely new session: reports it, still writes nothing ----
-    # Regression for a real bug caught live against life-os: an earlier dry-run
+    # Regression for a real bug caught live against app-one: an earlier dry-run
     # skipped the dedup lookup entirely and reported every scanned session as
     # "would capture", including hundreds already captured (fleet-config#785).
     SID_CODEX_NEW = "01a07678-9999-7973-bd6e-15d708b9075c"

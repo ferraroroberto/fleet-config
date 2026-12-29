@@ -1,6 +1,6 @@
 """prompt-audit lint, audience and inventory: planted counts are exact and a clean fixture yields nothing, marker-scoped audiences, the synthetic-fleet inventory, all four diff-source verdicts, the ledger plan and the honest digest partition; scan-anyway on a changed guide, the chat ping and rule proposals; skill structure, the coverage check and leads intake.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/prompt_audit/test_lint_and_inventory.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/prompt_audit/test_lint_and_inventory.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 
@@ -479,9 +479,9 @@ check(len(skill_hits(skill_text("Body.", desc="Audits <example>things</example>.
       "R-15: an XML tag in the description is a hit")
 check(skill_hits(skill_text("Body.", name="good-name-2"), "R-15") == [], "R-15: a valid name and plain description pass")
 
-R36 = skill_text("Run scripts\\helper.py next.\nOpen E:\\automation\\fleet-config\\docs now.\n"
+R36 = skill_text("Run scripts\\helper.py next.\nOpen E:\\sample\\fleet-config\\docs now.\n"
                  "Use `tools\\lint.py` too.\nUse scripts/helper.py and snake\\_case.\n"
-                 "Run `& .\\.venv\\Scripts\\python.exe -m x`.\n\n```bat\ncd /d E:\\automation\\x\n```")
+                 "Run `& .\\.venv\\Scripts\\python.exe -m x`.\n\n```bat\ncd /d E:\\sample\\x\n```")
 r36 = skill_hits(R36, "R-36")
 check(sorted((h.line, h.cap) for h in r36) == [(8, "violation"), (9, "consider"), (10, "violation"), (12, "consider")],
       f"R-36: relative backslash path -> violation, drive or venv path -> consider, fence/forward/escape ignored (got {[(h.line, h.cap) for h in r36]})")

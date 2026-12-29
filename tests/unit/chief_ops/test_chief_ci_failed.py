@@ -7,7 +7,7 @@ characters, the event counted as pending by file name like every kind, and v1,
 v2, job-failed and needs-input events rendering unchanged beside it. Nothing
 touches the real `chief-inbox` or a live launcher.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_chief_ci_failed.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_chief_ci_failed.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations
@@ -61,7 +61,7 @@ try:
         f"1700000000003-{JOB_ID}.json": dict(
             v=2, id=JOB_ID, kind="job-failed", event="JobFailed", job_id="nightly", job_name="Nightly sync",
             run_id="20261022-050000", exit_code=1, outcome="failed", trigger="schedule",
-            script_path="E:/automation/example/run.bat", repo="example-app", launcher_sid=None,
+            script_path="E:/sample/example/run.bat", repo="example-app", launcher_sid=None,
             number=None, agent=None, dispatch_id=None, ts=stamp(120),
             excerpt="Traceback", excerpt_source="job-output"),
     }

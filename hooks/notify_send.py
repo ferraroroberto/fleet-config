@@ -61,7 +61,7 @@ DOTENV_PATH_ENV_VAR = "FLEET_CONFIG_ENV_PATH"
 
 # A test-only hard stop at the transport, not at the token. Closing token
 # sources one by one is how the acceptance suite spent weeks posting four real
-# pings to Roberto's phone on every gate run: it stripped
+# pings to the owner's phone on every gate run: it stripped
 # TOKEN_ENV_VAR and closed settings.json, then `_token_from_dotenv` was added
 # and read the token straight off disk, and a comment in the harness went on
 # asserting the network was out of reach.

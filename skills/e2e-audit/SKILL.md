@@ -383,7 +383,7 @@ stops the re-trigger.
   step prints `E2E_AUDIT_TRIGGER=yes` with no open `e2e-redundancy` issue:
   over `[e2e] test_budget` (default 15, fleet-config#901), over `[e2e]
   time_budget_s`, or ~10 new test functions since the last audit
-  (fleet-config#1018, Roberto's 2026-09-25 decision). That trigger is
+  (fleet-config#1018, the owner's 2026-09-25 decision). That trigger is
   feature-driven: it fires on a finish, never on a clock.
 - **Never starts a gate.** Time comes from logs the gate already wrote.
 

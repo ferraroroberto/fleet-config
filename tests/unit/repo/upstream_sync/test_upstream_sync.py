@@ -8,7 +8,7 @@ the survey lists the source's first-parent work after the watermark in order and
 what the local tree already carries, the source remote can be fetched but not pushed, and
 the licence check refuses anything it cannot confirm as permissive. No real repo is touched.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/repo/upstream_sync/test_upstream_sync.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/repo/upstream_sync/test_upstream_sync.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

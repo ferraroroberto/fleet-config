@@ -126,7 +126,7 @@ Run in parallel:
   E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/skills/_lib/owner_check/cli.py gate <repo>#<N>
   ```
   `OWNER_GATE=clear` → proceed. `blocked` → stop and print its `reason=` and
-  `TRY=` lines: the issue waits on a step of Roberto's, and only his Board answer
+  `TRY=` lines: the issue waits on a step of the owner's, and only his Board answer
   clears it. `unknown` → stop and say the gate could not be confirmed. In both
   cases release a `MODE=primary` claim (see Steps).
 

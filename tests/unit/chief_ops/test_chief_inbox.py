@@ -6,7 +6,7 @@ for the four registry cases -- managed, not launcher-spawned, launcher-spawned
 but not dispatched, and an unreadable registry -- and asserts exactly one
 event file with the right fields, or none. Every hook still exits 0.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_chief_inbox.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_chief_inbox.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

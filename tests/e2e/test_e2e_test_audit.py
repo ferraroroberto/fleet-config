@@ -4,7 +4,7 @@ No live git/pytest — these exercise the CI-expectations e2e-surface parser,
 the test-dir resolution fallback, near-duplicate-name clustering, size-outlier
 detection, and the coverage-gap check.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/e2e/test_e2e_test_audit.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/e2e/test_e2e_test_audit.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations
@@ -306,7 +306,7 @@ QQ_OUTPUT = (
     "tests/e2e/test_ios_safe_area.py: 4\n"
     "tests/e2e/test_smoke.py: 5\n"
     "\n"
-    "[e2e] browser sweep: no helper processes seen (scope E:\\automation\\task-os)\n"
+    "[e2e] browser sweep: no helper processes seen (scope E:\\sample\\task-os)\n"
 )
 check(m.parse_collected_count(QQ_OUTPUT) == 10,
       "parse_collected_count: -qq per-file 'path.py: N' lines are summed when no total line exists")
@@ -366,7 +366,7 @@ check(m.target_ratio(10, 0) == 0.0, "zero target guarded, never divides by zero"
 
 
 # ---- never-failing negative assertions (fleet-config#1134) -----------------------------------------
-# home-automation#781: the leak check asserted the UI never shows an IP that had left the mocked 503
+# app-two#781: the leak check asserted the UI never shows an IP that had left the mocked 503
 # body, so it passed whatever the UI rendered. Before the fix the needle existed only in the assertions.
 
 check(m.negative_needles('expect(t).not_to_contain_text("192.0.2.90")\nassert "rows" not in body\n'

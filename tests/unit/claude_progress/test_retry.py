@@ -1,6 +1,6 @@
 """claude_progress retries: a transient upstream 5xx is retried, the retry policy with injected sleep, and reset_for_retry judging each attempt on its own evidence.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/claude_progress/test_retry.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/claude_progress/test_retry.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 

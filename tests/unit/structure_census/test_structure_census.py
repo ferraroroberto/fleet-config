@@ -10,7 +10,7 @@ Three layers:
   3. `census.compare`, pure -- totals over the repos measured in both runs, the active subset,
      and shapes taken from the later run.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/structure_census/test_structure_census.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/structure_census/test_structure_census.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

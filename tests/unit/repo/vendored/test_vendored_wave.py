@@ -6,7 +6,7 @@ into one entry with one branch and one PR body, that a single-component run keep
 branch, commit subject and PR shape it always had, and that held components and carriers
 are reported instead of targeted. No real fleet repo is touched.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/repo/vendored/test_vendored_wave.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/repo/vendored/test_vendored_wave.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

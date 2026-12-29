@@ -6,7 +6,7 @@ mutation, the missing/corrupt-file paths and the `chief_ops.py plan` CLI legs
 against a throwaway state dir -- no real `~/.claude/hooks/state/chief-plan.json`
 touched.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/chief_plan/test_chief_plan.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/chief_plan/test_chief_plan.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations
@@ -89,15 +89,15 @@ check(doc["queue"][-1]["weight"] == "heavy", "plan set --weight overrides the we
 # ---- dispatch fields: brief and after (fleet-config#1925) ---------------------
 
 doc = _valid()
-cp.add_item(doc, "life-os#7", "hand row", brief="E:/tmp/F_lifeos7.md", after="app-launcher#1273, no-lane:life-os")
+cp.add_item(doc, "app-one#7", "hand row", brief="E:/tmp/F_lifeos7.md", after="app-launcher#1273, no-lane:app-one")
 row = doc["queue"][-1]
 check(cp.validate(doc) == [] and row["brief"] == "E:/tmp/F_lifeos7.md"
-      and row["after"] == "app-launcher#1273 no-lane:life-os", "add_item stores brief and a normalized after")
-cp.set_item(doc, "life-os#7", after="")
+      and row["after"] == "app-launcher#1273 no-lane:app-one", "add_item stores brief and a normalized after")
+cp.set_item(doc, "app-one#7", after="")
 check("after" not in doc["queue"][-1] and "brief" in doc["queue"][-1], "an empty after clears just after")
-cp.set_item(doc, "life-os#7", brief="")
+cp.set_item(doc, "app-one#7", brief="")
 check("brief" not in doc["queue"][-1], "an empty brief clears it")
-check("unknown condition" in _raises(cp.set_item, doc, "life-os#7", after="when ready"),
+check("unknown condition" in _raises(cp.set_item, doc, "app-one#7", after="when ready"),
       "an after that is neither repo#N nor no-lane:<repo> is refused")
 check("at least one" in _raises(cp.parse_after, " , "), "an after with no condition is refused")
 
@@ -222,14 +222,14 @@ check(doc["lanes"] == [], "drop_lane removes the repo's lane")
 check("no lane" in _raises(cp.drop_lane, doc, "app-launcher"), "drop_lane on a missing lane refuses")
 
 doc = _valid()
-cp.add_item(doc, "life-os#169", "privacy", at=1)
+cp.add_item(doc, "app-one#169", "privacy", at=1)
 check([r["ref"] for r in doc["queue"]] == ["#169", "#1273", "#135"], "add_item --at 1 inserts at the top")
-check("position" in _raises(cp.add_item, doc, "life-os#170", "t", at=9), "add_item refuses an out-of-range position")
+check("position" in _raises(cp.add_item, doc, "app-one#170", "t", at=9), "add_item refuses an out-of-range position")
 check("<repo>#<number>" in _raises(cp.add_item, doc, "#170", "t"), "add_item needs a qualified ref")
 
-cp.move_item(doc, "life-os#169", 3)
+cp.move_item(doc, "app-one#169", 3)
 check([r["ref"] for r in doc["queue"]] == ["#1273", "#135", "#169"], "move_item moves to a 1-based position")
-check("not in the queue" in _raises(cp.move_item, doc, "life-os#999", 1), "move_item on an unknown ref refuses")
+check("not in the queue" in _raises(cp.move_item, doc, "app-one#999", 1), "move_item on an unknown ref refuses")
 
 cp.set_item(doc, "automation#135", status="merged", note="")
 row = doc["queue"][1]
@@ -245,7 +245,7 @@ wdoc["waiting_on_roberto"].append({"text": "legacy line", "ref": "automation#135
 err = _raises(cp.set_item, wdoc, "automation#135", status="waiting-roberto")
 check("plan ask" in err and "automation#135" in err,
       f"set_item --status waiting-roberto without a question refuses, naming plan ask -- {err!r}")
-check("plan ask" in _raises(cp.add_item, wdoc, "life-os#180", "t", status="waiting-roberto"),
+check("plan ask" in _raises(cp.add_item, wdoc, "app-one#180", "t", status="waiting-roberto"),
       "add_item --status waiting-roberto without a question refuses")
 cp.add_question(wdoc, "Keep the burst trial on Thursday?", ref="automation#135", recommendation="yes")
 cp.set_item(wdoc, "automation#135", status="waiting-roberto")
@@ -261,18 +261,18 @@ check(_wrow.get("question") == "Remember the last tab?" and _wrow.get("repo") ==
 
 # model on lanes and queue rows (fleet-config#1101)
 mdoc = _valid()
-cp.add_item(mdoc, "life-os#171", "sweep fix", model="sonnet")
+cp.add_item(mdoc, "app-one#171", "sweep fix", model="sonnet")
 check(mdoc["queue"][-1]["model"] == "sonnet" and cp.validate(mdoc) == [], "add_item writes a model")
-cp.set_item(mdoc, "life-os#171", model="opus")
+cp.set_item(mdoc, "app-one#171", model="opus")
 check(mdoc["queue"][-1]["model"] == "opus", "set_item changes the model")
-cp.set_item(mdoc, "life-os#171", model="")
+cp.set_item(mdoc, "app-one#171", model="")
 check("model" not in mdoc["queue"][-1], 'set_item --model "" clears it')
 for _name in ("fable", "luna", "neon", "grok"):  # every name `dispatch --model` accepts can be recorded
-    cp.set_item(mdoc, "life-os#171", model=_name)
+    cp.set_item(mdoc, "app-one#171", model=_name)
     check(mdoc["queue"][-1]["model"] == _name and cp.validate(mdoc) == [], f"set_item records the dispatch model {_name}")
-cp.set_item(mdoc, "life-os#171", model="")
-check("must be one of" in _raises(cp.set_item, mdoc, "life-os#171", model="haiku"), "set_item refuses an unknown model")
-check("must be one of" in _raises(cp.add_item, mdoc, "life-os#172", "t", model="gpt"), "add_item refuses an unknown model")
+cp.set_item(mdoc, "app-one#171", model="")
+check("must be one of" in _raises(cp.set_item, mdoc, "app-one#171", model="haiku"), "set_item refuses an unknown model")
+check("must be one of" in _raises(cp.add_item, mdoc, "app-one#172", "t", model="gpt"), "add_item refuses an unknown model")
 cp.set_lane(mdoc, "app-launcher", "building", item="#1274", model="opus")
 check(mdoc["lanes"][0]["model"] == "opus", "set_lane writes the lane's model")
 cp.set_lane(mdoc, "app-launcher", "gate", item="#1274")
@@ -287,7 +287,7 @@ bad["lanes"][0]["model"] = 5
 check(any("queue[0].model" in e for e in cp.validate(bad)) and any("lanes[0].model" in e for e in cp.validate(bad)),
       "validate refuses an unknown model on a lane or queue row")
 
-cp.remove_item(doc, "life-os#169")
+cp.remove_item(doc, "app-one#169")
 check([r["ref"] for r in doc["queue"]] == ["#1273", "#135"], "remove_item drops the item")
 
 cp.add_waiting(doc, "Tab persistence?")
@@ -303,8 +303,8 @@ check(cp.clear_waiting(doc, "gone") is False and cp.clear_waiting(doc, "7") is F
 # ---- structured questions (fleet-config#1049) ---------------------------------
 
 def _question(**extra) -> dict:
-    row = {"id": "q1", "text": "Merge the two capture copies?", "repo": "life-os",
-           "ref": "life-os#171", "question": "Merge the two capture copies?",
+    row = {"id": "q1", "text": "Merge the two capture copies?", "repo": "app-one",
+           "ref": "app-one#171", "question": "Merge the two capture copies?",
            "detail": "Two copies of one session diverged.", "recommendation": "Merge.",
            "options": [{"label": "Merge", "description": "keep one", "recommended": True},
                        {"label": "Leave"}]}
@@ -330,7 +330,7 @@ check(_errors(_question(id="1abc"), "waiting_on_roberto[0].id: must be a lowerca
 dup = _question()
 dup["waiting_on_roberto"].append({"id": "q1", "text": "again"})
 check(_errors(dup, "waiting_on_roberto[1].id: q1 is already used"), "a duplicate id is rejected")
-check(_errors(_question(repo="app-launcher"), "repo: app-launcher does not match ref life-os#171"),
+check(_errors(_question(repo="app-launcher"), "repo: app-launcher does not match ref app-one#171"),
       "a repo that contradicts the ref is rejected")
 check(_errors(_question(repo="bad repo"), "waiting_on_roberto[0].repo: must be a repo name"),
       "a malformed repo is rejected")
@@ -365,11 +365,11 @@ check(_errors(bare, "multi: needs options"), "multi without options is rejected"
 
 doc = cp.empty_plan()
 doc["updated_at"] = "2026-09-26T14:40:00Z"
-first = cp.add_question(doc, "  Merge   the capture copies?  ", ref="life-os#171",
+first = cp.add_question(doc, "  Merge   the capture copies?  ", ref="app-one#171",
                         detail="Two copies diverged.", recommendation="Merge them.",
                         options=["Merge::keep one", "Leave"], recommended=["Merge"])
 row = doc["waiting_on_roberto"][0]
-check(first == "q1" and row["repo"] == "life-os" and row["text"] == "Merge the capture copies?"
+check(first == "q1" and row["repo"] == "app-one" and row["text"] == "Merge the capture copies?"
       and row["options"] == [{"label": "Merge", "description": "keep one", "recommended": True},
                              {"label": "Leave"}] and cp.validate(doc) == [],
       "add_question auto-ids, derives repo from ref, trims text and parses options")
@@ -479,7 +479,7 @@ try:
     check(shown.get("queue", [{}])[0].get("status") == "gate" and shown.get("lanes", [{}])[0].get("item") == "#1273",
           "CLI show prints the plan as written")
 
-    r = plan("ask", "Merge the capture copies?", "--ref", "life-os#171",
+    r = plan("ask", "Merge the capture copies?", "--ref", "app-one#171",
              "--detail", "Two copies diverged.", "--recommend", "Merge them.",
              "--option", "Merge::keep one", "--option", "Leave", "--recommended", "Merge")
     check(r.returncode == 0 and "waiting=2" in r.stdout and r.stdout.strip().endswith("id=q2"),
@@ -487,7 +487,7 @@ try:
     r = plan("show")
     shown = json.loads(r.stdout) if r.returncode == 0 else {}
     asked = (shown.get("waiting_on_roberto") or [{}])[-1]
-    check(asked.get("repo") == "life-os" and asked.get("recommendation") == "Merge them."
+    check(asked.get("repo") == "app-one" and asked.get("recommendation") == "Merge them."
           and asked.get("options", [{}])[0].get("recommended") is True,
           "CLI ask round-trips through show")
     asked_line = [ln for ln in r.stdout.splitlines() if 'Merge the capture copies?' in ln]
@@ -554,19 +554,19 @@ try:
     check("skill:<name>" in _raises(plan_here, "lane", "fleet-config", "building", "--item", "upstream-sync"),
           "CLI lane still refuses a bare word item")
     plan_here("drop-lane", "fleet-config")
-    r = plan("add", "life-os#9", "hand row", "--brief", "E:/tmp/F_lifeos9.md", "--after", "life-os#8,no-lane:fleet-config")
+    r = plan("add", "app-one#9", "hand row", "--brief", "E:/tmp/F_lifeos9.md", "--after", "app-one#8,no-lane:fleet-config")
     row = next((x for x in json.loads(plan("show").stdout)["queue"] if x["ref"] == "#9"), {})
     check(r.returncode == 0 and row.get("brief") == "E:/tmp/F_lifeos9.md"
-          and row.get("after") == "life-os#8 no-lane:fleet-config",
+          and row.get("after") == "app-one#8 no-lane:fleet-config",
           f"CLI add writes brief and a normalized after ({r.stderr.strip()[:120]})")
-    r = plan("set", "life-os#9", "--after", "")
+    r = plan("set", "app-one#9", "--after", "")
     row = next((x for x in json.loads(plan("show").stdout)["queue"] if x["ref"] == "#9"), {})
     check(r.returncode == 0 and "after" not in row and "brief" in row, "CLI set --after '' clears only after")
     before = (cli_dir / "chief-plan.json").read_bytes()
-    r = plan("set", "life-os#9", "--after", "soon")
+    r = plan("set", "app-one#9", "--after", "soon")
     check(r.returncode == 2 and "unknown condition" in r.stderr and (cli_dir / "chief-plan.json").read_bytes() == before,
           "CLI set refuses an unparseable after and writes nothing")
-    r = plan("set", "life-os#9", "--brief", "")
+    r = plan("set", "app-one#9", "--brief", "")
     row = next((x for x in json.loads(plan("show").stdout)["queue"] if x["ref"] == "#9"), {})
     check(r.returncode == 0 and "brief" not in row, "CLI set --brief '' clears the brief")
     r = plan("add", "project-scaffolding#630", "burn", "--status", "parked", "--kind", "umbrella",
@@ -594,7 +594,7 @@ def test_queue_row_refuses_illegal_transitions() -> None:
     doc = _valid()
     cp.add_item(doc, "app-a#1", "a row")
     check("plan ask" in _raises(cp.set_item, doc, "app-a#1", status=cp.QueueStatus.WAITING_ROBERTO),
-          "a row cannot wait on Roberto without a plan ask")
+          "a row cannot wait on the owner without a plan ask")
     check("kind" in _raises(cp.set_item, doc, "app-a#1", status=cp.QueueStatus.PARKED),
           "a row cannot be parked without a kind")
     check("--kind" in _raises(cp.set_item, doc, "app-a#1", status=cp.QueueStatus.GATE, kind="owner"),

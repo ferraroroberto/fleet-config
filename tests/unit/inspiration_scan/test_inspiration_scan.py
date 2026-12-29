@@ -15,7 +15,7 @@ stubbed hub and a temp state root -- no network, no browser:
   an unknown id and a second outcome each with its own reason, and an id in the ledger is never
   kept again even after it has aged out of `seen.json`.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/inspiration_scan/test_inspiration_scan.py`
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/inspiration_scan/test_inspiration_scan.py`
 (also invoked by tests/run_acceptance.py)
 """
 

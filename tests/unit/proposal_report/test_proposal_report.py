@@ -2,7 +2,7 @@
 attributes, and the Board-ask helper's dry run, posting and no-repeat rule -- against a temp plan
 file and ledger, never the live Board.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/proposal_report/test_proposal_report.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/proposal_report/test_proposal_report.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

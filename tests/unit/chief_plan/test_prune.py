@@ -2,7 +2,7 @@
 
 Every part runs against a throwaway plan file; the real chief-plan.json is never touched.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/chief_plan/test_prune.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/chief_plan/test_prune.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 
@@ -33,9 +33,9 @@ def _doc() -> dict:
     doc["updated_at"] = "2026-10-25T12:00:00Z"
     cp.add_item(doc, "app-launcher#1", "done one", status="merged")
     cp.add_item(doc, "app-launcher#2", "in flight", status="building")
-    cp.add_item(doc, "life-os#3", "done two", status="merged")
-    cp.add_item(doc, "life-os#4", "parked one", status="parked", kind="umbrella", reason="a wave")
-    cp.set_lane(doc, "life-os", "gate", item="#3", session="sid-1")
+    cp.add_item(doc, "app-one#3", "done two", status="merged")
+    cp.add_item(doc, "app-one#4", "parked one", status="parked", kind="umbrella", reason="a wave")
+    cp.set_lane(doc, "app-one", "gate", item="#3", session="sid-1")
     cp.add_waiting(doc, "Remember the last tab?", ref="app-launcher#2")
     return doc
 

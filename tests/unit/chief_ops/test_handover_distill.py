@@ -4,7 +4,7 @@ Drives `.claude/skills/handover-distill/distill.py` with a stub model and clock 
 state folder, and reads the result back through the real SessionStart hook's own function,
 so the writer and the reader are held to one contract. No hub, no live state.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_handover_distill.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_handover_distill.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

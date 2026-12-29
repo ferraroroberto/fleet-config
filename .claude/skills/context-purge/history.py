@@ -1,7 +1,7 @@
 """History pass for the `/context-purge` skill: find, relocate and verify history.
 
 Decision and measurement history ("measured on the 2026-09-12 merge round…",
-"Roberto's decision of …", issue-number war stories) belongs in the issue it
+"The owner's decision of …", issue-number war stories) belongs in the issue it
 came from, not in the markdown every agent reads. Deleting it loses the record;
 leaving it teaches each reader that every change adds a paragraph. This helper
 moves it, and proves the move happened:

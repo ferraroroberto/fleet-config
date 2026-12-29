@@ -1,8 +1,8 @@
 # Owner checks
 
-Some work needs Roberto: after it ships, he has to try it as a user, or before it starts, he has to do a named step (a device probe, a signup, a decision). Owner checks make both states explicit. Code marks them at fixed points of the issue workflow; nobody's memory has to. The GitHub issue is the source of truth: the Board, the chief and every skill read it from there.
+Some work needs the owner: after it ships, he has to try it as a user, or before it starts, he has to do a named step (a device probe, a signup, a decision). Owner checks make both states explicit. Code marks them at fixed points of the issue workflow; nobody's memory has to. The GitHub issue is the source of truth: the Board, the chief and every skill read it from there.
 
-Self-verification comes first. Before calling anything unprovable, a lane runs every deterministic proof it has: the gate, the original repro re-run, a screenshot baseline or visual proof, rendered geometry, and an API probe. A criterion those can show is ticked with its evidence, never sent to Roberto. Owner validation covers only what no session can do, named per criterion with one owner-only class (see [Owner-only gaps](#owner-only-gaps)). A new page or view is browser-provable, so it never needs him: the lane proves it with a fresh visual proof. A criterion that only a later scheduled run can show is the chief's to read, never the owner's.
+Self-verification comes first. Before calling anything unprovable, a lane runs every deterministic proof it has: the gate, the original repro re-run, a screenshot baseline or visual proof, rendered geometry, and an API probe. A criterion those can show is ticked with its evidence, never sent to the owner. Owner validation covers only what no session can do, named per criterion with one owner-only class (see [Owner-only gaps](#owner-only-gaps)). A new page or view is browser-provable, so it never needs him: the lane proves it with a fresh visual proof. A criterion that only a later scheduled run can show is the chief's to read, never the owner's.
 
 ## Answered on the Board
 
@@ -21,14 +21,14 @@ Before declaring any gap, a lane uses every proof tool the fleet has:
 - the local hub's TTS for real speech input
 - pywinauto/UIA for Windows windows
 
-Visual verification by the lane is enough. What is left goes to Roberto only as `--gap <class>:<criterion>` with one of seven classes:
+Visual verification by the lane is enough. What is left goes to the owner only as `--gap <class>:<criterion>` with one of seven classes:
 
 | Class | Only for |
 | --- | --- |
 | `device` | Real phone hardware or a physical sensor no emulation reaches. The criterion must name one of: on-screen keyboard, keyboard accessory row, mic or microphone, lock screen, background audio, home-screen or PWA install, haptics, camera, car, a physical home device. Anything else is refused with "prove it with emulation". |
 | `owner-account` | A third party's account, or a real side effect outside the machine. The criterion must name one of: a provider or its sign-in, sign-up, OAuth, subscription, passkey or two-factor; mail, messages, a newsletter or publishing; payments or money; devices, blinds, lights or heating; his real password or an administrator (UAC) consent. A bare "sign in" names no account and is refused. |
 | `physical` | A physical action no automation can perform (plugging hardware, being in a room). |
-| `third-party` | A person other than Roberto, or a paid or external service he must sign up for. |
+| `third-party` | A person other than the owner, or a paid or external service he must sign up for. |
 | `input-device` | A physical input device no emulation reaches. The criterion must name a pen, stylus, digitizer or drawing tablet. |
 | `desktop-session` | A locked or interactive desktop session, or a third-party recording app, that no headless lane can hold. The criterion must name a locked desktop or session, an interactive or signed-in desktop, or a recording app. |
 | `second-machine` | A clean second computer the lane has no access to. The criterion must name a second, another, clean or fresh computer, machine, PC or laptop. A satellite reachable over SSH stays lane-provable. |
@@ -62,8 +62,8 @@ An allowlisted device item is cut out before the list runs, so "on-screen keyboa
 
 | Kind | Label | Means | Leaves the list |
 | --- | --- | --- | --- |
-| `validate-after` | `needs-validation` | Shipped; Roberto must try it as a user. The issue still closes on merge, and the label keeps it on the Board. | His answer on the Board |
-| `before-start` | `needs-owner` | Cannot start until Roberto does the named step. `/issue-start` and `chief_ops.py dispatch` refuse it. | His answer on the Board |
+| `validate-after` | `needs-validation` | Shipped; the owner must try it as a user. The issue still closes on merge, and the label keeps it on the Board. | His answer on the Board |
+| `before-start` | `needs-owner` | Cannot start until the owner does the named step. `/issue-start` and `chief_ops.py dispatch` refuse it. | His answer on the Board |
 
 `owner_check ensure-labels` creates both labels, with fixed colours and descriptions, in every fleet repo. `mark` and `finish` also create a missing label in their own repo before applying it.
 
@@ -90,14 +90,14 @@ Each state change posts one comment. For each kind, the newest valid block of th
 | --- | --- |
 | `kind` | `validate-after`, `before-start`, `cleared` or `note`. Required. A `note` block carries a pending Board answer: it stands beside the open note and ends nothing. |
 | `ends` | The one kind a `cleared` block ends, written when the other kind's note may still stand. Without it the block ends every note. |
-| `reason` | Why it needs Roberto: the rule's reasons, joined with `; `. |
+| `reason` | Why it needs the owner: the rule's reasons, joined with `; `. |
 | `try` | What to do and why, in a sentence: where to go, what to press. |
 | `run` | The exact step, one line per command, in order, as `<where>: <text>`. See [The exact step](#the-exact-step). |
 | `expect` | What success looks like: what appears, or what changes. |
 | `proof` | Comma-separated links: the PR first, then any private artifact or proof page. |
 | `related` | Other issues of the same piece of work (back-fill only). |
 | `since` | UTC date the state began. |
-| `answer` | Roberto's Board answer (`cleared` and `note` blocks). |
+| `answer` | the owner's Board answer (`cleared` and `note` blocks). |
 
 Every value is one line; only `run` repeats. Empty fields are left out. A block without `run` and `expect` is still read, with both empty. Repos are public, so a block never carries a screenshot, a real path or personal content. A command names the fleet root as `<root>` (`<root>\app-launcher\tray.bat`) and the user profile as `%USERPROFILE%`, never a literal machine path. Proof links point to private artifacts or the PR, and a private repo's block uses generic wording.
 
@@ -162,7 +162,7 @@ Every `<repo>#<N>` argument (`gate`, `finish`, `mark`, `note`, `clear`) also tak
 | Pending Board answer with a note | `owner_check note <repo>#<N> --answer "…"` | Posts a `note` block with the answer. Every label and the standing note stay, so the item is still open. Refused (exit 2) with an empty answer or no owner label on the issue. |
 | Final Board answer | `owner_check clear <repo>#<N> --answer "…"` | Removes every owner label the issue carries and posts a `cleared` block with the answer. For each of those kinds, every other issue in the same repo labelled for it, whose note of that kind carries the same `try`, `run` and `expect` as this issue's note of that kind, loses that label too (`MERGED_CLEARED with=… also=…`), since `list` showed them as one line. |
 
-`--verified yes` means the original repro or acceptance re-ran and passed in this session. Pass `scheduled` when everything did except a criterion that only a later scheduled run can show: it adds no reason and prints `SCHEDULED_READ=chief`, the chief reading that run. Pass `no` only for a criterion the deterministic proofs cannot show, with one `--gap <class>:<criterion>` per such criterion; each becomes its own reason. A generic "could not verify" names nothing Roberto can act on, so `no` without a gap, and a missing `--verified`, are refused.
+`--verified yes` means the original repro or acceptance re-ran and passed in this session. Pass `scheduled` when everything did except a criterion that only a later scheduled run can show: it adds no reason and prints `SCHEDULED_READ=chief`, the chief reading that run. Pass `no` only for a criterion the deterministic proofs cannot show, with one `--gap <class>:<criterion>` per such criterion; each becomes its own reason. A generic "could not verify" names nothing the owner can act on, so `no` without a gap, and a missing `--verified`, are refused.
 
 Run every command as `E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/skills/_lib/owner_check/cli.py <command> …`.
 

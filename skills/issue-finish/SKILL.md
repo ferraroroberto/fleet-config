@@ -339,7 +339,7 @@ Decision below is driven by the project's `## CI expectations` block
   Its `PARITY=` line goes verbatim into step 7 only (it may name a private repo). A report, never a blocker:
   `open` and `unknown` (exit 3) change nothing else, and `unknown` is never reported as `done` or `none`.
 - **Owner check** ([owner-check](E:/automation/fleet-config/docs/owner-check.md)), after the close:
-  `E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/skills/_lib/owner_check/cli.py finish <repo>#<N> --pr <PR> --verified yes|scheduled|no [--gap <class>:<criterion> …] --try "<what Roberto does>" --run "<where>: <exact command, URL or screen>" [--run …] --expect "<what success looks like>" [--proof <URL> …]`.
+  `E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/skills/_lib/owner_check/cli.py finish <repo>#<N> --pr <PR> --verified yes|scheduled|no [--gap <class>:<criterion> …] --try "<what the owner does>" --run "<where>: <exact command, URL or screen>" [--run …] --expect "<what success looks like>" [--proof <URL> …]`.
   `--run` (where: `terminal`, `elevated`, `browser`, `phone`, `screen`) is what he copies: never a secret or config value, never an invented command.
   Prove first: before `no` for anything visual or behavioural, run the gate, the original repro, a screenshot
   baseline or visual proof, rendered geometry and an API probe; a criterion they show is ticked with the
@@ -407,7 +407,7 @@ recipe, repoint any launcher Job whose script moved (`PUT /api/jobs/{id}` with
 only `script_path`, read back), and move your own untracked leftovers by name.
 Report each with its proof. A repo with no restart recipe is a gap to file, not
 a step to hand back; the session-host on :8446 is the one restart that stays
-Roberto's.
+The owner's.
 
 ### 6b. Deploy-coverage check (repos with declared not-fully-covered components only)
 

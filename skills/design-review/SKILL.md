@@ -424,7 +424,7 @@ write-back) live there.
   clicks beyond the target's own opt-in `extra_steps` and the one built-in
   click, the header **Settings gear** (#1217: the `home-head` button named
   "Settings", found by role and accessible name; it only switches a view
-  and writes nothing; Roberto's decision, 2026-10-04); a `no_go` selector
+  and writes nothing; the owner's decision, 2026-10-04); a `no_go` selector
   list in `.fleet.toml` is honoured on every click of a step and on the
   gear, including anything inside a `no_go` element. An app with no such
   button is `SETTINGS_GEAR_ABSENT`, its own state in the report (A11Y-02

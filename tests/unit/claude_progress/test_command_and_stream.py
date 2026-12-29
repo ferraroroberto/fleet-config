@@ -1,6 +1,6 @@
 """claude_progress command construction and stream reading: caller flags, the adapter-owned stall timeout, milestone formatting, stderr redaction, exit-code propagation, the background-task kill signature and shutdown-burst truncation.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/claude_progress/test_command_and_stream.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/claude_progress/test_command_and_stream.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 

@@ -12,7 +12,7 @@ payloads directly and through `hook_dispatch.py`:
   never once expired or revoked;
 - a branch the hook cannot read is NOT CONFIRMED: it warns and lets the commit through.
 
-Run: E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/hooks/test_main_commit_guard.py
+Run: E:/sample/fleet-config/.venv/Scripts/python.exe tests/unit/hooks/test_main_commit_guard.py
 """
 
 from __future__ import annotations

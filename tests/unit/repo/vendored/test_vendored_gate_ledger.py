@@ -4,7 +4,7 @@ Drives the real CLI as a subprocess against a throwaway hooks-state dir (CLAUDE_
 so the ledger path, the exit-code mapping and the rendered run total are the shipped ones.
 A duration that cannot be read must come out `unknown`, never 0.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/repo/vendored/test_vendored_gate_ledger.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/repo/vendored/test_vendored_gate_ledger.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

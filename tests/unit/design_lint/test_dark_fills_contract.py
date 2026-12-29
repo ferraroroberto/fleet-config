@@ -3,7 +3,7 @@
 The fixtures are the two shapes the fleet shipped: a dark `--input-bg` that
 pointed at the canvas, and chips and badges filled with a dark `--canvas-subtle`.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/design_lint/test_dark_fills_contract.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/design_lint/test_dark_fills_contract.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

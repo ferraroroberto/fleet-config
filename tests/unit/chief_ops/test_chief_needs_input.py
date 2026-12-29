@@ -13,7 +13,7 @@ mailbox write fails -> the Telegram ping, with no retry. Then the real
 `chief_ops.py inbox` (a subprocess, as the chief runs it) reads the
 written event, and the batch line it prints is pinned.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_chief_needs_input.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_chief_needs_input.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

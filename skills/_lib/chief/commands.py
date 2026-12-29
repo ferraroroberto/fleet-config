@@ -624,7 +624,7 @@ def _stop_after_timeout(base_url: str, sid: str, mode: str) -> int:
 
 def cmd_escalate(args: argparse.Namespace) -> int:
     """Post a visibly distinct, higher-priority Telegram ping — "chief needs
-    Roberto specifically", never a routine worker status.
+    The owner specifically", never a routine worker status.
 
     Shells to the existing `hooks/notify_send.py` transport (its own
     module docstring documents exactly this standalone-CLI usage) rather
