@@ -44,7 +44,7 @@ def _run_one(step: Callable[[Tally], None], name: str) -> dict:
         traceback.print_exc()
         tally = Tally()
         tally.add(1, 1, unit=name)
-    return {"unit": name, "result": [tally.failures, tally.total, tally.skipped]}
+    return {"unit": name, "result": [tally.failures, tally.total, tally.skipped, len(tally.partly_units)]}
 
 
 def _point(fd: int, flags: int) -> None:

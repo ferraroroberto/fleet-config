@@ -26,6 +26,7 @@ sys.path.insert(0, str(REPO / "skills" / "_lib"))
 sys.path.insert(0, str(REPO / "tests"))
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 import gate_evidence as ge  # noqa: E402
+from acceptance import shared  # noqa: E402
 from acceptance.run_history import fast_tier, unit_report  # noqa: E402
 from acceptance.run_history.tally import Tally  # noqa: E402
 from check_harness import CheckHarness  # noqa: E402
@@ -55,6 +56,8 @@ with unit_report.unit("failing_unit") as o:
     print("assertion text on stdout")
     print("crash text on stderr", file=sys.stderr)
     o["result"] = (1, 2, 0)
+with unit_report.unit("partly_unit") as o:
+    o["result"] = (0, 1, 0, 1)
 """
 
 
@@ -78,12 +81,15 @@ try:
     got = rows()
     units = {r["unit"]: r for r in got if r["kind"] == "unit"}
     runs = [r for r in got if r["kind"] == "run"]
-    check(set(units) == {"spawning_unit", "failing_unit"} and len(runs) == 1, f"two unit rows and one run row ({len(got)})")
+    check(set(units) == {"spawning_unit", "failing_unit", "partly_unit"} and len(runs) == 1, f"one row per unit and one run row ({len(got)})")
+    check(units.get("partly_unit", {}).get("status") == "partly", f"a unit that ran part of its checks is partly, not pass or skip ({units.get('partly_unit')})")
+    check("partly_run=1" in line, f"the evidence line says a unit was partly run ({line})")
+    check("partly_unit" in ge.check(repo, "gate")[1], f"the recorded pass names the partly run unit ({ge.check(repo, 'gate')})")
     check(units["spawning_unit"]["status"] == "pass" and units["failing_unit"]["status"] == "fail",
           "a unit with failures is fail, one without is pass")
     check(units["spawning_unit"]["spawns"] == 1 and units["failing_unit"]["spawns"] == 0,
           f"the child's spawn is counted under the unit that made it ({units['spawning_unit']['spawns']})")
-    check(runs[0]["spawns"] >= 1 and runs[0]["units"] == 2, "the run row totals the spawns and units")
+    check(runs[0]["spawns"] >= 1 and runs[0]["units"] == 3, "the run row totals the spawns and units")
     wtree = ge.tree_hash(repo)[0]
     check(all(r["run_id"] == runs[0]["run_id"] and r["label"] == "gate" for r in got), "every row carries the run id and label")
     check(all(isinstance(r["utc"], str) and r["utc"].endswith("Z") for r in got), "every row carries a UTC timestamp")
@@ -105,7 +111,7 @@ try:
 
     # --- the read side ----------------------------------------------------------------------------
     summary = ledger.summarize(rows())
-    check(summary["runs"] == 2 and summary["units"] == 2, f"summary counts runs and units ({summary['runs']}, {summary['units']})")
+    check(summary["runs"] == 2 and summary["units"] == 3, f"summary counts runs and units ({summary['runs']}, {summary['units']})")
     check(summary["failed_units"] == ["failing_unit"], "summary names the failing unit")
     medians = ledger.summarize([
         {"kind": "unit", "unit": "a", "seconds": 1.0}, {"kind": "unit", "unit": "a", "seconds": 5.0},
@@ -261,6 +267,32 @@ try:
     check(reason == "" and ran[-1] == "slow_a" and tally.failed_units[-1] == "slow_a", "--no-fail-fast runs the slower units too")
     reason, ran, _tally = planned({"slow_a": (1, 1), "slow_b": (0, 1)}, set())
     check(reason == "" and ran == ["slow_a", "slow_b"], "a red slow unit never stops the run")
+
+    # --- a suite that ran only part of its checks is its own state ---------------------------------
+    def suite_exit(passed: int, skipped: int, **kw) -> int:
+        suite = CheckHarness()
+        for _ in range(passed):
+            suite.check(True, "ran")
+        for _ in range(skipped):
+            suite.skip("fixture missing")
+        try:
+            quiet(suite.report_and_exit, "suite", **kw)
+        except SystemExit as exc:
+            return int(exc.code)
+        return -1
+
+    partly = suite_exit(2, 1, skip_code=shared.SKIP_EXIT)
+    check(partly not in (0, shared.SKIP_EXIT), f"part run is neither a pass nor a skip ({partly})")
+    check(suite_exit(2, 1) == partly, "a suite that asks for no skip code still says it ran only part")
+    check(suite_exit(0, 1, skip_code=shared.SKIP_EXIT) == shared.SKIP_EXIT, "a suite that ran nothing is a skip")
+    check(suite_exit(2, 0) == 0, "a suite that ran everything is a pass")
+    proc = mock.Mock(returncode=partly, stdout="SKIPPED 1 check(s):", stderr="", stack_dump=None)
+    tally = Tally()
+    with mock.patch.object(shared, "_run_suite", return_value=proc), contextlib.redirect_stdout(io.StringIO()) as said:
+        # Not `run_suite`: it reports a unit, and under the gate that stub would join the run's own report.
+        tally.add(*shared._subprocess_unit_check("half_suite", "half.py"), unit="half_suite")
+    check(tally.partly_units == ["half_suite"] and tally.skipped == 0 and tally.failures == 0
+          and "PARTLY" in said.getvalue(), f"the gate says partly run ({tally.partly_units}, {said.getvalue()!r})")
 
     # --- unit_report outcomes ----------------------------------------------------------------------
     report = tmp / "units.jsonl"

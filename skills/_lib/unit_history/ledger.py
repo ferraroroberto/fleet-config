@@ -8,7 +8,7 @@ gitignored with the rest of `hooks/state/`), and the write is refused under a co
 
 Ledger rows (one JSON object per line):
 
-  kind "unit"  run_id, utc, label, wtree, unit, status (pass|fail|skip), seconds, spawns, output (fail only)
+  kind "unit"  run_id, utc, label, wtree, unit, status (pass|fail|skip|partly), seconds, spawns, output (fail only)
   kind "run"   run_id, utc, label, wtree, exit, seconds, spawns, units
 """
 
@@ -44,6 +44,8 @@ from unit_history.unit_ledger import (  # noqa: E402,F401 -- re-exported for the
     unit_env,
 )
 
+# A unit that passed some checks and skipped others: its own status, never a pass or a skip.
+PARTLY = "partly"
 # Names the file a gate that stopped before its last unit leaves its reason in; gate_evidence then fails the run.
 EARLY_STOP_ENV = "FLEET_GATE_EARLY_STOP"
 EARLY_STOP_FILE = "early-stop.txt"

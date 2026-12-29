@@ -4,7 +4,7 @@ Run from the repo root:
     E:/sample/fleet-config/.venv/Scripts/python.exe tests/run_weekly_units.py
 
 Exit 0 if every unit passes, 1 otherwise; one line per unit, then the same
-`Total: N | Failed: N | Skipped: N` line as `tests/run_acceptance.py`. Like the gate it holds the
+`Total: N | Failed: N | Skipped: N | Partly run: N` line as `tests/run_acceptance.py`. Like the gate it holds the
 box-wide load lock in shared mode, so the CPU-burn unit's own exclusive acquire still works when
 nothing else is gating, and it reports each unit to the run history. The unit list is
 `tests/acceptance/weekly/units.py`.
@@ -49,7 +49,7 @@ def _run_all() -> int:
         for label, test_file, _why in WEEKLY_SUITES:
             tally.run_suite(label, test_file)
     print()
-    print(f"Total: {tally.total} | Failed: {tally.failures} | Skipped: {tally.skipped}")
+    print(f"Total: {tally.total} | Failed: {tally.failures} | Skipped: {tally.skipped} | Partly run: {len(tally.partly_units)}")
     return 0 if tally.failures == 0 else 1
 
 

@@ -86,8 +86,7 @@ class Plan:
             print(answer["output"], end="", flush=True)
             write_rows(answer["rows"])
             add_unit_leaks(answer["unit"], answer["leaks"])
-            failures, total, skipped = answer["result"]
-            tally.add(failures, total, skipped, unit=answer["unit"])
+            tally.add(*answer["result"], unit=answer["unit"])
 
     def run(self, tally: Tally, fast: AbstractSet[str], fail_fast: bool = True, pool: Optional[Pool] = None) -> str:
         """Run the fast tier, then the rest, in `pool` when there is one; the early-stop reason, or "" when every

@@ -48,7 +48,7 @@ sys.path.insert(0, str(REPO / "tests" / "_lib"))
 # var name is the hooks' own contract (fleet-config#835), and a rename must
 # break this import instead of silently un-scrubbing the suite's environment.
 from _lib import LAUNCHER_SESSION_ID_ENV_VAR, NO_WINDOW, SCHEDULED_RUN_ENV_VAR, run_git  # noqa: E402
-from check_harness import STACK_DUMP_ENV  # noqa: E402
+from check_harness import PARTLY_EXIT, STACK_DUMP_ENV  # noqa: E402
 from throwaway_dir import remove_dir, temp_dir, throwaway_dir  # noqa: E402,F401
 
 # The exit code a standalone `tests/test_*.py` suite uses to say "I could not
@@ -373,11 +373,12 @@ def _print_stack_dump(label: str, dump: Optional[Path]) -> None:
         print(f"        > {line}")
 
 
-def _subprocess_unit_check(label: str, test_file: str, routed_out: str | None = None) -> Tuple[int, int, int]:
+def _subprocess_unit_check(label: str, test_file: str, routed_out: str | None = None) -> Tuple[int, ...]:
     """Run a standalone pure-logic test file as a subprocess and report it as
     one pass/fail/skip check -- the shared body every row of
     `standalone_dispatch._STANDALONE_UNIT_CHECKS` points at one focused file
-    under tests/. Returns (failures, total, skipped).
+    under tests/. Returns (failures, total, skipped),
+    with a fourth 1 for a partly run suite.
 
     Exit codes: 0 = the suite ran and every check passed; `SKIP_EXIT` = the
     suite could not establish its facts (a missing interpreter or toolchain,
@@ -386,7 +387,8 @@ def _subprocess_unit_check(label: str, test_file: str, routed_out: str | None = 
     run", which printed a bare `OK` in the gate output while verifying nothing
     (fleet-config#679). A skipped suite counts toward neither Total nor
     Failed, exactly like `_Checker.advisory`, and its stdout is echoed so the
-    reason is visible.
+    reason is visible. `PARTLY_EXIT` = some checks ran and passed, others were
+    skipped: counted in Total and reported as partly run, never a bare `OK`.
 
     A suite still running after `SUITE_TIMEOUT_S` has its process tree ended
     and fails with that reason, so one stuck suite cannot hold the gate open.
@@ -410,6 +412,11 @@ def _subprocess_unit_check(label: str, test_file: str, routed_out: str | None = 
         for line in (proc.stdout or "").strip().splitlines():
             print(f"        | {line}")
         return 0, 0, 1
+    if proc.returncode == PARTLY_EXIT:
+        print(f"PARTLY RUN  {label}: some checks were NOT run")
+        for line in (proc.stdout or "").strip().splitlines():
+            print(f"        | {line}")
+        return 0, 1, 0, 1
     ok = proc.returncode == 0
     print(f"{'OK   ' if ok else 'FAIL '} {label}: pure-logic unit tests")
     if not ok:
