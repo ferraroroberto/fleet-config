@@ -95,7 +95,7 @@ def main(argv: Optional[List[str]] = None, runner: Runner = run_suite) -> int:
     opts = parser.parse_args(argv)
     why = not_on_main()
     if why:
-        print(f"❓ not confirmed: {why}; the nightly runs the clean main checkout only", flush=True)
+        print(f"❓ not confirmed: {why}; the nightly runs the primary checkout on a clean main only", flush=True)
         return EXIT_UNKNOWN
     repo = git_run.origin_slug(REPO)
     if not repo:

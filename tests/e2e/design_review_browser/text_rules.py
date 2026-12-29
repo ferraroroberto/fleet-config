@@ -2,7 +2,16 @@ import json
 import subprocess
 
 import walk
-from _suite import REPO, STATE, _walk_failure, _walk_run, check, interp, scaffold, smoke_cut
+from _suite import (
+    REPO,
+    STATE,
+    _walk_failure,
+    _walk_run,
+    check,
+    interp,
+    scaffold,
+    smoke_cut,
+)
 from design_review import evaluate as ev
 from design_review_support import FIX, rubric
 from design_review_support import L10_MISSING as _L10_MISSING
