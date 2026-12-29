@@ -22,6 +22,7 @@ from design_lint.spec import parse_spec  # noqa: E402
 from design_review import evaluate, report  # noqa: E402
 from design_review import rubric as rubric_mod
 from design_review.web import checks, measure_web, page_walk, preview, seo  # noqa: E402
+
 sys.path.insert(0, str(REPO / "tests" / "e2e"))
 from design_review_web_browser import test_design_review_web_browser as web_browser_test  # noqa: E402
 from throwaway_dir import throwaway_dir  # noqa: E402

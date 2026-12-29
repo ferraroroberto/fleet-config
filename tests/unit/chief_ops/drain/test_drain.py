@@ -1,9 +1,7 @@
 """chief_ops drain: dry-run writing nothing, and dispatch
 filling free slots from the top of drain's own rows against a fake launcher (fleet-config#1881). The switch and intake decisions are in test_drain_intake.py.
-
 No live launcher, no `gh`, no real lane: the launcher transport, the issue fetch and the
 owner-label read are replaced, and every state file lives in a throwaway directory.
-
 Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/drain/test_drain.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
@@ -13,12 +11,11 @@ import contextlib
 import io
 import json
 import os
+import sys
 import tempfile
 import time
 import urllib.error
 from pathlib import Path
-
-import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _suite import _h, _issue, _red, _session_card, check, co  # noqa: E402

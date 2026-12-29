@@ -14,11 +14,10 @@ import contextlib
 import io
 import json
 import os
+import sys
 import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-
-import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _suite import _h, check, co  # noqa: E402
