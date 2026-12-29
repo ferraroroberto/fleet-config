@@ -1,0 +1,35 @@
+<!doctype html>
+<!-- Every tell: two filled buttons on the page (#approve, #allow), a list with a chip on three of its four rows (#busy-list) and
+     three eyebrows, one per decoration (capitals, tracking, the accent colour). Asserted by tests/e2e/design_review_browser/tells_rules.py. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>design_review tells fixture</title>
+<style>
+  html, body { margin: 0; background: #ffffff; color: #1f2328; font: 16px system-ui, sans-serif; }
+  main { padding: 16px; } h2 { font-size: 20px; margin: 0 0 8px; } p { margin: 0 0 8px; } ul { list-style: none; margin: 0 0 24px; padding: 0; }
+  li { padding: 12px 0; min-height: 24px; } button { font: inherit; min-height: 48px; padding: 0 16px; border: 1px solid #d1d9e0; border-radius: 8px; background: #f6f8fa; color: #1f2328; }
+  .solid { background: #0969da; border-color: #0969da; color: #ffffff; } .tint { background: rgba(9, 105, 218, .16); color: #0550ae; }
+  .chip { font-size: 12px; padding: 2px 8px; border-radius: 9999px; } .chip[data-tone] { background: rgba(101, 109, 118, .16); }
+  .kicker { font-size: 12px; margin: 0 0 4px; }
+</style>
+</head>
+<body>
+  <main>
+    <p class="kicker" id="eb-caps" style="text-transform: uppercase">What is new</p>
+    <h2>Plans</h2>
+    <button id="approve" class="solid">Approve</button> <button id="allow" class="solid">Allow</button>
+    <div><p class="kicker" id="eb-tracking" style="letter-spacing: .12em">Overview</p></div>
+    <h2>Runs</h2>
+    <ul id="busy-list">
+      <li>Backup <span class="chip" data-tone="neutral">Done</span></li>
+      <li>Sync <span class="chip" data-tone="neutral">Done</span></li>
+      <li>Report <span style="font-size: 12px; padding: 2px 8px; border-radius: 12px; background: #ddf4ff">Running</span></li>
+      <li>Cleanup</li>
+    </ul>
+    <p class="kicker" id="eb-accent" style="color: #0969da">Your week</p>
+    <h2>Days</h2>
+  </main>
+</body>
+</html>

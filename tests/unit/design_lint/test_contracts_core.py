@@ -11,6 +11,7 @@ from _suite import _h, check  # noqa: E402
 
 # isort: split
 import design_lint as dl  # noqa: E402
+from design_lint.opt_in import OPT_IN_CONTRACTS  # noqa: E402
 from design_lint_support import (  # noqa: E402
     GOOD_CSS,
     OLD_SHELL_CSS,
@@ -619,8 +620,14 @@ check(up_bad["uppercase-role"]["status"] == "WARN" and ".chip" in up_bad["upperc
       "uppercase chip outside the overline role WARNs with the selector")
 up_ok = run_contracts(GOOD_CSS + "\n.list-overline { text-transform: uppercase; }", spec_light=UP_SPEC)
 check(up_ok["uppercase-role"]["status"] == "PASS", "uppercase on the legal overline role PASS")
-up_nolegal = run_contracts(GOOD_CSS + "\n.list-overline { text-transform: uppercase; }")
-check(up_nolegal["uppercase-role"]["status"] == "WARN", "with no legal caps role in the spec, any uppercase WARNs")
+up_nolegal = run_contracts(GOOD_CSS + "\n.chip, .stat { text-transform: uppercase; }")
+check(up_nolegal["uppercase-role"]["status"] == "WARN" and up_nolegal["overline-caps"]["status"] == "PASS",
+      "with no legal caps role in the spec, any uppercase WARNs")
+up_head = run_contracts(GOOD_CSS + "\n.list-overline { text-transform: uppercase; }")
+check(up_head["uppercase-role"]["status"] == "PASS" and up_head["overline-caps"]["status"] == "WARN" and ".list-overline" in up_head["overline-caps"]["detail"]
+      and up_ok["overline-caps"]["status"] == "PASS",
+      "a list group header still in capitals is its own row, so an app that has not adopted the role keeps uppercase-role green")
+check("overline-caps" in OPT_IN_CONTRACTS and "uppercase-role" not in OPT_IN_CONTRACTS, "overline-caps counts only where a repo switched it on")
 
 ba_bad = run_contracts(GOOD_CSS + "\n.coding-name { word-break: break-all; }")
 check(ba_bad["break-all"]["status"] == "WARN" and ".coding-name" in ba_bad["break-all"]["detail"],

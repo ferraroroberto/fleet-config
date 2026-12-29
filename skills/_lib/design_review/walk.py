@@ -26,7 +26,9 @@ What it does, per device x theme, and nothing else:
      one declared `open` details, then each `clicks` selector in turn (or
      the single `click`), screenshot, set every `details.open` in the open
      dialog or else the page, measure. Every click is vetoed when the
-     element about to be clicked sits inside a `no_go` selector.
+     element about to be clicked sits inside a `no_go` selector;
+  6. on a synthetic run, once (the first device, light): each tab again with its data reads held, then failing, to
+     read whether its loading and error states show words (`tells/state_walk.py`).
 
 With `--map-walk <plan.json>` it does none of that: it opens the listed surface-map entries, on a synthetic instance only
 (`map_walk.py`), and writes one `<out>/map/<id>.json` per entry it tried.
@@ -95,6 +97,7 @@ import map_walk  # noqa: E402
 import measure  # noqa: E402
 import measure_js_fit  # noqa: E402
 import plan  # noqa: E402
+from tells import state_walk  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from fleet_core import runtime_files  # noqa: E402
@@ -146,7 +149,7 @@ const openAll = (root) => {
   all.forEach(d => { if (d.open && popover(d)) shown.add(family(d)); });
   let n = 0; all.forEach(d => { if (d.open) return;
     if (popover(d)) { if (shown.has(family(d))) return; shown.add(family(d)); }
-    d.open = true; n++; });
+    d.open = true; d.__designReviewOpened = true; n++; });
   return n; };
 """
 _OPEN_DETAILS_JS = """
@@ -734,8 +737,8 @@ def _start_leg(pw, browser, device: str, theme: str, args: argparse.Namespace, s
 
 
 def walk_context(pw, device: str, theme: str, args: argparse.Namespace, script: str,
-                 params: dict, review: dict, shots: Path) -> List[Dict[str, object]]:
-    """Every screen for one device x theme leg: the tabs, the dialogs, the Settings gear, the extra steps."""
+                 params: dict, review: dict, shots: Path, drive_states: bool = False) -> List[Dict[str, object]]:
+    """Every screen for one device x theme leg: the tabs, the dialogs, the Settings gear, the extra steps, the driven states."""
     try:
         browser = getattr(pw, plan.DEVICES[device]["engine"]).launch()
     except Exception as exc:  # noqa: BLE001 — a missing engine is a per-device fact, not a crash
@@ -759,6 +762,8 @@ def walk_context(pw, device: str, theme: str, args: argparse.Namespace, script: 
     if leg.pace is not None:
         log.info("✅ %s", leg.pace.report())  # type: ignore[attr-defined]
     ctx.close()
+    if drive_states:
+        state_walk.walk(lambda: _start_leg(pw, browser, device, theme, args, script, params, review, shots), leg.screens)
     browser.close()
     return leg.screens
 
@@ -840,7 +845,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             for device in devices:
                 for theme in plan.THEMES:
                     t0 = time.time()
-                    screens.extend(walk_context(pw, device, theme, args, script, params, review, shots))
+                    screens.extend(walk_context(pw, device, theme, args, script, params, review, shots,
+                                                drive_states=args.synthetic and (device, theme) == (devices[0], plan.THEMES[0])))
                     info.setdefault("legs", {})[f"{device}-{theme}"] = round(time.time() - t0, 1)  # type: ignore[union-attr]
     finally:
         info["finished"] = time.time()

@@ -39,7 +39,9 @@ present on a successful run:
     icons     boxes {"WxH": n}, elements {"WxH": [{glyph, host, label}, ..]}
     nav       primary_count, pane_scroll_top, pane_header_visible, settings_tab_count,
               home_title {is_home, manifest, app_names [..], tab, title}, header_context {header, tab, text, static}
-    feedback  toast_count, toasts_tinted [..], toasts_tinted_count, empty_state_count, empty_states_no_action [{sel, text}]
+    feedback  toast_count, toasts_tinted [..], toasts_tinted_count, empty_state_count, empty_states_no_action [{sel, text}], empty_states_wordless [{sel, text}]
+    tells     views, chip_lists, heading_labels (`tells/page_js.py`)
+    states    (tab screens of one leg of a synthetic run, added by `tells/state_walk.py`) loading, error
     layout    control_overflow [..], control_overflow_count, overflow_x, scroll_w, inner_w, inner_h, pane_h, lists [..],
               rows_over_limit [..], danger_rows, content_w, content_span, pane_split, radii {r: n},
               open_section_count, empty_open_sections [{sel, label}], empty_open_section_count,
@@ -94,10 +96,12 @@ if __package__:
     from .measure_js_core import MEASURE_JS_CORE
     from .measure_js_layout import MEASURE_JS_LAYOUT
     from .measure_js_spacing import MEASURE_JS_SPACING
+    from .tells.page_js import MEASURE_JS_TELLS
 else:
     from measure_js_core import MEASURE_JS_CORE  # noqa: E402
     from measure_js_layout import MEASURE_JS_LAYOUT  # noqa: E402
     from measure_js_spacing import MEASURE_JS_SPACING  # noqa: E402
+    from tells.page_js import MEASURE_JS_TELLS  # noqa: E402
 
 SCHEMA_VERSION = 1
 
@@ -129,7 +133,7 @@ FIT_TOLERANCE_PX = 1.5
 # `__GEOMETRY__` is replaced by `build_script`. The script is one arrow
 # function taking `params` so Playwright's `page.evaluate(script, params)`
 # passes the resolved spec values in.
-_MEASURE_JS = MEASURE_JS_CORE + MEASURE_JS_SPACING + MEASURE_JS_LAYOUT
+_MEASURE_JS = MEASURE_JS_CORE + MEASURE_JS_SPACING + MEASURE_JS_TELLS + MEASURE_JS_LAYOUT
 
 
 # Which theme did the page render? The walk stamps `data-theme` and sets the context's
@@ -362,7 +366,7 @@ def default_params(
     }
 
 
-SECTIONS = ("text", "controls", "targets", "icons", "nav", "feedback", "spacing", "layout", "clearance", "a11y", "headings")
+SECTIONS = ("text", "controls", "targets", "icons", "nav", "feedback", "spacing", "tells", "layout", "clearance", "a11y", "headings")
 
 
 def section_errors(metrics: Dict[str, object]) -> Dict[str, str]:
@@ -411,7 +415,9 @@ def metric_paths() -> List[str]:
                     "primary", "primary_min_height", "in_summary"],
         "icons": ["boxes", "elements"],
         "nav": ["primary_count", "pane_scroll_top", "pane_header_visible", "settings_tab_count", "settings_tabs", "home_title", "header_context"],
-        "feedback": ["toast_count", "toasts_tinted", "toasts_tinted_count", "empty_state_count", "empty_states_no_action"],
+        "feedback": ["toast_count", "toasts_tinted", "toasts_tinted_count", "empty_state_count", "empty_states_no_action", "empty_states_wordless"],
+        "tells": ["views", "chip_lists", "chip_list_count", "heading_labels", "heading_label_count"],
+        "states": ["loading", "error"],
         "spacing": ["stack_pairs_read", "stack_gap_bad", "stack_gap_bad_count", "stack_scan_truncated", "kv_lists_read", "kv_wide", "kv_wide_count",
                     "kv_unread_lists", "kv_scan_truncated"],
         "layout": ["control_overflow", "control_overflow_count", "clipped_trailing", "clipped_trailing_count", "clipped_trailing_excluded", "clipped_trailing_excluded_count", "turn_headers", "repeated_headers", "repeated_header_count", "overflow_x", "scroll_w", "inner_w", "inner_h", "pane_h", "lists", "rows_over_limit",

@@ -33,7 +33,7 @@
 # metrics.json, every evaluate output and every filed finding.
 
 [meta]
-version = "1.47.0"   # per-bump history: git log -- design.rubric.toml, and the issues/PRs it cites
+version = "1.48.0"   # per-bump history: git log -- design.rubric.toml, and the issues/PRs it cites
 seeded_from = "app-launcher rendered audit, 2026-09-21 (fleet-config#962)"
 
 [weights]
@@ -165,16 +165,16 @@ params = { allow = "path|url|sha|hash|mono|code|token|uuid" }
 [[rules]]
 id = "TYPE-05"
 category = "typography"
-title = "Capitals outside the overline role, by text-transform or typed in the markup"
+title = "A label in capitals, by text-transform or typed in the markup"
 metric = "text.uppercase_outside_role"
 fail_when = "gt"
 threshold = 0
 severity = "P2"
 owner = "app"
-standard = "design.md typography: caps only through the overline role (list group headers); chips and badges are sentence case and no button, tab or heading label is set in capitals, whether the capitals come from text-transform or are typed in the markup (fleet-config#1365)"
-fix_template = "{count} text runs on {screen} are in capitals outside the overline role ({sample}); set chips, badges and labels in sentence case, no capitals."
+standard = "design.md typography: no role is set in capitals, a list group header (`overline`) included; chips and badges are sentence case and no button, tab or heading label is in capitals, whether the capitals come from text-transform or are typed in the markup (fleet-config#1365)"
+fix_template = "{count} text runs on {screen} are in capitals ({sample}); set chips, badges, group headers and labels in sentence case."
 mockup = "none"
-params = { allow = "overline", acronyms = "API|PDF|URL|ID|OCR|AI|PC|TTS|STT|CSV|JSON|HTML|CPU|GPU|RAM|USB|SSH|IP|MAC|UI|QR|PIN|SMS|VPN|DNS|SQL|LLM|MCP|PWA|PNG|JPG|JPEG|GIF|TXT|MD|ZIP|UTC|EN|ES|FR|DE|IT|PT|NL|CA|ZH|JA" }
+params = { acronyms = "API|PDF|URL|ID|OCR|AI|PC|TTS|STT|CSV|JSON|HTML|CPU|GPU|RAM|USB|SSH|IP|MAC|UI|QR|PIN|SMS|VPN|DNS|SQL|LLM|MCP|PWA|PNG|JPG|JPEG|GIF|TXT|MD|ZIP|UTC|EN|ES|FR|DE|IT|PT|NL|CA|ZH|JA" }
 
 [[rules]]
 id = "TYPE-06"
@@ -198,8 +198,21 @@ fail_when = "gt"
 threshold = 0
 severity = "P2"
 owner = "app"
-standard = "design.md typography: a heading is never rendered smaller than the body text it introduces; `heading-md` (20px) titles a section and `label` is for controls, never for a heading (fleet-config#1341, found in the app-launcher Chat review). The body text is the next prose sibling within three visible siblings; a stat value, a control, a short badge and another heading are not body text, and an uppercase `overline` group header is the one role drawn below body size"
+standard = "design.md typography: a heading is never rendered smaller than the body text it introduces; `heading-md` (20px) titles a section and `label` is for controls, never for a heading (fleet-config#1341, found in the app-launcher Chat review). The body text is the next prose sibling within three visible siblings; a stat value, a control, a short badge and another heading are not body text, and an `overline` group header is a label-sized line by design"
 fix_template = "{count} headings on {screen} render smaller than the body text under them ({sample}); set a section heading in `heading-md`, a sub-heading in body bold, never below the body size."
+mockup = "none"
+
+[[rules]]
+id = "TYPE-08"
+category = "typography"
+title = "An eyebrow: a small decorated label directly above a heading"
+metric = "tells.eyebrow_count"
+fail_when = "gt"
+threshold = 0
+severity = "P3"
+owner = "app"
+standard = "design.md typography, No eyebrow. Read on the nearest visible thing above each heading, at most 24px away: plain text of six words and 40 characters or fewer, smaller than the heading, in capitals (by text-transform, or five typed letters or more), letter spacing of 0.05em or more, or the accent colour. A link, a control and a plain muted label are not eyebrows"
+fix_template = "{count} labels on {screen} sit above a heading as an eyebrow ({sample}); drop the label, or move its fact to the context line under the heading."
 mockup = "none"
 
 # ---------------------------------------------------------------------------
@@ -815,6 +828,75 @@ fix_template = "{count} runs of consecutive blocks on {screen} repeat the same w
 mockup = "none"
 
 [[rules]]
+id = "COMP-19"
+category = "components"
+title = "More than one filled button competes in one view"
+metric = "tells.extra_primary_count"
+fail_when = "gt"
+threshold = 0
+severity = "P3"
+owner = "app"
+standard = "design.md button-primary and the Don't list: one solid fill per view, secondary emphasis is the tint. A filled button is at least half opaque and 2:1 against the surface behind it, any hue. An open dialog is its own view, so its primary never adds to the page's. A tab, switch, pressed toggle, grid cell, disabled button and a button in a disclosure the review opened itself are left out. A button painted with an image or gradient is not confirmed"
+fix_template = "A view on {screen} has {value} filled button(s) too many ({sample}); keep the one that does the view's main task solid and draw the rest as a tint or ghost."
+mockup = "none"
+
+[[rules]]
+id = "COMP-20"
+category = "components"
+title = "A chip on most rows of a list"
+metric = "tells.chip_dense_lists"
+fail_when = "gt"
+threshold = 0
+severity = "P3"
+owner = "app"
+standard = "design.md status chip: a chip marks an exception, a normal state is a plain word on the meta line. A list of `min_rows` visible rows or more fails when over `share` of them carry a painted chip. A shorter list is not judged; a link or filter pill, a bare count and an unpainted word are not chips; a list still loading is not confirmed"
+fix_template = "{count} lists on {screen} carry a chip on most rows ({sample}); say the normal state as a plain word on the meta line and keep the chip for the row that needs attention."
+mockup = "none"
+params = { min_rows = 4, share = 0.5 }
+
+[[rules]]
+id = "COMP-21"
+category = "components"
+title = "A view that shows nothing while its data loads"
+metric = "states.loading_wordless"
+fail_when = "gt"
+threshold = 0
+severity = "P3"
+owner = "app"
+standard = "design.md Async data: loading says what it is reading, never a blank pane. A synthetic run opens each tab with its data reads held open and compares it with the ready tab: lines gone and no loading line, or a region that declares it is loading and shows nothing at all (a dash per value is the glance card's own loading form), fails. A tab whose loading state was not reached is unmeasured, never a pass"
+fix_template = "The {screen} view says nothing while its data loads ({sample}); show a line that names what it is reading."
+mockup = "none"
+screens = ["tab"]
+
+[[rules]]
+id = "COMP-22"
+category = "components"
+title = "A view that does not say its data failed to load"
+metric = "states.error_wordless"
+fail_when = "gt"
+threshold = 0
+severity = "P3"
+owner = "app"
+standard = "design.md Async data: error is a one-line reason with at most one Retry, never the empty state and never a blank. A synthetic run opens each tab with every data read answered by a 500 and compares it with the ready tab: lines gone and no failure line in the view fails (a toast is not the view). A tab whose error state was not reached is unmeasured, never a pass"
+fix_template = "The {screen} view does not say its data failed to load ({sample}); show a one-line reason in the view, with one Retry at most."
+mockup = "none"
+screens = ["tab"]
+
+[[rules]]
+id = "COMP-23"
+category = "components"
+title = "An empty state with no words"
+metric = "states.empty_wordless"
+fail_when = "gt"
+threshold = 0
+severity = "P3"
+owner = "app"
+standard = "design.md empty-state block: the true-empty message in words, never an icon, a dash or a button alone. Read on every tab an empty block appears on; a tab that held data on every screen walked is unmeasured, never a pass. Whether the block has a way forward is COMP-10's"
+fix_template = "{count} empty-state blocks on {screen} show no words ({sample}); say in one line what is empty."
+mockup = "none"
+screens = ["tab"]
+
+[[rules]]
 id = "A11Y-01"
 category = "a11y"
 title = "An interactive element with no accessible name"
@@ -856,8 +938,8 @@ screens = "tabs"
 
 [[judgment]]
 id = "J-02"
-question = "On each screen, counting every control visible in the viewport or the full-page screenshot, is the most prominent control — the largest, or any filled button whatever its colour (accent and danger red alike) — the one that performs the screen's main task? Answer no if on any screen a secondary control is filled or larger while the main task's control is a plain, ghost, outlined or icon-only button; a destructive control inside a dialog or menu is measured as COMP-08, and a dialog whose commit button is quieter than another control on its footer row or below is measured as COMP-16; neither is raised here. Answer no only for what those cannot see, such as a dialog body or a screen that is not a dialog. Answer na if no screen has more than one control."
-maps_to = ["TOUCH-03"]
+question = "On each screen, counting every control visible in the viewport or the full-page screenshot, is the most prominent control — the largest, or any filled button whatever its colour (accent and danger red alike) — the one that performs the screen's main task? Answer no if on any screen a secondary control is filled or larger while the main task's control is a plain, ghost, outlined or icon-only button; a destructive control inside a dialog or menu is measured as COMP-08, and a dialog whose commit button is quieter than another control on its footer row or below is measured as COMP-16; neither is raised here. A second filled button in one view is measured as COMP-19 and is not raised here for that alone. Answer no only for what those cannot see: the one filled or largest control on a screen is not the one that does its main task. Answer na if no screen has more than one control."
+maps_to = ["TOUCH-03", "COMP-19"]
 screens = "all"
 
 [[judgment]]
@@ -898,8 +980,8 @@ screens = "all"
 
 [[judgment]]
 id = "J-09"
-question = "Does every empty list or empty section visible in the screenshots show a sentence saying why it is empty, and either (a) hold a button or link inside the empty-state box itself — the dashed or bordered area that holds the sentence, not the surrounding card or section — or (b) name in that sentence the control elsewhere on the screen that fills it? Answer no if any empty list or section shows nothing, only a dash, or a bare sentence such as 'No items yet' that neither holds a control inside its own box nor names one; a form or button that sits below or beside the box in the same card does not count unless the sentence names it. A box that holds no button or link is measured as COMP-10, and an expanded section with no text and no control as COMP-12; neither is raised here for that alone. Answer no for what they cannot see, such as an empty list that shows nothing, a section whose body is only a dash, or a sentence that does not say why it is empty. Answer na if no screenshot shows an empty list or section."
-maps_to = ["COMP-10", "COMP-12"]
+question = "Does every empty list or empty section visible in the screenshots show a sentence saying why it is empty, and either (a) hold a button or link inside the empty-state box itself — the dashed or bordered area that holds the sentence, not the surrounding card or section — or (b) name in that sentence the control elsewhere on the screen that fills it? Answer no if any empty list or section shows nothing, only a dash, or a bare sentence such as 'No items yet' that neither holds a control inside its own box nor names one; a form or button that sits below or beside the box in the same card does not count unless the sentence names it. A box that holds no button or link is measured as COMP-10, an expanded section with no text and no control as COMP-12, and an empty-state block with no words as COMP-23; none is raised here for that alone. Answer no for what they cannot see, such as an empty list that shows nothing, a section whose body is only a dash, or a sentence that does not say why it is empty. Answer na if no screenshot shows an empty list or section."
+maps_to = ["COMP-10", "COMP-12", "COMP-23"]
 screens = "tabs"
 
 [[judgment]]

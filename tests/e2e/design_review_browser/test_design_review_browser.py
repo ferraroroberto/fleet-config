@@ -40,6 +40,8 @@ else:
     # isort: split
     import boundary_rules  # noqa: F401
     # isort: split
+    import tells_rules  # noqa: F401
+    # isort: split
     import surface_map_walk  # noqa: F401
 
 _h.report_and_exit("test_design_review_browser", skip_code=SKIP_EXIT)
