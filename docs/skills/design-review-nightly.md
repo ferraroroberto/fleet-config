@@ -1,0 +1,11 @@
+# `/design-review-nightly`
+
+- **`/design-review-nightly`** — the full run of the design-review browser suite (`tests/e2e/design_review_browser/`, about 78 walks, each two real browser launches, about 34 minutes), once a night on the primary checkout's clean `main`. The merge gate runs only its smoke walks, so a measurement bug that reaches `main` is caught here, a day later at most. Such a bug skews the design review's findings and never breaks an app, which is why a day's delay is acceptable.
+
+  **What the merge gate runs.** The gate runs the suite only when the diff touches the design-review surface (`tests/acceptance/gate_routing.py`), and then only the smoke walks: one part per rule family, each ending at its `smoke_cut()` — layout (the layers fixture), text (label fit), type and overlay (the failing heading-and-body case), spacing, popovers, and the surface-map walk. The smoke parts run as separate processes, three at a time, the longest (the map walk) first; about 2.5 minutes on a loaded box. A smoke run exits as partly run, so the gate prints `PARTLY RUN` with every part and walk it left out: never a bare pass. Routed out entirely, the suite is a `SKIP`.
+
+  **Full run on demand.** `GATE_FULL=1` runs every walk in one process, in order: for a lane changing the measurement code that wants the proof before merging. Run the suite file directly with it set, or set it for the gate.
+
+  **The nightly.** `nightly.py` refuses a checkout that is not a clean `main` (exit 3), runs the suite with `GATE_FULL=1` under a two-hour ceiling, and reads its exit: `0` green, a failure `1`, and a skipped, partly run or unfinished suite `3` — its own state, never a pass, and it files nothing. A red night upserts one issue (`audit_issue.upsert_issue`, marker kind `design-review-browser-nightly`, label `bug`, assigned to the owner) carrying the tail of the output; a second red night edits that issue instead of filing another, and a green night closes it. `--dry-run` prints the plan and writes nothing.
+
+  **No model.** `run-nightly.bat` calls `nightly.py` directly, so the exit code is the verdict. The launcher Job is created in app-launcher's Jobs registry, not in this repo; schedule it away from the weekly burst and from lanes that gate, because the full run holds a browser for half an hour.

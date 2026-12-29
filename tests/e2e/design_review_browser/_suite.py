@@ -5,6 +5,7 @@ Imported first by every part and by the entry (the script's own folder is on `sy
 """
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -56,6 +57,20 @@ def _walk_run(argv: list, **kw) -> "subprocess.CompletedProcess":
         return subprocess.CompletedProcess(argv, 124, stdout="", stderr=f"walk timed out after {kw.get('timeout')}s")
 
 
+# The merge gate runs the smoke walks only; the nightly run and `GATE_FULL=1` run every walk.
+FULL = os.environ.get("GATE_FULL") == "1"
+
+
+class SmokeCut(Exception):
+    """Raised by `smoke_cut` to end a part's import: the rest of its walks belong to the full run."""
+
+
+def smoke_cut() -> None:
+    """End the calling part here in a smoke run. The entry reports the part as partly run, never as a pass."""
+    if not FULL:
+        raise SmokeCut
+
+
 interp = None
 for sibling in ("project-scaffolding", "app-launcher"):
     cand = capture.resolve_interpreter(plan.Target(name=sibling, root=FLEET / sibling, base_url="file:///"))
@@ -63,5 +78,10 @@ for sibling in ("project-scaffolding", "app-launcher"):
         interp = cand["python"]
         break
 scaffold = FLEET / "project-scaffolding"
+
+# Every part's walks read these resolved floors; written here so a part runs without the one that used to write them.
+from design_review import measure  # noqa: E402
+
+(STATE / "steps-params.json").write_text(json.dumps(measure.default_params()), encoding="utf-8")
 
 

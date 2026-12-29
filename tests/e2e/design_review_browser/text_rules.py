@@ -2,7 +2,16 @@ import json
 import subprocess
 
 import walk
-from _suite import REPO, STATE, _walk_failure, _walk_run, check, interp, scaffold
+from _suite import (
+    REPO,
+    STATE,
+    _walk_failure,
+    _walk_run,
+    check,
+    interp,
+    scaffold,
+    smoke_cut,
+)
 from design_review import evaluate as ev
 from design_review_support import FIX, rubric
 from design_review_support import L10_MISSING as _L10_MISSING
@@ -37,6 +46,8 @@ check([(o["label"], o["container"], o["side"]) for o in _lf_over] == [("Record c
 check(_lf_f.get("controls", {}).get("label_fit_bad_count") == 0 and _lf_f.get("layout", {}).get("control_overflow_count") == 0,
       f"COMP-07 + LAYOUT-08 after: the fixed dialog passes, and a prose button, an ellipsis label and a self-scrolling chip strip are not findings "
       f"-- {_lf_f.get('controls', {}).get('label_fit_bad')} {_lf_f.get('layout', {}).get('control_overflow')}")
+
+smoke_cut()
 
 # LAYOUT-09: a step line's ellipsis must not cut its counts at the 390px leg (#1343)
 def _walk_clipped(case: str) -> dict:

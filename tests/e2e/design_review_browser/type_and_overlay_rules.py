@@ -1,7 +1,16 @@
 import json
 import subprocess
 
-from _suite import REPO, STATE, _walk_failure, _walk_run, check, interp, scaffold
+from _suite import (
+    REPO,
+    STATE,
+    _walk_failure,
+    _walk_run,
+    check,
+    interp,
+    scaffold,
+    smoke_cut,
+)
 from design_review import evaluate as ev
 from design_review import plan
 from design_review_support import FIX, rubric
@@ -30,13 +39,19 @@ def _t07_status(screens: list) -> str:
     d["screens"] = [dict(base, id=s["id"], view=s.get("view"), metrics=s["metrics"]) for base, s in zip(d["screens"], screens)]
     return next(r for r in ev.evaluate(d, rubric, _specs("compliant"))["rules"] if r["id"] == "TYPE-07")["status"]
 
-hb_fail, hb_pass, hb_edge = _walk_heading_body("fail"), _walk_heading_body("pass"), _walk_heading_body("edge")
-_hb_all = hb_fail + hb_pass + hb_edge
-_hb_good = all(_walk_failure(s) is None for s in _hb_all) and len(hb_fail) == len(hb_pass) == len(hb_edge) == 2
-check(_hb_good, f"heading-body: each case walks its tabs with metrics -- {[_walk_failure(s) or s['id'] for s in _hb_all]}")
-if _hb_good:
+hb_fail = _walk_heading_body("fail")
+_hb_fail_good = all(_walk_failure(s) is None for s in hb_fail) and len(hb_fail) == 2
+check(_hb_fail_good, f"heading-body: the failing case walks its tabs with metrics -- {[_walk_failure(s) or s['id'] for s in hb_fail]}")
+if _hb_fail_good:
     check(_t07_hits(hb_fail) == [("Recent takes", 14, 16), ("Text size", 14, 16)] and _t07_status(hb_fail) == "fail",
           f"TYPE-07: a 14px h2 and a 14px role=heading above 16px paragraphs fail -- {_t07_hits(hb_fail)}")
+
+smoke_cut()
+
+hb_pass, hb_edge = _walk_heading_body("pass"), _walk_heading_body("edge")
+_hb_good = all(_walk_failure(s) is None for s in hb_pass + hb_edge) and len(hb_pass) == len(hb_edge) == 2
+check(_hb_good, f"heading-body: the passing cases walk their tabs with metrics -- {[_walk_failure(s) or s['id'] for s in hb_pass + hb_edge]}")
+if _hb_good:
     check(_t07_hits(hb_pass) == [] and _t07_status(hb_pass) == "pass",
           f"TYPE-07: a 20px h2 above 16px body, a 14px h3 above equal 14px body and a 14px h2 above a 12px caption pass -- {_t07_hits(hb_pass)}")
     check(_t07_hits(hb_edge) == [] and _t07_status(hb_edge) == "pass",

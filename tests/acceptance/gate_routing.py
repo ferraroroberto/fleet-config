@@ -1,7 +1,8 @@
 """Diff-based routing for the slow standalone suites (fleet-config#1481).
 
-`tests/e2e/design_review_browser/` takes ~34 of the gate's ~40 minutes, so the gate runs it
-only when the diff touches the surface it exercises. A suite routed out reports as SKIP --
+`tests/e2e/design_review_browser/` takes ~34 of the gate's ~40 minutes in full, so the gate runs it
+only when the diff touches the surface it exercises, and then only its smoke walks (`GATE_FULL=1` runs
+every walk; the nightly job runs them all on main). A suite routed out reports as SKIP --
 its own state, never a pass -- and anything that stops the diff being established runs the
 suite: uncertainty escalates, it never narrows (same contract as `skills/_lib/e2e_route.py`).
 """
