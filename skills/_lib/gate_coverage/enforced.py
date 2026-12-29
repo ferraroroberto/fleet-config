@@ -91,6 +91,7 @@ CONVENTIONS: dict[str, tuple[str, str]] = {
     "sleep-poll": ("claude-md-drift", "tests that wait on background work by looping on a sleep instead of joining it"),
     "state-monkeypatch": ("claude-md-drift", "tests patching an attribute of an application State with setattr"),
     "no-constant-getter": ("claude-md-drift", "get_ functions that take arguments, ignore them and return a literal"),
+    "loopback-env": ("claude-md-drift", "loopback HTTP calls that still read the environment's proxy and CA settings"),
     "static-mount": ("claude-md-drift", "web pages' static files served outside the vendored stamped static mount"),
 }
 # The prompt-audit lint rules the vendored instruction ratchet enforces (its `RULES`). R-13 and

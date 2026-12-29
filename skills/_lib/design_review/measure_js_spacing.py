@@ -17,12 +17,12 @@ MEASURE_JS_SPACING = r"""
   // ---- spacing: the gap between stacked siblings (LAYOUT-12) and a key/value list's key-to-value distance (LAYOUT-13).
   // Both read rendered boxes, so a margin and a padding that add up are seen as the one gap a person sees.
   section('spacing', () => {
-    const TOL = 0.5, CONTAINER_MAX = 3000, ITEM_CAP = 40;
+    const TOL = 0.5, CONTAINER_MAX = 3000, ITEM_CAP = 40, INK_MIN = 6, FLUSH = 2;
     const stackMax = +params.stackGapMax || 24, kvMax = +params.kvGapMax || 16;
     const SKIP_STACK = 'ul, ol, table, tbody, thead, tfoot, tr, select, svg, nav, pre, [role=list], [role=listbox], [role=menu], [role=menubar], [role=tablist], [role=tree], [role=grid], [role=row], [role=rowgroup], [role=table], [role=toolbar], [role=radiogroup]';
     const CONTROL = 'button, a[href], input, select, textarea, [role=button], [role=switch], [role=checkbox], [role=radio], [role=tab], [role=menuitem], summary';
     const SEPARATOR = 'hr, [role=separator]';
-    const HEADING = 'h1, h2, h3, h4, h5, h6, [role=heading], legend, ' + SEPARATOR;
+    const HEADING = 'h1, h2, h3, h4, h5, h6, [role=heading], legend, summary, ' + SEPARATOR;
     const inFlow = (el) => { const s = getComputedStyle(el);
       return s.position !== 'absolute' && s.position !== 'fixed' && s.position !== 'sticky' && s.cssFloat === 'none' && !/^(SCRIPT|STYLE|TEMPLATE|NOSCRIPT)$/.test(el.tagName); };
     const kidsOf = (el) => [...el.children].filter(k => visible(k) && inFlow(k));
@@ -35,12 +35,31 @@ MEASURE_JS_SPACING = r"""
     const textLine = (el) => { if (el.matches(CONTROL) || !(el.textContent || '').trim()) return false;
       const s = getComputedStyle(el), lh = parseFloat(s.lineHeight) || (parseFloat(s.fontSize) || 16) * 1.3;
       return el.getBoundingClientRect().height <= lh * 4 + 1; };
-    const textRects = (el) => { const out = [], w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const textRects = (el, skip) => { const out = [], w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
       for (let n = w.nextNode(); n; n = w.nextNode()) { const h = n.parentElement;
-        if (!/\S/.test(n.data) || !h || h.closest('script, style, template, noscript, svg') || !visible(h)) continue;
+        if (!/\S/.test(n.data) || !h || h.closest('script, style, template, noscript, svg') || (skip && h.closest(skip)) || !visible(h)) continue;
         const range = document.createRange(); range.selectNodeContents(n);
         [...range.getClientRects()].forEach(c => { if (c.width > 0 && c.height > 0) out.push(c); }); }
       return out; };
+    const DRAWN = 'img, svg, canvas, video, input, select, textarea, button';
+    // A widget's own label (a switch's hidden ON/OFF) is not part of the line beside it.
+    const WIDGET = 'button, select, textarea, [role=button], [role=switch]';
+    // A box with nothing to see in it (an empty list) is not content, so the space beside it is no gap between two things.
+    const hasInk = (el) => isCard(el) || el.matches(CONTROL + ', ' + DRAWN) || !!el.querySelector(DRAWN) || textRects(el).length > 0;
+    // Box edges touching is only seen when the glyphs reach the card too: a line box's own padding (a list row, a section
+    // head, a footer under its divider) already holds them apart.
+    const inkTouches = (text, card, textAbove) => { const rs = textRects(text, WIDGET), c = card.getBoundingClientRect(); if (!rs.length) return false;
+      const d = textAbove ? c.top - Math.max(...rs.map(r => r.bottom)) : Math.min(...rs.map(r => r.top)) - c.bottom;
+      return d < INK_MIN - TOL; };
+    // Bare text of the container between two of its elements (a sentence between two inline `code` spans) fills the gap.
+    const textBetween = (c, top, bottom) => [...c.childNodes].some(n => { if (n.nodeType !== 3 || !/\S/.test(n.data)) return false;
+      const range = document.createRange(); range.selectNodeContents(n);
+      return [...range.getClientRects()].some(r => r.width > 0 && r.bottom > top + TOL && r.top < bottom - TOL); });
+    // A value holding blocks one under another (a title over its detail) makes the row a list item, not a key and a value.
+    const stackedBlocks = (el) => { const k = kidsOf(el).filter(x => (x.textContent || '').trim()).map(x => x.getBoundingClientRect());
+      return k.some((r, i) => i > 0 && r.top >= k[i - 1].bottom - TOL); };
+    const contentRight = (el) => { const s = getComputedStyle(el);
+      return el.getBoundingClientRect().right - (parseFloat(s.paddingRight) || 0) - (parseFloat(s.borderRightWidth) || 0); };
 
     // A vertical auto margin (`margin-top: auto` on a footer) spends the container's free space on the gap, which is a
     // pinned footer, not a spacing choice. Computed style resolves auto to px, so the stylesheets and the inline style are read.
@@ -79,10 +98,10 @@ MEASURE_JS_SPACING = r"""
           let kind = null, why = null;
           if (gap <= TOL) {
             const aCard = isCard(A.el), bCard = isCard(B.el);
-            if (aCard !== bCard && textLine(aCard ? B.el : A.el)) { kind = 'touching'; why = '0px between ' + sel(A.el) + ' and ' + sel(B.el) + ': a text line against a card'; }
+            if (aCard !== bCard && textLine(aCard ? B.el : A.el) && inkTouches(aCard ? B.el : A.el, aCard ? A.el : B.el, bCard)) { kind = 'touching'; why = '0px between ' + sel(A.el) + ' and ' + sel(B.el) + ': a text line against a card'; }
           } else if (gap > stackMax + TOL) {
             const pinned = autoMargin(B.el, 'Top') || autoMargin(A.el, 'Bottom');
-            if (!spread && !pinned && !A.el.matches(SEPARATOR) && !ledByHeading(B.el)) { kind = 'wide'; why = Math.round(gap) + 'px between ' + sel(A.el) + ' and ' + sel(B.el) + ' with no heading between them (over ' + stackMax + 'px)'; }
+            if (!spread && !pinned && !A.el.matches(SEPARATOR) && !ledByHeading(B.el) && hasInk(A.el) && hasInk(B.el) && !textBetween(c, A.r.bottom, B.r.top)) { kind = 'wide'; why = Math.round(gap) + 'px between ' + sel(A.el) + ' and ' + sel(B.el) + ' with no heading between them (over ' + stackMax + 'px)'; }
           }
           if (kind) { stackBadCount++; if (stackBad.length < ITEM_CAP) stackBad.push({ sel: sel(B.el), after: sel(A.el), gap_px: Math.round(gap), kind, why }); }
         }
@@ -94,16 +113,20 @@ MEASURE_JS_SPACING = r"""
         if (cells.length === 2 && cells.every(x => (x.textContent || '').trim() && !x.matches(CONTROL) && !x.querySelector(CONTROL))) rows.push(cells); });
       if (rows.length < 3) return;
       const read = rows.map(([k, v]) => { const kr = textRects(k), vr = textRects(v); if (!kr.length || !vr.length) return { state: 'unread' };
+        if (stackedBlocks(v)) return { state: 'item' };
         const keyRight = Math.max(...kr.map(x => x.right)), valueLeft = Math.min(...vr.map(x => x.left));
         const sameLine = Math.min(...vr.map(x => x.top)) < Math.max(...kr.map(x => x.bottom)) - TOL && Math.min(...kr.map(x => x.top)) < Math.max(...vr.map(x => x.bottom)) - TOL;
         if (!sameLine || valueLeft < keyRight - TOL) return { state: 'stacked' };
         return { state: 'inline', gap: valueLeft - keyRight, valueLeft, valueRight: Math.max(...vr.map(x => x.right)), k, v }; });
       const inline = read.filter(x => x.state === 'inline');
+      if (read.some(x => x.state === 'item')) return;  // one title-over-detail row makes the whole list a list, not keys and values
       if (inline.length < 3) { if (read.some(x => x.state === 'unread')) kvUnread++; return; }
       kvLists++;
       const lefts = inline.map(x => x.valueLeft), rights = inline.map(x => x.valueRight);
       const span = (xs) => Math.max(...xs) - Math.min(...xs);
-      if (span(rights) <= 2 && span(lefts) > 2) return;  // a right-aligned value column is not a fixed key column
+      // A right-aligned value column is not a fixed key column: ragged left edges, or every value flush with its row's end
+      // (values of one width, a column of dashes, have aligned lefts too).
+      if (span(rights) <= FLUSH && (span(lefts) > FLUSH || inline.every(x => contentRight(x.v.parentElement) - x.valueRight <= FLUSH))) return;
       const worst = inline.reduce((m, x) => (x.gap < m.gap ? x : m));
       if (worst.gap > kvMax + TOL) { kvBadCount++; if (kvBad.length < ITEM_CAP)
         kvBad.push({ sel: sel(c), rows: inline.length, min_gap_px: Math.round(worst.gap), key: txt(worst.k).slice(0, 24), value: txt(worst.v).slice(0, 24) }); }

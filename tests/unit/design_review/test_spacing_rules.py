@@ -18,11 +18,11 @@ from design_review_support import specs as _specs
 r12 = next((r for r in rubric.rules if r.id == "LAYOUT-12"), None)
 r13 = next((r for r in rubric.rules if r.id == "LAYOUT-13"), None)
 check(r12 is not None and r12.metric == "spacing.stack_gap_violations" and r12.fail_when == "gt" and r12.threshold == 0
-      and r12.devices == ["iphone", "android"] and r12.owner == "app" and r12.severity == "P3",
-      f"LAYOUT-12: fails over zero on phone legs, at the lowest severity until the fleet run is reviewed -- {r12}")
+      and r12.devices == ["iphone", "android"] and r12.owner == "app" and r12.severity == "P2",
+      f"LAYOUT-12: fails over zero on phone legs, at P2 -- {r12}")
 check(r13 is not None and r13.metric == "spacing.kv_wide_violations" and r13.fail_when == "gt" and r13.threshold == 0
-      and r13.devices == ["iphone", "android"] and r13.owner == "app" and r13.severity == "P3",
-      f"LAYOUT-13: fails over zero on phone legs, at the lowest severity until the fleet run is reviewed -- {r13}")
+      and r13.devices == ["iphone", "android"] and r13.owner == "app" and r13.severity == "P2",
+      f"LAYOUT-13: fails over zero on phone legs, at P2 -- {r13}")
 check(rubric.params["stack_gap_max"]["token"] == "spacing.lg" and rubric.params["kv_gap_max"]["token"] == "spacing.md",
       "the two gap limits come from the spec's spacing.lg and spacing.md tokens")
 check(measure.default_params(stack_gap_max=32, kv_gap_max=12)["stackGapMax"] == 32.0
