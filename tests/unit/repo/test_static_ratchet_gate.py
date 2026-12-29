@@ -33,6 +33,7 @@ from acceptance import static_ratchet_gate as gate  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+
 sys.path.insert(0, str(REPO / "skills" / "_lib"))
 from git_run import run_git  # noqa: E402
 from ratchet_gate_fixtures import assert_check_function, assert_exit_mapping  # noqa: E402
