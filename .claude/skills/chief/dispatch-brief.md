@@ -48,7 +48,7 @@ Each point's first paragraph is the worker's wording; a paragraph starting
 builds every drained lane's brief from the channel quote above and those first
 paragraphs (`skills/_lib/chief/brief_rules.py`), so a rule changes here only.
 A drained lane differs from a hand-briefed one only by what
-`skills/_lib/chief/drain_brief.md` adds: no person composed its brief.
+`skills/_lib/chief/drain/drain_brief.md` adds: no person composed its brief.
 
 1. **Poll background work to completion inside your own turn; never end a
    turn waiting to be resumed.** Nothing wakes you.

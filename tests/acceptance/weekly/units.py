@@ -16,13 +16,13 @@ from typing import Callable, Tuple
 from acceptance.guard_checks.host_power_checks import _host_power_codex_unit_checks
 
 WEEKLY_SUITES: Tuple[Tuple[str, str, str], ...] = (
-    ("cpu_burn", "repo/test_cpu_burn.py",
+    ("cpu_burn", "unit/repo/test_cpu_burn.py",
      "the load-proof helper starts real CPU burners below normal priority and stops only its own, "
      "even when the helper is hard-killed (fleet-config#1076)"),
     ("hook_spawn_timeout", "acceptance/guard_checks/test_hook_spawn_timeout.py",
      "the shared hook-spawn bound is a hang guard: a deliberately slow 16 s start passes it and "
      "fails the former 15 s bound"),
-    ("fleet_health", "audit/test_fleet_health.py",
+    ("fleet_health", "unit/audit/test_fleet_health.py",
      "the /fleet-health helpers under a scrubbed code page; three real 15 s poll sleeps make it a "
      "45 s wall-clock wait, so the cp1252-under-capture crash, a run date recomputed across "
      "midnight and a moved hub config stay caught weekly (fleet-config#812)"),

@@ -81,7 +81,8 @@ import dirty_tree_check
 import git_run
 from fleet_core import state_rows
 
-from . import commands, digest, drain, journal, launcher, mailbox, plan_cli, rails
+from . import commands, digest, journal, launcher, mailbox, plan_cli, rails
+from .drain import drain
 
 ACTOR = "autopilot"
 LEDGER_FILENAME = "chief-autopilot.json"

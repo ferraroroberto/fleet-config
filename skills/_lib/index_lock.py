@@ -52,7 +52,7 @@ lock past the threshold is surfaced whether or not the process probe worked.
 
 Pure/impure split, the way `fleet_repo_scan.is_fleet_repo` does it: `classify()`
 takes plain values and is unit-tested with no filesystem or git anywhere near
-it (`tests/repo/test_index_lock.py`); `inspect()` is the I/O around it.
+it (`tests/unit/repo/test_index_lock.py`); `inspect()` is the I/O around it.
 
 CLI
 ---

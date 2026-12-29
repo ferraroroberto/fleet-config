@@ -82,5 +82,5 @@ Wired into `skills/issue-finish/SKILL.md` Step 2 (Documentation), after the READ
 ## Notes
 
 - Design + acceptance criteria: fleet-config#93. Engine design + shipped contract: `content-management#110` / PR #162 (`ferraroroberto/content-management`).
-- `skills/_lib/docs_shots_plan.py` owns the pure discovery + diff-intersection logic (unit-tested, `tests/audit/test_docs_shots_plan.py`), reusing `ux_surface.py`'s `matches_any` glob-matching.
+- `skills/_lib/docs_shots_plan.py` owns the pure discovery + diff-intersection logic (unit-tested, `tests/unit/audit/test_docs_shots_plan.py`), reusing `ux_surface.py`'s `matches_any` glob-matching.
 - Today's engine invocation (`python -m config.doc_capture`) is the fleet convention because there is exactly one adopter. If a second app adopts a differently-pathed engine, extend the discovery to read an explicit declaration (e.g. a manifest `engine` field) rather than assuming every future adopter's module lives at the same path — don't build that generalization before a second real caller exists.

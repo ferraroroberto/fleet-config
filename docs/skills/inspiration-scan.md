@@ -39,4 +39,4 @@ The source list, `seen.json`, `ideas.json`, the ideas ledger, the Chrome profile
 
 03:00 keeps the run, and the Chrome window the X reader opens, away from the owner's day.
 
-Tests: `tests/inspiration_scan/test_inspiration_scan.py`.
+Tests: `tests/unit/inspiration_scan/test_inspiration_scan.py`.

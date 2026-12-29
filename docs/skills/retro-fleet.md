@@ -14,4 +14,4 @@
 
 On demand: `/retro-fleet`. Scheduled: `.claude/skills/retro-fleet/run-weekly.bat` (Sonnet, through `claude_progress.py`); it is not wired to an app-launcher Job until the owner asks.
 
-Tests: `tests/audit/test_retro_fleet.py` (synthetic logs for all three agents; watermark, window, unmeasured, enforced, report build and privacy).
+Tests: `tests/unit/audit/test_retro_fleet.py` (synthetic logs for all three agents; watermark, window, unmeasured, enforced, report build and privacy).

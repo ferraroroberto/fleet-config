@@ -18,4 +18,4 @@ app-launcher tags every usage event and session open with an origin (its `docs/u
 
 app-launcher groups `chief` and `lane` into one tab, so a chief verb run from a lane (or the reverse) lands in the same figures. A new launcher caller passes its own default to `launcher_scheme.request`, never a literal header.
 
-`tests/chief_ops/test_launcher_origin.py` asserts the header each caller puts on the wire.
+`tests/unit/chief_ops/test_launcher_origin.py` asserts the header each caller puts on the wire.

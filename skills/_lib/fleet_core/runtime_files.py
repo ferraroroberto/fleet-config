@@ -12,7 +12,7 @@ state, not code.
 
 The ``hooks/runtime_files`` package carries the subset the hooks use: the two import
 worlds cannot import each other (see ``no_window.py``), and
-``tests/repo/test_runtime_files.py`` holds the shared functions to the same code.
+``tests/unit/repo/test_runtime_files.py`` holds the shared functions to the same code.
 
 stdlib only.
 """

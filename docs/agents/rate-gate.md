@@ -27,7 +27,7 @@ never replaced by an empty one and never refreshed, so it still ages out as
 
 ## `skills/_lib/rate_gate.py` contract
 
-Pure logic, unit-tested in `tests/claude_progress/test_rate_gate.py` (same discipline as
+Pure logic, unit-tested in `tests/unit/claude_progress/test_rate_gate.py` (same discipline as
 `audit_issue.py`: correctness-critical decisions
 live in Python, not the model):
 
@@ -154,7 +154,7 @@ wait to the reset, buffer included), `PAUSE_BUDGET_SECONDS` (N capped waits, or
 
 The flag adds lines only when passed, so every other caller's output is unchanged.
 The decision is `clears_within_budget`, pure and fake-clock tested in
-`tests/claude_progress/test_rate_gate.py`.
+`tests/unit/claude_progress/test_rate_gate.py`.
 
 ## How a skill waits on `PAUSE`
 
