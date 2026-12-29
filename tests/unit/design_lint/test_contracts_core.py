@@ -1,6 +1,6 @@
 """Unit tests for design_lint's core contract checks (fleet-config#277): the green-switch decision, focus ring, nav shell, viewport zoom lock, button tiers, theme and text-size settings, typography and the rendered leg.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/design_lint/test_contracts_core.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/design_lint/test_contracts_core.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations
@@ -237,7 +237,7 @@ check(_vt["status"] == "PASS", f"vendored-tokens: every token the component read
 check("--icon-btn-box" not in _vt["detail"],
       f"vendored-tokens: a README-documented per-context knob is never a gap -- {_vt}")
 
-# home-automation before #828: no --icon-inline anywhere -> FAIL naming it, at the read site
+# app-two before #828: no --icon-inline anywhere -> FAIL naming it, at the read site
 _vt = run_vendored_tokens(_VT_ALL.replace(" --icon-inline: 16px;", ""))
 check(_vt["status"] == "FAIL" and "--icon-inline" in _vt["detail"]
       and _vt["evidence"] == f"{_VT_DIR}/icon-button.css:8",
@@ -357,7 +357,7 @@ check(strays["icon-sizes"]["status"] == "WARN" and "40px" in strays["icon-sizes"
 ok_icons = run_contracts(".icon { width: 16px; }", spec_light={"icons.size.inline": "16px"})
 check(ok_icons["icon-sizes"]["status"] == "PASS", "on-step icon sizes PASS")
 
-# an icon-NAMED button box is not a glyph — no stray (the home-automation
+# an icon-NAMED button box is not a glyph — no stray (the app-two
 # .header-icon-btn 40px false positive)
 btn_css = ".header-icon-btn { width: 40px; height: 40px; } .icon { width: 16px; }"
 btn = run_contracts(btn_css, spec_light={"icons.size.inline": "16px"})
@@ -509,7 +509,7 @@ tt_g = run_contracts(GOOD_CSS, TT_G, spec_light=TT_SPEC, spec_dark=TT_DARK,
 check(tt_g["theme-toggle"]["status"] == "PASS",
       "setAttribute stamp + attr-order-divergent metas still PASS (grocery shape)")
 
-# home-automation shape: the toggle writes through a theme-named constant,
+# app-two shape: the toggle writes through a theme-named constant,
 # not a `.theme` string literal.
 TT_K = (TT_BOOT + TT_METAS
         + "</head><body><script>"
@@ -518,7 +518,7 @@ TT_K = (TT_BOOT + TT_METAS
 tt_k = run_contracts(GOOD_CSS, TT_K, spec_light=TT_SPEC, spec_dark=TT_DARK,
                      html_name="index.html")
 check(tt_k["theme-toggle"]["status"] == "PASS",
-      "setItem via a theme-named constant PASSes (home-automation shape)")
+      "setItem via a theme-named constant PASSes (app-two shape)")
 
 tt_noboot = run_contracts(GOOD_CSS, "<head>" + TT_METAS + TT_TOGGLE,
                           spec_light=TT_SPEC, spec_dark=TT_DARK, html_name="index.html")

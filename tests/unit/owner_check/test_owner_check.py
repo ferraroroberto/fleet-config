@@ -2,7 +2,7 @@
 back-fill parser and the CLI legs, with `gh` replaced by a fake -- no network
 touched.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/owner_check/test_owner_check.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/owner_check/test_owner_check.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations
@@ -237,7 +237,7 @@ except ValueError:
 # ---- backfill ----
 
 LIST = """# Back-fill list (fs#1 in a heading counts too)
-Top: fs#402 copilot (#408 check) | al#10-12,#20 screen | life-os#385 voice; hub#7,#9
+Top: fs#402 copilot (#408 check) | al#10-12,#20 screen | app-one#385 voice; hub#7,#9
 Others: email-archiver#108-110; robertoferraro#1,#2
 """
 items = backfill.parse_audit_list(LIST)

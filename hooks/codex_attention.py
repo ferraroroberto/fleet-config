@@ -154,7 +154,7 @@ def route_to_chief(payload: dict[str, Any]) -> bool:
 
     The Codex twin of `notify_on_idle`'s `permission_prompt` routing:
     the chief wrote the brief and can usually
-    unblock the worker without paging Roberto. It lands as a `needs-input`
+    unblock the worker without paging the owner. It lands as a `needs-input`
     event in the chief's mailbox. True only when that event was
     published; on any other outcome the caller falls back to the Telegram
     ping, never retries. Needs no Telegram chat, so it runs before that check.

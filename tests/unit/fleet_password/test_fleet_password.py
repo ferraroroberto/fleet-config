@@ -5,7 +5,7 @@ Each fixture app is a temp folder with a `.fleet.toml` declaring the vendored
 (`tests/fixtures/fleet_password/password.py`), driven through the real child
 setter with this interpreter. No live config is read or written.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/fleet_password/test_fleet_password.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/fleet_password/test_fleet_password.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

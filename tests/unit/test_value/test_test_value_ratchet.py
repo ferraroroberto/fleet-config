@@ -18,7 +18,7 @@ No live report or no ledger is exit 3, never a pass. The probe's coverage half a
 unit selection are covered in tests/unit/unit_history/test_unit_history.py, and the sole-kill mutant step by the
 scaffold's tests of the vendored script.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/test_value/test_test_value_ratchet.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/test_value/test_test_value_ratchet.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

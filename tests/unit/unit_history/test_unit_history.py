@@ -6,7 +6,7 @@ without its env var, `unit_report.unit` outcomes (pass / fail / skip / raised), 
 command that reports nothing leaving the ledger untouched. Also the run order built from those rows: the fast
 tier runs first, every fast failure is reported, and a red one stops the run before the slower units.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/unit_history/test_unit_history.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/unit_history/test_unit_history.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

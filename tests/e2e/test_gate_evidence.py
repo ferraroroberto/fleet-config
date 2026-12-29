@@ -7,7 +7,7 @@ mid-run records nothing, the real index is byte-identical afterwards (in a
 plain checkout and in a linked worktree, where `.git` is a file), and an
 unreadable repo is UNKNOWN.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/e2e/test_gate_evidence.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/e2e/test_gate_evidence.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

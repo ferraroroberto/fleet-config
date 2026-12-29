@@ -29,7 +29,7 @@ A second browser projection (WebKit, usually with an iPhone descriptor) runs
 layout and geometry, touch targets, the nav, the composer and keyboard input,
 safe-area. Functional tests (routes, polling, payloads, menus, readbacks,
 dialogs with no geometry and no engine branch) run on **one** engine
-(fleet-config#1026, Roberto's 2026-09-25 decision). Evidence, app-launcher#1220:
+(fleet-config#1026, the owner's 2026-09-25 decision). Evidence, app-launcher#1220:
 
 - 0 WebKit-engine product bugs in 400 merged PRs. Of 32 WebKit-only reds, one
   was an engine-independent race that the slower engine showed first (#732);

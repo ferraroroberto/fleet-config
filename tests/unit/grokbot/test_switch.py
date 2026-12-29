@@ -3,7 +3,7 @@
 The launcher response is always a fake, so the owner's live switch is never read or changed. The relay
 reader is covered against a loopback fake launcher in test_relay.py.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/grokbot/test_switch.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/grokbot/test_switch.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

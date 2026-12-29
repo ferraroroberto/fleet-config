@@ -1,7 +1,7 @@
 """Run the burn, load and wall-clock units the per-change gate leaves out.
 
 Run from the repo root:
-    E:/automation/fleet-config/.venv/Scripts/python.exe tests/run_weekly_units.py
+    E:/sample/fleet-config/.venv/Scripts/python.exe tests/run_weekly_units.py
 
 Exit 0 if every unit passes, 1 otherwise; one line per unit, then the same
 `Total: N | Failed: N | Skipped: N` line as `tests/run_acceptance.py`. Like the gate it holds the

@@ -13,7 +13,7 @@ turned the weekly burst red. Each case drives the real refresh -> `gate_evidence
             host unit's pass; with no clone record a changed baseline fails and an unchanged one
             passes as not compared; no merge base is not confirmed (None), never a pass.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/test_value/test_clone_baseline.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/test_value/test_clone_baseline.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

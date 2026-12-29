@@ -4,7 +4,7 @@ A fixture server that answers HTTP/1.0 costs one loopback socket per request, ea
 afterwards; HTTP/1.1 keep-alive lets a browser reuse one. A failure that carries `ERR_ADDRESS_IN_USE` is a
 host-capacity problem and the shared check harness must say so instead of reporting a page defect.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/harness/test_loopback.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/harness/test_loopback.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 

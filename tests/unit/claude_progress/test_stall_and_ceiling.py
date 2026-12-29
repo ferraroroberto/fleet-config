@@ -1,6 +1,6 @@
 """claude_progress process control: the stall watchdog kills a silent run and reaps its grandchild, and the CLI background-wait ceiling is lifted for every child.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/claude_progress/test_stall_and_ceiling.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/claude_progress/test_stall_and_ceiling.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 

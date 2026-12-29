@@ -177,7 +177,7 @@ def main() -> None:
             f"{detail + '. ' if detail else ''}"
             "Cut a branch first — git checkout -b <type>/<issue-N>-<slug> — and commit there "
             "(global-CLAUDE.md: never commit to main directly). A change below the issue threshold "
-            "goes through /quick, which commits on its own quick/<slug> branch. Roberto can start "
+            "goes through /quick, which commits on its own quick/<slug> branch. The owner can start "
             f"the session with {ALLOW_ENV}=1 for a deliberate one-off."
         )
     if unconfirmed:

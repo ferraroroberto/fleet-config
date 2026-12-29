@@ -8,7 +8,7 @@ working set containing a closed issue, that issue never lands in the
 spawn an agent for it. Also exercises the `check`/`partition` CLI wiring
 with the real `gh` call monkeypatched out -- no network touched.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_issue_state_gate.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_issue_state_gate.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

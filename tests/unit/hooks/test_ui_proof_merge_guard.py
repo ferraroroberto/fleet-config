@@ -9,7 +9,7 @@ non-merge or non-UX merge passes, an unknown state refuses, and the owner's
 bypass lets the merge through and is logged. The gate's own verdicts are
 covered by tests/web_review/test_ui_proof_gate.py.
 
-Run: E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/hooks/test_ui_proof_merge_guard.py
+Run: E:/sample/fleet-config/.venv/Scripts/python.exe tests/unit/hooks/test_ui_proof_merge_guard.py
 """
 
 from __future__ import annotations

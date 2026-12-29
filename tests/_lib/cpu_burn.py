@@ -2,7 +2,7 @@
 
 The "red under load on `main`, green with the fix" proof (#1056, #1069) used
 to hand-roll its burners at normal priority. 24 of them on the 16-core box
-starved a scheduled life-os job that ran at the same time: it got 0.4 CPU
+starved a scheduled app-one job that ran at the same time: it got 0.4 CPU
 seconds in 5 minutes, and its watchdog killed it. This helper runs the burners
 *and* the command under proof at ``BELOW_NORMAL_PRIORITY_CLASS``. The two
 still contend with each other, which is what the proof needs, while scheduled

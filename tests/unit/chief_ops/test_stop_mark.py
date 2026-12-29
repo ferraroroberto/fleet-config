@@ -5,7 +5,7 @@ The hook side runs the real `session_state` hook as a subprocess against a temp
 launcher stubbed. The launcher's reaper lives in app-launcher, so `reap` is a stand-in that follows
 docs/chief-mailbox.md "Session-end and stop marks" and nothing else.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_stop_mark.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_stop_mark.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

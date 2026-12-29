@@ -17,7 +17,7 @@ Two properties matter most and are asserted hardest here:
    `grok`; silently inheriting Claude's default is the exact class of
    confident-wrong answer the capability matrix exists to prevent.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/payload_normalization/test_payload_normalization.py`
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/payload_normalization/test_payload_normalization.py`
 (also invoked by tests/run_acceptance.py)
 """
 
@@ -48,7 +48,7 @@ CLAUDE_PRE_TOOL_USE = {
     "hook_event_name": "PreToolUse",
     "tool_name": "Bash",
     "tool_input": {"command": "git status"},
-    "cwd": "E:/automation/fleet-config",
+    "cwd": "E:/sample/fleet-config",
     "session_id": "claude-1",
 }
 
@@ -69,7 +69,7 @@ check(
 for _label, _sample in (
     ("pi extension envelope", {"event": "input", "session_id": "pi-1", "cwd": "x"}),
     ("empty payload", {}),
-    ("payload with only cwd", {"cwd": "E:/automation"}),
+    ("payload with only cwd", {"cwd": "E:/sample"}),
 ):
     check(_lib.normalize_payload(_sample) is _sample, f"pass-through: {_label}")
 
@@ -185,11 +185,11 @@ _FULL = _lib.normalize_payload(
         "toolInput": {"file_path": "E:/x/y.py"},
         "toolResult": {"ok": True},
         "toolUseId": "tu-1",
-        "workspaceRoot": "E:/automation/fleet-config",
+        "workspaceRoot": "E:/sample/fleet-config",
         "permissionMode": "default",
         "stopHookActive": False,
         "lastAssistantMessage": "done",
-        "cwd": "E:/automation/fleet-config",
+        "cwd": "E:/sample/fleet-config",
     }
 )
 for _key in (
@@ -206,7 +206,7 @@ for _key in (
 ):
     check(_key in _FULL, f"key present after rename: {_key} (keys={sorted(_FULL)})")
 
-check(_FULL.get("cwd") == "E:/automation/fleet-config", "cwd survives unchanged")
+check(_FULL.get("cwd") == "E:/sample/fleet-config", "cwd survives unchanged")
 check(
     not [k for k in _FULL if any(c.isupper() for c in k)],
     "no camelCase key survives normalization",
@@ -286,7 +286,7 @@ _claude_block = _drive(
         "hook_event_name": "PreToolUse",
         "tool_name": "Bash",
         "tool_input": {"command": _BLOCKED_CMD},
-        "cwd": "E:/automation/fleet-config",
+        "cwd": "E:/sample/fleet-config",
     }
 )
 check(_claude_block.returncode == 2, "claude block still exits 2")
@@ -301,7 +301,7 @@ _grok_block = _drive(
         "hookEventName": "pre_tool_use",
         "toolName": "run_terminal_command",
         "toolInput": {"command": _BLOCKED_CMD},
-        "cwd": "E:/automation/fleet-config",
+        "cwd": "E:/sample/fleet-config",
     }
 )
 check(_grok_block.returncode == 2, "grok block also exits 2 (belt and braces)")
@@ -342,7 +342,7 @@ for _shape, _allow_payload in (
 AGY_PRE_TOOL_USE = {
     "toolCall": {
         "name": "run_command",
-        "args": {"CommandLine": "git status --short", "Cwd": "E:/automation/fleet-config", "WaitMsBeforeAsync": 5000},
+        "args": {"CommandLine": "git status --short", "Cwd": "E:/sample/fleet-config", "WaitMsBeforeAsync": 5000},
     },
     "conversationId": "agy-conv-9",
     "stepIdx": 3,
@@ -353,7 +353,7 @@ _agy = _lib.normalize_payload(dict(AGY_PRE_TOOL_USE))
 check(_agy.get("hook_event_name") == "PreToolUse", "agy: event maps to PreToolUse")
 check(_agy.get("tool_name") == "Bash", "agy: run_command maps to Bash")
 check(_agy.get("tool_input", {}).get("command") == "git status --short", "agy: CommandLine lands as tool_input.command")
-check(_agy.get("cwd") == "E:/automation/fleet-config", "agy: Cwd lands as cwd")
+check(_agy.get("cwd") == "E:/sample/fleet-config", "agy: Cwd lands as cwd")
 check(_agy.get("session_id") == "agy-conv-9", "agy: conversationId lands as session_id")
 check(_lib.payload_agent(_agy) == "antigravity", "agy: agent hint is antigravity")
 check(_lib.shell_is_ambiguous(_agy) is True, "agy: run_command is shell-ambiguous")
@@ -372,7 +372,7 @@ check(_lib.shell_is_ambiguous(_agy_other) is False, "agy: non-shell tool is not 
 COPILOT_PRE_TOOL_USE = {
     "sessionId": "cop-sess-1",
     "timestamp": 1785694280490,
-    "cwd": "E:\\automation\\fleet-config",
+    "cwd": "E:\\sample\\fleet-config",
     "toolName": "powershell",
     "toolArgs": "{\"command\":\"git status --short\",\"description\":\"d\",\"mode\":\"sync\"}",
 }

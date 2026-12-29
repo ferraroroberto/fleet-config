@@ -4,7 +4,7 @@ Each serve mode is a local fake server on loopback, plain or TLS (a throwaway
 self-signed pair built with `openssl`), answering the board route; nothing here
 touches the live launcher.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_launcher_scheme.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_launcher_scheme.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 

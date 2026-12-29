@@ -1,6 +1,6 @@
 """worktree_claim's runtime twin: config, .env and port copying, naming and primary-checkout refusals, junction targets.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/worktree_claim/test_runtime_copy.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/worktree_claim/test_runtime_copy.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 
@@ -102,7 +102,7 @@ try:
         "placeholders": {"onedrive": "E:/onedrive", "user": "rober"},
         "mirror": {"dir": "{onedrive}/task-os/mirror", "backup_dir": "{onedrive}/task-os/backup"},
         "search": {"folder_roots": ["{onedrive}/Documentos"],
-                   "email_db": "E:/automation/email-archiver/data/emails.db"},
+                   "email_db": "E:/sample/email-archiver/data/emails.db"},
         "team": {"enabled": False, "people": ["Roberto Ferraro"]},
         "auth": {"token": "s3cret"},
     }
@@ -136,7 +136,7 @@ try:
     got_d = _json.loads((wt_d / "config" / "config.json").read_text(encoding="utf-8"))
     check(got_d["mirror"] == {"dir": "", "backup_dir": ""},
           "copy_runtime_config: declared blank_config_keys blanks exactly what's declared (#713)")
-    check(got_d["search"]["email_db"] == "E:/automation/email-archiver/data/emails.db",
+    check(got_d["search"]["email_db"] == "E:/sample/email-archiver/data/emails.db",
           "copy_runtime_config: declared blank_config_keys leaves UNDECLARED machine-bound keys "
           "untouched -- declaration takes over from the default heuristic entirely (#713)")
 
@@ -420,7 +420,7 @@ finally:
 
 # ---- remove_worktree: refuses a primary checkout, never deletes it (#589) -----
 #
-# The exact confusion that destroyed life-os's gitignored personal data: an
+# The exact confusion that destroyed app-one's gitignored personal data: an
 # agent passed remove-worktree the PRIMARY repo root (the shape every sibling
 # subcommand accepts as repo_root) instead of a worktree path. This must now
 # refuse loudly and touch nothing, both for a detected primary checkout and

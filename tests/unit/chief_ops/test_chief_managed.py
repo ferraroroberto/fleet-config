@@ -7,7 +7,7 @@ this sid marked" assertion reads back through the one production reader,
 are proven to agree on the file and its key (fleet-config#850) — the drift
 that left the guard inert in fleet-config#835.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_chief_managed.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_chief_managed.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations
@@ -73,7 +73,7 @@ try:
     check(reader_state("sid-2", target) == NOT_DISPATCHED, "unrelated sid -> reader: not dispatched")
 
     # A second mark for a different sid must not clobber the first.
-    cm.mark("sid-2", "photo-ocr", 12, now=NOW, path=target)
+    cm.mark("sid-2", "app-three", 12, now=NOW, path=target)
     check(reader_state("sid-1", target) == MANAGED, "second mark preserves the first sid")
     check(reader_state("sid-2", target) == MANAGED, "second mark is itself recorded")
 
@@ -85,7 +85,7 @@ try:
     check("sid-1" not in pruned and "sid-2" not in pruned, "25h-old markers are pruned")
 
     # mark() itself re-prunes on write -- a fresh mark at a later time drops stale peers.
-    cm.mark("sid-3", "whatsapp-radar", 7, now=stale_now, path=target)
+    cm.mark("sid-3", "app-four", 7, now=stale_now, path=target)
     rows_after = state_rows.read_rows(target)
     check(set(rows_after) == {"sid-3"}, "mark() prunes stale rows as a side effect of writing")
     check(reader_state("sid-1", target) == NOT_DISPATCHED, "pruned sid -> reader: not dispatched")

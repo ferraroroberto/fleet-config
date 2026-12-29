@@ -373,7 +373,7 @@ def main() -> None:
 
     # A chief-dispatched worker's "come look, I'm blocked" is chief's problem
     # first, not the human's — chief wrote the brief and
-    # can usually unblock it without paging Roberto. It goes to the chief's
+    # can usually unblock it without paging the owner. It goes to the chief's
     # mailbox as a needs-input event, never typed into the
     # chief's terminal. Tried *before* the chat-configured check below, since
     # this path doesn't need Telegram at all. Falls through to the normal human

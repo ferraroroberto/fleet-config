@@ -7,7 +7,7 @@ edited manifest each report their own state; an allowed finding passes; a
 failed diff names the key views. The `.proof/` store and its page are
 covered by `test_ui_proof_store.py`.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/web_review/test_ui_proof.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/web_review/test_ui_proof.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

@@ -8,7 +8,7 @@ claimed and acked like every kind, and worker, job-failed and needs-input lines
 rendering unchanged beside it. Nothing touches the real `chief-inbox` or a live
 launcher.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_chief_cap_raised.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_chief_cap_raised.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

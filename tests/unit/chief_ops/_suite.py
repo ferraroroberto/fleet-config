@@ -105,7 +105,7 @@ _WORKER_SID = "27c7aace60ce4d2ba40e2e0f19dd8ca5"
 
 _exchange_columns = {
     "claude_turn": [
-        _session_card(project="life-os", session_id="d235f290aaaaaaaaaaaaaaaaaaaaaaaa"),
+        _session_card(project="app-one", session_id="d235f290aaaaaaaaaaaaaaaaaaaaaaaa"),
         _session_card(project="minecraft-bedrock-bot", session_id="d235f299bbbbbbbbbbbbbbbbbbbbbbbb"),
     ],
     "your_turn": [_session_card(project="local-llm-hub", session_id="ad3e8bbbcccccccccccccccccccccccc")],

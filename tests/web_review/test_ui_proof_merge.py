@@ -6,7 +6,7 @@ runs; an unknown gate refuses too; only `GATE=pass` merges, in the repo the gate
 judged. `gh` is a recording fake, so no network is touched. One case composes
 the real `merge_gate.run` over a temp UX repo (its two `gh` lookups faked).
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/web_review/test_ui_proof_merge.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/web_review/test_ui_proof_merge.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

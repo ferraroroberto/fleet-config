@@ -1,6 +1,6 @@
 """Unit tests for design_review's capture probe and walk: error classification, oversize captures, every walk_context arm and its golden browser trace (fleet-config#1085, #1244).
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/design_review/test_walk.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/design_review/test_walk.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 

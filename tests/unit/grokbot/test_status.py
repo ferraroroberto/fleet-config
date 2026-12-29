@@ -5,7 +5,7 @@ fake notifier. `subprocess.Popen`/`run` are replaced for the whole file with a f
 that fails the test, so a path that reached the real app launch or the real Telegram
 transport would fail loudly instead of starting Grok Bot or sending a message.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/grokbot/test_status.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/grokbot/test_status.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

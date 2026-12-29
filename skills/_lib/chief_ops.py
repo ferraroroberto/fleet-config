@@ -222,7 +222,7 @@ Subcommands
 
       `--brief-file` carries the lane's scope, queue and
       constraints *in its launch command* — the one channel a lane trusts as
-      coming from Roberto. The text rides the POST as `brief`; the launcher
+      coming from the owner. The text rides the POST as `brief`; the launcher
       stores it in a file it owns and launches `/issue-<mode> <N> --brief
       <path>`, printed back as `LAUNCHED=`. A later `say`
       arrives as unsigned paste and can never grant shipping.
@@ -277,7 +277,7 @@ Subcommands
 
   escalate [--file PATH]
       A visibly distinct, higher-priority Telegram ping ("chief needs
-      Roberto specifically") — routes to the `attention` category via
+      The owner specifically") — routes to the `attention` category via
       `hooks/notify_send.py`, never a routine worker status.
 
   verify <repo> --expect merged|built [--branch NAME]

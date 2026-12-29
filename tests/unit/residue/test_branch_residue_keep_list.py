@@ -11,7 +11,7 @@ must never be deleted, even when it is provably landed:
 
 Real throwaway git repos (bare origin + clone), `gh` lookups injected, nothing outside a temp dir.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/residue/test_branch_residue_keep_list.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/residue/test_branch_residue_keep_list.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

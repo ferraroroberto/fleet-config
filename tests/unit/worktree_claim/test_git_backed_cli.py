@@ -1,6 +1,6 @@
 """worktree_claim's git-backed CLI: reparse-safe teardown, land-primary, root-config mirroring and mode, against real temp repos.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/worktree_claim/test_git_backed_cli.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/worktree_claim/test_git_backed_cli.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 
@@ -108,7 +108,7 @@ def _git_t(cwd: Path, *args: str) -> subprocess.CompletedProcess:
 # ---- copy_root_config: gitignored root-level *.json mirrors into worktrees (#714) ----
 #
 # Some repos keep runtime config at the repo root instead of under config/
-# (accounting-quarterly's config.json, home-automation's devices.json) --
+# (app-six's config.json, app-two's devices.json) --
 # git worktree add populates tracked files only, so a fresh worktree crashed
 # on startup with no config at all until this closed the gap. A REAL git repo
 # is required here (unlike copy_runtime_config's plain-directory fixtures)
@@ -467,14 +467,14 @@ finally:
 # toward the teardown path that fails with "'main' is already used by worktree".
 
 # Pure half first: reconciliation is at repo granularity, never tree granularity.
-_g = Path("E:/automation/fleet-config/.git")
+_g = Path("E:/sample/fleet-config/.git")
 check(wc.mode_check(_g, _g) == (True, "repo argument and cwd agree on the repo"),
       "mode_check: same shared git dir -> answerable (a worktree naming its primary)")
 check(wc.mode_check(None, _g)[0] is False and "cwd is not inside" in wc.mode_check(None, _g)[1],
       "mode_check: cwd outside git -> not answerable, with a reason")
 check(wc.mode_check(_g, None)[0] is False,
       "mode_check: argument not a checkout -> not answerable")
-check(wc.mode_check(_g, Path("E:/automation/app-launcher/.git"))[0] is False,
+check(wc.mode_check(_g, Path("E:/sample/app-launcher/.git"))[0] is False,
       "mode_check: a genuinely different repo -> not answerable")
 
 

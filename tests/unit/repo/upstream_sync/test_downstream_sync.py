@@ -10,7 +10,7 @@ code, private paths, hosts, emails or the local repo's name is refused, and that
 forward survey marks a source item answering an offered feature as superseding the local
 one, which `advance --supersedes` then retires. No real repo is touched.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/repo/upstream_sync/test_downstream_sync.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/repo/upstream_sync/test_downstream_sync.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

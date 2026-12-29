@@ -4,7 +4,7 @@ The pure half: the rule's shape and `evaluate` over hand-built `metrics.fit` rea
 fitting one passes and every surface the walk could not read is `unmeasured`, never a pass. The browser half (a real
 too-tall fixture sheet through the walk) is `tests/e2e/design_review_browser/sheet_fit.py`.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/design_review/test_overlay_fit.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/design_review/test_overlay_fit.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 

@@ -5,7 +5,7 @@ from throwaway_dir import throwaway_dir  # noqa: E402
 
 # ---- learnings from two slimming lanes (fleet-config#1134) ---------------------------------------------
 
-# A skipped node pays no browser time: home-automation's progress log writes `SKIPPED (setup)` and then
+# A skipped node pays no browser time: app-two's progress log writes `SKIPPED (setup)` and then
 # `DONE`, and voice-transcriber's "30 -> 22 nodes" counted 9 skipped WebKit nodes as savings.
 SKIPPY = _log("2026-10-01", "10:00:00", [
     "[10:00:00 +    0,0s] ==> phase: pytest e2e (tests/e2e)...",
@@ -234,7 +234,7 @@ check(slow[0]["file"] == "tests/e2e/test_tab.py" and slow[0]["line"] == 9 and sl
       f"each entry names its file, line and whether it is a pytest fixture -- {slow[0]}")
 check(v.slow_fixtures(throwaway_dir("e2e-value-slowfix-none-"), ["tests/e2e"]) == [], "no test tree, no slow fixtures")
 
-# slow_nodes + app_timers (fleet-config#1157, photo-ocr#127): a 1 s poll in app source (`poll.js`) was waited out twice
+# slow_nodes + app_timers (fleet-config#1157, app-three#127): a 1 s poll in app source (`poll.js`) was waited out twice
 # by one test, invisible to a scan of the test tree. The junit showed it: 2.6 s against a 0.2 s median.
 sn = v.slow_nodes({"tests/e2e/test_a.py::test_boot[chromium]": 7.1, "tests/e2e/test_a.py::test_fast[chromium]": 0.2,
                    "tests/e2e/test_a.py::test_fast2[chromium]": 0.2, "tests/e2e/test_a.py::test_fast3[chromium]": 0.2, "tests/e2e/test_a.py::test_fast4[chromium]": 0.2,
@@ -282,7 +282,7 @@ check(ntm == [("session-transcript.js", 4, "timeout", 9000, "DUP_MS"), ("main.js
       f"a delay that is a named constant resolves through the file's own `const NAME = <ms>` or another module's export; a constant under "
       f"1 s, one declared nowhere and one declared with different values in two other files (not the file's own) are left out -- {ntm}")
 
-# first_node.boot (fleet-config#1157, photo-ocr#127): a "session boot 6.9 s" finding was one cold run in a fresh
+# first_node.boot (fleet-config#1157, app-three#127): a "session boot 6.9 s" finding was one cold run in a fresh
 # worktree; warm, the same node took under 0.3 s. A boot is a finding only once a second run in the same
 # checkout repeats it.
 def _boot_run(day: str, start: str, first_s: float) -> str:
@@ -308,7 +308,7 @@ fn = v.timing(bt, ["tests/e2e"])["first_node"]
 check(fn["boot"] == "not-repeated" and fn["seconds"] == 0.6,
       f"a warm re-run without the boot: the cold run was a one-off, not a finding -- {fn}")
 
-# checkout + skip reasons (fleet-config#1157, photo-ocr#127): the baseline ran from a linked worktree with no
+# checkout + skip reasons (fleet-config#1157, app-three#127): the baseline ran from a linked worktree with no
 # certificates, so the cert test skipped as "not HTTPS" and the suite booted over plain HTTP. A run in a linked
 # worktree can differ from the primary in skips and boot; say so, and say why each node skipped.
 ck = throwaway_dir("e2e-value-checkout-")
@@ -356,7 +356,7 @@ HA_RULES = [_R(1, "vendored-static", prefix="app/webapp/static/_vendored/", exte
 she = v.shadow_entry("app/webapp/static/_vendored/nav/README.md", HA_RULES)
 check(she is not None and she["shadowed"] == ["docs"] and she["next_rule"] == "webapp" and she["next_tier"] == 2
       and she["drop_safe"] is False,
-      f"home-automation#778: dropping md from the static rule hands the README to the full webapp rule, not docs -- {she}")
+      f"app-two#778: dropping md from the static rule hands the README to the full webapp rule, not docs -- {she}")
 safe = v.shadow_entry("static/_vendored/nav/README.md", [_R(2, "static-code", prefix="static/"), _R(0, "docs", extensions=("md",))])
 check(safe is not None and safe["next_rule"] == "docs" and safe["drop_safe"] is True, f"no rule in between: dropping is safe -- {safe}")
 check(v.shadow_entry("tests/e2e/test_a.py", [_R(2, "e2e", prefix="tests/e2e/"), _R(0, "tests", prefix="tests/")]) is None,

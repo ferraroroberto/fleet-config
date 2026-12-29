@@ -7,7 +7,7 @@ ranking. The fact-gathering CLI runs against a throwaway git repo and a temp
 state dir via CLAUDE_HOOKS_STATE_DIR (no real ~/.claude/hooks/state is
 touched).
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/audit/test_fleet10x.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/audit/test_fleet10x.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

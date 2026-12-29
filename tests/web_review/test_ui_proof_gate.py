@@ -8,7 +8,7 @@ test_ui_proof_judge.py); a backend-only diff passes; with the branch not checked
 out, the PR's own file list decides (a mobile PWA-shell file included); every
 fact the gate cannot establish is `GATE=unknown`, exit 3.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/web_review/test_ui_proof_gate.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/web_review/test_ui_proof_gate.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

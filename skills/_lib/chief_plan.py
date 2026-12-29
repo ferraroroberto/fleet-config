@@ -2,7 +2,7 @@
 
 The Board's "Chief's plan" card renders what the chief
 intends to do next: the live lanes, the ordered queue and what is waiting on
-Roberto. The handover log (`chief-handover.md`) carries the same intent as
+The owner. The handover log (`chief-handover.md`) carries the same intent as
 prose for the chief itself; this file carries it as data for a parser. The
 format is one contract, documented in `docs/chief-plan.md` -- this module is
 its only writer, and `chief_ops.py plan ...` is the only way the chief calls it.
@@ -486,7 +486,7 @@ def drop_lane(doc: Dict[str, Any], repo: str) -> None:
 
 
 def _require_question(doc: Dict[str, Any], ref: str) -> None:
-    """A row may wait on Roberto only while an open `plan ask` question names it.
+    """A row may wait on the owner only while an open `plan ask` question names it.
 
     A bare `waiting-roberto` status renders on the Board as "waiting on you" with
     nothing to answer. Enforced by the mutations, not `validate()`, so a plan file
@@ -496,7 +496,7 @@ def _require_question(doc: Dict[str, Any], ref: str) -> None:
     qualified = f"{repo}{local}"
     if not any(row.get("question") and row.get("ref") == qualified for row in doc["waiting_on_roberto"]):
         raise ValueError(
-            f"{qualified} can wait on Roberto only behind an answerable question: run "
+            f"{qualified} can wait on the owner only behind an answerable question: run "
             f'`plan ask "<question>" --ref {qualified} --detail "..." --recommend "..." '
             f'[--option "Label::description" ...]` first, then set waiting-roberto')
 
@@ -698,7 +698,7 @@ def _next_id(doc: Dict[str, Any]) -> str:
 def add_waiting(doc: Dict[str, Any], text: str, ref: Optional[str] = None) -> str:
     """`plan wait`: the text becomes an answerable question; returns its id.
 
-    A plain waiting line had nothing for Roberto to answer on the Board's sheet,
+    A plain waiting line had nothing for the owner to answer on the Board's sheet,
     so `wait` is now the shortest `plan ask`. Prefer `ask` with
     `--detail` and `--recommend` for a real decision.
     """

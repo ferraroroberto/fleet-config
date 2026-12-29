@@ -15,9 +15,9 @@ opens the label, so every field in ``index.json`` silently came out empty — a
 parse that looked successful and was wrong.
 
 The one-shot ``heal_capture_sids`` backfill this suite also covered was
-deleted in #598 once life-os's history was healed; its tests went with it.
+deleted in #598 once app-one's history was healed; its tests went with it.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/hooks/test_conversation_search.py`
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/hooks/test_conversation_search.py`
 (also invoked by tests/run_acceptance.py)
 """
 
@@ -183,7 +183,7 @@ check(cs.resume_command("some-future-agent", SID) == "",
 
 tmp = Path(tempfile.mkdtemp(prefix="conv_search_"))
 try:
-    root = tmp / "life-os"
+    root = tmp / "app-one"
     skills = root / ".claude" / "skills"
     for skill, topic, text in (
         ("geek-out", "repairing bone conduction headphones",
@@ -368,7 +368,7 @@ finally:
 WORD = "kestrel"
 tmp = Path(tempfile.mkdtemp(prefix="conv_title_"))
 try:
-    root = tmp / "life-os"
+    root = tmp / "app-one"
     cdir = root / ".claude" / "skills" / "journal-daily" / "conversations"
     cdir.mkdir(parents=True)
     titled = "2026-09-01-0900-journal-daily-title000.md"
@@ -434,7 +434,7 @@ finally:
 WORD = "osprey"
 tmp = Path(tempfile.mkdtemp(prefix="conv_tier_"))
 try:
-    root = tmp / "life-os"
+    root = tmp / "app-one"
     cdir = root / ".claude" / "skills" / "journal-daily" / "conversations"
     cdir.mkdir(parents=True)
     filler = " ".join(f"filler{i % 97}" for i in range(20_000))
@@ -509,7 +509,7 @@ def _write_spec(root: Path, cdir: Path, spec: "dict[str, tuple[str, str, str]]")
 # inside one level only that level's own column decides, so a long capture never lifts a row.
 tmp = Path(tempfile.mkdtemp(prefix="conv_levels_"))
 try:
-    root = tmp / "life-os"
+    root = tmp / "app-one"
     cdir = root / ".claude" / "skills" / "journal-daily" / "conversations"
     cdir.mkdir(parents=True)
     QUERY = "heron rookery"
@@ -569,7 +569,7 @@ tmp = Path(tempfile.mkdtemp(prefix="conv_move_"))
 _read_titles = ci.read_titles
 _busy_ms = cs.BUSY_TIMEOUT_MS
 try:
-    root = tmp / "life-os"
+    root = tmp / "app-one"
     skills = root / ".claude" / "skills"
     for skill in ("house", "general"):
         (skills / skill / "conversations").mkdir(parents=True)

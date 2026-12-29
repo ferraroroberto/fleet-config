@@ -4,7 +4,7 @@ Everything runs against a loopback fake launcher that records every POST, so no 
 ever messaged. The hooks state directory points at a temp folder, and the code tree is snapshotted
 before and after to prove the relay writes nothing beside the code.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/grokbot/test_relay.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/grokbot/test_relay.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations
@@ -41,13 +41,13 @@ BOARD = {"columns": {
     "claude_turn": [
         {"session_id": CHIEF, "alive": True, "kind": "pty", "label": "chief", "project": "fleet-config"},
         {"session_id": WORKER, "alive": True, "kind": "pty", "label": "", "project": "app-launcher"},
-        {"session_id": CLONE_A, "alive": True, "kind": "pty", "label": "", "project": "life-os"},
+        {"session_id": CLONE_A, "alive": True, "kind": "pty", "label": "", "project": "app-one"},
         {"session_id": EXTERNAL, "alive": True, "kind": "external", "label": "", "project": "ghost"},
     ],
     "your_turn": [
         {"session_id": CHANNEL, "alive": True, "kind": "pty",
-         "label": "telegram:owner", "project": "life-os"},
-        {"session_id": CLONE_B, "alive": True, "kind": "pty", "label": "", "project": "life-os"},
+         "label": "telegram:owner", "project": "app-one"},
+        {"session_id": CLONE_B, "alive": True, "kind": "pty", "label": "", "project": "app-one"},
         {"session_id": DEAD, "alive": False, "kind": "pty", "label": "", "project": "dead"},
     ],
 }}

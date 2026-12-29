@@ -274,7 +274,7 @@ findings. Codebase passes the audit.` — and stop.
   vendored third-party trees.** `git ls-files` already excludes most of this.
 - **Issues already open stay as they are.** `/cleanup-fleet` drains them; this
   skill never ticks, edits or closes one. A lane may close an audit issue
-  (Roberto's standing authorization, 2026-09-12) only when **every** finding is
+  (The owner's standing authorization, 2026-09-12) only when **every** finding is
   proven already landed on `main` by directly reading the code at a named SHA,
   with that proof recorded per finding in the close comment.
 - **No AI attribution** in an issue body or commit, and **no hard-wrapped**

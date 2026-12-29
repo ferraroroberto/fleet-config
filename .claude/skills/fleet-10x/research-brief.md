@@ -19,7 +19,7 @@ If something you need is behind a write or a live call, say so in an `impact_rea
 
 ## The fleet you're reviewing (shared context)
 
-One owner, Roberto, runs about 40 personal repos under `{root}` on Windows, built and maintained almost entirely by coding agents. Ground your answer in how he actually works, which these files describe. Don't invent it:
+One owner, the owner, runs about 40 personal repos under `{root}` on Windows, built and maintained almost entirely by coding agents. Ground your answer in how he actually works, which these files describe. Don't invent it:
 
 - `{global_claude}`: the global working rules. Plans live as GitHub issues; one issue -> one branch -> one PR; the local LLM hub on `127.0.0.1:8000` is how apps reach Claude and open-weight models; no app re-implements an agent CLI wrapper.
 - `{system_map}`: how the repos connect.
@@ -49,7 +49,7 @@ Write exactly one file, `{out_file}`, as UTF-8 JSON:
 ```json
 {{
   "repo": "{repo}",
-  "summary": "Two sentences: what this app is for Roberto today, and the one-line 10x thesis.",
+  "summary": "Two sentences: what this app is for the owner today, and the one-line 10x thesis.",
   "recommendations": [
     {{
       "title": "Short imperative name, under 10 words",

@@ -40,7 +40,7 @@ SHORT = {"al": "app-launcher", "ps": "project-scaffolding", "fc": "fleet-config"
 _UMBRELLA = re.compile(r"umbrella|decision log|kept open on purpose", re.I)
 # A phrase like "waits on <repo>#<N>", "blocked by #<N>" or "after <short>#<N>"; the repo is optional.
 _BLOCKER = re.compile(r"(?:waits?(?: on)?|blocked by|after)\s+(?:([A-Za-z][A-Za-z0-9._-]*))?#(\d+)", re.I)
-# A named step of Roberto's. A bare "owner" is not one: "owner revised" and "owner-held"
+# A named step of the owner's. A bare "owner" is not one: "owner revised" and "owner-held"
 # describe a decision, so they stay unclassified for the chief to place.
 _OWNER = re.compile(r"roberto|owner (?:step|runs|creates|reviews|iphone|check|call)|owner:|phone|iphone|"
                     r"device|probe|live check|sign-?up|install\.ps1|hardware|owes|dry run", re.I)

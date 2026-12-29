@@ -1,6 +1,6 @@
 """Unit tests for design_lint's editor-modal, hit-target, chart and async-lifecycle contracts (fleet-config#307, #342).
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/design_lint/test_modal_hit_target_contracts.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/design_lint/test_modal_hit_target_contracts.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations
@@ -113,7 +113,7 @@ for _cid in ("modal-unstyled-rows", "modal-raw-fieldset", "modal-header",
     check(no_dialog[_cid]["status"] == "NA", f"{_cid}: no dialog in the app -> NA")
 
 # ---- #342: form-less JS-managed editor dialogs are real editors ----
-# The exact home-automation#409 shape: a native <dialog> with bare
+# The exact app-two#409 shape: a native <dialog> with bare
 # select/input fields, a role="switch" toggle, a body-level danger Delete,
 # and a plain type="button" Save — no <form>. Before #342 this returned NA
 # for every modal-* check; it must now be held to the full contract.
@@ -155,7 +155,7 @@ for _cid, _why in (
 
 # a live-control dialog (fields, action rails, NO Save) is not a *staged*
 # editor: the footer contract is NA for it — its 5-button control rail must
-# not be misread as a persistence footer (the home-automation camera live
+# not be misread as a persistence footer (the app-two camera live
 # view; #342).
 CONTROL_DIALOG_HTML = """
 <dialog id="liveDialog" class="detail-dialog">

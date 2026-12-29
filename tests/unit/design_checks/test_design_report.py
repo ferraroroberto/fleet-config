@@ -9,7 +9,7 @@ the reserved `judgment` / `diff` slots (omitted when absent, rendered when
 present), never a screenshot or an external request, render determinism,
 and the `probe` / `evaluate --out` / `render` CLI legs. No browser.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/design_checks/test_design_report.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/design_checks/test_design_report.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 
@@ -176,7 +176,7 @@ check("synthetic instance" in page_syn and "synthetic instance" not in clean,
       "a synthetic run is labelled as measured on the target's synthetic instance, a live run is not")
 
 # ---- #1163: a live walk says which states it could not reach -----------------
-# photo-ocr#129: the walk saw an empty capture, so the per-photo controls were never measured and TOUCH-01 read as fixed.
+# app-three#129: the walk saw an empty capture, so the per-photo controls were never measured and TOUCH-01 read as fixed.
 page_live = clean
 check("states not walked" in page_live and "no [design.review.synthetic] is declared" in page_live,
       "a live run with no synthetic instance declared says states needing data the app did not hold were not walked")

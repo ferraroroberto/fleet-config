@@ -1,6 +1,6 @@
 """Unit tests for design_lint's token layer (fleet-config#277): spec frontmatter parsing, custom-prop extraction, value normalization, alias mapping and adoption ratios.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/design_lint/test_tokens.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/design_lint/test_tokens.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

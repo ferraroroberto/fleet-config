@@ -5,7 +5,7 @@ Every part runs against a throwaway plan file or in-memory document; the real
 chief-plan.json is never touched and no `gh` call is made (the label lookup is
 replaced).
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/chief_plan/test_parked_kind.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/chief_plan/test_parked_kind.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ def _raises(fn, *args, **kwargs) -> str:
 def _doc() -> dict:
     doc = cp.empty_plan()
     doc["updated_at"] = "2026-11-04T05:00:00Z"
-    cp.add_item(doc, "life-os#10", "a build", status="building")
+    cp.add_item(doc, "app-one#10", "a build", status="building")
     return doc
 
 
@@ -57,18 +57,18 @@ holds.owner_label_state = lambda ref: LABELLED.get(ref)
 # ---- the refusal ---------------------------------------------------------------
 
 doc = _doc()
-msg = _raises(cp.set_item, doc, "life-os#10", status="parked")
+msg = _raises(cp.set_item, doc, "app-one#10", status="parked")
 check("owner" in msg and "umbrella" in msg and "blocked-by" in msg, f"parked without a kind names the kinds ({msg[:60]})")
 check(doc["queue"][0]["status"] == "building", "a refused parked leaves the row untouched")
-check("kind" in _raises(cp.add_item, doc, "life-os#11", "t", status="parked"), "add --status parked without a kind is refused")
+check("kind" in _raises(cp.add_item, doc, "app-one#11", "t", status="parked"), "add --status parked without a kind is refused")
 
 # ---- umbrella and blocked-by ---------------------------------------------------
 
-cp.set_item(doc, "life-os#10", status="parked", kind="umbrella", reason="a wave")
+cp.set_item(doc, "app-one#10", status="parked", kind="umbrella", reason="a wave")
 check(doc["queue"][0]["kind"] == "umbrella" and cp.validate(doc) == [], "umbrella is stored and validates")
-cp.set_item(doc, "life-os#10", note="still open")
+cp.set_item(doc, "app-one#10", note="still open")
 check(doc["queue"][0]["kind"] == "umbrella", "a note edit keeps the kind")
-cp.set_item(doc, "life-os#10", status="parked", kind="blocked-by z#5")
+cp.set_item(doc, "app-one#10", status="parked", kind="blocked-by z#5")
 row = doc["queue"][0]
 check(row["kind"] == "blocked-by" and row["blocked_by"] == "z#5" and cp.validate(doc) == [],
       "blocked-by stores the blocker ref")
@@ -76,24 +76,24 @@ check("blocking issue" in _raises(holds.parse_kind, "blocked-by"), "blocked-by w
 check("repo" in _raises(holds.parse_kind, "blocked-by #5"), "blocked-by with a bare #N is refused")
 check("no argument" in _raises(holds.parse_kind, "umbrella extra"), "umbrella takes no argument")
 check("unknown kind" in _raises(holds.parse_kind, "later"), "an unknown kind is refused")
-cp.set_item(doc, "life-os#10", kind="umbrella")
+cp.set_item(doc, "app-one#10", kind="umbrella")
 check("blocked_by" not in doc["queue"][0], "switching kind drops the stale blocker")
-cp.set_item(doc, "life-os#10", status="queued")
+cp.set_item(doc, "app-one#10", status="queued")
 check("kind" not in doc["queue"][0], "leaving parked drops the kind")
-check("only applies" in _raises(cp.set_item, doc, "life-os#10", kind="umbrella"), "a kind on a non-parked row is refused")
+check("only applies" in _raises(cp.set_item, doc, "app-one#10", kind="umbrella"), "a kind on a non-parked row is refused")
 
 # ---- owner needs the label -----------------------------------------------------
 
 doc = _doc()
-LABELLED["life-os#10"] = False
-msg = _raises(cp.set_item, doc, "life-os#10", status="parked", kind="owner")
+LABELLED["app-one#10"] = False
+msg = _raises(cp.set_item, doc, "app-one#10", status="parked", kind="owner")
 check("needs-owner" in msg and "owner_check mark" in msg, f"owner without the label names owner_check mark ({msg[:60]})")
 check("kind" not in doc["queue"][0], "a refused owner kind writes nothing")
-LABELLED["life-os#10"] = None
-check("could not confirm" in _raises(cp.set_item, doc, "life-os#10", status="parked", kind="owner"),
+LABELLED["app-one#10"] = None
+check("could not confirm" in _raises(cp.set_item, doc, "app-one#10", status="parked", kind="owner"),
       "an unreadable label is its own refusal, not a pass")
-LABELLED["life-os#10"] = True
-cp.set_item(doc, "life-os#10", status="parked", kind="owner", reason="his step")
+LABELLED["app-one#10"] = True
+cp.set_item(doc, "app-one#10", status="parked", kind="owner", reason="his step")
 check(doc["queue"][0]["kind"] == "owner" and cp.validate(doc) == [], "owner with the label is stored")
 
 # ---- pre-kind rows still load and can be edited ----------------------------------
@@ -101,7 +101,7 @@ check(doc["queue"][0]["kind"] == "owner" and cp.validate(doc) == [], "owner with
 legacy = _doc()
 legacy["queue"][0]["status"] = "parked"
 check(cp.validate(legacy) == [], "a parked row without a kind still validates")
-cp.set_item(legacy, "life-os#10", note="edited before migration")
+cp.set_item(legacy, "app-one#10", note="edited before migration")
 check(legacy["queue"][0]["note"] == "edited before migration" and "kind" not in legacy["queue"][0],
       "a legacy parked row can be edited without a kind")
 
@@ -110,7 +110,7 @@ bad["queue"][0]["kind"] = "someday"
 check(any("queue[0].kind" in e for e in cp.validate(bad)), "an unknown kind in a file is rejected")
 bad["queue"][0].update(kind="blocked-by")
 check(any("blocked_by" in e for e in cp.validate(bad)), "blocked-by in a file needs its blocker")
-bad["queue"][0].update(kind="umbrella", blocked_by="life-os#2")
+bad["queue"][0].update(kind="umbrella", blocked_by="app-one#2")
 check(any("only allowed" in e for e in cp.validate(bad)), "a blocker on another kind is rejected")
 
 # ---- a question carries its date -------------------------------------------------
@@ -143,17 +143,17 @@ try:
     def plan(*argv: str) -> subprocess.CompletedProcess:
         return chief_cli.run("plan", *argv, state_dir=tmp)
 
-    r = plan("add", "life-os#1", "x", "--status", "parked")
+    r = plan("add", "app-one#1", "x", "--status", "parked")
     check(r.returncode == 2 and "umbrella" in r.stderr, f"CLI add --status parked without --kind exits 2 ({r.stderr.strip()[:80]})")
-    r = plan("add", "life-os#1", "x", "--status", "parked", "--kind", "umbrella",
+    r = plan("add", "app-one#1", "x", "--status", "parked", "--kind", "umbrella",
              "--reason", "a wave", "--children", "z#3")
     check(r.returncode == 0, f"CLI add --kind umbrella writes ({r.stderr.strip()[:80]})")
-    r = plan("add", "life-os#2", "y")
-    r = plan("set", "life-os#2", "--status", "parked")
+    r = plan("add", "app-one#2", "y")
+    r = plan("set", "app-one#2", "--status", "parked")
     check(r.returncode == 2 and "kind" in r.stderr, "CLI set --status parked without --kind exits 2")
-    r = plan("set", "life-os#2", "--status", "parked", "--kind", "blocked-by life-os#1", "--reason", "needs it")
+    r = plan("set", "app-one#2", "--status", "parked", "--kind", "blocked-by app-one#1", "--reason", "needs it")
     shown = {row["ref"]: row for row in json.loads(plan("show").stdout)["queue"]}
-    check(r.returncode == 0 and shown["#2"].get("blocked_by") == "life-os#1", "CLI --kind 'blocked-by <ref>' stores the blocker")
+    check(r.returncode == 0 and shown["#2"].get("blocked_by") == "app-one#1", "CLI --kind 'blocked-by <ref>' stores the blocker")
 finally:
     remove_dir(tmp)
 
@@ -166,17 +166,17 @@ def _row(ref: str, note: str, title: str = "t") -> dict:
 
 
 check(mp.guess(_row("a#1", "umbrella; steps #2-#4"))[0] == "umbrella", "migration: umbrella note")
-check(mp.guess(_row("a#1", "waits #5 (Roberto's dry run)"))[0] == "blocked-by a#5", "migration: blocker beats the owner word")
+check(mp.guess(_row("a#1", "waits #5 (the owner's dry run)"))[0] == "blocked-by a#5", "migration: blocker beats the owner word")
 check(mp.guess(_row("a#1", "after al#9 + rollout"))[0] == "blocked-by app-launcher#9", "migration: short repo names expand")
-check(mp.guess(_row("a#1", "needs Roberto's phone check"))[0] == "owner", "migration: Roberto's step is owner")
+check(mp.guess(_row("a#1", "needs the owner's phone check"))[0] == "owner", "migration: the owner's step is owner")
 check(mp.guess(_row("a#1", "owner revised: measure first"))[0] is None, "migration: a bare 'owner' stays unclassified")
-check(mp.guess(_row("a#1", "closed not planned (Roberto)"))[0] is None, "migration: closed-not-planned is not given a kind")
+check(mp.guess(_row("a#1", "closed not planned (the owner)"))[0] is None, "migration: closed-not-planned is not given a kind")
 
 tmp = Path(tempfile.mkdtemp(prefix="plan-migrate-"))
 try:
     path = tmp / "chief-plan.json"
     doc = cp.empty_plan()
-    for ref, note in [("a#1", "umbrella"), ("a#2", "Roberto's phone check"), ("a#3", "Roberto's probe"), ("a#4", "nothing")]:
+    for ref, note in [("a#1", "umbrella"), ("a#2", "the owner's phone check"), ("a#3", "the owner's probe"), ("a#4", "nothing")]:
         row = _row(ref, note)
         doc["queue"].append(row)
     cp.update(path, lambda d: d.update(queue=doc["queue"]))

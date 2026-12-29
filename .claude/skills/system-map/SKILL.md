@@ -110,7 +110,7 @@ Post the refreshed map with the step-4 change line, on-demand *and* scheduled. T
 ```
 E:/automation/fleet-config/.venv/Scripts/python.exe hooks/notify_send.py --category log \
    --file architecture/system-map.png \
-   --title "Roberto's System — architecture" \
+   --title "the owner's System — architecture" \
    --text "🛠️ Fleet architecture map - refreshed <YYYY-MM-DD>. <change line from step 4>."
 ```
 

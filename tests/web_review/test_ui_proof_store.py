@@ -7,7 +7,7 @@ no-visual line; `index.json` keyed by PR; the finish refusal without the page
 and on a tracked or unignored `.proof/`; and `prune` removing only folders
 older than the threshold. Also asserts this repo ignores `.proof/`.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/web_review/test_ui_proof_store.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/web_review/test_ui_proof_store.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

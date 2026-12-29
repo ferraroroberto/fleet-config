@@ -10,7 +10,7 @@ and events without a full key staying separate, and worker lines
 rendering unchanged beside it. Nothing touches the real `chief-inbox` or a live
 launcher, and no clock or port is involved: the events are synthetic files.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_chief_machine_critical.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/chief_ops/test_chief_machine_critical.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

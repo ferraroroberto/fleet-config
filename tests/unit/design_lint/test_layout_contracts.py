@@ -1,6 +1,6 @@
 """Unit tests for design_lint's layout contracts: nav nesting, the row-height scale and its false positives, the evidence file:line, and the native-checkbox ban.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/design_lint/test_layout_contracts.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/design_lint/test_layout_contracts.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations

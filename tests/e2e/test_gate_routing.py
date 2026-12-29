@@ -1,6 +1,6 @@
 """Unit tests for tests/acceptance/gate_routing.py (fleet-config#1481): which diffs run the slow browser suite.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/e2e/test_gate_routing.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/e2e/test_gate_routing.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 

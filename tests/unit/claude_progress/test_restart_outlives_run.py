@@ -4,7 +4,7 @@ A fake recipe stands in for `tray.bat --restart`: it starts a long-lived child a
 real `ProcessScope` the child is an owned descendant (the 118 / killed-with-the-run case); run through
 `detached_restart.py` it is outside the job, still alive after the scope closes. No real tray, no burn.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/claude_progress/test_restart_outlives_run.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/claude_progress/test_restart_outlives_run.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 

@@ -7,7 +7,7 @@ by import, one nobody imports, one only tests import, a dynamic-dispatch
 file, a name-mentioned module, a doc-only script and a seasonal keep. The
 verdict is a pure function of that tree plus a hand-written evidence snapshot.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_entry_inventory.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_entry_inventory.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 

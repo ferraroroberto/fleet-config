@@ -16,7 +16,7 @@ the classification that replaced that one-line rule:
 Real throwaway git repos (bare origin + primary clone + worktrees), no
 network, nothing outside a temp dir.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_worktree_residue.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/repo/test_worktree_residue.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations
@@ -43,24 +43,24 @@ check = _h.check
 
 E = wr.WorktreeEntry
 porcelain = (
-    "worktree E:/automation/alpha\nHEAD aaa\nbranch refs/heads/main\n\n"
-    "worktree E:/automation/alpha-wt-7\nHEAD bbb\nbranch refs/heads/fix/7-x\n\n"
-    "worktree E:/automation/alpha-wt-nav\nHEAD ccc\ndetached\n\n"
-    "worktree E:/automation/alpha-wt-gone\nHEAD ddd\nbranch refs/heads/old\nprunable gitdir file points to non-existent location\n"
+    "worktree E:/sample/alpha\nHEAD aaa\nbranch refs/heads/main\n\n"
+    "worktree E:/sample/alpha-wt-7\nHEAD bbb\nbranch refs/heads/fix/7-x\n\n"
+    "worktree E:/sample/alpha-wt-nav\nHEAD ccc\ndetached\n\n"
+    "worktree E:/sample/alpha-wt-gone\nHEAD ddd\nbranch refs/heads/old\nprunable gitdir file points to non-existent location\n"
 )
 entries = wr.parse_worktree_porcelain(porcelain)
-check([e.path for e in entries] == ["E:/automation/alpha-wt-7", "E:/automation/alpha-wt-nav", "E:/automation/alpha-wt-gone"],
+check([e.path for e in entries] == ["E:/sample/alpha-wt-7", "E:/sample/alpha-wt-nav", "E:/sample/alpha-wt-gone"],
       "parse: the primary is dropped, every other worktree kept in order")
 check(entries[0].branch == "fix/7-x" and entries[1].branch is None and entries[1].head == "ccc",
       "parse: refs/heads/ is stripped; a detached worktree has no branch but keeps HEAD")
 check(entries[2].prunable and not entries[0].prunable, "parse: prunable is recorded")
 
-check(wr.is_own(entries[0], [r"E:\automation\alpha-wt-7"], []),
+check(wr.is_own(entries[0], [r"E:\sample\alpha-wt-7"], []),
       "is_own: a backslash lane path matches git's forward-slash path")
-check(wr.is_own(entries[0], [r"e:\AUTOMATION\alpha-wt-7\\"], []),
+check(wr.is_own(entries[0], [r"e:\sample\alpha-wt-7\\"], []),
       "is_own: path match is case- and trailing-separator-insensitive")
 check(wr.is_own(entries[0], [], ["fix/7-x"]), "is_own: a lane branch match is own, whatever the path")
-check(not wr.is_own(entries[1], [r"E:\automation\alpha-wt-7"], ["fix/7-x"]),
+check(not wr.is_own(entries[1], [r"E:\sample\alpha-wt-7"], ["fix/7-x"]),
       "is_own: a worktree matching neither path nor branch is foreign")
 check(not wr.is_own(entries[1], [], [""]), "is_own: an empty branch never matches a detached worktree")
 

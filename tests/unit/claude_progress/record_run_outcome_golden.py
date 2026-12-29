@@ -1,7 +1,7 @@
 """Regenerates `tests/fixtures/run_outcome_golden.json` from the current `_verdict`.
 
 Run it only to re-pin an intended change in a run's exit code or status line:
-`E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/claude_progress/record_run_outcome_golden.py`
+`E:/sample/fleet-config/.venv/Scripts/python.exe tests/unit/claude_progress/record_run_outcome_golden.py`
 """
 from __future__ import annotations
 

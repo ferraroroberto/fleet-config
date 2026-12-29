@@ -1,6 +1,6 @@
 """claude_progress delivery judgement: a self-reported zero-work run, the checked-in scheduled wrappers, the captured end-to-end run, --delivery-check and a run that invoked nothing.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/claude_progress/test_delivery_checks.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/claude_progress/test_delivery_checks.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 
@@ -127,7 +127,7 @@ HALTED_REPORT = (
     "Cleanup-fleet-all HALTED at local-llm-hub#451 - see below\n"
     "  ...\n"
     "  RESIDUE (run halted): local-llm-hub - "
-    "E:\\automation\\local-llm-hub-wt-451 would not delete\n"
+    "E:\\sample\\local-llm-hub-wt-451 would not delete\n"
     "     Not started because of the halt: 4 issue(s) in maintainability\n\n"
     "SCHEDULED-RUN-FAILED - halted at local-llm-hub#451: "
     "would not delete, 4 issue(s) never started"
@@ -243,7 +243,7 @@ SKILL_PREAMBLE = (
     "**If (and only if) step 7's workflow result carries a non-null "
     "`halted`**, also print the literal line, exactly as shown above:\n\n"
     "SCHEDULED-RUN-FAILED — halted at local-llm-hub#N: "
-    "E:\\automation\\local-llm-hub-wt-451 would not delete, "
+    "E:\\sample\\local-llm-hub-wt-451 would not delete, "
     "4 issue(s) never started\n\n"
     "Next: escalated issues need a human."
 )

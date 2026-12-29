@@ -5,7 +5,7 @@ probe facts (classifier/table/suite/web-surface), the bootstrap copy-verbatim
 + refuse-on-divergence contract, and the route fallback when no classifier
 exists. The real classifier's own behaviour is project-scaffolding's to test.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/e2e/test_e2e_route.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/e2e/test_e2e_route.py`  (also invoked by tests/run_acceptance.py)
 """
 
 from __future__ import annotations
@@ -222,7 +222,7 @@ with tempfile.TemporaryDirectory() as td:
 
 
 # ---- gate contract: the gate splits the classifier's space-joined targets (fleet-config#1134) ----------
-# home-automation#784: the classifier joins a surface's targets with spaces, the gate passed them to
+# app-two#784: the classifier joins a surface's targets with spaces, the gate passed them to
 # pytest as one argument, and every branch touching two e2e modules failed with exit 4.
 
 HA_BEFORE = (
@@ -235,7 +235,7 @@ HA_BEFORE = (
 HA_AFTER = HA_BEFORE.replace('@($e2eTarget, "-p", "tests._progress_log")',
                              '@($e2eTarget -split \'\\s+\' | Where-Object { $_ }) + @("-p", "tests._progress_log")')
 INLINE = '    $targets = @(([string]$kv["E2E_PYTEST_TARGET"]) -split \'\\s+\' | Where-Object { $_ })\n'
-check(er.target_split(HA_BEFORE) == "no", "home-automation#784's gate: the target lands in a variable never split")
+check(er.target_split(HA_BEFORE) == "no", "app-two#784's gate: the target lands in a variable never split")
 check(er.target_split(HA_AFTER) == "yes", "#785's fix: the variable is split on whitespace before pytest")
 check(er.target_split(INLINE) == "yes", "app-launcher's shape: split on the line that reads the key")
 check(er.target_split("pytest tests/e2e -q\n") is None, "a gate that never reads the key is not a reader")

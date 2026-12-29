@@ -8,7 +8,7 @@ open (fleet-config#609, reopened): it returned without blocking, and the
 model treated that as license to end its turn and wait for a notification
 that under `claude -p` never arrives.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/claude_progress/test_wait_for_sentinel.py`
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/claude_progress/test_wait_for_sentinel.py`
 (also invoked by tests/run_acceptance.py)
 """
 

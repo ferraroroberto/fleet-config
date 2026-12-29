@@ -1,6 +1,6 @@
 """The scheduled-run outcome is one declared state: golden table, evidence table, doc agreement.
 
-Run: `E:/automation/fleet-config/.venv/Scripts/python.exe tests/unit/claude_progress/test_run_outcome.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/claude_progress/test_run_outcome.py`  (also invoked by tests/run_acceptance.py)
 """
 from __future__ import annotations
 
