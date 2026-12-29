@@ -4,7 +4,10 @@
      key/value list whose value starts 70px or more after its longest key (#kv-wide). Passes: even gaps (#even), a big
      gap before a heading (#section), a footer button pinned to the end of a flex column (#pinned), a card against a
      card, rows of a list that touch by design, a key/value list whose key column is as wide as its longest key
-     (#kv-tight) and a right-aligned value column (#kv-right). Asserted by tests/e2e/design_review_browser/spacing_rules.py. -->
+     (#kv-tight) and a right-aligned value column (#kv-right). Also passing: a padded line against a card (#inset), divider
+     rows (#dividers), a gap filled by the container's own text (#prose), a gap beside an empty box (#blank), a gap before
+     a collapsed section (#collapsed), one-width values flush right (#kv-flush) and a timeline whose value is a title over
+     its detail (#timeline). Asserted by tests/e2e/design_review_browser/spacing_rules.py. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -34,6 +37,18 @@
   #kv-wide { grid-template-columns: 140px 1fr; }
   #kv-tight { grid-template-columns: max-content 1fr; column-gap: 12px; }
   #kv-right .row { display: flex; justify-content: space-between; gap: 12px; }
+  #inset p { padding-bottom: 8px; }
+  #dividers .row { padding: 12px 0; line-height: 24px; }
+  #dividers .row + .row { border-top: 1px solid #d1d9e0; }
+  #dividers .sw { position: relative; border: 0; background: none; width: 40px; height: 24px; float: right; }
+  #dividers .sw span { position: absolute; top: -14px; left: 0; }
+  #prose code { line-height: 24px; }
+  #blank, #collapsed { display: flex; flex-direction: column; }
+  #blank div:last-child { height: 24px; margin-top: 32px; }
+  #collapsed details { margin-top: 32px; }
+  #kv-flush .row { display: grid; grid-template-columns: 1fr auto; }
+  #timeline .row { display: flex; gap: 24px; }
+  #timeline span { min-width: 48px; }
 </style>
 </head>
 <body>
@@ -86,6 +101,33 @@
       <div class="row"><span>Backup</span><span>Nightly</span></div>
       <div class="row"><span>Last run</span><span>Today at 02:10</span></div>
       <div class="row"><span>Next run</span><span>Tomorrow</span></div>
+    </div>
+    <section id="inset">
+      <p>Your backup runs every night.</p>
+      <div class="card">Last run finished without errors.</div>
+    </section>
+    <section id="dividers">
+      <div class="row">Kitchen tablet</div>
+      <div class="row">Hall sensor <button type="button" role="switch" class="sw"><span>ON</span></button></div>
+    </section>
+    <div id="prose"><code>install</code><br>then restart the service,<br>wait for the light<br>to turn green<br><code>verify</code></div>
+    <section id="blank">
+      <div class="card">Search by name.</div>
+      <div></div>
+    </section>
+    <section id="collapsed">
+      <div class="card">Last run finished without errors.</div>
+      <details class="card"><summary>Raw output</summary></details>
+    </section>
+    <div id="kv-flush">
+      <div class="row"><span>Product</span><span>-</span></div>
+      <div class="row"><span>Firmware version</span><span>-</span></div>
+      <div class="row"><span>Port</span><span>-</span></div>
+    </div>
+    <div id="timeline">
+      <div class="row"><span>16:19</span><div><p>Assistant paused</p><p>Nothing is booked.</p></div></div>
+      <div class="row"><span>16:03</span><div><p>Nothing free yet</p><p>It keeps looking.</p></div></div>
+      <div class="row"><span>15:58</span><div><p>Release at 16:00</p><p>Trying Monday.</p></div></div>
     </div>
   </main>
 </body>

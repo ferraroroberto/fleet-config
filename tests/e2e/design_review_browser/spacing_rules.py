@@ -26,15 +26,15 @@ _by_kind = {i["kind"]: i for i in _sp.get("stack_gap_bad", [])}
 check(set(_by_kind) == {"touching", "wide"} and _by_kind["touching"]["gap_px"] == 0 and _by_kind["touching"]["after"].startswith("p")
       and _by_kind["wide"]["gap_px"] == 28 and _by_kind["wide"]["sel"].startswith("button"),
       f"LAYOUT-12: a text line touching the card under it (0px) and a card 28px above the next button are the two, nothing else "
-      f"-- even gaps, a gap before a heading, a button pinned by margin-top: auto, a card against a card and a list's touching rows pass -- {_by_kind}")
+      f"-- even gaps, a padded line or divider row against a box, a gap filled by text, beside an empty box or before a heading or collapsed section, a button pinned by margin-top: auto, a card against a card and a list's touching rows pass -- {_by_kind}")
 check(_sp.get("stack_gap_bad_count") == 2 and _sp.get("stack_scan_truncated") is False and _sp.get("stack_pairs_read", 0) >= 6,
       f"LAYOUT-12: the scan covered the page and counted two -- {_sp.get('stack_gap_bad_count')} {_sp.get('stack_pairs_read')}")
 
 _kv = _sp.get("kv_wide", [])
 check(len(_kv) == 1 and _kv[0]["sel"].startswith("dl#kv-wide") and _kv[0]["min_gap_px"] >= 50 and _kv[0]["rows"] == 3,
       f"LAYOUT-13: the 140px key column fails, naming the list and the distance from the longest key -- {_kv}")
-check(_sp.get("kv_lists_read") == 3 and _sp.get("kv_wide_count") == 1 and _sp.get("kv_unread_lists") == 0 and _sp.get("kv_scan_truncated") is False,
-      f"LAYOUT-13: the tight key column and the right-aligned value column are read and pass (three lists, one fails) -- {_sp}")
+check(_sp.get("kv_lists_read") == 4 and _sp.get("kv_wide_count") == 1 and _sp.get("kv_unread_lists") == 0 and _sp.get("kv_scan_truncated") is False,
+      f"LAYOUT-13: the tight key column, the right-aligned and one-width flush value columns are read and pass (four lists, one fails; a timeline is no list) -- {_sp}")
 
 _verdicts = {r["id"]: r for r in ev.evaluate({"screens": _screens, "wide_views": []}, rubric, _specs("compliant"))["rules"]} if _screens else {}
 check(_verdicts.get("LAYOUT-12", {}).get("status") == "fail" and _verdicts.get("LAYOUT-13", {}).get("status") == "fail",
