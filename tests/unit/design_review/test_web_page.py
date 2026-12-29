@@ -16,6 +16,7 @@ import struct
 import sys
 
 from _suite import REPO, _h, check  # noqa: E402
+from acceptance.shared import SKIP_EXIT  # noqa: E402
 from check_harness import PARTLY_EXIT, CheckHarness  # noqa: E402
 from design_lint.spec import parse_spec  # noqa: E402
 from design_review import evaluate, report  # noqa: E402
