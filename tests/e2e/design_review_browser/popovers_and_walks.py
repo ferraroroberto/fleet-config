@@ -4,7 +4,7 @@ import shutil
 import subprocess
 import sys
 
-from _suite import REPO, STATE, _walk_run, check, interp, scaffold
+from _suite import REPO, STATE, _walk_run, check, interp, scaffold, smoke_cut
 from design_review import plan
 from design_review_support import FIX, RUBRIC
 from design_review_support import port_open as _port_open
@@ -24,6 +24,8 @@ check(len(pos) == 4, f"the popovers fixture walks desktop + iphone x 2 themes ({
 for _sid, _s in sorted(pos.items()):
     _total = ((_s.get("metrics") or {}).get("targets") or {}).get("total")
     check(_total == 11, f"{_sid}: one popover per family opens, the row menus never all at once; accordions all open (#1155) -- {_total} targets")
+
+smoke_cut()
 
 # android: touch emulation survives each full-page screenshot; ARIA grid rows are not action rows (#1017)
 pg_dir = STATE / "fixture-pointer-grid"
