@@ -32,6 +32,13 @@ Every gate-bearing repo has the table. One whose gate cannot run off this PC has
 
 Every decision prints one `GATE_ROUTE=<alias|local> ...` line on stderr. The record gains `where` (the alias, or `local`), and for a host `not_run` (stages and tests it did not run), `skipped` (its own count, `unknown` when no pytest run reported) and `ran_here`. `check` accepts such a record like any other and names the gaps on stderr: `where=<alias> not_run=<n>`, then one `NOT_RUN=` line each. A host's address is never printed or recorded. Tested in `tests/unit/gate_remote/test_gate_remote.py`.
 
+### Where gates ran
+
+Every run of the helper, local or routed, adds its host, tree, wall time (without the queue), exit and the stages a host left to this PC to the [lane event stream](../chief/lane-log.md), which keeps 30 days. A failed write is reported on stderr and never fails the gate.
+
+- `check` ends with `GATE_HOST=<alias|local|unknown> wall=<s>s` on stderr. `/issue-finish` puts that line in the PR's Validation section. `unknown` is a record from before the host was kept.
+- `gate_evidence.py history --since <YYYY-MM-DD>` prints the runs and the median time per host, and the merges that relied on each: a merge counts for the host whose gate passed exactly its tree. `unmatched` means no logged gate passed that tree, never that the gate was local.
+
 ## The Mac nightly line
 
 The probe fake ratchet (project-scaffolding's `docs/ratchets/testing/probe-fake-ratchet.md`) prints `MAC_NIGHTLY: unverified (...)` when a branch's diff touches a declared probe module: per-platform fakes passed, no Mac ran. That is a state beside the gate result, never part of it. `run` passes the command's stdout through unchanged, reads it for that line and keeps what it saw beside the label's record, including for a run whose pass is not recorded. `mac-nightly [--label gate]` answers `MAC_NIGHTLY=unverified` followed by `**Mac nightly:** unverified (<paths>)` (the line a finish report and PR body carry), `MAC_NIGHTLY=none` (claim nothing; there is no "verified"), or `MAC_NIGHTLY=unknown` (exit 2): a repo that enables `[probe_fake_ratchet]` whose gate output was never read, was not read to its end, came from a failed run or belongs to another tree. For a gate that ran on a host, the line is read from the probe ratchet run here. A repo that does not enable the ratchet is `none` without any record, since nothing there prints the line. `pr_body/check.py` holds the PR body to the same answer.

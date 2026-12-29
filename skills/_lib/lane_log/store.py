@@ -16,7 +16,7 @@ import os
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from fleet_core import runtime_files  # noqa: E402
@@ -92,11 +92,18 @@ def _append(path: Path, row: Dict[str, Any], keep: int, max_age: Optional[timede
         atomic_write_text(path, payload, newline="\n")
 
 
-def record_gate(checkout: Path, label: str, exit_code: int, now: Optional[datetime] = None) -> None:
-    """One gate run in the working tree ``checkout``; a non-zero exit is a red."""
+def record_gate(checkout: Path, label: str, exit_code: int, now: Optional[datetime] = None, *,
+                where: Optional[str] = None, seconds: Optional[float] = None, wtree: Optional[str] = None,
+                ran_here: Sequence[str] = ()) -> None:
+    """One gate run in the working tree ``checkout``; a non-zero exit is a red.
+
+    ``where`` is ``local`` or a gate host's alias, ``wtree`` the tree it ran on and ``ran_here`` the
+    stages a host left to this PC: ``gate_remote/history.py`` counts runs and merges per host from them.
+    """
     moment = now or utc_now()
     row = {"ts": iso_z(moment), "kind": KIND_GATE, "checkout_key": checkout_key(checkout),
-           "label": label, "exit": int(exit_code)}
+           "label": label, "exit": int(exit_code), "where": where, "wtree": wtree,
+           "seconds": None if seconds is None else round(seconds), "ran_here": list(ran_here)}
     _append(events_file(), row, EVENT_MAX_ROWS, timedelta(days=EVENT_MAX_AGE_DAYS), moment)
 
 

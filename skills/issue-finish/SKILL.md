@@ -232,7 +232,7 @@ The line goes verbatim into the step-4 PR body's Validation and the step-7 summa
 
 - `git push -u origin <branch>`.
 - `gh pr create` with a body containing: a short **Summary**, a **Validation**
-  line (what gate ran and its result), step 3's `**Mac nightly:**` line when it printed one, and `Closes #<N>` so the issue
+  line (what gate ran, its result, and the `GATE_HOST=` line `gate_evidence.py check` printed), step 3's `**Mac nightly:**` line when it printed one, and `Closes #<N>` so the issue
   auto-closes on merge. Step 1's `PR_TEST_PLAN` lines go in as unticked test-plan
   boxes, one per unverifiable criterion, naming its verifier.
   If the diff **untracks a file** (`git rm --cached`, a rename to `.sample`, a `.gitignore` line over a tracked path), say so in the Summary, naming each path: every checkout that pulls it loses its live copy unless its fast-forward goes through `untrack_guard.py` (fleet-config#1086).
