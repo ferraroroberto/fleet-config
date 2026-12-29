@@ -33,6 +33,8 @@ from acceptance import static_ratchet_gate as gate  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 from check_harness import CheckHarness  # noqa: E402
+sys.path.insert(0, str(REPO / "skills" / "_lib"))
+from git_run import run_git  # noqa: E402
 from ratchet_gate_fixtures import assert_check_function, assert_exit_mapping  # noqa: E402
 from throwaway_dir import remove_dir  # noqa: E402
 
@@ -86,6 +88,7 @@ if _python is None or _npx is None:
 else:
     tmp = Path(tempfile.mkdtemp(prefix="static-ratchet-gate-"))
     try:
+        run_git(["-C", str(tmp), "init", "--quiet"], check=True)  # the ratchet lists its files with git
         (tmp / ".fleet.toml").write_text("[static_ratchet]\nenabled = true\n", encoding="utf-8")
         (tmp / "clean.py").write_text("import os\n\nprint(os.name)\n", encoding="utf-8")
         (tmp / "legacy.py").write_text("import json\n\nVALUE = 1\n", encoding="utf-8")
@@ -116,10 +119,10 @@ else:
         code, out = _ratchet(_python, tmp)
         check(code == 0, f"the baselined duplicate no longer fails, got {code}: {out}")
 
-        # A prerequisite that cannot run is exit 3 -- here, no npx on PATH.
+        # A prerequisite that cannot run is exit 3 -- here, git on PATH and no npx.
         bare = tmp / "empty-path"
         bare.mkdir()
-        env = {**os.environ, "PATH": str(bare)}
+        env = {**os.environ, "PATH": os.pathsep.join([str(bare), str(Path(shutil.which("git") or "").parent)])}
         code, out = _ratchet(_python, tmp, env=env)
         check(code == 3 and "npx" in out,
               f"a missing npx exits 3 (NOT CONFIRMED), never 0, got {code}: {out}")
