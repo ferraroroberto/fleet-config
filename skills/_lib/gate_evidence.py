@@ -391,22 +391,41 @@ def run(repo: Path, label: str, argv: List[str], units: bool = False,
     """Run ``argv`` in ``repo`` once a slot is free, or its gate on a host; ``(exit_code, EVIDENCE=... line)``."""
     # The in-flight marker covers the wait too: a queued gate must not be compacted away.
     with inflight_marker(repo, label):
-        limit = port_guard.MAX_GATES
         # A gate inside a gate is part of its parent's run: it neither queues nor moves.
         if not port_guard.nested():
             settings = gate_settings.read()
             for note in settings.notes:
                 _note(f"⚠️ GATE_SETTINGS {note}")
-            limit = settings.max_local
-            result = _run_on_host(repo, label, argv, units, timeout_s, settings)
-            if result is not None:
-                return result
-        with port_guard.slot(repo.name, say=_note, limit=limit) as slot_env:
+            return _run_routed(repo, label, argv, units, timeout_s, settings)
+        with port_guard.slot(repo.name, say=_note) as slot_env:
             return _run_in_slot(repo, label, argv, units, timeout_s, slot_env)
 
 
+def _run_routed(repo: Path, label: str, argv: List[str], units: bool, timeout_s: Optional[float],
+                settings: gate_settings.Settings) -> Tuple[int, str]:
+    """Run the gate on a host or here, whichever is free first: one queued here goes to a host that frees."""
+    queued = gate_route.Queued()
+    since_ns, waited = time.time_ns(), 0.0
+    result = _run_on_host(repo, label, argv, units, timeout_s, settings, queued)
+    while result is None:
+        started = time.monotonic()
+        try:
+            with port_guard.slot(repo.name, say=_note, limit=settings.max_local, waiting=queued.look,
+                                 since_ns=since_ns, waited_s=waited) as slot_env:
+                return _run_in_slot(repo, label, argv, units, timeout_s, slot_env)
+        except gate_route.HostFree as free:
+            # Time on a host is not time in the queue, so only this wait counts towards its bound.
+            waited += time.monotonic() - started
+            _note(f"ℹ️ gate route: {free.host.alias} is idle after {waited:.0f}s in the queue here")
+            result = _run_on_host(repo, label, argv, units, timeout_s,
+                                  settings._replace(mode=gate_settings.ALWAYS, hosts=(free.host,)), queued)
+            if queued.hosts:
+                queued.hosts = settings.hosts
+    return result
+
+
 def _run_on_host(repo: Path, label: str, argv: List[str], units: bool, timeout_s: Optional[float],
-                 settings: gate_settings.Settings) -> Optional[Tuple[int, str]]:
+                 settings: gate_settings.Settings, queued: gate_route.Queued) -> Optional[Tuple[int, str]]:
     """``run``'s answer from a gate host, or ``None`` when the gate runs here."""
     own_reason = ("the gate reports per-unit history" if units or _wants_units(argv)
                   else "the run has a time ceiling" if timeout_s is not None else "")
@@ -418,7 +437,7 @@ def _run_on_host(repo: Path, label: str, argv: List[str], units: bool, timeout_s
         return before
 
     done = gate_route.send(repo, label, settings, own_reason=own_reason, tree_of=tree_of,
-                           busy=lambda: port_guard.wait_reason(settings.max_local), say=_note)
+                           busy=lambda: port_guard.wait_reason(settings.max_local), say=_note, queued=queued)
     if done is None:
         return None
     _log_gate_run(repo, label, done.code)
