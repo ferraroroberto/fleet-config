@@ -230,6 +230,11 @@ def stages_kept_here(b: Bench) -> None:
     (b.repo / ".venv" / "bin" / "python").write_text("", encoding="utf-8")
     b.toml(ADOPTED + "[probe_fake_ratchet]\nenabled = true\n")
     b.busy(0)
+    python = b.repo / ".venv" / "bin" / "python"
+    python.rename(python.with_name("absent"))
+    stages = route.local_stages(b.repo, route.table_of(b.repo)[0])
+    check(stages[0].argv == [sys.executable, PRIVATE.partition(":")[0]], f"with no venv the PC's own ratchet still runs -- {stages}")
+    python.with_name("absent").rename(python)
     b.gate("always", [PASS])
     check(sorted(b.stages) == ["fleet_ratchets.probe_fake_ratchet", PRIVATE.partition(":")[0]],
           f"the left-out ratchet and the probe ratchet run here, other stages do not -- {b.stages}")

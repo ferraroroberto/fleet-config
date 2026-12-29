@@ -213,7 +213,7 @@ def gate_wiring_checks(root: Path) -> None:
     order = []
 
     @contextlib.contextmanager
-    def fake_slot(repo: str, say, limit, **_queue):
+    def fake_slot(repo: str, say, limit=0, **_queue):
         order.append(f"slot {repo}")
         yield {guard.SLOT_ENV: "mine"}
         order.append("released")

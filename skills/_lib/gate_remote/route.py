@@ -146,10 +146,12 @@ def _probe_enabled(repo: Path) -> bool:
 
 
 def local_stages(repo: Path, table: Dict[str, Any]) -> List[Stage]:
-    """The stages this PC runs beside a host's pass (see the module doc). A ratchet takes no arguments."""
-    python = next((p for p in (repo / ".venv/Scripts/python.exe", repo / ".venv/bin/python") if p.is_file()), None)
-    if python is None:
-        return []
+    """The stages this PC runs beside a host's pass (see the module doc). A ratchet takes no arguments.
+
+    A repo without a venv keeps its ratchets as scripts, which this interpreter can run.
+    """
+    python = next((p for p in (repo / ".venv/Scripts/python.exe", repo / ".venv/bin/python") if p.is_file()),
+                  Path(sys.executable))
     stages = []
     for entry in _strings(table.get("not_run")):
         name = entry.partition(":")[0].strip()
@@ -261,7 +263,8 @@ def host_idle(host: Host) -> bool:
     if program is None:
         return False
     try:
-        done = subprocess.run([program, "-o", "BatchMode=yes", "-o", f"ConnectTimeout={PROBE_CONNECT_S}",
+        # security-exempt: no shell here, and `--` keeps the owner's own host setting from being read as an option
+        done = subprocess.run([program, "-o", "BatchMode=yes", "-o", f"ConnectTimeout={PROBE_CONNECT_S}", "--",
                                host.destination, PROBE],
                               stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8",
                               errors="replace", env=env, timeout=PROBE_TIMEOUT_S, creationflags=NO_WINDOW)
