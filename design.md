@@ -114,6 +114,7 @@ components:
   disclosure:     { align: left, chevron: right, closedHeight: 52px, summaryPadding: "0 14px", bodyPadding: "12px 14px 14px" }   # collapsible details/summary header — the summary owns height+padding; the card's own padding is zeroed so cards align when closed · closed box and chevron [lint: disclosure-box, chevron-placement]; the rest [review]
   modal:          { rounded: "{rounded.lg}", closeSize: 34px, rowPadding: "12px 0", primaryButton: "{components.button-primary}" }   # editor <dialog> — heading-lg title + × close, label/value rows on a top-border divider, one full-width primary · close button and primary [lint: modal-header, modal-footer]; the rest [review]
   list-row:       { rowPadding: "{components.modal.rowPadding}", divider: "{colors.border-muted}" }   # repeating entries inside a card — flat rows spanning the card's width on a top hairline, never nested canvas-subtle cards (photo-ocr .history-item, post-photo-ocr#73) [review]
+  scrollbar:      { width: 6px, track: transparent, thumbColor: "color-mix(in srgb, var(--fg-muted) 35%, transparent)", hoverColor: "color-mix(in srgb, var(--fg-muted) 65%, transparent)", activeColor: "{colors.fg-muted}", rounded: "{rounded.pill}", inset: "{spacing.xs}", minThumb: "{components.hit-target.min}" }   # thin thumb, no track or arrows; inset only in a rounded pane (Component contracts) [review]
   settings-group: { pageInset: 20px, rounded: "{rounded.group}", border: none, contentPadding: "0 {spacing.md}", labelSize: 1rem, labelWeight: 700, labelColor: "{colors.fg-muted}", labelCase: sentence }   # the full Settings page: iOS-style inset groups, label outside and above each card (the vendored settings-group, project-scaffolding#850) [review]
   action-row:     { minHeight: "{rows.md}", title: "{typography.body}", titleWeight: 600, meta: "{typography.body-sm}", metaColor: "{colors.fg-muted}", leadingToggles: 1, trailingAccessories: 1, extraVisibleActions: 1, accessorySize: "{components.hit-target.min}", destructiveColor: "{colors.danger-text}", filterAboveRows: 12, filterHeight: 44px, filterBorder: "{colors.control-border}", filterSheetAt: 2 }   # a list row that does something: tap the row = primary action, one trailing kebab/chevron, destructive only in the menu [review]
   empty-state:    { iconSize: "{icons.size.feature}", gap: "{spacing.sm}", padding: "{spacing.xl} {spacing.md}", actionMinWidth: 96px, textColor: "{colors.fg-muted}" }   # icon + one-line reason + optional action, centered [review]
@@ -289,7 +290,9 @@ scrollbars) is drawn from `color-scheme`. Key the rules to `:root[data-theme]`
 (specificity 0,2,0) so they beat an app's bare `:root` rule whatever the load
 order. The vendored `color-scheme/color-scheme.css` ships exactly these three
 rules, and `base/base.css` carries them too: an app that vendors `base` needs
-nothing more; an app without `base` vendors `color-scheme/`.
+nothing more; an app without `base` vendors `color-scheme/`. A web app's
+scrollbars are drawn by the `scrollbar` component (Component contracts), not
+by the browser default.
 Reference impls: home-automation `app/webapp/static/index.html` + `main.js`
 (JS swap); app-launcher `app/webapp/static/index.html` + `main.js` (CSS swap). `[review]`
 
@@ -785,6 +788,19 @@ composite components — each a fixed contract so the same pattern is
 pixel-identical across apps. All dimensions reference the tokens above; none are
 hand-picked per app. `[review]`
 
+- **scrollbar** (`scrollbar`) — one thin scrollbar on the page and every inner
+  scroll container: transparent track, no arrow buttons, a rounded thumb that is
+  faint at rest, stronger while the pointer is over the scroll area and solid
+  while held. The thumb is always visible, never hover-only. A **full-bleed**
+  scroll area (no rounded corner) has its thumb flush with the edge; a **rounded
+  inset** pane gets `inset` beside the thumb and a track that stops short of both
+  ends by the corner radius, so the thumb is no closer to the curve than to the
+  side (a pane of the app's own takes the class `scroll-inset`). Devices without a
+  fine pointer keep their native overlay scrollbars. Vendored as
+  `scrollbar/scrollbar.css`, which `base/base.css` carries too; an app never sets
+  `scrollbar-width` or `scrollbar-color` itself, because Chromium then draws its
+  own bar with arrows (a row that hides its scrollbar is the one exception).
+  `[review]`
 - **page header** (`page-header`) — **the first element of every tab's pane**,
   so every tab opens the same way. It is one card row at `rows.md` (52px,
   `0 14px` inset): a leading `icons.size.title` glyph plus a bold title that
