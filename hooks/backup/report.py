@@ -119,7 +119,8 @@ def report(manifest: Dict[str, Any]) -> None:
                     len(manifest["pruned"]), ", ".join(manifest["pruned"]))
 
 
-def _notify_summary(manifests: Sequence[Dict[str, Any]], exit_code: int) -> str:
+def _notify_summary(manifests: Sequence[Dict[str, Any]], exit_code: int,
+                    not_configured: Sequence[str] = ()) -> str:
     """One ASCII-only line per leg (a Windows command line is
     not a UTF-8-safe channel, and this text also reaches the chat via argv)."""
     icon = "OK" if exit_code == EXIT_OK else "FAILED"
@@ -131,17 +132,19 @@ def _notify_summary(manifests: Sequence[Dict[str, Any]], exit_code: int) -> str:
             f"{totals['bytes'] / 1024 / 1024:.0f} MB | "
             f"{totals['bulk_excluded_dirs']} bulk dirs skipped"
         )
+    parts.extend(f"{leg}: not configured" for leg in not_configured)
     # A leg that failed preflight never produced a manifest. Saying so beats a
     # ping that trails off after the dash and reads like a truncated message.
     detail = " ; ".join(parts) if parts else f"no leg completed (exit {exit_code})"
     return f"Fleet private backup {icon} - {detail}"
 
 
-def _notify(manifests: Sequence[Dict[str, Any]], exit_code: int) -> None:
+def _notify(manifests: Sequence[Dict[str, Any]], exit_code: int,
+            not_configured: Sequence[str] = ()) -> None:
     category = "log" if exit_code == EXIT_OK else "attention"
     chat, _ = _lib.resolve_notify_target(Path.cwd(), category=category)
     if not chat:
         return
     prefix = "✅" if exit_code == EXIT_OK else "❌"
-    notify_send.notify(f"{prefix} {_notify_summary(manifests, exit_code)}", chat)
+    notify_send.notify(f"{prefix} {_notify_summary(manifests, exit_code, not_configured)}", chat)
 

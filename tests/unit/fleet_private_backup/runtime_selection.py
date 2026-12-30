@@ -1,4 +1,7 @@
+import contextlib
+import io
 import json
+import os
 import sqlite3
 import sys
 from pathlib import Path
@@ -309,19 +312,51 @@ check(rd_loaded.runtime_data_src == Path("D:/elsewhere/sqlite"),
       "config: runtime_data_src is read from the [backup] table")
 check(rd_loaded.runtime_data_dest == Path("D:/elsewhere/backup"),
       "config: runtime_data_dest is read from the [backup] table")
-defaults = bp.load_backup_config(tmp / "absent.toml")
-check(defaults.runtime_data_src == Path("C:/sqlite"),
-      f"config: the default root is C:/sqlite, got {defaults.runtime_data_src}")
-check(str(defaults.runtime_data_dest).upper().startswith("E:"),
-      f"config: the default destination is on E:, so the leg crosses volumes, "
-      f"got {defaults.runtime_data_dest}")
+root_before = os.environ.get("FLEET_DATA_ROOT")
+os.environ["FLEET_DATA_ROOT"] = str(tmp / "moved-data")
+try:
+    defaults = bp.load_backup_config(tmp / "absent.toml")
+finally:
+    if root_before is None:
+        del os.environ["FLEET_DATA_ROOT"]
+    else:
+        os.environ["FLEET_DATA_ROOT"] = root_before
+check(defaults.runtime_data_src == tmp / "moved-data",
+      f"config: FLEET_DATA_ROOT moves the runtime-data source, got {defaults.runtime_data_src}")
+check((defaults.dest, defaults.transcripts_dest, defaults.codex_sessions_dest,
+       defaults.runtime_data_dest) == (None, None, None, None),
+      "config: no destination has a default")
+placeholder_toml = tmp / "placeholder.toml"
+placeholder_toml.write_text('[backup]\ndest = "<other-volume>/backup"\n', encoding="utf-8")
+check(bp.load_backup_config(placeholder_toml).dest is None,
+      "config: a copied <placeholder> is not a configured destination")
+
+# ---- a leg with no destination is its own state, never ok --------------
+unset_root = tmp / "unset"
+for name in ("fleet", "transcripts", "runtime"):
+    (unset_root / name).mkdir(parents=True)
+unset_cfg = _cfg(unset_root, dest=None, transcripts_dest=None,
+                 codex_sessions_dest=None, runtime_data_dest=None,
+                 runtime_data_src=unset_root / "runtime")
+printed = io.StringIO()
+with contextlib.redirect_stdout(printed):
+    fresh_code = bp.cli._check_freshness(unset_cfg)
+printed = printed.getvalue()
+check("BACKUP_FRESHNESS=not-configured" in printed and fresh_code != 0,
+      f"freshness: an unset destination is not-configured, got {fresh_code} {printed!r}")
+check("set transcripts_dest" in printed and "set runtime_data_dest" in printed,
+      f"freshness: each leg names its own missing key, got {printed!r}")
+unset_code, unset_manifests = bp.run(unset_cfg, notify=False, toml_path=tmp / "absent.toml")
+check(unset_code == bp.EXIT_NOT_CONFIGURED and unset_manifests == [],
+      f"run: unset destinations snapshot nothing and do not exit ok, got {unset_code}")
 real_backup_table = bp._read_toml(bp.config._projects_toml_path()).get("backup", {})
-check(real_backup_table.get("runtime_data_src") and real_backup_table.get("runtime_data_dest"),
-      "projects.toml: the real [backup] table declares both runtime-data keys")
+check(real_backup_table.get("runtime_data_dest"),
+      "projects.toml: the real [backup] table declares the runtime-data destination")
 check(real_backup_table.get("codex_sessions_src")
       and real_backup_table.get("codex_sessions_dest"),
       "projects.toml: the real [backup] table declares both Codex-session keys")
 real_cfg = bp.load_backup_config(bp.config._projects_toml_path())
-check(not bp._same_volume(real_cfg.runtime_data_src.parent, real_cfg.runtime_data_dest.parent)
+check(real_cfg.runtime_data_dest is None
+      or not bp._same_volume(real_cfg.runtime_data_src.parent, real_cfg.runtime_data_dest.parent)
       or sys.platform != "win32",
       "projects.toml: the real runtime-data leg crosses volumes (preflight would refuse it)")
