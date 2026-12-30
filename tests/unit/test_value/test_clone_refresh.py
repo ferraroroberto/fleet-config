@@ -2,9 +2,9 @@
 
 A throwaway repo holds a fake gate whose unit `tree_bound` spawns 11 times where a gitignored marker file
 exists (the working tree) and 13 times where it does not (a fresh clone), the shape of the drift that
-turned the weekly burst red. A suite the fresh clone skips is
-not measured there: skipped everywhere it keeps its entry and is named, and an entry below what it ran at
-here rises only with `--allow-additions`. Each case drives the real refresh -> `gate_evidence run --units` -> ledger path:
+turned the weekly burst red. A suite the fresh clone skips is not measured there: skipped everywhere it keeps
+its entry and is named, and an entry below what it ran at here rises only with `--allow-additions`. Each
+case drives the real refresh -> `gate_evidence run --units` -> ledger path:
 
   refresh   a clone count above the unit's entry exits 1, names both counts and leaves the baseline as it
             was; an entry with room becomes the larger of the clone count and the checkout's high, never
@@ -15,8 +15,9 @@ here rises only with `--allow-additions`. Each case drives the real refresh -> `
             host unit's pass; with no clone record a changed baseline fails and an unchanged one
             passes as not compared; no merge base is not confirmed (None), never a pass.
 
-Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/test_value/test_clone_baseline.py`  (also invoked by tests/run_acceptance.py)
+Run: `<root>/fleet-config/.venv/Scripts/python.exe tests/unit/test_value/test_clone_refresh.py`  (also invoked by tests/run_acceptance.py)
 """
+# test-value-exempt: the two clone-baseline suites merged into one; every case in it ran before
 
 from __future__ import annotations
 
@@ -243,4 +244,4 @@ finally:
     remove_dir(repo)
     remove_dir(STATE)
 
-_h.report_and_exit("test_clone_baseline")
+_h.report_and_exit("test_clone_refresh")
