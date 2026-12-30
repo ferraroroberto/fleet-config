@@ -3,7 +3,7 @@
 Both pages are the one place a reader finds every check and every skill without
 reading source, so a page that lags the tree reads as "this does not exist".
 The ratchet index is compared with the `[*_ratchet]` tables in `.fleet.toml`,
-the `*_ratchet_gate.py` files, each baseline's entry count, and the rule
+the stage table and `*_ratchet_gate.py` files, each baseline's entry count, and the rule
 registries of the packaged conventions and instruction ratchets. The skills index is compared with every skill directory under
 `skills/` and `.claude/skills/`. Each comparison is a pure function over
 collected facts, so the self-tests below prove a drifted input is reported.
@@ -21,11 +21,13 @@ import tomllib
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Set, Tuple
 
+from acceptance.ratchet_stages import STAGES
 from acceptance.shared import REPO, _Checker
 
 RATCHETS_DOC = REPO / "docs" / "ratchets.md"
 SKILLS_DOC = REPO / "docs" / "agents" / "skills.md"
 SCAFFOLD_DOCS = "https://github.com/ferraroroberto/project-scaffolding/blob/main/docs/"
+STAGE_TABLE = "tests/acceptance/ratchet_stages.py"
 # Every ratchet table carries these; any other key is an option the index row names.
 _STANDARD_KEYS = frozenset({"enabled", "baseline"})
 _SKILL_TIERS = ("skills", ".claude/skills")
@@ -86,6 +88,8 @@ def collect_ratchet_facts(repo: Path = REPO) -> Dict[str, Any]:
                         else int(data.get("flake_count", 0)) + len(data.get("hermetic", [])))
     gates = {p.stem[: -len("_gate")]: p.relative_to(repo).as_posix()
              for p in (repo / "tests" / "acceptance").rglob("*_ratchet_gate.py") if not _is_gate_test(p)}
+    if (repo / STAGE_TABLE).is_file():
+        gates.update({f"{name}_ratchet": STAGE_TABLE for name in STAGES})
     return {
         "tables": tables,
         "counts": counts,

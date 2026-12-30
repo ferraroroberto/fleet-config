@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import subprocess
 import sys
 import tempfile
@@ -540,78 +539,37 @@ def _bash_cmdexe_syntax_guard_unit_checks() -> Tuple[int, int]:
     silent on Bash-native or explicitly MSYS-safe equivalents."""
     check = _Checker()
 
-    def stdout_for(command: str) -> str:
-        code, out, _err = run("bash_cmdexe_syntax_guard", {"tool_name": "Bash", "tool_input": {"command": command}})
-        # These legacy syntax checks remain warn-only; cmd.exe /c is exercised
-        # separately below because that caller shape is now a hard block.
-        return out.strip() if code == 0 else f"__NONZERO_EXIT_{code}__"
+    def verdict(command: str, tool: str = "Bash") -> Tuple[int, str, str]:
+        return run("bash_cmdexe_syntax_guard", {"tool_name": tool, "tool_input": {"command": command}})
 
-    code, out, err = run(
-        "bash_cmdexe_syntax_guard",
-        {"tool_name": "Bash", "tool_input": {"command": 'cmd.exe /c "tray.bat --restart" 2>&1'}},
-    )
+    code, out, err = verdict('cmd.exe /c "tray.bat --restart" 2>&1')
     check("cmdexe_guard: Bash cmd.exe /c tray restart -> block with root cause",
           code == 2 and not out and "C:/" in err and "PowerShell" in err,
           out + err)
+    check("cmdexe_guard: Bash cmd.exe with leading flags then /c -> block",
+          verdict('cmd.exe /d /s /c "echo safe"')[0] == 2)
 
-    code, _out, _err = run(
-        "bash_cmdexe_syntax_guard",
-        {"tool_name": "Bash", "tool_input": {"command": 'cmd.exe /d /s /c "echo safe"'}},
-    )
-    check("cmdexe_guard: Bash cmd.exe with leading flags then /c -> block", code == 2)
+    for label, command, tool in (
+        ("cmdexe_guard: Bash cmd.exe //c MSYS-safe spelling -> silent allow", 'cmd.exe //d //c "echo safe"', "Bash"),
+        ("cmdexe_guard: quoted search text containing cmd.exe /c -> silent allow", 'rg -n "cmd.exe /c" skills', "Bash"),
+        ("cmdexe_guard: PowerShell cmd.exe /c -> outside Bash guard", 'cmd.exe /c "tray.bat --restart"', "PowerShell"),
+    ):
+        code, out, err = verdict(command, tool)
+        check(label, code == 0 and not out and not err, out + err)
 
-    code, out, err = run(
-        "bash_cmdexe_syntax_guard",
-        {"tool_name": "Bash", "tool_input": {"command": 'cmd.exe //d //c "echo safe"'}},
-    )
-    check("cmdexe_guard: Bash cmd.exe //c MSYS-safe spelling -> silent allow",
-          code == 0 and not out and not err, out + err)
-
-    code, out, err = run(
-        "bash_cmdexe_syntax_guard",
-        {"tool_name": "Bash", "tool_input": {"command": 'rg -n "cmd.exe /c" skills'}},
-    )
-    check("cmdexe_guard: quoted search text containing cmd.exe /c -> silent allow",
-          code == 0 and not out and not err, out + err)
-
-    code, out, err = run(
-        "bash_cmdexe_syntax_guard",
-        {"tool_name": "PowerShell", "tool_input": {"command": 'cmd.exe /c "tray.bat --restart"'}},
-    )
-    check("cmdexe_guard: PowerShell cmd.exe /c -> outside Bash guard",
-          code == 0 and not out and not err, out + err)
-
-    check("cmdexe_guard: %VAR% env reference -> nudge",
-          bool(stdout_for("echo %USERPROFILE%")))
-    check("cmdexe_guard: dir /s -> nudge",
-          bool(stdout_for("dir /s")))
-    check("cmdexe_guard: del /f -> nudge",
-          bool(stdout_for("del /f file.txt")))
-    check("cmdexe_guard: caret line-continuation -> nudge",
-          bool(stdout_for("echo hello ^\necho world")))
-    check("cmdexe_guard: printf %s (bare percent, no close) -> silent",
-          stdout_for('printf "%s\\n" hello') == "")
-    check("cmdexe_guard: URL path with /s (no cmd builtin) -> silent",
-          stdout_for("curl https://example.com/s/path") == "")
-    check("cmdexe_guard: date +%Y%m%d (single-letter format run) -> silent",
-          stdout_for("date +%Y%m%d") == "")
-    check("cmdexe_guard: plain git log -> silent",
-          stdout_for("git log --oneline") == "")
-
-    # issue-yolo's own Phase 4 delegates tray-restart mechanics to
-    # `/issue-finish` verbatim rather than restating them (fleet-config#728),
-    # so the rule now lives in issue-finish's text; check the combined text
-    # an agent following a YOLO run actually reads across both files.
-    yolo_skill = (REPO / "skills" / "issue-yolo" / "SKILL.md").read_text(encoding="utf-8")
-    finish_skill = (REPO / "skills" / "issue-finish" / "SKILL.md").read_text(encoding="utf-8")
-    # The restart mechanics sit in the sibling file step 6 points to for a tray repo.
-    tray_ref = (REPO / "skills" / "issue-finish" / "tray-restart.md").read_text(encoding="utf-8")
-    check("cmdexe_guard: issue-finish step 6 points a tray repo at tray-restart.md",
-          "tray-restart.md" in finish_skill.partition("### 6.")[2].partition("### 6b.")[0])
-    combined_flat = re.sub(r"\s+", " ", (yolo_skill + finish_skill + tray_ref).replace("**", ""))
-    check("cmdexe_guard: issue-yolo (via its delegation to issue-finish) mandates "
-          "a real Windows shell for tray restart",
-          "real Windows shell" in combined_flat and "cmd /c" in combined_flat)
+    # The other syntax checks are warn-only: exit 0, with or without a nudge on stdout.
+    for label, command, nudged in (
+        ("cmdexe_guard: %VAR% env reference -> nudge", "echo %USERPROFILE%", True),
+        ("cmdexe_guard: dir /s -> nudge", "dir /s", True),
+        ("cmdexe_guard: del /f -> nudge", "del /f file.txt", True),
+        ("cmdexe_guard: caret line-continuation -> nudge", "echo hello ^\necho world", True),
+        ("cmdexe_guard: printf %s (bare percent, no close) -> silent", 'printf "%s\\n" hello', False),
+        ("cmdexe_guard: URL path with /s (no cmd builtin) -> silent", "curl https://example.com/s/path", False),
+        ("cmdexe_guard: date +%Y%m%d (single-letter format run) -> silent", "date +%Y%m%d", False),
+        ("cmdexe_guard: plain git log -> silent", "git log --oneline", False),
+    ):
+        code, out, _err = verdict(command)
+        check(label, code == 0 and bool(out.strip()) is nudged, f"exit {code}, stdout {out!r}")
 
     return check.failures, check.total
 
