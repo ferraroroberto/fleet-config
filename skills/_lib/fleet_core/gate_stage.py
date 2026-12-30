@@ -12,12 +12,15 @@ stdlib only.
 from __future__ import annotations
 
 import json
+import logging
 import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
 from fleet_core import hooks_state
+
+log = logging.getLogger(__name__)
 
 STAGE_ENV = "FLEET_GATE_STAGE_FILE"
 STAGE_KEYS = ("stage", "stage_index", "stage_total", "stage_started")
@@ -43,12 +46,12 @@ def stage(name: str, index: int, total: int, path: Optional[Path] = None) -> Non
         if not isinstance(row, dict):
             raise ValueError("the marker is not an object")
     except (OSError, ValueError) as exc:
-        print(f"⚠️ gate stage '{name}' not published: {type(exc).__name__}", flush=True)
+        log.warning("⚠️ gate stage '%s' not published: %s", name, type(exc).__name__)
         return
     try:
         _write(target, {**row, **dict(zip(STAGE_KEYS, values))})
     except OSError as exc:
-        print(f"⚠️ gate stage '{name}' not published: {type(exc).__name__}", flush=True)
+        log.warning("⚠️ gate stage '%s' not published: %s", name, type(exc).__name__)
         # The stage left behind is over: a reader must see none rather than that one.
         try:
             _write(target, {key: value for key, value in row.items() if key not in STAGE_KEYS})

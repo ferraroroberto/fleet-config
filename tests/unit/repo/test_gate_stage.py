@@ -36,10 +36,10 @@ def read(path: Path) -> dict:
 
 
 def quiet(*args, **kwargs) -> str:
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out):
+    """Run `stage`; what it warned."""
+    with mock.patch.object(gate_stage.log, "warning") as warned:
         gate_stage.stage(*args, **kwargs)
-    return out.getvalue()
+    return " ".join(str(call.args[0]) for call in warned.call_args_list)
 
 
 # ---- the helper ----
