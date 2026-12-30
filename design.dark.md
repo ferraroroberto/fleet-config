@@ -104,6 +104,7 @@ components:
   disclosure:     { align: left, chevron: right, closedHeight: 52px, summaryPadding: "0 14px", bodyPadding: "12px 14px 14px" }   # collapsible details/summary header — structural, identical to Light (see design.md) · closed box and chevron [lint: disclosure-box, chevron-placement]; the rest [review]
   modal:          { rounded: "{rounded.lg}", closeSize: 34px, rowPadding: "12px 0", primaryButton: "{components.button-primary}" }   # editor <dialog> — structural, identical to Light (see design.md) · close button and primary [lint: modal-header, modal-footer]; the rest [review]
   list-row:       { rowPadding: "{components.modal.rowPadding}", divider: "{colors.border-muted}" }   # repeating entries inside a card — structural, identical to Light (see design.md) [review]
+  scrollbar:      { width: 6px, track: transparent, thumbColor: "color-mix(in srgb, var(--fg-muted) 35%, transparent)", hoverColor: "color-mix(in srgb, var(--fg-muted) 65%, transparent)", activeColor: "{colors.fg-muted}", rounded: "{rounded.pill}", inset: "{spacing.xs}", minThumb: "{components.hit-target.min}" }   # same mixes over the dark fg-muted; geometry identical to Light (see design.md) [review]
   settings-group: { pageInset: 20px, rounded: "{rounded.group}", border: none, contentPadding: "0 {spacing.md}", labelSize: 1rem, labelWeight: 700, labelColor: "{colors.fg-muted}", labelCase: sentence }   # the full Settings page: inset groups — structural, identical to Light (see design.md) [review]
   action-row:     { minHeight: "{rows.md}", title: "{typography.body}", titleWeight: 600, meta: "{typography.body-sm}", metaColor: "{colors.fg-muted}", leadingToggles: 1, trailingAccessories: 1, extraVisibleActions: 1, accessorySize: "{components.hit-target.min}", destructiveColor: "{colors.danger-text}", filterAboveRows: 12, filterHeight: 44px, filterBorder: "{colors.control-border}", filterSheetAt: 2 }   # tap the row = primary action — structural, identical to Light (see design.md) [review]
   empty-state:    { iconSize: "{icons.size.feature}", gap: "{spacing.sm}", padding: "{spacing.xl} {spacing.md}", actionMinWidth: 96px, textColor: "{colors.fg-muted}" }   # icon + one-line reason + optional action, centered [review]
@@ -272,7 +273,8 @@ flat disabled fill with its label in `ink` (12.88:1) rather than `muted`
 `control`, `switch`, `nav-bar`, `nav-tab`, `disclosure`, plus the `modal`,
 `page-header`, `list-row`, `action-row`, glance card, `avatar`, status chip, `meter`, settings group, `segmented`, `history-mark`, `row-swipe`, `empty-state`, `icon-tile`, `icon-button`, `reference-pill`, `code-inline` / `file-chip`, `code-listing`, `chat-turn`, `toast` and `row-menu` **Component contracts** and the `icons.size` steps
 defined in `design.md` — all with the vendored snippets from
-`project-scaffolding` reused verbatim. Only values change for dark: the `switch` `[review]`
+`project-scaffolding` reused verbatim. The `scrollbar` thumb mixes the dark
+`fg-muted`, so the same percentages hold in both themes. `[review]` Only values change for dark: the `switch` `[review]`
 on-track is the **accent (`accent-fill`)**, at the dark `accent-fill` value
 (never green); `[lint: switch-on-accent]` the `toast` is the same neutral frosted glass over the dark
 nav-bar fill, `[review]` and only a real error tints; `[lint: toast-neutral]` the `avatar` badge is the dark
