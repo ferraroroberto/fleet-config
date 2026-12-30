@@ -1403,9 +1403,12 @@ hand-picked per app. `[review]`
   (feedback altitude, Async data & feedback). The **neutral frosted** recipe
   from app-launcher (`styles.css`, "Neutral frosted toast", ported from
   home-automation #782): `position: fixed`, centred (`left: 50%` +
-  `translateX(-50%)`), sitting `toast.offsetAboveNav` (8px) above the floating
-  nav (nav height + 2× nav margin + `env(safe-area-inset-bottom)`) so the nav
-  never hides it, and above every overlay. The surface is the **nav-bar's glass**:
+  `translateX(-50%)`). Where the nav is the left rail (the wide layout), it
+  centres on the space right of the rail: `left: calc(50% + layout.rail / 2)`;
+  with no rail it centres on the window. It sits `toast.offsetAboveNav` (8px)
+  above the floating nav (nav height + 2× nav margin +
+  `env(safe-area-inset-bottom)`) so the nav never hides it, and above every
+  overlay. The surface is the **nav-bar's glass**:
   the translucent card fill and its hairline, `backdrop-filter: blur(20px)
   saturate(1.25)` (with the `-webkit-` twin), `rounded.md`, `--shadow`.
   Text is `fg`, `label` at weight 700, line-height 1.5, centred, padded
