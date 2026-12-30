@@ -3,6 +3,7 @@ import sqlite3
 
 from _suite import _cfg, _git, _write, check, tmp
 from latest_and_notes import toml_path
+
 from runtime_data import live_db, rd_src, writer
 
 # isort: split

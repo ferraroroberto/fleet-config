@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from _suite import _cfg, _write, check, tmp
+
 from runtime_data import (
     _snapshot_bounded,
     churn_db,
