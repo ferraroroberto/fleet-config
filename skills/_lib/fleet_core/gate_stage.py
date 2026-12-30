@@ -1,8 +1,11 @@
-"""Publish which stage a running gate is in, in its in-flight marker.
+"""Publish how far a gate has got, in its in-flight marker.
 
 `gate_evidence.py run` keeps one marker per running gate and names it to the command it runs in ``STAGE_ENV``. The
 runner calls `stage` as each stage starts; `stage`, `stage_index` (from 1), `stage_total` and `stage_started` join the
 marker's own keys. A marker without them means the stage is unknown.
+
+The helper itself calls `phase`: ``cheap`` while the cheap checks run, then ``queued`` once the gate asks for a slot
+or a host. The key stays for the rest of the run, so it never says on its own that the gate is still waiting.
 
 Advisory only: with no marker named it does nothing, and a write that fails never reaches the gate's result.
 
@@ -41,20 +44,30 @@ def stage(name: str, index: int, total: int, path: Optional[Path] = None) -> Non
     if target is None:
         return
     values = (name, index, total, datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+    _publish(target, dict(zip(STAGE_KEYS, values)), f"stage '{name}'")
+
+
+def phase(name: str, path: Path) -> None:
+    """Record that the gate whose marker is ``path`` has entered phase ``name``."""
+    _publish(path, {"phase": name}, f"phase '{name}'")
+
+
+def _publish(target: Path, keys: dict, what: str) -> None:
+    """Merge ``keys`` into the marker ``target``; a failure is logged, never raised."""
     try:
         row = json.loads(target.read_text(encoding="utf-8"))
         if not isinstance(row, dict):
             raise ValueError("the marker is not an object")
     except (OSError, ValueError) as exc:
-        log.warning("⚠️ gate stage '%s' not published: %s", name, type(exc).__name__)
+        log.warning("⚠️ gate %s not published: %s", what, type(exc).__name__)
         return
     try:
-        _write(target, {**row, **dict(zip(STAGE_KEYS, values))})
+        _write(target, {**row, **keys})
     except OSError as exc:
-        log.warning("⚠️ gate stage '%s' not published: %s", name, type(exc).__name__)
-        # The stage left behind is over: a reader must see none rather than that one.
+        log.warning("⚠️ gate %s not published: %s", what, type(exc).__name__)
+        # What is left behind is over: a reader must see none rather than that one.
         try:
-            _write(target, {key: value for key, value in row.items() if key not in STAGE_KEYS})
+            _write(target, {key: value for key, value in row.items() if key not in keys})
         except OSError:
             pass
 

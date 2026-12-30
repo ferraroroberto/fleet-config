@@ -28,10 +28,10 @@ The static ratchet can sort imports in place. The line `the static ratchet edite
 
 ## The stage marker
 
-While a gate runs, `gate-inflight/<pid>.json` in the hooks-state folder holds `pid`, `repo`, `label` and `started`. `run` gives the command that file's path in `FLEET_GATE_STAGE_FILE`, and a runner calls `fleet_core.gate_stage.stage(name, index, total)` as each stage starts, which adds `stage`, `stage_index` (from 1), `stage_total` and `stage_started`.
+While a gate runs, `gate-inflight/<pid>.json` in the hooks-state folder holds `pid`, `repo`, `label`, `started` and `phase`. `phase` is `cheap` while the cheap checks run, then `queued` once the gate asks for a slot or a host. It stays `queued` for the rest of the run, so whether the gate is waiting or running is read from the slot files and the stage keys. `run` gives the command that file's path in `FLEET_GATE_STAGE_FILE`, and a runner calls `fleet_core.gate_stage.stage(name, index, total)` as each stage starts, which adds `stage`, `stage_index` (from 1), `stage_total` and `stage_started`.
 
-- **No stage keys means the stage is unknown:** the gate is still queued or in its cheap checks, its runner never writes one, or it runs on a gate host.
-- **It never changes the result.** With no marker named the helper does nothing. A failed write is logged as a warning, and the earlier stage is dropped where the file can still be written, so a reader is not left with a finished one.
+- **No stage keys means the stage is unknown:** the gate is still queued or in its cheap checks (`phase` says which it reached), its runner never writes one, or it runs on a gate host.
+- **It never changes the result.** With no marker named the helper does nothing. A failed `phase` or stage write is logged as a warning, and the earlier value is dropped where the file can still be written, so a reader is not left with a finished one.
 - **The runner keeps the path to itself** (`gate_stage.take()`), so a run its own checks start cannot write this gate's stage.
 
 `tests/run_acceptance.py` has up to three: `fast units`, `slower units` (`units` on a machine with no fast tier) and `closing checks`. They are the blocks it really runs in: ratchets and test suites run side by side inside a block, so there is no ratchet stage. Tested in `tests/unit/repo/test_gate_stage.py`.
