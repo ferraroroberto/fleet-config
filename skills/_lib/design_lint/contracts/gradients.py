@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
 from ..exemptions import exemptions
-from ..files import is_third_party, read_text, rel
+from ..files import read_text, rel
 from ..tokens import ALIASES
 from ._ctx import _ContractsCtx, _file_row, _result
 from ._decls import Declaration, call_end, declarations, split, words
@@ -108,7 +108,7 @@ def _file_sites(ctx: _ContractsCtx, path: Path, found: List[Declaration], ground
 def _check_decorative_gradient(ctx: _ContractsCtx) -> List[dict]:
     by_file = {p: list(declarations(read_text(p))) for p in ctx.css_files}
     # `_vendored/` bytes belong to the `vendored` lens: their names resolve, their values are not judged.
-    own = [p for p in ctx.css_files if not is_third_party(p) and "_vendored" not in p.parts]
+    own = ctx.own(ctx.css_files)
     if not any(gradient_spans(d.value) for p in own for d in by_file[p]):
         return [_result(RULE, "NA", "no gradient found")]
     values: Dict[str, Set[str]] = {}

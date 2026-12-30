@@ -1,7 +1,7 @@
 """Foundation contracts: the palette, the type scale, the font stack and touch panning.
 
 These read the app's own CSS outside `_vendored/`, whose bytes the `vendored`
-lens owns. Every row states a total and names no evidence file, so fixing one
+lens owns; in the repo that publishes the components they read `_vendored/`. Every row states a total and names no evidence file, so fixing one
 site can only lower the finding a gate baseline holds.
 """
 from __future__ import annotations
@@ -26,16 +26,16 @@ _TILE_VAR_RE = re.compile(r"var\(\s*--tile-(?:green|blue|purple|orange|yellow)\b
 _ROOT_PX = 16
 
 
-def in_vendored(blob: str, pos: int) -> bool:
-    """True when `pos` in a `/*FILE ...*/` blob lies in the scaffold's own `_vendored/` files."""
-    return "_vendored" in _loc_at(blob, pos).rsplit(":", 1)[0].split("/")
+def in_vendored(ctx: _ContractsCtx, blob: str, pos: int) -> bool:
+    """True when `pos` in a `/*FILE ...*/` blob lies in the app's copy of a scaffold component."""
+    return ctx.is_copy(_loc_at(blob, pos).rsplit(":", 1)[0].split("/"))
 
 
 def _own_decls(ctx: _ContractsCtx) -> Iterator[Tuple[str, str, str, str, str]]:
     """(selector, body, property, value, file:line) for every app-authored declaration
     outside `_vendored/`, custom property definitions left out."""
     for m in _BLOCK_RE.finditer(ctx.css_own):
-        if in_vendored(ctx.css_own, m.start(2)):
+        if in_vendored(ctx, ctx.css_own, m.start(2)):
             continue
         sel, body = selector_group(m.group(1)), m.group(2) + ";"
         for d in _ANY_DECL_RE.finditer(body):
@@ -119,7 +119,7 @@ def _check_font_stack(ctx: _ContractsCtx) -> List[dict]:
     if not ctx.css_own.strip():
         return [_result("font-stack", "NA", "no CSS found")]
     sites = [f"{_loc_at(blob, m.start())} {m.group(0)}" for blob in (ctx.css_own, ctx.markup_own)
-             for m in _WEB_FONT_RE.finditer(blob) if not in_vendored(blob, m.start())]
+             for m in _WEB_FONT_RE.finditer(blob) if not in_vendored(ctx, blob, m.start())]
     sites += [f"{loc} {value[:40]}" for sel, _body, prop, value, loc in _own_decls(ctx)
               if prop == "font-family" and "@font-face" not in sel and not _SYSTEM_FONT_RE.search(value)]
     return _report("font-stack", sites, "web font(s) or non-system font family(s) (design.md Typography)",

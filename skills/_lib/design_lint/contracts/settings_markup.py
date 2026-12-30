@@ -70,8 +70,7 @@ def _header_lines(text: str) -> List[int]:
 
 def _own_markup(ctx: _ContractsCtx) -> List[Tuple[Path, str]]:
     return [(path, strip_comments(read_text(path), "html" if path.suffix == ".html" else "js"))
-            for path in ctx.html_files + ctx.js_files
-            if not is_third_party(path) and "_vendored" not in path.parts]
+            for path in ctx.own(ctx.html_files + ctx.js_files)]
 
 
 def _check_settings_markup(ctx: _ContractsCtx) -> List[dict]:
