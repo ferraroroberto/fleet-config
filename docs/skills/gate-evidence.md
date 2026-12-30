@@ -2,6 +2,26 @@
 
 `skills/_lib/gate_evidence.py` replaces "green this session" (a remembered pass) with a pass bound to a content hash of the whole working tree. `run --label <L> -- <argv>` runs the gate itself (so the exit code is observed, not reported), hashes the tree before and after, and records `{cmd, exit, wtree, utc}` only when the two agree; a tree that changed mid-run, or an unhashable one, drops any earlier record for the label instead of leaving a stale pass. `check --label <L> [--expect-cmd]` prints exactly one of `FRESH` / `STALE` (changed paths named on stderr) / `MISSING` / `UNKNOWN`. The hash copies the index (`rev-parse --git-path index`, so linked worktrees work) to a temp file, points `GIT_INDEX_FILE` at it, and runs `git add -A` + `git write-tree`: the real index is never touched, committing identical content stays `FRESH`, any edit or new untracked non-ignored file goes `STALE`, ignored files (`.env`, `.venv`) never count. Evidence lives at `rev-parse --git-path gate-evidence.json`, outside the working tree and per worktree. `GIT_INDEX_FILE` has no `-c` form, so `git_run.run_git` gained a keyword-only `extra_env` that layers under `git_env()` — `GIT_OPTIONAL_LOCKS=0` cannot be dropped. Consumers: `/issue-finish` step 3 runs the gate through `run --label gate`; step 3c's no-double-run, step 5's skip-the-CI-wait and `/e2e`'s dedupe rule each ask `check`, and `/e2e` records its slice as `e2e-<tier>`. Anything but `FRESH` means re-run once or watch CI — it fails closed. `check-red --label red` is the inverse question for a bug fix: `run` also records a failing exit, and `check-red` prints `RED` only when that record failed (not exit 0, not 127 "never started") on a tree other than the current one, i.e. the new test was seen red before the fix; `NOT_RED`, `SAME_TREE`, `MISSING` and `UNKNOWN` all fail closed, and `pr_body/check.py` turns them into the `red-first` rule. Each `run` also logs one gate event (label, exit, a hash of the working tree) for the [lane log](../chief/lane-log.md), which counts a lane's reds from them; a failed write never changes the gate's result. Tested end to end against temp repos and a linked worktree (`tests/e2e/test_gate_evidence.py`).
 
+## The cheap checks before the queue
+
+`run --label gate` first does the part of a gate that takes seconds (`skills/_lib/gate_cheap/checks.py`), so a lane does not wait minutes for a slot and then fail on a lint. It runs in the repo being gated, whatever the gate command is, so every repo that gates through the helper has it with nothing to adopt:
+
+- **byte-compile** of the Python files that differ from the default branch or are untracked, except under a `fixtures` folder;
+- **the fast ratchets** the repo's `.fleet.toml` enables, with the repo's own interpreter and its own scripts or installed package. The list is `FAST` in that file. `security`, `personal_data`, `design_lint`, `clean_tree`, `test_value` and `untrack_pull` are left to the gate: they are slow, start something, or need the gate's own run.
+
+One `GATE_CHEAP=` line on stderr ends it:
+
+| State | Meaning | Then |
+|---|---|---|
+| `pass` | every check passed | the gate queues |
+| `none` | nothing to check | the gate queues |
+| `unknown` | nothing failed, and the checks under `not_confirmed=` did not answer | the gate queues and settles them |
+| `fail` | the checks under `failed=` found something, printed above the line | the run ends with exit 1: no slot, no gate host |
+
+A failure is recorded like an early stop (below), so `check` answers `MISSING` and nothing ships on it. The lane log keeps it under the label `gate-cheap`, apart from the full gate's runs and times. The full gate is unchanged: it runs all of these checks again and is the only merge verdict. `run --no-cheap` goes straight to the queue, for a finding the repo's own gate does not enforce.
+
+The static ratchet can sort imports in place. The line `the static ratchet edited files in place, commit them:` then names the files, and the gate runs on the edited tree. A gate started by another gate, and any other label, has no cheap checks. Tested in `tests/unit/gate_cheap/test_gate_cheap.py`.
+
 ## Waiting for a gate slot
 
 `run` first queues until few enough other gates run and enough TCP ports are free, printing what it waits for and one `PORT_GUARD=ok|unknown|timeout|nested` line on stderr. The tree is hashed after the wait, so an edit made while queued does not void the evidence. The rules and the two settings are in [box-load-lock.md](box-load-lock.md).

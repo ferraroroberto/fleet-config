@@ -110,6 +110,8 @@ E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/skill
 ```
 
 It exits with the gate's own code; must exit 0. Do not proceed on a red gate.
+`GATE_CHEAP=fail` means a quick check failed before the queue and the gate did not run: fix it, then run
+again. Commit any file it says the static ratchet edited.
 No checker → say so explicitly, never claim tests passed when there are none.
 A structure-ratchet failure on root layout or placement is fixed by moving the
 file to where `docs/layout.md` says, never by adding an `extra_roots` entry.

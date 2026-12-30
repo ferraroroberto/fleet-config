@@ -145,13 +145,15 @@ def _probe_enabled(repo: Path) -> bool:
     return (fleet_toml.table(fleet_toml.load(repo), PROBE_TABLE) or {}).get("enabled") is True
 
 
-def local_stages(repo: Path, table: Dict[str, Any]) -> List[Stage]:
-    """The stages this PC runs beside a host's pass (see the module doc). A ratchet takes no arguments.
+def repo_python(repo: Path) -> Path:
+    """The repo's venv interpreter. A repo without one keeps its ratchets as scripts, which this one can run."""
+    return next((p for p in (repo / ".venv/Scripts/python.exe", repo / ".venv/bin/python") if p.is_file()),
+                Path(sys.executable))
 
-    A repo without a venv keeps its ratchets as scripts, which this interpreter can run.
-    """
-    python = next((p for p in (repo / ".venv/Scripts/python.exe", repo / ".venv/bin/python") if p.is_file()),
-                  Path(sys.executable))
+
+def local_stages(repo: Path, table: Dict[str, Any]) -> List[Stage]:
+    """The stages this PC runs beside a host's pass (see the module doc). A ratchet takes no arguments."""
+    python = repo_python(repo)
     stages = []
     for entry in _strings(table.get("not_run")):
         name = entry.partition(":")[0].strip()

@@ -103,7 +103,8 @@ class Bench:
                 mock.patch.object(ge.gate_route, "Queued", queued), mock.patch.object(route, "RETRY_EVERY_S", 0), \
                 mock.patch.object(guard, "MAX_WAIT_MINUTES", wait_minutes), \
                 contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
-            code, line = ge.run(self.repo, label, OK_CMD, **kwargs)
+            # The cheap checks run before any routing and have their own suite, tests/unit/gate_cheap.
+            code, line = ge.run(self.repo, label, OK_CMD, cheap=False, **kwargs)
         record = ge._load(ge.git_path(self.repo, ge.EVIDENCE_NAME)).get(label) or {}
         return code, line, err.getvalue(), record.get("where")
 
