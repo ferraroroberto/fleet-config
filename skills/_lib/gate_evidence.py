@@ -27,7 +27,11 @@ Subcommands
         (``gate_remote/route.py``); the record then names the host in ``where`` and lists
         what it did not run. Anything the host does not settle runs here.
 
-        A local run first queues for a gate slot (``port_sampler/guard.py``), so lanes gating
+        A run labelled ``gate`` first passes the cheap checks (``gate_cheap/checks.py``): changed files compile
+        and the repo's fast ratchets are clean. One that fails ends the run there, with no slot taken and no host
+        asked; the record keeps it as an ``early_stop``, never a pass. ``--no-cheap`` goes straight to the queue.
+
+        A local run then queues for a gate slot (``port_sampler/guard.py``), so lanes gating
         together do not use up the machine's TCP ports. The wait, bounded, and its
         ``PORT_GUARD=...`` outcome are reported on stderr and never change the result.
 
@@ -112,6 +116,7 @@ from fleet_core import (
 from fleet_core.process_tree import end_tree  # noqa: E402
 from fleet_core.state_rows import pid_state  # noqa: E402
 from fleet_core.utf8_stdio import ensure_utf8_stdio  # noqa: E402
+from gate_cheap import checks as cheap_checks  # noqa: E402
 from gate_remote import history as gate_history  # noqa: E402
 from gate_remote import route as gate_route  # noqa: E402
 from gate_remote import settings as gate_settings  # noqa: E402
@@ -122,6 +127,8 @@ from port_sampler import guard as port_guard  # noqa: E402
 from unit_history import ledger as unit_ledger  # noqa: E402
 
 EVIDENCE_NAME = "gate-evidence.json"
+# The lane log's label for a gate the cheap checks stopped: seconds long, so it stays out of the gate's own times.
+CHEAP_LABEL = "gate-cheap"
 # A marker per running gate under the hooks-state dir, so a lane never compacts
 # mid-gate. `hooks/lane_compact` reads the same folder (tree boundary: its own
 # spelling, held together by the acceptance suite).
@@ -392,18 +399,37 @@ def _wants_units(argv: List[str]) -> bool:
 
 
 def run(repo: Path, label: str, argv: List[str], units: bool = False,
-        timeout_s: Optional[float] = None) -> Tuple[int, str]:
-    """Run ``argv`` in ``repo`` once a slot is free, or its gate on a host; ``(exit_code, EVIDENCE=... line)``."""
+        timeout_s: Optional[float] = None, cheap: bool = True) -> Tuple[int, str]:
+    """Run ``argv`` in ``repo`` once a slot is free, or its gate on a host; ``(exit_code, EVIDENCE=... line)``.
+
+    With ``cheap``, a repo's gate queues only after the cheap checks let it."""
     # The in-flight marker covers the wait too: a queued gate must not be compacted away.
     with inflight_marker(repo, label):
         # A gate inside a gate is part of its parent's run: it neither queues nor moves.
         if not port_guard.nested():
+            stopped = _run_cheap(repo, label, argv) if cheap and label == gate_route.GATE_LABEL else None
+            if stopped is not None:
+                return stopped
             settings = gate_settings.read()
             for note in settings.notes:
                 _note(f"⚠️ GATE_SETTINGS {note}")
             return _run_routed(repo, label, argv, units, timeout_s, settings)
         with port_guard.slot(repo.name, say=_note) as slot_env:
             return _run_in_slot(repo, label, argv, units, timeout_s, slot_env)
+
+
+def _run_cheap(repo: Path, label: str, argv: List[str]) -> Optional[Tuple[int, str]]:
+    """``run``'s answer when a cheap check failed, or ``None`` when the gate may queue."""
+    started = time.monotonic()
+    failed = cheap_checks.run(repo, _note)
+    if not failed:
+        return None
+    seconds = time.monotonic() - started
+    before = tree_hash(repo)
+    _log_gate_run(repo, CHEAP_LABEL, 1, gate_route.LOCAL, seconds, before[0])
+    facts: Dict[str, object] = {"where": gate_route.LOCAL, "seconds": round(seconds),
+                                "early_stop": f"cheap checks before the queue: {', '.join(failed)}"}
+    return 1, _record(repo, label, argv, 1, before, facts, [], False)
 
 
 def _run_routed(repo: Path, label: str, argv: List[str], units: bool, timeout_s: Optional[float],
@@ -681,6 +707,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     run_p.add_argument("--repo", type=Path, default=Path.cwd())
     run_p.add_argument("--units", action="store_true", help="record per-unit history for a gate that reports it")
     run_p.add_argument("--timeout-s", type=float, help=f"end the gate's process tree past this; exit {TIMED_OUT_EXIT}")
+    run_p.add_argument("--no-cheap", action="store_true", help="queue without the cheap checks; the gate is unchanged")
     chk = sub.add_parser("check")
     chk.add_argument("--label", required=True)
     chk.add_argument("--repo", type=Path, default=Path.cwd())
@@ -702,7 +729,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.cmd == "run":
         if not command:
             parser.error("run needs a command after --")
-        code, line = run(repo, args.label, command, units=args.units, timeout_s=args.timeout_s)
+        code, line = run(repo, args.label, command, units=args.units, timeout_s=args.timeout_s, cheap=not args.no_cheap)
         sys.stdout.flush()
         print(line, flush=True)
         return code
