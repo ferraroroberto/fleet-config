@@ -424,6 +424,22 @@ def _add_tail_parser(acts: argparse._SubParsersAction) -> None:
     tail.add_argument("--clear", action="store_true")
 
 
+def _add_remind_parsers(acts: argparse._SubParsersAction) -> None:
+    rem = acts.add_parser("remind", help="store a follow-up reminder that fires as a mailbox event")
+    rem.add_argument("ref", nargs="?", default=None, help="<repo>#<N>")
+    rem.add_argument("--when", default=None, help="ISO time with Z or an offset, or after-job:<job id>")
+    rem.add_argument("--note", default=None, help="one line: what to do when it fires")
+    rem.add_argument("--list", action="store_true", help="print every reminder, fired ones included")
+    rem.add_argument("--drop", default=None, metavar="ID", help="drop one by id (a unique prefix is enough)")
+
+    fire = acts.add_parser("fire-reminders", help="publish one mailbox event per due reminder (the launcher's call)")
+    fire.add_argument("--now", default=None, help="ISO time with Z or an offset (default: the clock)")
+    fire.add_argument("--runs", default=None, metavar="PATH",
+                      help="JSON of finished Job runs ('-' reads stdin); without it every after-job reminder is unknown")
+
+    _add_tail_parser(acts)
+
+
 def add_cli(parser: argparse.ArgumentParser) -> None:
     """Mount the plan actions on `chief_ops.py plan`."""
     parser.add_argument("--plan-file", default=None, help="override the plan path (tests); default hooks/state/chief-plan.json")
@@ -510,18 +526,7 @@ def add_cli(parser: argparse.ArgumentParser) -> None:
     dismiss.add_argument("--updated-at", default=None,
                          help="the plan's updated_at the caller saw; a plan written since refuses")
 
-    rem = acts.add_parser("remind", help="store a follow-up reminder that fires as a mailbox event")
-    rem.add_argument("ref", nargs="?", default=None, help="<repo>#<N>")
-    rem.add_argument("--when", default=None, help="ISO time with Z or an offset, or after-job:<job id>")
-    rem.add_argument("--note", default=None, help="one line: what to do when it fires")
-    rem.add_argument("--list", action="store_true", help="print every reminder, fired ones included")
-    rem.add_argument("--drop", default=None, metavar="ID", help="drop one by id (a unique prefix is enough)")
+    _add_remind_parsers(acts)
 
-    fire = acts.add_parser("fire-reminders", help="publish one mailbox event per due reminder (the launcher's call)")
-    fire.add_argument("--now", default=None, help="ISO time with Z or an offset (default: the clock)")
-    fire.add_argument("--runs", default=None, metavar="PATH",
-                      help="JSON of finished Job runs ('-' reads stdin); without it every after-job reminder is unknown")
-
-    _add_tail_parser(acts)
     acts.add_parser("clear", help="reset to an empty plan")
     parser.set_defaults(func=_run)
