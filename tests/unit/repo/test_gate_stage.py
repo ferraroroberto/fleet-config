@@ -19,7 +19,6 @@ sys.path.insert(0, str(REPO / "tests"))
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 import gate_evidence as ge  # noqa: E402
 from acceptance.run_history.fast_tier import Plan  # noqa: E402
-from acceptance.run_history.tally import Tally  # noqa: E402
 from check_harness import CheckHarness  # noqa: E402
 from fleet_core import gate_stage  # noqa: E402
 from throwaway_dir import throwaway_dir  # noqa: E402
@@ -126,6 +125,17 @@ with mock.patch.object(ge.hooks_state, "atomic_write_text", side_effect=OSError(
 check(seen.get("named") is None, f"run: with no marker, a parent gate's is not passed on ({seen})")
 
 # ---- a runner that stops at the fast tier enters only that block ----
+class Seen:
+    """Stands in for the gate's tally, which would file these two stand-ins as units of the gate running this suite."""
+
+    def __init__(self) -> None:
+        self.failed_units: list = []
+
+    def run_unit(self, check_fn) -> None:
+        if check_fn()[0]:
+            self.failed_units.append(check_fn.__name__)
+
+
 plan = Plan()
 
 
@@ -143,11 +153,11 @@ check(plan.block_names({"red"}) == ["fast units", "slower units"] and plan.block
       "block names: only blocks that have units")
 entered: list = []
 with contextlib.redirect_stdout(io.StringIO()):
-    plan.run(Tally(), {"red"}, enter=entered.append)
+    plan.run(Seen(), {"red"}, enter=entered.append)
 check(entered == ["fast units"], f"an early stop never enters the block it skips ({entered})")
 entered.clear()
 with contextlib.redirect_stdout(io.StringIO()):
-    plan.run(Tally(), {"red"}, fail_fast=False, enter=entered.append)
+    plan.run(Seen(), {"red"}, fail_fast=False, enter=entered.append)
 check(entered == ["fast units", "slower units"], f"each block is entered as it starts ({entered})")
 
 _h.report_and_exit("test_gate_stage")
