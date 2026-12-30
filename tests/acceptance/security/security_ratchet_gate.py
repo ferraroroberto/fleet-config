@@ -17,9 +17,9 @@ from acceptance.shared import run_ratchet_module
 
 MODULE = "fleet_ratchets.security_ratchet"
 
-# A full run takes under a minute, most of it Semgrep fetching its registry packs over the
-# network. The bound only turns a hung scanner into NOT CONFIRMED.
-RUN_TIMEOUT_S = 600
+# Most of a run is Semgrep, registry packs included, and it takes several times longer on a box
+# running other gates (over 9 minutes seen). The bound only turns a hung scanner into NOT CONFIRMED.
+RUN_TIMEOUT_S = 1500
 
 _NOT_CONFIRMED = "NOT CONFIRMED -- a listed scanner did not run, or a new finding could not be judged"
 
