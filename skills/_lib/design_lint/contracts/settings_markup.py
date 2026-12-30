@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import List, Set, Tuple
 
 from ..css import strip_comments
-from ..files import find_component, is_third_party, read_text, rel
+from ..files import find_component, read_text, rel
 from ._ctx import _ContractsCtx, _result
 
 RULE = "settings-markup"
