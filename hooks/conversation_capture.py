@@ -235,6 +235,7 @@ def _sweep_dead_session_markers(cfg: CaptureConfig) -> None:
     for path in keyed:
         try:
             if path.stat().st_mtime < cutoff:
+                # security-exempt: a session marker this hook owns, found in the capture folder the owner configured
                 path.unlink()
         except OSError:
             continue
@@ -256,6 +257,7 @@ def take_marker(
         try:
             written_at = path.stat().st_mtime
             skill = path.read_text(encoding="utf-8", errors="replace").strip()
+            # security-exempt: this hook's own marker in the owner's configured folder; its session id is a checked token
             path.unlink()
         except OSError:
             continue
@@ -598,6 +600,7 @@ def _adopt_archived(cfg: CaptureConfig, existing: Path, out_dir: Path) -> Path:
         return existing
     try:
         runtime_files.make_dirs(out_dir, parents=True, exist_ok=True)
+        # security-exempt: the capture folder the owner configured, with the name of a file already in it
         existing.replace(target)
     except OSError as exc:
         logger.warning("Capture adopt failed: %s", type(exc).__name__)
