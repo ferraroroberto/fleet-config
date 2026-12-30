@@ -3,7 +3,7 @@
     <venv python> .claude/skills/design-review-nightly/nightly.py [--dry-run]
 
 The merge gate runs only the smoke walks of `tests/e2e/design_review_browser/`; this runs every walk
-(`GATE_FULL=1`, about 34 minutes) on the primary checkout's `main`. Exit `0` every walk passed, `1` a
+(`GATE_FULL=1`, about 14 minutes) on the primary checkout's `main`. Exit `0` every walk passed, `1` a
 walk failed (one issue is filed), `3` the run could not be established: not on `main`, a dirty tree, no
 sibling Playwright, a walk that was skipped or only partly run, or a run past its ceiling. Exit `3` files
 nothing and is never a pass. A green night closes the issue a red one opened.
@@ -36,8 +36,8 @@ SUITE = REPO / "tests" / "e2e" / "design_review_browser" / "test_design_review_b
 KIND = "design-review-browser-nightly"
 TITLE = "design-review browser suite: nightly full run is red"
 LABEL = "bug"
-# The full run takes about 34 minutes; this only ends a run that would never end.
-CEILING_S = 120 * 60
+# The full run takes about 14 minutes; this only ends a run that would never end.
+CEILING_S = 45 * 60
 EXIT_GREEN, EXIT_RED, EXIT_UNKNOWN = 0, 1, 3
 BODY_TAIL_LINES = 60
 

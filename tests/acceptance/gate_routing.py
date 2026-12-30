@@ -1,6 +1,6 @@
 """Diff-based routing for the slow standalone suites (fleet-config#1481).
 
-`tests/e2e/design_review_browser/` takes ~34 of the gate's ~40 minutes in full, so the gate runs it
+`tests/e2e/design_review_browser/` takes ~14 minutes in full, more than the rest of the gate, so the gate runs it
 only when the diff touches the surface it exercises, and then only its smoke walks (`GATE_FULL=1` runs
 every walk; the nightly job runs them all on main). A suite routed out reports as SKIP --
 its own state, never a pass -- and anything that stops the diff being established runs the
