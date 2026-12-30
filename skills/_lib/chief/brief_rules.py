@@ -13,6 +13,8 @@ from pathlib import Path
 from typing import List
 
 DISPATCH_BRIEF = Path(__file__).resolve().parents[3] / ".claude" / "skills" / "chief" / "dispatch-brief.md"
+# The bullets every composed brief (drained or queued) adds after the standard rules.
+LANE_RULES = Path(__file__).with_name("lane_rules.md")
 
 _CHIEF_ONLY = "*For the chief:*"
 # The numbered list runs from "1." to the first bold paragraph after it.
@@ -44,10 +46,12 @@ def worker_rules(text: str) -> List[str]:
 
 
 def render(template: str, source: Path = DISPATCH_BRIEF) -> str:
-    """`template` with `__CHANNEL__` and `__STANDARD_RULES__` filled from the standard brief."""
+    """`template` with `__CHANNEL__` and `__STANDARD_RULES__` filled from the standard brief, and
+    `__LANE_RULES__` from `lane_rules.md`."""
     text = source.read_text(encoding="utf-8")
     numbered = "\n".join(f"{n}. {rule}" for n, rule in enumerate(worker_rules(text), start=1))
-    return template.replace("__CHANNEL__", channel_declaration(text)).replace("__STANDARD_RULES__", numbered)
+    return (template.replace("__CHANNEL__", channel_declaration(text)).replace("__STANDARD_RULES__", numbered)
+            .replace("__LANE_RULES__", LANE_RULES.read_text(encoding="utf-8").rstrip()))
 
 
 _KEEP_GATE_MARKER = "in place of rule 8:**"
