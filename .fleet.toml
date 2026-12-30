@@ -456,3 +456,7 @@ forge      = "github"
 remote     = "origin"
 base       = "main"
 gate       = ["{python}", "-m", "pytest", "-q", "tests/api/security"]
+
+# Nightly CI on the Mac (project-scaffolding docs/testing/mac-runner.md).
+[ci.nightly]
+skip_reason = "The gate is tests/run_acceptance.py; its script-style tests stop pytest at collection"
