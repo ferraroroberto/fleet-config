@@ -22,7 +22,8 @@ Subcommands
         reason=...``. The command's stdout passes through unchanged and is read
         for the probe fake ratchet's ``MAC_NIGHTLY: unverified (...)`` line.
 
-        While it runs, ``gate-inflight/<pid>.json`` in the hooks-state folder marks the gate. The command gets that
+        While it runs, ``gate-inflight/<pid>.json`` in the hooks-state folder marks the gate, with its ``phase``
+        (``cheap``, then ``queued``). The command gets that
         file's path in ``FLEET_GATE_STAGE_FILE``, so a runner can add its current stage (``fleet_core/gate_stage.py``).
 
         With the launcher's "Run gates on other machines" setting on, a run labelled
@@ -416,13 +417,17 @@ def run(repo: Path, label: str, argv: List[str], units: bool = False,
     with inflight_marker(repo, label):
         # A gate inside a gate is part of its parent's run: it neither queues nor moves.
         if not port_guard.nested():
-            stopped = _run_cheap(repo, label, argv) if cheap and label == gate_route.GATE_LABEL else None
-            if stopped is not None:
-                return stopped
+            if cheap and label == gate_route.GATE_LABEL:
+                gate_stage.phase("cheap", _marker_path())
+                stopped = _run_cheap(repo, label, argv)
+                if stopped is not None:
+                    return stopped
+            gate_stage.phase("queued", _marker_path())
             settings = gate_settings.read()
             for note in settings.notes:
                 _note(f"⚠️ GATE_SETTINGS {note}")
             return _run_routed(repo, label, argv, units, timeout_s, settings)
+        gate_stage.phase("queued", _marker_path())
         with port_guard.slot(repo.name, say=_note) as slot_env:
             return _run_in_slot(repo, label, argv, units, timeout_s, slot_env)
 

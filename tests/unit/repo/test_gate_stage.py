@@ -101,15 +101,15 @@ def fake_gate(argv, repo, env, timeout_s=None):
     return 3, [], True
 
 
-def run_wrapped() -> int:
+def run_wrapped(label: str = "stage-test", nested: bool = True) -> int:
     with mock.patch.object(ge, "_run_gate", fake_gate), \
          mock.patch.object(ge, "tree_hash", lambda _repo: ("t", "")), \
          mock.patch.object(ge, "git_path", lambda _repo, name: root / name), \
          mock.patch.object(ge, "_log_gate_run", lambda *_a, **_k: None), \
-         mock.patch.object(ge.port_guard, "nested", lambda: True), \
+         mock.patch.object(ge.port_guard, "nested", lambda: nested), \
          mock.patch.object(ge.port_guard, "slot", lambda *_a, **_k: contextlib.nullcontext({})), \
          mock.patch.dict(os.environ, {gate_stage.STAGE_ENV: str(root / "parent.json")}):
-        return ge.run(root, "stage-test", ["runner"])[0]
+        return ge.run(root, label, ["runner"])[0]
 
 
 code = run_wrapped()
@@ -123,6 +123,53 @@ with mock.patch.object(ge.hooks_state, "atomic_write_text", side_effect=OSError(
     with contextlib.suppress(OSError):
         run_wrapped()
 check(seen.get("named") is None, f"run: with no marker, a parent gate's is not passed on ({seen})")
+
+# ---- the marker's phase: cheap checks, then the queue ----
+def phase_now() -> object:
+    return read(ge._marker_path()).get("phase")
+
+
+phases: list = []
+
+
+def fake_cheap(_repo, _say):
+    phases.append(("cheap checks", phase_now()))
+    return []
+
+
+def fake_routed(*_args, **_kwargs):
+    phases.append(("queue", phase_now()))
+    return 0, "line"
+
+
+with mock.patch.object(ge.cheap_checks, "run", fake_cheap), \
+     mock.patch.object(ge, "_run_routed", fake_routed), \
+     mock.patch.object(ge.gate_settings, "read", lambda: mock.Mock(notes=())):
+    run_wrapped("gate", nested=False)
+check(phases == [("cheap checks", "cheap"), ("queue", "queued")], f"run: phase is cheap, then queued ({phases})")
+
+run_wrapped()
+check(seen.get("row", {}).get("phase") == "queued", f"run: a run with no cheap checks is queued ({seen})")
+
+marker.write_text(json.dumps({**base, "phase": "cheap"}), encoding="utf-8")
+calls.clear()
+with mock.patch.object(gate_stage.hooks_state, "atomic_write_text", fail_once), \
+     mock.patch.object(gate_stage.log, "warning"):
+    gate_stage.phase("queued", marker)
+check(read(marker) == base, f"a failed phase write leaves no phase rather than the one before ({read(marker)})")
+
+def marker_full(path, *args, **kwargs):
+    """Every write of the run's own marker fails; its evidence record still lands."""
+    if Path(path) == ge._marker_path() and '"phase"' in args[0]:
+        raise OSError("full")
+    return real_write(path, *args, **kwargs)
+
+
+with mock.patch.object(gate_stage.hooks_state, "atomic_write_text", marker_full), \
+     mock.patch.object(gate_stage.log, "warning"):
+    seen.clear()
+    code = run_wrapped()
+check(code == 3, f"run: a marker that cannot be written leaves the gate's exit alone ({code})")
 
 # ---- a runner that stops at the fast tier enters only that block ----
 class Seen:
