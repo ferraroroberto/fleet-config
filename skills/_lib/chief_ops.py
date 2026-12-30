@@ -64,6 +64,17 @@ Subcommands
       Retires handled events: deletes each id's claimed (or re-offered) file.
       `ACKED=<n>`, plus `ACK_MISSING=<id>` and exit 1 for an id with no file.
 
+  queue <repo#n>... [--where back|front] [--model M] [--weight W] [--after COND]
+  file-queue <repo> --title T --body-file F --label TYPE --model M
+             [--brief-extra F] [--where back|front|only] [--weight W] [--after COND]
+      File, brief, queue and place in one command (`chief/file_queue.py`).
+      `queue` takes filed issues (the Board's "Queue from the Board" message);
+      `file-queue` creates the issue first. Each row gets the standard brief
+      (`chief-briefs/` in the hooks state dir), `after no-lane:<repo>` and one
+      `QUEUED=... POSITION=` line. `front` keeps the order given from position 1;
+      `back` goes before the `plan tail` anchor, else to the end. A closed,
+      unread, record or already planned ref prints `QUEUE_REFUSED=` (exit 1).
+
   drain [--dry-run] [--plan-file PATH] [--base-url URL]
       Run after `wake` every turn (`chief/drain/drain.py`). With
       Settings' `auto_drain` on, queues open audit-managed issues that need no
@@ -314,7 +325,7 @@ Subcommands
       visible until it is live. Read-only; landing is
       `skills/_lib/vendored_wave/primaries.py land`.
 
-  plan <show|lane|drop-lane|add|set|move|remove|wait|ask|unwait|remind|fire-reminders|clear> ...
+  plan <show|lane|drop-lane|add|set|move|remove|wait|ask|unwait|remind|fire-reminders|tail|clear> ...
       The only writer of `~/.claude/hooks/state/chief-plan.json`, the plan the
       Board's "Chief's plan" card renders. One line per update: `plan add app-launcher#N
       "title"`, `plan set app-launcher#N --status gate`, `plan lane
