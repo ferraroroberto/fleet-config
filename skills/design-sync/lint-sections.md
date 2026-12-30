@@ -30,6 +30,15 @@ segment, never a substring, so `vendor` cannot read as a prefix of
 `is_third_party`, which also states which blob a newly added contract should
 read.
 
+**The repo that publishes the components.** An app's copy in `_vendored/` is
+the `vendored` lens's to judge, so the value contracts (colours, sizes,
+shadows, tints, corners) skip it. `design_lint contracts --publisher DIR` is
+the other side, for `project-scaffolding`'s own gate: it judges the component
+files under DIR as the repo's own source, leaves out the `demo/` gallery, and
+answers `NA` to a check that needs an app around the components. Its first row,
+`published-components`, says how many files were judged; none is exit 3.
+`/design-sync` never passes the flag.
+
 **Only what the app renders (#2537).** No lens reads the top-level `docs/`
 tree (design studies, dated reports) or a `test/` / `tests/` folder: a finding
 there has no fix in the app. A nested `static/docs/` is a served view and

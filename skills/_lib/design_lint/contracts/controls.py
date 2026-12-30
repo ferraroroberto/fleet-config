@@ -463,7 +463,7 @@ def _check_range_tab(ctx: _ContractsCtx) -> List[dict]:
     for blob in (ctx.css_own, ctx.markup_own):
         for m in _RANGE_TAB_RE.finditer(blob):
             loc = _loc_at(blob, m.start())
-            if "_vendored" in loc.rsplit(":", 1)[0].split("/"):
+            if ctx.is_copy(loc.rsplit(":", 1)[0].split("/")):
                 continue
             sites.append(loc)
     if not sites:
