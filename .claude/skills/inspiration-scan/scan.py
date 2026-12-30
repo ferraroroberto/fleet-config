@@ -83,6 +83,10 @@ def _x_results(x_sources: List[sources.Source], reply: Dict[str, object]) -> Lis
         if reason == x_reader.REASON_LOGGED_OUT:
             status = feeds.STATUS_LOGIN_NEEDED
         results.append(feeds.SourceResult(src, status, reason, items))
+    # The reader's stderr is dropped on a normal reply, so the run log gets the path from here.
+    for shot in sorted({str(r["screenshot"]) for r in by_handle.values() if "screenshot" in r}):
+        where = f"screenshot: {shot}" if shot else "no screenshot could be saved"
+        print(f"x: page not recognised; {where}", file=sys.stderr)
     return results
 
 
@@ -312,6 +316,7 @@ def cmd_login_x() -> int:
         return 1
     print("A Chrome window opens on the X login page: log in, then close the window.", flush=True)
     # subprocess-timeout-exempt: interactive login; it ends when the owner closes the window
+    # security-exempt: the owner types login-x by hand and no unattended path calls it; a limit would close Chrome mid-login
     return subprocess.call([str(python), str(SKILL_DIR / "x_reader.py"), "login",
                             "--profile-dir", str(x_profile_dir(settings))], creationflags=NO_WINDOW)
 
