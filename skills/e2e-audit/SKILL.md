@@ -225,7 +225,8 @@ create` by hand.
      --title "audit: e2e-redundancy findings" --body-file <tmpfile>
    ```
 
-   Use a repo-scoped, unique temp file: `E:/tmp/e2e-audit-<owner>-<repo>-<short-sha>.md`
+   Use a repo-scoped, unique temp file, in your session scratch folder or the
+   system temp folder: `<temp>/e2e-audit-<owner>-<repo>-<short-sha>.md`
    (`<owner>-<repo>` = `OWNER/REPO` with the slash → hyphen). Never a fixed
    shared name.
 

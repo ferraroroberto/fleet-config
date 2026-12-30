@@ -1,19 +1,19 @@
 ---
 name: screen
-description: Attach screenshots from E:\downloads\snaps without manual copy-paste. Invoke whenever the user's message contains the literal token `/screen`, at the start or mid-sentence (e.g. "check this /screen 1" or "/screen 3 what changed?"). Forms — `/screen` (latest), `/screen N` (last N), `/screen Nm` (last N minutes). Any other text is the user's prompt about those screenshots.
+description: Attach screenshots from the configured screenshot folder without manual copy-paste. Invoke whenever the user's message contains the literal token `/screen`, at the start or mid-sentence (e.g. "check this /screen 1" or "/screen 3 what changed?"). Forms — `/screen` (latest), `/screen N` (last N), `/screen Nm` (last N minutes). Any other text is the user's prompt about those screenshots.
 ---
 
 # screen
 
-**Goal:** Pull recent screenshots from `E:\downloads\snaps`, load them into the conversation via the Read tool (which renders images visually), and then handle any trailing text the user typed as their real question about those images.
+**Goal:** Pull recent screenshots from the configured folder, load them into the conversation via the Read tool (which renders images visually), and then handle any trailing text the user typed as their real question about those images.
 
 This skill must stay lightweight: parse, glob, read, respond. No editing, no commits, no extra tools.
 
 ## Source
 
-- Directory: `E:\downloads\snaps`
+- Directory: `[global] screenshot_dir` in `hooks/projects.toml`, read by the helper in step 1
 - Eligible extensions: `.jpg`, `.jpeg`, `.png`, `.webp` (case-insensitive)
-- "Recency" is determined by **file modification time** (`LastWriteTime`), not filename.
+- "Recency" is determined by **file modification time**, not filename.
 
 ## Argument parsing
 
@@ -40,24 +40,13 @@ If the token immediately after `/screen` exists but doesn't match `^\d+m?$`, tre
 
 ### 1. Resolve the file list
 
-Run **one** command via the **PowerShell tool** (not Bash — Bash mangles `$_`). Pick the form based on whether the spec ends in `m`. Substitute `N` with the parsed integer.
+Run **one** command, passing the spec (`N` or `Nm`) as the argument:
 
-**Count form** (`N`):
 ```
-Get-ChildItem -LiteralPath 'E:\downloads\snaps' -File | Where-Object { $_.Extension -match '^\.(jpg|jpeg|png|webp)$' } | Sort-Object LastWriteTime -Descending | Select-Object -First N | Sort-Object LastWriteTime | ForEach-Object { $_.FullName }
-```
-
-**Minutes form** (`Nm`):
-```
-$cutoff = (Get-Date).AddMinutes(-N); Get-ChildItem -LiteralPath 'E:\downloads\snaps' -File | Where-Object { $_.Extension -match '^\.(jpg|jpeg|png|webp)$' -and $_.LastWriteTime -gt $cutoff } | Sort-Object LastWriteTime | ForEach-Object { $_.FullName }
+E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/skills/_lib/screen_files.py <spec>
 ```
 
-The double sort in the count form (descending to pick the newest N, then ascending) yields a **chronological oldest → newest** order in the output — that is the order the images should be attached.
-
-If the command returns zero lines:
-
-- For `N`: error `❌ No screenshots found in E:\downloads\snaps.` and stop.
-- For `Nm`: error `❌ No screenshots modified in the last N minutes.` and stop.
+It prints one absolute path per line in **chronological oldest → newest** order, which is the order the images should be attached. On a non-zero exit it prints one `❌` line (folder not configured, folder missing, or no matching file): show that line and stop.
 
 ### 2. Read each file as an image
 
@@ -81,5 +70,4 @@ Then:
 ## Notes
 
 - The skill never edits files, never commits, never moves or deletes screenshots — it only reads them.
-- If a path contains characters that confuse the Read tool, prefer the exact `FullName` from PowerShell output verbatim; do not re-quote or re-escape.
-- The skill is Windows-specific by design (the source path is a Windows path). It will not work from a POSIX shell.
+- If a path contains characters that confuse the Read tool, use the printed path verbatim; do not re-quote or re-escape.

@@ -58,6 +58,10 @@
 #     A Telegram reply carrying files goes only to the private chat of the
 #     person whose message triggered the turn.
 #
+#   screenshot_dir = "<folder>"    (a [global] key)
+#     Where screenshots land; `/screen` reads the newest from it. Unset means
+#     the skill reports "not configured".
+#
 #   backup = false | backup_exclude | backup_include | backup_always_include |
 #   backup_include_globs
 #     Per-repo overrides of the daily backup; see [backup] at the end.
@@ -397,6 +401,7 @@ telegram_chat_log       = "-1004387099086"   # activity record and weekly digest
 # names it explicitly still reaches it. Keep one repo per line; flip one with
 #   skills/_lib/fleet_status.py set <repo> active|dormant
 # which edits this machine's file only. See docs/standards/fleet-scope.md.
+screenshot_dir = "<your-screenshot-folder>"
 architecture_ignore = [
   "externalrisk",           # out of scope for the personal-fleet map
   "arboldelossuenos",       # out of scope for the personal-fleet map
@@ -422,20 +427,23 @@ architecture_ignore = [
 # It is a table of its own, with no cwd_prefix, so the fleet enumerators never
 # see it. Per-repo overrides live in each repo's table above.
 [backup]
-source_root      = "E:/automation"
+# A destination has no default: an unset one (or a <placeholder>) reports that leg
+# "not configured". source_root defaults to the fleet root and runtime_data_src
+# to the runtime-data root (FLEET_DATA_ROOT moves it), so both stay commented.
+# source_root    = "<fleet-root>"
 # Singular `backup`: a sibling `backups` folder one letter away is what gets
 # restored from by mistake under pressure.
-dest             = "C:/Users/rober/backup/fleet-private"
+dest             = "<other-volume>/backup/fleet-private"
 transcripts_src  = "~/.claude/projects"
-transcripts_dest = "E:/backup/claude-transcripts"
+transcripts_dest = "<other-volume>/backup/claude-transcripts"
 codex_sessions_src  = "~/.codex"
-codex_sessions_dest = "E:/backup/codex-sessions"
+codex_sessions_dest = "<other-volume>/backup/codex-sessions"
 # The always-on services' SQLite databases live outside every working tree, so
 # they get their own leg: snapshotted with SQLite's online backup API (never a
 # byte copy of a live WAL), exempt from max_file_mb, and written to another
 # volume (a same-volume snapshot is refused).
-runtime_data_src  = "C:/sqlite"
-runtime_data_dest = "E:/backup/fleet-runtime-data"
+# runtime_data_src  = "<runtime-data-root>"
+runtime_data_dest = "<other-volume>/backup/fleet-runtime-data"
 keep_daily       = 14
 keep_weekly      = 8
 max_file_mb      = 10

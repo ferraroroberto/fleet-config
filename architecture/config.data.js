@@ -207,7 +207,7 @@ window.CONFIG = {
     },
     {
       "nm": "screen",
-      "ds": "Attach screenshots from E:\\downloads\\snaps without manual copy-paste.",
+      "ds": "Attach screenshots from the configured screenshot folder without manual copy-paste.",
       "scope": "repo"
     },
     {
@@ -256,6 +256,11 @@ window.CONFIG = {
       "nm": "context-purge",
       "ds": "Compress the fleet's markdown context files — CLAUDE.md files and SKILL.md files — removing prose while preserving every directiv…",
       "sched": true
+    },
+    {
+      "nm": "design-review-nightly",
+      "ds": "Run the design-review browser suite in full (every walk, about 14 min) on clean main and file one deduplicated issue when it fail…",
+      "sched": false
     },
     {
       "nm": "fleet-10x",
@@ -692,8 +697,8 @@ window.CONFIG = {
   ],
   "coverage": {
     "total": 36,
-    "claude_md": "34/36",
-    "fleet_toml": "35/36"
+    "claude_md": "35/36",
+    "fleet_toml": "36/36"
   },
   "principles": [
     [
