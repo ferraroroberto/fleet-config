@@ -133,7 +133,7 @@ from .. import (
     switches,
     triggers,
 )
-from ..plan_groups import audit, facts, reconcile
+from ..plan_groups import audit, facts, history, reconcile
 from ..plan_groups.status import FINAL
 from ..timings import SETTINGS_PATH
 
@@ -198,8 +198,8 @@ def no_ship_repos(tables: Dict[str, dict]) -> Set[str]:
 
 
 def plan_refs(doc: Dict[str, Any]) -> Set[str]:
-    """Every `<repo>#<N>` the plan names, in its queue or as a lane's item."""
-    refs = {f"{row['repo']}{row['ref']}" for row in doc["queue"]}
+    """Every `<repo>#<N>` the plan names, in its queue, its history or as a lane's item."""
+    refs = {f"{row['repo']}{row['ref']}" for row in history.all_rows(doc)}
     refs.update(f"{lane['repo']}{lane['item']}" for lane in doc["lanes"] if lane.get("item"))
     return {ref.lower() for ref in refs}
 
@@ -277,7 +277,7 @@ def queued_rows(doc: Dict[str, Any]) -> List[Dict[str, Any]]:
 
 def _issue_closed(doc: Dict[str, Any], repo: str, local: str) -> Tuple[bool, str]:
     """`(closed, detail)`: the plan says merged, else GitHub says closed; unreadable is not closed."""
-    for row in doc["queue"]:
+    for row in history.all_rows(doc):
         if (row["repo"].lower() == repo.lower() and row["ref"] == local
                 and row["status"] in FINAL):
             return True, ""

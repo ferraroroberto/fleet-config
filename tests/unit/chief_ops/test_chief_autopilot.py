@@ -25,6 +25,7 @@ import chief_managed  # noqa: E402
 import chief_plan  # noqa: E402
 from chief import autopilot, commands, journal, launcher, mailbox  # noqa: E402
 from chief.drain import drain  # noqa: E402
+from chief.plan_groups import history  # noqa: E402
 
 _TMP = Path(tempfile.mkdtemp(prefix="chief_autopilot_"))
 os.environ["CLAUDE_HOOKS_STATE_DIR"] = str(_TMP / "state")
@@ -152,7 +153,7 @@ class World:
 
     def status(self, ref="app-a#7"):
         doc = chief_plan.load(self.plan)
-        return next(r["status"] for r in doc["queue"] if f"{r['repo']}{r['ref']}" == ref)
+        return next(r["status"] for r in history.all_rows(doc) if f"{r['repo']}{r['ref']}" == ref)
 
     def kinds(self):
         return [c[0] for c in self.calls if c[0] in ("stop", "sweep", "drain")]

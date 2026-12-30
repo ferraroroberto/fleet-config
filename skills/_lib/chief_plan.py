@@ -35,9 +35,9 @@ from typing import Any, Callable, Collection, Dict, List, Optional, Sequence, Se
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from chief import journal  # noqa: E402
 from chief.models import DISPATCH_MODELS as MODELS  # noqa: E402
-from chief.plan_groups import conditions, facts, holds, reconcile  # noqa: E402
+from chief.plan_groups import conditions, facts, history, holds, reconcile  # noqa: E402
 from chief.plan_groups.holds import PARKED_KINDS  # noqa: E402
-from chief.plan_groups.status import QueueStatus  # noqa: E402
+from chief.plan_groups.status import FINAL, QueueStatus  # noqa: E402
 from fleet_core.hooks_state import state_dir  # noqa: E402
 from fleet_core.state_rows import iso_z, state_lock, utc_now, write_rows  # noqa: E402
 
@@ -100,7 +100,7 @@ def plan_file() -> Path:
 
 def empty_plan() -> Dict[str, Any]:
     return {"version": VERSION, "updated_at": "", "lanes": [], "queue": [],
-            "waiting_on_roberto": []}
+            "waiting_on_roberto": [], history.HISTORY: []}
 
 
 # ---- validation --------------------------------------------------------------
@@ -144,14 +144,14 @@ def _check_model(errors: List[str], where: str, row: Dict[str, Any]) -> None:
 def validate(doc: Any) -> List[str]:
     """Every reason `doc` is not a v1 plan this writer may publish; empty = valid."""
     errors: List[str] = []
-    if not _check_fields(errors, "plan", doc, TOP_FIELDS | {REMINDERS}, TOP_FIELDS):
+    if not _check_fields(errors, "plan", doc, TOP_FIELDS | {REMINDERS, history.HISTORY}, TOP_FIELDS):
         return errors
     if doc.get("version") != VERSION:
         errors.append(f"version: must be {VERSION}")
     stamp = doc.get("updated_at")
     if not isinstance(stamp, str) or not _ISO_Z.fullmatch(stamp):
         errors.append("updated_at: must be a UTC timestamp like 2026-09-26T14:40:00Z")
-    for key in ("lanes", "queue", "waiting_on_roberto", REMINDERS):
+    for key in ("lanes", "queue", "waiting_on_roberto", REMINDERS, history.HISTORY):
         if key in doc and not isinstance(doc[key], list):
             errors.append(f"{key}: must be a list")
     if errors:
@@ -176,9 +176,10 @@ def validate(doc: Any) -> List[str]:
             errors.append(f"{where}.item: must be #N, skill:<name> or empty")
         _check_model(errors, where, lane)
 
+    # One ref is on the plan once, whichever list holds it.
     seen = set()
-    for i, row in enumerate(doc["queue"]):
-        where = f"queue[{i}]"
+    listed = [(f"{name}[{i}]", row) for name in ("queue", history.HISTORY) for i, row in enumerate(doc.get(name, []))]
+    for where, row in listed:
         if not _check_fields(errors, where, row, QUEUE_FIELDS,
                              {"repo", "ref", "title", "status"}):
             continue
@@ -198,6 +199,9 @@ def validate(doc: Any) -> List[str]:
         _check_model(errors, where, row)
         _check_kind(errors, where, row)
         _check_dispatch_fields(errors, where, row)
+    for i, row in enumerate(doc.get(history.HISTORY, [])):
+        if isinstance(row, dict) and row.get("status") not in tuple(FINAL):
+            errors.append(f"{history.HISTORY}[{i}].status: must be one of {', '.join(sorted(FINAL))}")
 
     ids: set = set()
     for i, row in enumerate(doc["waiting_on_roberto"]):
@@ -347,7 +351,7 @@ def _check_waiting(errors: List[str], where: str, row: Dict[str, Any], ids: set)
 # ---- load / write ------------------------------------------------------------
 
 def load(path: Path) -> Dict[str, Any]:
-    """The current plan; a missing file is the empty plan.
+    """The current plan, finished rows in `history`; a missing file is the empty plan.
 
     Raises ValueError for a file that exists but is not a valid v1 plan -- the
     writer refuses to build on it rather than overwrite it silently.
@@ -364,6 +368,7 @@ def load(path: Path) -> Dict[str, Any]:
     if problems:
         raise ValueError(f"{path.name} is not a valid v1 plan ({problems[0]}); "
                          "`plan clear` resets it")
+    history.split(doc)
     return doc
 
 
@@ -435,11 +440,13 @@ def split_ref(ref: str) -> Tuple[str, str]:
     return match.group(1), match.group(2)
 
 
-def _index(doc: Dict[str, Any], ref: str) -> int:
+def _locate(doc: Dict[str, Any], ref: str) -> Tuple[List[Dict[str, Any]], int]:
+    """The list holding `ref`, the queue or the history, and its index there."""
     repo, local = split_ref(ref)
-    for i, row in enumerate(doc["queue"]):
-        if row["repo"] == repo and row["ref"] == local:
-            return i
+    for rows in (doc["queue"], doc.get(history.HISTORY, [])):
+        for i, row in enumerate(rows):
+            if row["repo"] == repo and row["ref"] == local:
+                return rows, i
     raise ValueError(f"{ref} is not in the queue")
 
 
@@ -550,7 +557,7 @@ def _child_refs(doc: Dict[str, Any], parent: str, children: str) -> List[str]:
         refs.append(f"{repo}{local}")
     if not refs:
         raise ValueError("--children needs at least one <repo>#<N>")
-    queued = {f"{row['repo']}{row['ref']}".lower() for row in doc["queue"]}
+    queued = {f"{row['repo']}{row['ref']}".lower() for row in history.all_rows(doc)}
     seen: Set[str] = set()
     for child in refs:
         if child.lower() == parent.lower():
@@ -558,7 +565,7 @@ def _child_refs(doc: Dict[str, Any], parent: str, children: str) -> List[str]:
         if child.lower() in seen:
             raise ValueError(f"{child} is named twice in --children")
         if child.lower() in queued:
-            raise ValueError(f"{child} is already in the queue")
+            raise ValueError(f"{child} is already on the plan")
         seen.add(child.lower())
     return refs
 
@@ -578,6 +585,10 @@ def add_item(doc: Dict[str, Any], ref: str, title: str, status: str = QueueStatu
     and model. Then `chief_ops.py drain` finds the next item with no judgment of its own.
     """
     repo, local = split_ref(ref)
+    past = next((row for row in doc.get(history.HISTORY, []) if (row["repo"], row["ref"]) == (repo, local)), None)
+    if past is not None:
+        raise ValueError(f"{repo}{local} is {past['status']} in the plan's history; "
+                         f"`plan set {repo}{local} --status queued` puts it back")
     if status == QueueStatus.WAITING_ROBERTO:
         _require_question(doc, ref)
     child_refs = _child_refs(doc, f"{repo}{local}", children) if children is not None else []
@@ -624,7 +635,8 @@ def set_item(doc: Dict[str, Any], ref: str, status: Optional[str] = None,
                                        children)):
         raise ValueError("nothing to set: pass --status, --note, --title, --model, --kind, --reason, --clears, "
                          "--children, --brief, --after or --weight")
-    row = doc["queue"][_index(doc, ref)]
+    rows, index = _locate(doc, ref)
+    row = rows[index]
     if status == QueueStatus.WAITING_ROBERTO:
         _require_question(doc, ref)
     if status is not None or kind or reason or clears:
@@ -652,17 +664,21 @@ def _position(at: int, slots: int) -> int:
 
 
 def move_item(doc: Dict[str, Any], ref: str, to: int) -> None:
-    """Move an item to 1-based position `to`."""
-    row = doc["queue"].pop(_index(doc, ref))
+    """Move an item to 1-based position `to` in the queue; a finished row has no place there."""
+    rows, index = _locate(doc, ref)
+    if rows is not doc["queue"]:
+        raise ValueError(f"{ref} is {rows[index]['status']}, so it has no place in the queue")
+    row = rows.pop(index)
     doc["queue"].insert(_position(to, len(doc["queue"]) + 1), row)
 
 
 def remove_item(doc: Dict[str, Any], ref: str) -> None:
-    doc["queue"].pop(_index(doc, ref))
+    rows, index = _locate(doc, ref)
+    rows.pop(index)
 
 
 def prune_items(doc: Dict[str, Any], statuses: Sequence[str] = (QueueStatus.MERGED,)) -> int:
-    """Drop every queue row whose status is in `statuses`; returns how many went.
+    """Drop every row, finished ones included, whose status is in `statuses`; returns how many went.
 
     Lanes and waiting items are never touched: a lane's `item` is only a `#N`
     pointer, and a question outlives the row it was asked about.
@@ -670,10 +686,10 @@ def prune_items(doc: Dict[str, Any], statuses: Sequence[str] = (QueueStatus.MERG
     unknown = sorted(set(statuses) - set(QUEUE_STATUSES))
     if unknown:
         raise ValueError(f"unknown status {unknown[0]!r}; use one of {', '.join(QUEUE_STATUSES)}")
-    kept = [row for row in doc["queue"] if row["status"] not in statuses]
-    pruned = len(doc["queue"]) - len(kept)
-    doc["queue"][:] = kept
-    return pruned
+    before = len(history.all_rows(doc))
+    for rows in (doc["queue"], doc.get(history.HISTORY, [])):
+        rows[:] = [row for row in rows if row["status"] not in statuses]
+    return before - len(history.all_rows(doc))
 
 
 def prune_plan_file(path: Path, statuses: Sequence[str] = (QueueStatus.MERGED,)) -> int:

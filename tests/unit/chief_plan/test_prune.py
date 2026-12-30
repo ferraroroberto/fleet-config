@@ -72,8 +72,9 @@ try:
           "a missing plan file prunes to 0 and stays the empty plan")
 
     cp.update(path, lambda d: d.update(_doc()))
-    check(cp.prune_plan_file(path) == 2 and len(cp.load(path)["queue"]) == 2,
-          "prune_plan_file removes the merged rows through the locked writer")
+    check(len(cp.load(path)["history"]) == 2, "the merged rows wait in the history before the prune")
+    check(cp.prune_plan_file(path) == 2 and len(cp.load(path)["queue"]) == 2 and cp.load(path)["history"] == [],
+          "prune_plan_file removes the merged rows from the history through the locked writer")
     check(cp.prune_plan_file(path) == 0, "a second prune finds nothing left")
 
     path.write_text("{not json", encoding="utf-8")
@@ -91,12 +92,12 @@ try:
 
     cp.update(plan_file, lambda d: d.update(_doc()))
     r = plan("prune")
-    check(r.returncode == 0 and r.stdout.startswith("PRUNED=2 PLAN=written") and "queue=2" in r.stdout,
+    check(r.returncode == 0 and r.stdout.startswith("PRUNED=2 PLAN=written") and "rows=2 " in r.stdout,
           f"CLI prune defaults to merged and prints PRUNED=2 ({r.stdout.strip()[:60]!r}, {r.stderr.strip()[:80]})")
     r = plan("prune")
     check(r.returncode == 0 and r.stdout.startswith("PRUNED=0 "), "CLI prune with nothing to drop prints PRUNED=0")
     r = plan("prune", "--status", "parked", "--status", "building")
-    check(r.returncode == 0 and r.stdout.startswith("PRUNED=2 ") and "queue=0" in r.stdout,
+    check(r.returncode == 0 and r.stdout.startswith("PRUNED=2 ") and "rows=0 " in r.stdout,
           "CLI prune --status is repeatable and widens the set")
     r = plan("prune", "--status", "bogus")
     check(r.returncode == 2 and "invalid choice" in r.stderr, "CLI prune refuses an unknown --status")
