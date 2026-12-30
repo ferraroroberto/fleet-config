@@ -93,6 +93,17 @@ def app_files(root: Path, suffixes: Tuple[str, ...], docs_served: bool = False) 
     return [p for p in repo_files(root, suffixes) if served(p)]
 
 
+#: The gallery that drives the components on their own page. No app copies it, so it is not a component.
+GALLERY = "demo"
+
+
+def published_files(root: Path, folder: str, suffixes: Tuple[str, ...]) -> List[Path]:
+    """The component files the repo publishes from `folder`, the gallery left out."""
+    base = Path(folder).parts
+    return [p for p in repo_files(root, suffixes)
+            if (parts := p.relative_to(root).parts)[:len(base)] == base and parts[len(base)] != GALLERY]
+
+
 def read_text(path: Path) -> str:
     return path.read_text(encoding="utf-8", errors="replace")
 

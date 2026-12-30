@@ -169,7 +169,7 @@ def _check_nav_fades(ctx: _ContractsCtx) -> List[dict]:
     if not css.strip():
         return [_result("nav-fades", "NA", "no CSS found")]
     for m in _BLOCK_RE.finditer(css):
-        if in_vendored(css, m.start(2)) or _FADE_OFF_RE.fullmatch(m.group(2).strip()):
+        if in_vendored(ctx, css, m.start(2)) or _FADE_OFF_RE.fullmatch(m.group(2).strip()):
             continue
         if any(re.search(r"(?:^|\s)body(?:[.\[][^\s>+~]*)?::?(?:before|after)$", sel.strip())
                for sel in _split_top_level_commas(selector_group(m.group(1)))):
