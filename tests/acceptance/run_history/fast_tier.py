@@ -88,15 +88,29 @@ class Plan:
             add_unit_leaks(answer["unit"], answer["leaks"])
             tally.add(*answer["result"], unit=answer["unit"])
 
-    def run(self, tally: Tally, fast: AbstractSet[str], fail_fast: bool = True, pool: Optional[Pool] = None) -> str:
+    def blocks(self, fast: AbstractSet[str]) -> Tuple[List[Tuple[str, Callable[[Tally], None]]], ...]:
+        """`(fast tier, the rest)`, each in the listed order."""
+        return ([step for step in self._steps if step[0] in fast],
+                [step for step in self._steps if step[0] not in fast])
+
+    def block_names(self, fast: AbstractSet[str]) -> List[str]:
+        """What `run` hands `enter` as each block that has units starts, in that order."""
+        first, rest = self.blocks(fast)
+        later = "slower units" if first else "units"
+        return [name for name, block in (("fast units", first), (later, rest)) if block]
+
+    def run(self, tally: Tally, fast: AbstractSet[str], fail_fast: bool = True, pool: Optional[Pool] = None,
+            enter: Callable[[str], None] = lambda _name: None) -> str:
         """Run the fast tier, then the rest, in `pool` when there is one; the early-stop reason, or "" when every
         unit ran."""
-        first = [step for step in self._steps if step[0] in fast]
-        rest = [step for step in self._steps if step[0] not in fast]
+        first, rest = self.blocks(fast)
+        names = self.block_names(fast)
         if first:
             print(f"Fast tier: {len(first)} units with a recorded median of {FAST_SECONDS:g} s or less run first, "
                   f"then {len(rest)} others", flush=True)
         failed_before = len(tally.failed_units)
+        if first:
+            enter(names[0])
         if pool:
             self._run_in(pool, first, tally)
         else:
@@ -110,6 +124,8 @@ class Plan:
         if failed and rest and fail_fast:
             return (f"{len(failed)} of {len(first)} fast units failed ({', '.join(failed)}); "
                     f"{len(rest)} slower units did not run")
+        if rest:
+            enter(names[-1])
         if pool:
             self._run_in(pool, rest, tally)
         else:
