@@ -18,9 +18,11 @@ Rules, each refused with its own message naming the fix:
   resting-check one `**Resting check:** Q1 .. · Q2 .. · Q3 .. · Q4 ..` line, each `no` or `yes` with what it
                 is (docs/skills/resting-check.md); `Q4 no` is refused when `resting_check` finds a
                 vendored file edited in place in the `--gate-repo` checkout
+  removal-pass  a diff touching the `--gate-repo` checkout's `## UX surface` paths needs a
+                `**Removal pass:** cut <what>` or `nothing to cut · <reason>` line
 
 Exit 0 pass, 1 refused, 3 NOT CONFIRMED -- the PR, the issue's labels, the verdicts or a gate or red record
-could not be read, or the Mac nightly state or the vendored-edit answer is unknown; neither is a pass. Forward-only: it reads one PR, there is no baseline. stdlib only.
+could not be read, or the Mac nightly state, the vendored-edit answer or the UX-surface answer is unknown; neither is a pass. Forward-only: it reads one PR, there is no baseline. stdlib only.
 """
 
 from __future__ import annotations
@@ -35,6 +37,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import gate_evidence  # noqa: E402
+import ux_surface  # noqa: E402
 from fleet_core.utf8_stdio import ensure_utf8_stdio  # noqa: E402
 from git_run import run_gh  # noqa: E402
 from resting_check.checks import q4_state  # noqa: E402
@@ -69,6 +72,8 @@ _RESTING_RE = re.compile(
 _RESTING_TEMPLATE = "`**Resting check:** Q1 no · Q2 no · Q3 no · Q4 no`"
 
 _EXEMPT_RE = re.compile(r"^\*\*Red-first:\*\*\s+exempt\s+·\s+(?P<reason>\S.*)$", re.MULTILINE)
+
+_REMOVAL_RE = re.compile(r"^\*\*Removal pass:\*\*[ \t]+(?:cut|nothing to cut[ \t]+·)[ \t]+\S", re.MULTILINE)
 
 
 def _red_how() -> str:
@@ -162,6 +167,25 @@ def _resting_findings(body: str, resting: Tuple[str, List[Tuple[str, str]], str]
         refused.append(f"resting-check: Q4 says no but the diff edits vendored files in place: {shown}; "
                        f"revert them and fix upstream, or answer `Q4 yes (<why>)`")
     return refused, []
+
+
+def _removal_findings(body: str, removal: Tuple[str, str]) -> Tuple[List[str], List[str]]:
+    state, reason = removal
+    if state == "unknown":
+        return [], [f"removal-pass: whether this diff touches the UX surface is unknown: {reason}"]
+    if state == "no" or _REMOVAL_RE.search(prose(body, inline_code=False)):
+        return [], []
+    return ["removal-pass: this diff touches the UX surface; run `/issue-finish`'s removal pass and add one line "
+            "`**Removal pass:** cut <what>` or `**Removal pass:** nothing to cut · <reason>`"], []
+
+
+def removal_state(repo: Path) -> Tuple[str, str]:
+    """``(yes|no|unknown, reason)``: does this checkout's diff touch a design-gated UX surface?"""
+    error = ux_surface.declaration_error(repo)
+    if error:
+        return "unknown", error
+    found = ux_surface.trigger(repo)
+    return found.touched, "the branch diff could not be taken" if found.touched == "unknown" else ""
 
 
 def prose(body: str, *, inline_code: bool = True) -> str:
@@ -259,6 +283,7 @@ def evaluate(
     body: str, *, closing: List[IssueRef], issue: IssueRef, verdicts: List[Dict[str, Any]], gate_state: str, allow_images: bool,
     is_bug: bool = False, red_state: str = "MISSING", mac: Tuple[str, List[str], str] = ("none", [], ""),
     resting: Tuple[str, List[Tuple[str, str]], str] = ("no", [], ""),
+    removal: Tuple[str, str] = ("no", ""),
 ) -> Tuple[List[str], List[str]]:
     """``(refused, unconfirmed)``: one ``<rule>: <fix>`` line per violation, one line per unestablished fact."""
     refused = _closing_findings(closing, issue, body)
@@ -278,8 +303,9 @@ def evaluate(
         refused, unconfirmed = refused + red_refused, unconfirmed + red_unconfirmed
     mac_refused, mac_unconfirmed = _mac_findings(body, *mac)
     rest_refused, rest_unconfirmed = _resting_findings(body, resting)
-    return (refused + mac_refused + rest_refused + box_refused,
-            unconfirmed + mac_unconfirmed + rest_unconfirmed)
+    cut_refused, cut_unconfirmed = _removal_findings(body, removal)
+    return (refused + mac_refused + rest_refused + cut_refused + box_refused,
+            unconfirmed + mac_unconfirmed + rest_unconfirmed + cut_unconfirmed)
 
 
 def parse_pr(raw: str) -> Tuple[str, str, List[IssueRef]]:
@@ -366,7 +392,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--repo", help="the PR's owner/name when not the current checkout")
     parser.add_argument("--verdicts", type=Path, help="the filled acceptance_audit.py verdicts JSON")
     parser.add_argument("--gate-repo", type=Path, default=Path.cwd(),
-                        help="checkout whose gate record backs a gate box and whose diff answers Q4")
+                        help="checkout whose gate record backs a gate box and whose diff answers Q4 and the removal pass")
     parser.add_argument("--gate-label", default="gate")
     parser.add_argument("--red-label", default="red", help="label of the failing pre-fix run a bug PR needs")
     parser.add_argument("--allow-images", action="store_true", help="a private repo opting out of the image rule")
@@ -400,7 +426,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     refused, unconfirmed = evaluate(body, closing=closing, issue=issue, verdicts=verdicts, gate_state=gate_state,
                                     allow_images=args.allow_images, is_bug=is_bug, red_state=red_state,
                                     mac=gate_evidence.mac_nightly_state(args.gate_repo.resolve(), args.gate_label),
-                                    resting=q4_state(args.gate_repo.resolve()))
+                                    resting=q4_state(args.gate_repo.resolve()),
+                                    removal=removal_state(args.gate_repo.resolve()))
     if refused:
         print("PR_BODY=refused")
         for line in refused:

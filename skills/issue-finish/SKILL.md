@@ -67,6 +67,15 @@ Run in parallel; stop on any failure:
        and post-merge by nature; stop and report it as the blocker.
      - `unknown` → the issue could not be read; stop.
 
+### 1b. Removal pass (web-app UX diffs only)
+
+Run once per finish, before documentation shots, the gate and the visual proof, since a cut changes the screens. When `ux_surface.py check .` (step 3b) prints `SPEC_APPLIES=yes` with `TOUCHED=yes` or `unknown`, go through the touched views and ask of each thing on them: could the user act just as well without it?
+
+- Only remove, or move something behind an existing menu or sheet. Add no text, control or feature, and do not restyle.
+- Never remove an error, unknown, empty or stale state, a safety confirmation, an accessible name, the words that explain a state, or a control that is the only way to do something.
+- A removed surface loses its surface-map entry in the same change. Update any test that named what was cut, then commit.
+- The PR body carries one line: `**Removal pass:** cut <what>`, or `**Removal pass:** nothing to cut · <reason>`.
+
 ### 2. Documentation
 
 - Update `README.md` if usage, config, or output changed.
@@ -238,6 +247,7 @@ The line goes verbatim into the step-4 PR body's Validation and the step-7 summa
   If the diff **untracks a file** (`git rm --cached`, a rename to `.sample`, a `.gitignore` line over a tracked path), say so in the Summary, naming each path: every checkout that pulls it loses its live copy unless its fast-forward goes through `untrack_guard.py` (fleet-config#1086).
   Paste `skills/_lib/instruction_delta/delta.py`'s `INSTRUCTION_DELTA=` line verbatim into the Summary.
   Run fleet-config's `skills/_lib/resting_check/check.py .` (its `.venv` Python) and put its four answers in the one `**Resting check:**` line (fleet-config's `docs/skills/resting-check.md`).
+  A diff on the UX surface carries step 1b's `**Removal pass:**` line.
   A `bug` PR names the confirmed cause: `**Cause:** <the hypothesis the repro proved>`.
   A `bug` PR carries the step-3 red-first record, or `**Red-first:** exempt · <reason>` for a bug with no automatable test.
   Add `**Merge danger:** two-way door · blast radius: <word>` (one-way appends ` · <reason>`).

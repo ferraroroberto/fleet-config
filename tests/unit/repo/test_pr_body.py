@@ -202,7 +202,7 @@ for label, raw in (("not json", "oops"), ("no closing key", json.dumps({"url": P
 
 
 def run_main(pr_stdout: str, returncode: int = 0, extra=(), gate=("FRESH", "ok"), labels=("enhancement",), red=("RED", "ok"),
-             mac=("none", [], ""), resting=("no", [], "")):
+             mac=("none", [], ""), resting=("no", [], ""), removal=("no", "")):
     done = subprocess.CompletedProcess(["gh"], returncode, stdout=pr_stdout, stderr="HTTP 502 from the API\n")
     out: list = []
     labels_patch = (mock.patch.object(pb, "_read_issue_labels", side_effect=labels) if isinstance(labels, Exception)
@@ -212,6 +212,7 @@ def run_main(pr_stdout: str, returncode: int = 0, extra=(), gate=("FRESH", "ok")
          mock.patch.object(pb.gate_evidence, "check_red", return_value=red) as red_mock, \
          mock.patch.object(pb.gate_evidence, "mac_nightly_state", return_value=mac), \
          mock.patch.object(pb, "q4_state", return_value=resting), \
+         mock.patch.object(pb, "removal_state", return_value=removal), \
          labels_patch, \
          mock.patch("builtins.print", side_effect=lambda *a, **k: out.append(" ".join(map(str, a)))):
         code = pb.main(["--pr", "5", "--issue", "7", *extra])
@@ -269,6 +270,7 @@ def gh_calls(issue: str, pr_stdout: str):
     with mock.patch.object(pb, "run_gh", side_effect=fake), \
          mock.patch.object(pb.gate_evidence, "mac_nightly_state", return_value=("none", [], "")), \
          mock.patch.object(pb, "q4_state", return_value=("no", [], "")), \
+         mock.patch.object(pb, "removal_state", return_value=("no", "")), \
          mock.patch("builtins.print"):
         code = pb.main(["--pr", "5", "--repo", "o/app", "--issue", issue])
     return code, {c[0]: c[c.index("--repo") + 1] for c in calls}
@@ -347,5 +349,45 @@ code, out = run_main(good, resting=("yes", EDITS, ""))
 check(code == 1 and "REFUSED resting-check:" in out, "main wires resting_check's Q4 answer in")
 code, out = run_main(good, resting=("unknown", [], "no merge-base"))
 check(code == 3 and "PR_BODY=not_confirmed" in out, "main exits 3 when Q4 is unknown")
+
+# --- removal-pass (project-scaffolding#1472): a diff on the UX surface says what it cut, or why nothing
+CUT = "**Removal pass:** cut the tally line that repeated the headings"
+NOTHING = "**Removal pass:** nothing to cut · one control added, and it is the only way to do it"
+
+
+def cut_rules(body: str, state=("yes", "")):
+    refused, unconfirmed = pb.evaluate(body, closing=[7], issue=7, verdicts=[], gate_state="FRESH",
+                                       allow_images=False, removal=state)
+    return [r.split(":", 1)[0] for r in refused], unconfirmed
+
+
+check(cut_rules(CLEAN)[0] == ["removal-pass"], "a UX diff with no removal-pass line is refused")
+for label, line in (("cut", CUT), ("nothing to cut with a reason", NOTHING)):
+    check(cut_rules(CLEAN + "\n" + line + "\n") == ([], []), f"a filled line passes: {label}")
+for label, line in (("empty", "**Removal pass:**"), ("bare cut", "**Removal pass:** cut   "),
+                    ("nothing to cut, no reason", "**Removal pass:** nothing to cut"),
+                    ("nothing to cut, blank reason", "**Removal pass:** nothing to cut ·   "),
+                    ("quoted as code", "```\n" + CUT + "\n```")):
+    check(cut_rules(CLEAN + "\n" + line + "\nMore text.\n")[0] == ["removal-pass"], f"not a filled line: {label}")
+check(cut_rules(CLEAN, ("no", "")) == ([], []), "a diff off the UX surface needs no line")
+refused, unconfirmed = cut_rules(CLEAN + "\n" + CUT, ("unknown", "no merge-base"))
+check(refused == [] and len(unconfirmed) == 1 and "no merge-base" in unconfirmed[0], "an unknown answer is never a pass")
+
+with tempfile.TemporaryDirectory() as tmp:
+    root = Path(tmp)
+    with mock.patch.object(pb.ux_surface.git_run, "changed_files", return_value=["static/app.css"]), \
+         mock.patch.object(pb.ux_surface, "_default_base", return_value="main"):
+        check(pb.removal_state(root) == ("no", ""), "a repo with no CLAUDE.md is never asked")
+        for answer, want in (("no", "no"), ("yes", "yes"), ("", "unknown"), ("maybe", "unknown")):
+            (root / "CLAUDE.md").write_text(f"## UX surface\n- design spec applies: {answer}\n", encoding="utf-8")
+            check(pb.removal_state(root)[0] == want, f"design spec applies: {answer!r} -> {want}")
+    (root / "CLAUDE.md").write_text("## UX surface\n- design spec applies: yes\n", encoding="utf-8")
+    with mock.patch.object(pb.ux_surface.git_run, "changed_files", return_value=None), \
+         mock.patch.object(pb.ux_surface, "_default_base", return_value="main"):
+        check(pb.removal_state(root)[0] == "unknown", "a diff that cannot be taken is unknown")
+code, out = run_main(good, removal=("yes", ""))
+check(code == 1 and "REFUSED removal-pass:" in out, "main wires the UX-surface answer in")
+code, out = run_main(good, removal=("unknown", "no merge-base"))
+check(code == 3 and "PR_BODY=not_confirmed" in out, "main exits 3 when the UX-surface answer is unknown")
 
 _h.report_and_exit("test_pr_body")

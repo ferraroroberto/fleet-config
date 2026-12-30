@@ -134,7 +134,8 @@ def parse_ux_surface_block(text: str) -> Optional[Dict[str, object]]:
     on a *live* block; `## UX surfaces` and unrelated words do not match.
 
     Returns `{"spec_applies": bool, "kind": "web-app"|"web-page"|None,
-    "paths": [...], "key_views": [...]}`, or
+    "paths": [...], "key_views": [...], "answered": bool}` (`answered` is False
+    when no `design spec applies:` line holds a readable yes or no), or
     `None` when the file has no such block. Structure is read by indentation:
     top-level `- key:` items at column 0, their list entries indented beneath.
     A trailing `# comment` on any line is ignored. Stops at the next `## `
@@ -155,6 +156,7 @@ def parse_ux_surface_block(text: str) -> Optional[Dict[str, object]]:
         return None
 
     spec_applies = False
+    answered = False
     kind: Optional[str] = None
     paths: List[str] = []
     key_views: List[str] = []
@@ -177,6 +179,7 @@ def parse_ux_surface_block(text: str) -> Optional[Dict[str, object]]:
                 # The leading word is the answer; a note after it (`yes (the app, not the stage)`)
                 # is the author's, not a `no`.
                 val = body.split(":", 1)[1].split("#")[0].strip().lower()
+                answered = re.match(r"(web-page|yes|true|no|false)\b", val) is not None
                 if re.match(r"web-page\b", val):
                     spec_applies, kind = True, WEB_PAGE
                 else:
@@ -200,7 +203,8 @@ def parse_ux_surface_block(text: str) -> Optional[Dict[str, object]]:
                 if tok:
                     key_views.append(tok)
 
-    return {"spec_applies": spec_applies, "kind": kind, "paths": paths, "key_views": key_views}
+    return {"spec_applies": spec_applies, "kind": kind, "paths": paths, "key_views": key_views,
+            "answered": answered}
 
 
 def spec_kind(block: Optional[Dict[str, object]], shape: Optional[str]) -> str:
@@ -331,6 +335,20 @@ def _load_block(repo: Path) -> Optional[Dict[str, object]]:
     if not claude_md.is_file():
         return None
     return parse_ux_surface_block(claude_md.read_text(encoding="utf-8", errors="replace"))
+
+
+def declaration_error(repo: Path) -> Optional[str]:
+    """Why `repo`'s `## UX surface` block cannot be read, or `None` when it answers or there is none.
+
+    For a caller that must not take an unreadable declaration for "does not apply".
+    """
+    try:
+        block = _load_block(repo)
+    except OSError as exc:
+        return f"CLAUDE.md could not be read: {exc}"
+    if block and not block["answered"]:
+        return "the `## UX surface` block has no readable `design spec applies:` yes or no"
+    return None
 
 
 def cmd_applies(repo: Path) -> int:
