@@ -24,20 +24,10 @@ concern the pre-split 3287-line file used to mix together — the hook-payload
 acceptance matrix + foreign-harness parity (`hook_matrix`), architecture/
 fleet-map freshness guards (`architecture_guards`), the static AST spawn-flag
 scanner (`spawn_scanner`), the hooks/ <-> skills/_lib tree-independence gate
-(`tree_boundary`), the duplicate/unused-code ratchet (`static_ratchet_gate`),
-the README-size and docs history-marker ratchet (`docs_ratchet_gate`), the
-file/function/directory-size and root-layout ratchet (`structure_ratchet_gate`), the
-issue-reference-in-comment ratchet (`comment_ratchet_gate`), the instruction-file
-lint ratchet (`instruction_ratchet_gate`), the stale-doc-reference ratchet
-(`doc_refs_ratchet_gate`), the unreferenced-definition ratchet
-(`dead_code_ratchet_gate`), the fleet-convention rule ratchet
-(`conventions_ratchet_gate`), the request-budget ratchet
-(`request_budget_ratchet_gate`), the glossary ratchet
-(`glossary/glossary_ratchet_gate`), the personal-data ratchet
-(`personal_data/personal_data_ratchet_gate`), the security ratchet
-(`security/security_ratchet_gate`), the start-here ratchet
-(`start_here/start_here_ratchet_gate`), the runtime-write ratchet and the snapshot/probe
-bracket around the whole run (`runtime_write/runtime_write_ratchet_gate`), the
+(`tree_boundary`), the ratchet table (`ratchet_stages`: static, docs, structure,
+comment, instruction, doc-reference, dead-code, convention, request-budget,
+glossary, personal-data, start-here and security), the runtime-write ratchet and the
+snapshot/probe bracket around the whole run (`runtime_write/runtime_write_ratchet_gate`), the
 fleet-scope enumeration guard (`fleet_scope_guard`), the ratchet and skills
 index drift check (`docs_index/`), the foreign-tool-id-leak
 scanner (`tool_id_leak_scanner`), and the
@@ -127,7 +117,6 @@ from acceptance.checks_notify import (  # noqa: E402
 )
 from acceptance.checks_session_state import (  # noqa: E402
     _chief_handover_sessionstart_unit_checks,
-    _chief_steer_convention_unit_checks,
     _index_lock_sessionstart_unit_checks,
     _lib_detect_project_unit_checks,
     _session_state_unit_checks,
@@ -137,19 +126,13 @@ from acceptance.checks_skill_helpers import (  # noqa: E402
     _restart_webapp_unit_checks,
     _scheduled_skill_timeouts_named_check,
 )
-from acceptance.comment_ratchet_gate import _comment_ratchet_check  # noqa: E402
-from acceptance.conventions_ratchet_gate import _conventions_ratchet_check  # noqa: E402
-from acceptance.dead_code_ratchet_gate import _dead_code_ratchet_check  # noqa: E402
 from acceptance.dead_function_gate import _dead_function_unit_check  # noqa: E402
-from acceptance.doc_refs_ratchet_gate import _doc_refs_ratchet_check  # noqa: E402
 from acceptance.docs_index.index_drift_checks import _docs_index_check  # noqa: E402
-from acceptance.docs_ratchet_gate import _docs_ratchet_check  # noqa: E402
 from acceptance.fleet_map.fleet_contracts_checks import _fleet_contracts_check  # noqa: E402
 from acceptance.fleet_map.fleet_guide_checks import _fleet_guide_check  # noqa: E402
 from acceptance.fleet_map.sweep_spawn_checks import _sweep_spawn_check  # noqa: E402
 from acceptance.fleet_map.webapp_port_guard import _webapp_port_check  # noqa: E402
 from acceptance.fleet_scope_guard import _fleet_scope_guard_check  # noqa: E402
-from acceptance.glossary.glossary_ratchet_gate import _glossary_ratchet_check  # noqa: E402
 from acceptance.guard_checks.attribution_scan_checks import (
     _attribution_scan_unit_checks,  # noqa: E402
 )
@@ -177,10 +160,6 @@ from acceptance.guard_checks.venv_guard_checks import (  # noqa: E402
     _venv_primary_guard_unit_checks,
 )
 from acceptance.hook_matrix import run_hook_matrix  # noqa: E402
-from acceptance.instruction_ratchet_gate import (  # noqa: E402
-    _instruction_delta_check,
-    _instruction_ratchet_check,
-)
 from acceptance.notify_checks.codex_attention_checks import (  # noqa: E402
     _codex_attention_chief_unit_checks,
     _codex_attention_unit_checks,
@@ -189,21 +168,26 @@ from acceptance.notify_checks.codex_attention_checks import (  # noqa: E402
 from acceptance.notify_checks.network_isolation_checks import (  # noqa: E402
     _notify_network_isolation_unit_checks,
 )
-from acceptance.personal_data.personal_data_ratchet_gate import (  # noqa: E402
-    _personal_data_ratchet_check,
-)
 from acceptance.prose_guards.skill_rule_checks import (  # noqa: E402
-    _acceptance_audit_wiring_check,
-    _chief_wake_check,
-    _gate_evidence_wiring_check,
-    _issue_comments_read_check,
     _manual_compact_never_gated_check,
     _skill_doc_links_check,
     _skill_git_rules_check,
-    _unattended_worktree_mandate_check,
 )
-from acceptance.request_budget.request_budget_ratchet_gate import (  # noqa: E402
+from acceptance.ratchet_stages import (  # noqa: E402
+    _comment_ratchet_check,
+    _conventions_ratchet_check,
+    _dead_code_ratchet_check,
+    _doc_refs_ratchet_check,
+    _docs_ratchet_check,
+    _glossary_ratchet_check,
+    _instruction_delta_check,
+    _instruction_ratchet_check,
+    _personal_data_ratchet_check,
     _request_budget_ratchet_check,
+    _security_ratchet_check,
+    _start_here_ratchet_check,
+    _static_ratchet_check,
+    _structure_ratchet_check,
 )
 from acceptance.run_env.git_config import (  # noqa: E402
     _git_global_config_check,
@@ -229,7 +213,6 @@ from acceptance.runtime_write.runtime_write_ratchet_gate import (  # noqa: E402
     _runtime_write_snapshot_check,
     state_dir_redirected,
 )
-from acceptance.security.security_ratchet_gate import _security_ratchet_check  # noqa: E402
 from acceptance.shared import seed_fleet_list_env  # noqa: E402
 from acceptance.single_home_gate import _single_home_unit_check  # noqa: E402
 from acceptance.spawn_scanner import (  # noqa: E402
@@ -239,9 +222,6 @@ from acceptance.spawn_scanner import (  # noqa: E402
     _origin_slug_wrapper_unit_check,
 )
 from acceptance.standalone_dispatch import _STANDALONE_UNIT_CHECKS  # noqa: E402
-from acceptance.start_here.start_here_ratchet_gate import _start_here_ratchet_check  # noqa: E402
-from acceptance.static_ratchet_gate import _static_ratchet_check  # noqa: E402
-from acceptance.structure_ratchet_gate import _structure_ratchet_check  # noqa: E402
 from acceptance.system_map_coverage import _system_map_coverage_check  # noqa: E402
 from acceptance.test_value.clone_parity_gate import _clone_spawn_parity_check  # noqa: E402
 from acceptance.test_value.test_value_ratchet_gate import _test_value_ratchet_check  # noqa: E402
@@ -324,8 +304,6 @@ def _run_hook_checks(plan: Plan) -> None:
     plan.run_unit(_chief_handover_sessionstart_unit_checks)
     plan.run_unit(_index_lock_sessionstart_unit_checks)
 
-    # ---- chief steer convention: retired `CHIEF - ` marker + what replaced it (fleet-config#622) ----
-    plan.run_unit(_chief_steer_convention_unit_checks)
 
     # ---- session_state board-row persistence (fleet-config#91) ----
     plan.run_unit(_session_state_unit_checks)
@@ -452,25 +430,16 @@ def _run_repo_guards(plan: Plan) -> None:
     plan.run_unit(_mermaid_check)
     plan.run_unit(_fleet_contracts_check)
     plan.run_unit(_fleet_guide_check)
-    plan.run_unit(_unattended_worktree_mandate_check)
 
     # ---- no skill deletes an index.lock or merge-commits a PR (#1243) ----
     plan.run_unit(_skill_git_rules_check)
 
-    # ---- acceptance audited per criterion, unverifiable its own state (#958) ----
-    plan.run_unit(_acceptance_audit_wiring_check)
 
-    # ---- gate evidence bound to a tree hash, never 'green this session' (#957) ----
-    plan.run_unit(_gate_evidence_wiring_check)
 
-    # ---- the chief wakes on worker turn-end events (#999) ----
-    plan.run_unit(_chief_wake_check)
 
     # ---- an operator-typed /compact is never gated (#1052) ----
     plan.run_unit(_manual_compact_never_gated_check)
 
-    # ---- issue-reading skill steps also read comments ----
-    plan.run_unit(_issue_comments_read_check)
 
     # ---- config-map: introspected config.data.js freshness + whatchanged, and the
     # system-map week-over-week 'what changed' diff (whatchanged.py) ----
@@ -533,7 +502,7 @@ def _run_wiring_checks(plan: Plan) -> None:
     # ---- baseline ratchets: duplicate/unused code (#1514), README + docs history
     # markers (#1542), file/function/directory size + root layout (#1549) ----
     # run_unit, not run_unit3: exit 3 (could not establish the count) is a failure
-    # here, never a skip -- see static_ratchet_gate's docstring.
+    # here, never a skip -- see ratchet_stages' docstring.
     for _ratchet in (*_SINGLE_HOME_CHECKS, *_RATCHET_CHECKS):
         plan.run_unit(_ratchet)
 

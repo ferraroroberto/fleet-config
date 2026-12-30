@@ -13,7 +13,7 @@ halves:
   there.
 
 Deliberately its own checks, not rows in `standalone_dispatch`, for the reason
-`static_ratchet_gate` gives: `shared._subprocess_unit_check` reads exit
+`ratchet_stages` gives: `shared._subprocess_unit_check` reads exit
 `shared.SKIP_EXIT` (3) as SKIP, and 3 is what the ratchet exits when it could not
 establish a target or list the tree. Here 3 fails as NOT CONFIRMED, as does every
 other non-zero exit. A probe without its snapshot is exit 3 too, so a snapshot

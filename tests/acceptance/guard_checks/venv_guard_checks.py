@@ -80,112 +80,97 @@ def _venv_junction_guard_unit_checks() -> Tuple[int, int]:
     return check.failures, check.total
 
 
+def _venv_verdicts(check: _Checker, verdict: Callable[..., int], cases: list) -> None:
+    """One check per `(label, command, expected exit, cwd, tool)` row."""
+    for label, command, expected, cwd, tool in cases:
+        check(label, verdict(command, cwd=cwd, tool=tool) == expected)
+
+
 def _venv_junction_block_cases(check: _Checker, verdict: Callable[..., int], tmp: Path,
                                primary: Path, worktree: Path, link: Path) -> None:
     """Rule 4: every delete that would follow the junction into the primary venv is refused."""
-    # ---- rule 4: deletes that would follow the junction -> block ----
-    check("venv_junction: `git worktree remove --force <wt>` -> block",
-          verdict(f"git worktree remove --force {worktree}", cwd=primary) == 2)
-    check("venv_junction: `git -C <repo> worktree remove <wt>` -> block",
-          verdict(f"git -C {primary} worktree remove {worktree}", cwd=primary) == 2)
-    check("venv_junction: `rm -rf <wt>` -> block",
-          verdict(f"rm -rf {worktree}", cwd=primary) == 2)
-    check("venv_junction: `rm -rf <wt>/.venv` (the junction itself) -> block",
-          verdict(f"rm -rf {link}", cwd=primary) == 2)
-    check("venv_junction: `Remove-Item -Recurse <wt>` -> block",
-          verdict(f"Remove-Item -Recurse -Force {worktree}", cwd=primary,
-                  tool="PowerShell") == 2)
-    check("venv_junction: `rmdir /s <wt>` -> block",
-          verdict(f"rmdir /s /q {worktree}", cwd=primary) == 2)
-    # PowerShell resolves any unambiguous parameter prefix, so the guard
-    # must match the abbreviations too, not just the spelled-out switch.
-    check("venv_junction: `Remove-Item -r` (PowerShell abbreviation) -> block",
-          verdict(f"Remove-Item -r -Force {worktree}", cwd=primary,
-                  tool="PowerShell") == 2)
-    check("venv_junction: `Remove-Item -Rec` -> block",
-          verdict(f"Remove-Item -Rec {worktree}", cwd=primary, tool="PowerShell") == 2)
-    check("venv_junction: `del /s` through the junction -> block",
-          verdict(f"del /s /q {worktree}", cwd=primary) == 2)
-    # The shell expands a glob long after the hook sees the command, so an
-    # operand carrying one is reduced to the directory it expands within.
-    check("venv_junction: `rm -rf *` from the worktree root -> block",
-          verdict("rm -rf *", cwd=worktree) == 2)
-    check("venv_junction: `rm -rf <wt>/*` -> block",
-          verdict(f"rm -rf {worktree}/*", cwd=primary) == 2)
-    check("venv_junction: `rm -rf build/*` (no junction there) -> allow",
-          verdict("rm -rf build/*", cwd=worktree) == 0)
-    check("venv_junction: relative operand resolved against payload cwd -> block",
-          verdict("rm -rf repo-wt-847", cwd=tmp) == 2)
-    # The incident command was typed in Git Bash, so its operand was an
-    # MSYS path: `/e/automation/task-os-wt-225`. That has a root but no
-    # drive, so it is not `is_absolute()` on Windows -- and its leading `/`
-    # looks exactly like a cmd switch. Both traps are on the one path shape
-    # that actually caused fleet-config#847, so it gets its own case.
+    wt, repo = str(worktree), primary
+    rows = [
+        ("venv_junction: `git worktree remove --force <wt>` -> block", f"git worktree remove --force {wt}", 2, repo),
+        ("venv_junction: `git -C <repo> worktree remove <wt>` -> block", f"git -C {primary} worktree remove {wt}", 2, repo),
+        ("venv_junction: `rm -rf <wt>` -> block", f"rm -rf {wt}", 2, repo),
+        ("venv_junction: `rm -rf <wt>/.venv` (the junction itself) -> block", f"rm -rf {link}", 2, repo),
+        ("venv_junction: `Remove-Item -Recurse <wt>` -> block", f"Remove-Item -Recurse -Force {wt}", 2, repo, "PowerShell"),
+        ("venv_junction: `rmdir /s <wt>` -> block", f"rmdir /s /q {wt}", 2, repo),
+        # PowerShell resolves any unambiguous parameter prefix, so the guard must match the
+        # abbreviations too, not just the spelled-out switch.
+        ("venv_junction: `Remove-Item -r` (PowerShell abbreviation) -> block", f"Remove-Item -r -Force {wt}", 2, repo,
+         "PowerShell"),
+        ("venv_junction: `Remove-Item -Rec` -> block", f"Remove-Item -Rec {wt}", 2, repo, "PowerShell"),
+        ("venv_junction: `del /s` through the junction -> block", f"del /s /q {wt}", 2, repo),
+        # The shell expands a glob long after the hook sees the command, so an operand carrying
+        # one is reduced to the directory it expands within.
+        ("venv_junction: `rm -rf *` from the worktree root -> block", "rm -rf *", 2, worktree),
+        ("venv_junction: `rm -rf <wt>/*` -> block", f"rm -rf {wt}/*", 2, repo),
+        ("venv_junction: `rm -rf build/*` (no junction there) -> allow", "rm -rf build/*", 0, worktree),
+        ("venv_junction: relative operand resolved against payload cwd -> block", "rm -rf repo-wt-847", 2, tmp),
+    ]
+    # The incident command was typed in Git Bash, so its operand was an MSYS path. That has a
+    # root but no drive, so it is not `is_absolute()` on Windows -- and its leading `/` looks
+    # exactly like a cmd switch. Both traps are on the one path shape that caused the incident.
     if sys.platform == "win32" and str(tmp)[1:3] == ":\\":
-        msys = "/" + str(worktree)[0].lower() + str(worktree)[2:].replace("\\", "/")
-        check("venv_junction: MSYS operand (`/e/automation/...`) -> block (#847)",
-              verdict(f"git worktree remove --force {msys}", cwd=primary) == 2)
-        check("venv_junction: MSYS operand under `rm -rf` -> block (#847)",
-              verdict(f"rm -rf {msys}", cwd=primary) == 2)
-    check("venv_junction: venv creation over the junction -> block",
-          verdict(r"& .\.venv\Scripts\python.exe -m venv .venv",
-                  cwd=worktree, tool="PowerShell") == 2)
-    check("venv_junction: venv reset over the junction -> block",
-          verdict(r"& .\.venv\Scripts\python.exe -m venv --clear .venv",
-                  cwd=worktree, tool="PowerShell") == 2)
-    check("venv_junction: hazard in a later clause is not laundered by the first -> block",
-          verdict(f"echo hi; rm -rf {worktree}", cwd=primary) == 2)
+        msys = "/" + wt[0].lower() + wt[2:].replace("\\", "/")
+        rows += [
+            ("venv_junction: MSYS operand (`/e/automation/...`) -> block (#847)",
+             f"git worktree remove --force {msys}", 2, repo),
+            ("venv_junction: MSYS operand under `rm -rf` -> block (#847)", f"rm -rf {msys}", 2, repo),
+        ]
+    rows += [
+        ("venv_junction: venv creation over the junction -> block",
+         r"& .\.venv\Scripts\python.exe -m venv .venv", 2, worktree, "PowerShell"),
+        ("venv_junction: venv reset over the junction -> block",
+         r"& .\.venv\Scripts\python.exe -m venv --clear .venv", 2, worktree, "PowerShell"),
+        ("venv_junction: hazard in a later clause is not laundered by the first -> block",
+         f"echo hi; rm -rf {wt}", 2, repo),
+    ]
+    _venv_verdicts(check, verdict, [(*row, "Bash")[:5] for row in rows])
 
 
 def _venv_junction_allow_cases(check: _Checker, verdict: Callable[..., int], tmp: Path,
                                primary: Path, worktree: Path, link: Path) -> None:
     """Safe forms and the guard's two former false positives (flags, heredoc text) stay allowed."""
-    # ---- the safe forms stay allowed ----
-    check("venv_junction: `rmdir <junction>` with no /s (reparse-safe) -> allow",
-          verdict(f"rmdir {link}", cwd=primary) == 0)
-    check("venv_junction: `worktree_claim.py remove-worktree <wt>` -> allow",
-          verdict(f"E:/automation/fleet-config/.venv/Scripts/python.exe "
-                  f"skills/_lib/worktree_claim.py remove-worktree {worktree}",
-                  cwd=primary) == 0)
-    check("venv_junction: `rm -rf` on a real .venv (not a junction) -> allow",
-          verdict(f"rm -rf {primary}", cwd=tmp) == 0)
-    check("venv_junction: `rm -rf` on a path with no .venv at all -> allow",
-          verdict(f"rm -rf {tmp / 'nothing-here'}", cwd=tmp) == 0)
-    check("venv_junction: `git worktree remove` on a junction-free worktree -> allow",
-          verdict(f"git worktree remove {tmp / 'plain-wt'}", cwd=primary) == 0)
-
-    # ---- false positive 1: flags are not directory names ----
-    # Pre-fix this blocked, reporting `--clear` as the bad directory name.
-    check("venv_flags: venv reset with the canonical name -> allow (#847)",
-          verdict("python -m venv --clear .venv", cwd=tmp) == 0)
-    check("venv_flags: venv creation with a flag then the canonical name -> allow (#847)",
-          verdict("python -m venv --system-site-packages .venv", cwd=tmp) == 0)
-    check("venv_flags: a flag before a WRONG name still blocks the name",
-          verdict("python -m venv --clear venv", cwd=tmp) == 2)
-    check("venv_flags: wrong name with no flags still blocks (unchanged)",
-          verdict("python -m venv venv", cwd=tmp) == 2)
-
-    # ---- false positive 2: a heredoc body written to a file is text ----
-    # This exact shape refused fleet-config#847 from being filed.
     doc = tmp / "issue.md"
     hazard_text = "The shape is consistent with a venv reset or creation\n" \
                   "run against a junctioned path -- `python -m venv venv`.\n"
+    # A heredoc body written to a file is text: this exact shape once refused filing the issue.
     heredoc = f"cat > {doc} <<'DOCEOF'\n{hazard_text}DOCEOF\n"
-    check("venv_heredoc: file-redirected heredoc quoting the hazard -> allow (#847)",
-          verdict(heredoc, cwd=tmp) == 0)
-    check("venv_heredoc: `>>` append heredoc quoting the hazard -> allow (#847)",
-          verdict(heredoc.replace(f"> {doc}", f">> {doc}"), cwd=tmp) == 0)
-    check("venv_heredoc: `gh issue create --body-file -` heredoc -> allow (#847)",
-          verdict(f"gh issue create --body-file - <<'MD'\n{hazard_text}MD\n", cwd=tmp) == 0)
-    # ... but a body the consuming command EXECUTES still counts, whether or
-    # not the line carries a file redirect. `python - <<'PY' > out.txt` is
-    # the case a redirect-only discriminator would have wrongly stripped.
-    check("venv_heredoc: non-redirected heredoc piping a real command -> block",
-          verdict(f"cat <<'SHEOF' | sh\n{hazard_text}SHEOF\n", cwd=tmp) == 2)
-    check("venv_heredoc: executed heredoc that ALSO redirects to a file -> block",
-          verdict(f"sh - <<'SHEOF' > {tmp / 'out.txt'}\n{hazard_text}SHEOF\n", cwd=tmp) == 2)
-    check("venv_heredoc: a real command AFTER a stripped heredoc still blocks",
-          verdict(heredoc + "python -m venv venv\n", cwd=tmp) == 2)
+    rows = [
+        # ---- the safe forms stay allowed ----
+        ("venv_junction: `rmdir <junction>` with no /s (reparse-safe) -> allow", f"rmdir {link}", 0, primary),
+        ("venv_junction: `worktree_claim.py remove-worktree <wt>` -> allow",
+         f"E:/automation/fleet-config/.venv/Scripts/python.exe skills/_lib/worktree_claim.py remove-worktree {worktree}",
+         0, primary),
+        ("venv_junction: `rm -rf` on a real .venv (not a junction) -> allow", f"rm -rf {primary}", 0, tmp),
+        ("venv_junction: `rm -rf` on a path with no .venv at all -> allow", f"rm -rf {tmp / 'nothing-here'}", 0, tmp),
+        ("venv_junction: `git worktree remove` on a junction-free worktree -> allow",
+         f"git worktree remove {tmp / 'plain-wt'}", 0, primary),
+        # ---- false positive 1: flags are not directory names ----
+        ("venv_flags: venv reset with the canonical name -> allow (#847)", "python -m venv --clear .venv", 0, tmp),
+        ("venv_flags: venv creation with a flag then the canonical name -> allow (#847)",
+         "python -m venv --system-site-packages .venv", 0, tmp),
+        ("venv_flags: a flag before a WRONG name still blocks the name", "python -m venv --clear venv", 2, tmp),
+        ("venv_flags: wrong name with no flags still blocks (unchanged)", "python -m venv venv", 2, tmp),
+        # ---- false positive 2: a heredoc body written to a file is text ----
+        ("venv_heredoc: file-redirected heredoc quoting the hazard -> allow (#847)", heredoc, 0, tmp),
+        ("venv_heredoc: `>>` append heredoc quoting the hazard -> allow (#847)",
+         heredoc.replace(f"> {doc}", f">> {doc}"), 0, tmp),
+        ("venv_heredoc: `gh issue create --body-file -` heredoc -> allow (#847)",
+         f"gh issue create --body-file - <<'MD'\n{hazard_text}MD\n", 0, tmp),
+        # ... but a body the consuming command EXECUTES still counts, whether or not the line
+        # carries a file redirect: `python - <<'PY' > out.txt` is the case a redirect-only
+        # discriminator would have wrongly stripped.
+        ("venv_heredoc: non-redirected heredoc piping a real command -> block",
+         f"cat <<'SHEOF' | sh\n{hazard_text}SHEOF\n", 2, tmp),
+        ("venv_heredoc: executed heredoc that ALSO redirects to a file -> block",
+         f"sh - <<'SHEOF' > {tmp / 'out.txt'}\n{hazard_text}SHEOF\n", 2, tmp),
+        ("venv_heredoc: a real command AFTER a stripped heredoc still blocks", heredoc + "python -m venv venv\n", 2, tmp),
+    ]
+    _venv_verdicts(check, verdict, [(*row, "Bash") for row in rows])
 
 
 def _venv_primary_guard_unit_checks() -> Tuple[int, int]:

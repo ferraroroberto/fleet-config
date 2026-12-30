@@ -2,7 +2,9 @@
 
 A throwaway repo holds a fake gate whose unit `tree_bound` spawns 11 times where a gitignored marker file
 exists (the working tree) and 13 times where it does not (a fresh clone), the shape of the drift that
-turned the weekly burst red. Each case drives the real refresh -> `gate_evidence run --units` -> ledger path:
+turned the weekly burst red. A suite the fresh clone skips is
+not measured there: skipped everywhere it keeps its entry and is named, and an entry below what it ran at
+here rises only with `--allow-additions`. Each case drives the real refresh -> `gate_evidence run --units` -> ledger path:
 
   refresh   a clone count above the unit's entry exits 1, names both counts and leaves the baseline as it
             was; an entry with room becomes the larger of the clone count and the checkout's high, never
@@ -36,6 +38,7 @@ os.environ["CLAUDE_HOOKS_STATE_DIR"] = str(STATE)
 import gate_evidence  # noqa: E402
 from check_harness import CheckHarness  # noqa: E402
 from git_fixtures import init_repo  # noqa: E402
+from git_run import run_git  # noqa: E402
 from unit_history import clone_baseline as cb  # noqa: E402
 from unit_history import ledger  # noqa: E402
 
@@ -95,10 +98,10 @@ def refresh(repo: Path, *flags: str) -> tuple[int, str]:
     return code, out.getvalue()
 
 
-def make_repo() -> Path:
+def make_repo(gate: str = FAKE_GATE) -> Path:
     repo = init_repo()
     (repo / "tests").mkdir()
-    (repo / "tests" / "run_acceptance.py").write_text(FAKE_GATE, encoding="utf-8")
+    (repo / "tests" / "run_acceptance.py").write_text(gate, encoding="utf-8")
     (repo / ".gitignore").write_text("IGNORED_MARKER\n", encoding="utf-8")
     (repo / "IGNORED_MARKER").write_text("only the working tree has this\n", encoding="utf-8")
     (repo / ".fleet.toml").write_text(CONFIG, encoding="utf-8")
@@ -197,6 +200,45 @@ try:
     ok, lines = cb.gate_verdict(repo, edited, PRIMARY)
     check(ok is False and "no fresh-clone refresh wrote it" in " ".join(lines),
           f"gate: a hand-edited baseline no refresh wrote fails ({ok}: {lines})")
+finally:
+    remove_dir(repo)
+
+
+# A gate that reports the unit `routed` as skipped, with 3 spawns of routing overhead.
+SKIPPED_GATE = """import json, os
+Path = __import__('pathlib').Path
+Path(os.environ['FLEET_GATE_UNIT_REPORT']).write_text(
+    json.dumps({'unit': 'routed', 'status': 'skip', 'seconds': 0.1}) + chr(10), encoding='utf-8')
+Path(os.environ['FLEET_GATE_SPAWN_REPORT']).write_text(
+    (json.dumps({'unit': 'routed'}) + chr(10)) * 3, encoding='utf-8')
+"""
+
+
+def skipped_case(repo: Path, entry: int, status: str, spawns: int, *flags: str) -> tuple[int, int, str]:
+    """`entry` committed for the routed suite and one primary run of it in the ledger: the refresh's
+    exit code, the entry it wrote and its output. The tree is restored for the next case."""
+    set_baseline(repo, {"routed": entry})
+    run_git(["-C", str(repo), "add", "-A"])
+    run_git(["-C", str(repo), "commit", "-q", "--allow-empty", "-m", f"entry {entry}"])
+    rows = [{"kind": "unit", "run_id": "r1", "label": "gate", "unit": "routed", "status": status, "spawns": spawns},
+            {"kind": "run", "run_id": "r1", "label": "gate", "exit": 0}]
+    ledger.ledger_path().write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    code, out = refresh(repo, *flags)
+    written = baseline_units(repo)["routed"]
+    run_git(["-C", str(repo), "checkout", "--", "."])
+    return code, written, out
+
+
+repo = make_repo(SKIPPED_GATE)
+try:
+    code, entry, out = skipped_case(repo, 295, "skip", 3)
+    check(code == 0 and entry == 295 and "routed: skipped, not measured" in out,
+          f"a suite skipped everywhere keeps its entry and is named ({code}: {entry} {out})")
+    code, entry, out = skipped_case(repo, 3, "pass", 298)
+    check(code == 0 and entry == 3, f"without --allow-additions no entry rises ({code}: {entry} {out})")
+    code, entry, out = skipped_case(repo, 3, "pass", 298, "--allow-additions")
+    check(code == 0 and entry == 298 and "raised routed: 3 -> 298" in out,
+          f"--allow-additions gives a skipped suite the count it ran at here ({code}: {entry} {out})")
 finally:
     remove_dir(repo)
     remove_dir(STATE)

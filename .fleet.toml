@@ -92,7 +92,7 @@ agents_pointer      = true
 claude_md_max_lines = 120
 repeated_text_words = 12
 # A vendored page is the scaffold's text, byte for byte, so what it shares with the global file is no copy
-# authored here. Exactly the [vendored] docs/ pages; tests/acceptance/test_instruction_ratchet_gate.py holds it.
+# authored here. Exactly the [vendored] docs/ pages; tests/acceptance/test_ratchet_stages.py holds it.
 repeated_text_exclude = [
   "docs/ratchets/code/comment-ratchet.md",
   "docs/ratchets/code/conventions-ratchet.md",

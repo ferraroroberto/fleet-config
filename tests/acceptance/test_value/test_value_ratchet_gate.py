@@ -7,7 +7,7 @@ them (`skills/_lib/unit_history/trend.py`). The reports exist only when the gate
 `gate_evidence.py run`, which sets their env vars; a plain `run_acceptance.py` gives the script nothing to
 read, and it exits 3.
 
-Deliberately its own check, not a row in `standalone_dispatch`, for the reason `static_ratchet_gate`
+Deliberately its own check, not a row in `standalone_dispatch`, for the reason `ratchet_stages`
 gives: exit 3 here fails as NOT CONFIRMED and never reads as a skip. It runs after every other unit but
 the runtime-write probe, so the live reports hold the whole run.
 """
