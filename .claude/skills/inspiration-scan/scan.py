@@ -83,6 +83,10 @@ def _x_results(x_sources: List[sources.Source], reply: Dict[str, object]) -> Lis
         if reason == x_reader.REASON_LOGGED_OUT:
             status = feeds.STATUS_LOGIN_NEEDED
         results.append(feeds.SourceResult(src, status, reason, items))
+    # The reader's stderr is dropped on a normal reply, so the run log gets the path from here.
+    for shot in sorted({str(r["screenshot"]) for r in by_handle.values() if "screenshot" in r}):
+        where = f"screenshot: {shot}" if shot else "no screenshot could be saved"
+        print(f"x: page not recognised; {where}", file=sys.stderr)
     return results
 
 

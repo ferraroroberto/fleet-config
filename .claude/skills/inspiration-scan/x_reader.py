@@ -52,6 +52,9 @@ AUTH_COOKIE = "auth_token"
 LOGIN_URL_MARKERS = ("/login", "/i/flow/", "/i/jf/onboarding")
 LOGIN_YES, LOGIN_NO, LOGIN_UNKNOWN = "yes", "no", "unknown"
 REASON_UNRECOGNISED = "page-not-recognised"
+# The picture of an unrecognised page, kept beside the profile: it shows the signed-in
+# account, so it stays machine-local, and each one overwrites the last.
+SCREENSHOT_NAME = "x-unrecognised.png"
 # A status id carries its creation time: milliseconds since this epoch, above bit 22.
 _ID_EPOCH_MS = 1288834974657
 
@@ -129,14 +132,29 @@ def _open_page(page: Any, path: str) -> str:
                        any(c.get("name") == AUTH_COOKIE for c in page.context.cookies(X_HOME)))
 
 
-def _read_handle(page: Any, handle: str, since: _dt.datetime, scrolls: int) -> Dict[str, Any]:
+def _screenshot(page: Any, profile_dir: Path) -> str:
+    """Save what an unrecognised page looks like; the path, or "" when none could be saved."""
+    target = profile_dir.parent / SCREENSHOT_NAME
+    try:
+        page.screenshot(path=str(target))
+    except Exception as exc:  # a failed picture must not end the pass it is only describing
+        print(f"screenshot failed ({type(exc).__name__})", file=sys.stderr)
+        return ""
+    return str(target)
+
+
+def _read_handle(page: Any, handle: str, since: _dt.datetime, scrolls: int,
+                 profile_dir: Path) -> Dict[str, Any]:
     login = _open_page(page, handle)
     if login == LOGIN_YES:
         _wait_for(page, "article", handle)
     blocked = classify_page(page.url, page.inner_text("body"), login)
     if blocked:
         status = "unknown" if blocked == REASON_UNRECOGNISED else "not-read"
-        return {"handle": handle, "status": status, "reason": blocked, "items": []}
+        result = {"handle": handle, "status": status, "reason": blocked, "items": []}
+        if blocked == REASON_UNRECOGNISED:
+            result["screenshot"] = _screenshot(page, profile_dir)
+        return result
     raw: List[Dict[str, Any]] = []
     for _ in range(scrolls):
         raw.extend(page.evaluate(_EXTRACT_JS, handle))
@@ -154,13 +172,14 @@ def read_all(request: Dict[str, Any]) -> Dict[str, Any]:
     handles = [str(h) for h in request.get("handles", [])]
     since = _dt.datetime.fromisoformat(str(request["since"]))
     scrolls = int(request.get("scrolls", 3))
+    profile_dir = Path(request["profile_dir"])
     results: List[Dict[str, Any]] = []
     with sync_playwright() as pw:
-        context = x_session.open_context(pw, Path(request["profile_dir"]))
+        context = x_session.open_context(pw, profile_dir)
         try:
             page = context.pages[0] if context.pages else context.new_page()
             for index, handle in enumerate(handles):
-                result = _read_handle(page, handle, since, scrolls)
+                result = _read_handle(page, handle, since, scrolls, profile_dir)
                 results.append(result)
                 if result["reason"] in {REASON_LOGGED_OUT, "challenge"}:
                     results.extend({"handle": h, "status": "not-read", "reason": result["reason"], "items": []}
