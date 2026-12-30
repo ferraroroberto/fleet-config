@@ -316,6 +316,7 @@ def cmd_login_x() -> int:
         return 1
     print("A Chrome window opens on the X login page: log in, then close the window.", flush=True)
     # subprocess-timeout-exempt: interactive login; it ends when the owner closes the window
+    # security-exempt: the owner types login-x by hand and no unattended path calls it; a limit would close Chrome mid-login
     return subprocess.call([str(python), str(SKILL_DIR / "x_reader.py"), "login",
                             "--profile-dir", str(x_profile_dir(settings))], creationflags=NO_WINDOW)
 
