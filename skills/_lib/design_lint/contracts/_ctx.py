@@ -9,9 +9,10 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 from ..exemptions import Exemptions
+from ..files import is_third_party
 
 
 @dataclass
@@ -36,6 +37,16 @@ class _ContractsCtx:
     vendored_root: Optional[Path]
     modals: List[dict]
     css_files: List[Path]
+    # True in the repo the components are authored in: there `_vendored/` is its own source, not a copy.
+    publisher: bool = False
+
+    def is_copy(self, parts: Sequence[str]) -> bool:
+        """True for a file that is an app's copy of a scaffold component: the `vendored` lens owns its bytes."""
+        return not self.publisher and "_vendored" in parts
+
+    def own(self, paths: List[Path]) -> List[Path]:
+        """`paths` whose values this repo is held to: no third-party bundle and no component copy."""
+        return [p for p in paths if not is_third_party(p) and not self.is_copy(p.parts)]
 
 
 def _evidence(blob: str, pattern: str, flags: int = 0) -> Optional[str]:

@@ -53,6 +53,7 @@ The trio and `/handoff-commit` are specified by their own `SKILL.md`, whose alwa
 - [`/learning-log`](../skills/learning-log.md) — weekly journey and productivity lens over the GitHub work stream
 - [`/fleet-health`](../skills/fleet-health.md) — weekly hardware checkup of every fleet machine
 - [`/handover-distill`](../skills/handover-distill.md) — weekly distill of the chief's handover log into a current-state file plus a dated archive
+- [`/design-review-nightly`](../skills/design-review-nightly.md) — the design-review browser suite in full on clean main, one deduplicated issue when it fails, once a night
 - [`/weekly-burst`](../skills/weekly-burst.md) — the burn, load and wall-clock acceptance units plus a fresh-clone hermetic re-run, once a week
 - [`/sota-watch`](../skills/sota-watch.md) — recurring state-of-the-art watch over adopted choices
 - [`/inspiration-scan`](../skills/inspiration-scan.md) — daily digest of ideas from the sources the owner follows
@@ -74,7 +75,7 @@ The trio and `/handoff-commit` are specified by their own `SKILL.md`, whose alwa
 - [Lane time (tests and CI share of lane time)](../chief/lane-time.md) — `lane_time/`: a read-only measure of where lane time goes, run before and after a speed change
 - [Gate evidence (a green bound to the tree it ran against)](../skills/gate-evidence.md) — `gate_evidence.py`: a pass bound to a content hash
 - [Instruction delta (prose growth as a reported fact)](../skills/instruction-delta.md) — `instruction_delta/delta.py`: net instruction-line change of a branch, in the gate and the PR body
-- [PR-body check (closing refs, images, attribution, ticked boxes, merge danger, Mac nightly)](../skills/pr-body-check.md) — `pr_body/check.py`: `/issue-finish` refuses a PR body that breaks a rule, naming the fix
+- [PR-body check (closing refs, images, attribution, ticked boxes, merge danger, Mac nightly, removal pass)](../skills/pr-body-check.md) — `pr_body/check.py`: `/issue-finish` refuses a PR body that breaks a rule, naming the fix
 - Avoided-word flag for issue text — `glossary_check/cli.py`: `/issue-add` runs it on the raw input and the draft; an unreadable glossary is `unknown`, never clear ([why](../skills/issue-grill.md#glossary-entries))
 - [Resting check (four questions: second owner, stale mirror, copy, vendored edit)](../skills/resting-check.md) — `resting_check/check.py`: the deterministic answers and hints `/issue-start`, `/issue-finish` and `/issue-yolo` read before a branch is handed back or shipped
 - [Sibling counterpart report (`PARITY=`)](../skills/parity.md) — `parity/check.py`: `/issue-finish` says whether the closed issue's counterpart in a sibling repo is still open; `parity/lag.py` reports Lite/normal PRs merged separately for the same change, their lag and the one-sided ones (`PARITY_LAG=`, in `/learning-log`'s stats)

@@ -297,14 +297,35 @@ class _XPage:
                 {"href": f"/{handle}/status/1690019429965537281", "text": "an old pinned post"}]
 
 
-signed_in = x_reader._read_handle(_XPage(), "someone", SINCE, 0)
+signed_in = x_reader._read_handle(_XPage(), "someone", SINCE, 0, Path("state") / "chrome-profile")
 check(signed_in["status"] == "ok",
       "x_reader: the signed-in profile page reads as signed in, not logged out")
 check([(p["link"], p["published"][:7]) for p in signed_in["items"]]
       == [("https://x.com/someone/status/2136540370943246390", "2026-12")],
       "x_reader: posts are deduped and held to the lookback by the time in their status id")
 
+
+
+class _ChangedXPage(_XPage):
+    """A signed-in session on markup the reader does not know."""
+
+    PRESENT: set = set()
+
+    def screenshot(self, path):
+        self.saved = path
+
+
+changed_page = _ChangedXPage()
+unrecognised = x_reader._read_handle(changed_page, "a", SINCE, 0, Path("state") / "chrome-profile")
+shot = str(Path("state") / x_reader.SCREENSHOT_NAME)
+check(unrecognised["status"] == "unknown" and unrecognised["screenshot"] == shot == changed_page.saved,
+      "x_reader: an unrecognised page is unknown and leaves a screenshot beside the profile")
+
 handles = [_src("x", "@a", "a"), _src("x", "@b", "b")]
+logged = io.StringIO()
+with contextlib.redirect_stderr(logged):
+    scan._x_results(handles[:1], {"sources": [unrecognised]})
+check(shot in logged.getvalue(), "scan: the run log names the unrecognised page's screenshot")
 missing = scan.read_x(handles, sources.Settings(x_python=str(REPO / "no-such-python.exe")), SINCE)
 check([r.status for r in missing] == ["unknown", "unknown"] and "no Playwright" in missing[0].reason,
       "scan: an absent Playwright Python makes every X source unknown, not empty")

@@ -27,6 +27,9 @@ class Exemptions:
 
     reasons: Dict[int, str] = field(default_factory=dict)
     bare: Set[int] = field(default_factory=set)
+    # The first code line under a marker that stands on lines of its own, for a
+    # contract that lets one marker cover the whole declaration opening there.
+    below: Dict[int, str] = field(default_factory=dict)
 
 
 def _blank(text: str, spans: List[Tuple[int, int]]) -> str:
@@ -63,5 +66,6 @@ def exemptions(text: str, kind: str, rule: str) -> Exemptions:
             while below < len(code) and source[below].strip() and not code[below].strip():
                 below += 1  # the rest of the same comment block
             covered.append(below)
+            found.below[below + 1] = reason
         found.reasons.update({i + 1: reason for i in covered})
     return found

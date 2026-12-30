@@ -11,6 +11,11 @@ the one that prints Markdown: the spec's `review` rules, for `/issue-finish`.
 names the spec file instead of the user-scope copy. A spec that is not there
 is its own outcome, `spec_status: not_found` with exit 3, never an empty lint
 that would read as clean.
+
+`--publisher DIR` is for the repo the shared components are authored in:
+`contracts` then judges the component files under DIR as the repo's own source,
+where an app's run skips its copies of them. A first `published-components` row
+says how many files that was; none is exit 3.
 """
 from __future__ import annotations
 
@@ -21,8 +26,8 @@ from typing import Dict, List, Optional
 
 from .accepted import apply_accepted
 from .adoption import adoption
-from .contracts import contracts
-from .files import app_files, read_text
+from .contracts import contracts, without_app_checks
+from .files import app_files, published_files, read_text
 from .filing import filing
 from .opt_in import mark_opt_in
 from .siblings import siblings
@@ -35,6 +40,7 @@ from .web_page import adopted_only, web_contracts, web_tokens, without_build_cop
 WEB_APP = "web-app"
 WEB_PAGE = "web-page"
 SPEC_NOT_FOUND_EXIT = 3
+NO_COMPONENTS_EXIT = 3
 
 
 def _spec_paths(args: argparse.Namespace) -> List[Path]:
@@ -76,7 +82,11 @@ def main(argv: Optional[List[str]] = None) -> int:
                     help="project-scaffolding root for the vendored byte-compare")
     ap.add_argument("--match", action="append", metavar="TERM",
                     help="checklist: only the rules that name this term (repeatable)")
+    ap.add_argument("--publisher", metavar="DIR",
+                    help="contracts: judge the shared components this repo publishes from DIR, relative to the root")
     args = ap.parse_args(argv)
+    if args.publisher and (args.command != "contracts" or args.surface != WEB_APP):
+        ap.error("--publisher only applies to `contracts` on the web-app surface")
     if args.command == "checklist":
         return _print_checklist(args)
 
@@ -91,6 +101,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     css_files = app_files(root, (".css",), docs_served)
     html_files = app_files(root, (".html",), docs_served)
     js_files = app_files(root, (".js",), docs_served)
+    if args.publisher:
+        css_files, html_files, js_files = (published_files(root, args.publisher, (s,)) for s in (".css", ".html", ".js"))
+        if not css_files:
+            print(json.dumps({"error": f"no component stylesheet found under {args.publisher}"}))
+            return NO_COMPONENTS_EXIT
 
     out: Dict[str, object] = {}
     if args.command in ("tokens", "contracts", "all"):
@@ -111,8 +126,14 @@ def main(argv: Optional[List[str]] = None) -> int:
         out["adoption"] = adoption(root, css_files)
     if args.command in ("contracts", "all"):
         found = (web_contracts(root, css_files, html_files, js_files, specs[0]) if web_page
-                 else contracts(root, css_files, html_files, js_files, specs[0], specs[1]))
-        out["contracts"] = mark_opt_in(apply_accepted(root, found))
+                 else contracts(root, css_files, html_files, js_files, specs[0], specs[1], bool(args.publisher)))
+        found = apply_accepted(root, found)
+        if args.publisher:
+            found = without_app_checks(found)
+            found.insert(0, {"id": "published-components", "status": "PASS", "evidence": None,
+                             "detail": f"judged {len(css_files)} CSS, {len(html_files)} HTML and {len(js_files)} JS "
+                                       f"component file(s) under {args.publisher}"})
+        out["contracts"] = mark_opt_in(found)
     if args.command in ("vendored", "all"):
         report = vendored(root, Path(args.scaffold), args.surface)
         out["vendored"] = adopted_only(report) if web_page else report

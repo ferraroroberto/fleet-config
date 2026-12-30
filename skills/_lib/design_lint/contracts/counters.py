@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import List, Optional, Tuple
 
 from ..exemptions import blank_comments, exemptions
-from ..files import is_third_party, read_text, rel
+from ..files import read_text, rel
 from ._ctx import _ContractsCtx, _file_row, _result
 from ._decls import declarations
 
@@ -66,9 +66,6 @@ def _file_sites(ctx: _ContractsCtx, path: Path) -> Optional[dict]:
 
 def _check_padded_counter(ctx: _ContractsCtx) -> List[dict]:
     # `_vendored/` bytes belong to the `vendored` lens, third-party bytes to nobody here.
-    def own(paths: List[Path]) -> List[Path]:
-        return [p for p in paths if not is_third_party(p) and "_vendored" not in p.parts]
-
-    rows = [row for p in own(ctx.css_files) if (row := _css_sites(ctx, p))]
-    rows += [row for p in own(ctx.html_files + ctx.js_files) if (row := _file_sites(ctx, p))]
+    rows = [row for p in ctx.own(ctx.css_files) if (row := _css_sites(ctx, p))]
+    rows += [row for p in ctx.own(ctx.html_files + ctx.js_files) if (row := _file_sites(ctx, p))]
     return rows or [_result(RULE, "PASS", "no zero-padded counter, or each is a declared exception")]

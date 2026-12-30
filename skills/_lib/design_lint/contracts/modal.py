@@ -58,7 +58,7 @@ def _check_browser_dialog(ctx: _ContractsCtx) -> List[dict]:
         for m in _BROWSER_DIALOG_RE.finditer(part):
             name = m.group(1)
             own = rf"function\s+{name}\b|\b(?:const|let|var)\s+{name}\b|import\s*\{{[^}}]*\b{name}\b"
-            if in_vendored(part, m.start()):
+            if in_vendored(ctx, part, m.start()):
                 break
             if m.group(0).startswith("window.") or not re.search(own, part):
                 sites.append(f"{_loc_at(part, m.start())} {name}()")

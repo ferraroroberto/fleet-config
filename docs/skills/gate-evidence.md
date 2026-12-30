@@ -2,9 +2,39 @@
 
 `skills/_lib/gate_evidence.py` replaces "green this session" (a remembered pass) with a pass bound to a content hash of the whole working tree. `run --label <L> -- <argv>` runs the gate itself (so the exit code is observed, not reported), hashes the tree before and after, and records `{cmd, exit, wtree, utc}` only when the two agree; a tree that changed mid-run, or an unhashable one, drops any earlier record for the label instead of leaving a stale pass. `check --label <L> [--expect-cmd]` prints exactly one of `FRESH` / `STALE` (changed paths named on stderr) / `MISSING` / `UNKNOWN`. The hash copies the index (`rev-parse --git-path index`, so linked worktrees work) to a temp file, points `GIT_INDEX_FILE` at it, and runs `git add -A` + `git write-tree`: the real index is never touched, committing identical content stays `FRESH`, any edit or new untracked non-ignored file goes `STALE`, ignored files (`.env`, `.venv`) never count. Evidence lives at `rev-parse --git-path gate-evidence.json`, outside the working tree and per worktree. `GIT_INDEX_FILE` has no `-c` form, so `git_run.run_git` gained a keyword-only `extra_env` that layers under `git_env()` — `GIT_OPTIONAL_LOCKS=0` cannot be dropped. Consumers: `/issue-finish` step 3 runs the gate through `run --label gate`; step 3c's no-double-run, step 5's skip-the-CI-wait and `/e2e`'s dedupe rule each ask `check`, and `/e2e` records its slice as `e2e-<tier>`. Anything but `FRESH` means re-run once or watch CI — it fails closed. `check-red --label red` is the inverse question for a bug fix: `run` also records a failing exit, and `check-red` prints `RED` only when that record failed (not exit 0, not 127 "never started") on a tree other than the current one, i.e. the new test was seen red before the fix; `NOT_RED`, `SAME_TREE`, `MISSING` and `UNKNOWN` all fail closed, and `pr_body/check.py` turns them into the `red-first` rule. Each `run` also logs one gate event (label, exit, a hash of the working tree) for the [lane log](../chief/lane-log.md), which counts a lane's reds from them; a failed write never changes the gate's result. Tested end to end against temp repos and a linked worktree (`tests/e2e/test_gate_evidence.py`).
 
+## The cheap checks before the queue
+
+`run --label gate` first does the part of a gate that takes seconds (`skills/_lib/gate_cheap/checks.py`), so a lane does not wait minutes for a slot and then fail on a lint. It runs in the repo being gated, whatever the gate command is, so every repo that gates through the helper has it with nothing to adopt:
+
+- **byte-compile** of the Python files that differ from the default branch or are untracked, except under a `fixtures` folder;
+- **the fast ratchets** the repo's `.fleet.toml` enables, with the repo's own interpreter and its own scripts or installed package. The list is `FAST` in that file. `security`, `personal_data`, `design_lint`, `clean_tree`, `test_value` and `untrack_pull` are left to the gate: they are slow, start something, or need the gate's own run.
+
+One `GATE_CHEAP=` line on stderr ends it:
+
+| State | Meaning | Then |
+|---|---|---|
+| `pass` | every check passed | the gate queues |
+| `none` | nothing to check | the gate queues |
+| `unknown` | nothing failed, and the checks under `not_confirmed=` did not answer | the gate queues and settles them |
+| `fail` | the checks under `failed=` found something, printed above the line | the run ends with exit 1: no slot, no gate host |
+
+A failure is recorded like an early stop (below), so `check` answers `MISSING` and nothing ships on it. The lane log keeps it under the label `gate-cheap`, apart from the full gate's runs and times. The full gate is unchanged: it runs all of these checks again and is the only merge verdict. `run --no-cheap` goes straight to the queue, for a finding the repo's own gate does not enforce.
+
+The static ratchet can sort imports in place. The line `the static ratchet edited files in place, commit them:` then names the files, and the gate runs on the edited tree. A gate started by another gate, and any other label, has no cheap checks. Tested in `tests/unit/gate_cheap/test_gate_cheap.py`.
+
 ## Waiting for a gate slot
 
 `run` first queues until few enough other gates run and enough TCP ports are free, printing what it waits for and one `PORT_GUARD=ok|unknown|timeout|nested` line on stderr. The tree is hashed after the wait, so an edit made while queued does not void the evidence. The rules and the two settings are in [box-load-lock.md](box-load-lock.md).
+
+## The stage marker
+
+While a gate runs, `gate-inflight/<pid>.json` in the hooks-state folder holds `pid`, `repo`, `label` and `started`. `run` gives the command that file's path in `FLEET_GATE_STAGE_FILE`, and a runner calls `fleet_core.gate_stage.stage(name, index, total)` as each stage starts, which adds `stage`, `stage_index` (from 1), `stage_total` and `stage_started`.
+
+- **No stage keys means the stage is unknown:** the gate is still queued or in its cheap checks, its runner never writes one, or it runs on a gate host.
+- **It never changes the result.** With no marker named the helper does nothing. A failed write is logged as a warning, and the earlier stage is dropped where the file can still be written, so a reader is not left with a finished one.
+- **The runner keeps the path to itself** (`gate_stage.take()`), so a run its own checks start cannot write this gate's stage.
+
+`tests/run_acceptance.py` has up to three: `fast units`, `slower units` (`units` on a machine with no fast tier) and `closing checks`. They are the blocks it really runs in: ratchets and test suites run side by side inside a block, so there is no ratchet stage. Tested in `tests/unit/repo/test_gate_stage.py`.
 
 ## Running on a gate host
 
@@ -22,11 +52,22 @@ A setting that cannot be read or used keeps today's value (off, 2 gates) and pri
 
 Only the repo's own gate is sent: the label is `gate`, the repo has a `[ci.remote_gate]` table, and the run reports no per-unit history (`--units`, `run_acceptance.py`) and has no `--timeout-s`. A gate started inside a gate stays with its parent. The host runs the commands of that table, not the command passed to `run`; how a host works and how to add one is project-scaffolding's `docs/testing/remote-gate-hosts.md`.
 
+Every gate-bearing repo has the table. One whose gate cannot run off this PC has only `skip_reason = "..."` in it, and the route line prints that reason. A repo is also kept here while a ratchet it enables is in neither `commands` nor `not_run`, and the line names the ratchet, so one added later is never silently missing from a remote pass.
+
+**A queued gate asks again.** When every host was busy or unreachable and the gate waits for a local slot, it asks each host every 30 seconds whether it is idle (one short SSH command) and goes to the first that is. If another gate gets there first, it returns to its old place in the queue, with the time already waited counted. After any other unknown it stays here. The tree is hashed again when it leaves, so an edit made while queued is what the host tests.
+
 - **A pass or a fail** counts only for exactly the tree hashed here. A fail is a red gate, with the end of the host's log on stderr.
-- **Unknown** is never a result. A host that is busy, unreachable or not set up is skipped for the next one; any other unknown (a tree mismatch, a run past its time) ends the search. The gate then runs here at once, in the normal queue.
+- **Unknown** is never a result. A host that is busy, unreachable or not set up is skipped for the next one; any other unknown (a tree mismatch, a run past its time) ends the search. The gate then goes to the normal queue here.
 - **Two things still run here after a host's pass**: each ratchet the table lists in `not_run` (the personal data ratchet's terms never leave this PC), and the probe fake ratchet where the repo enables it, because the Mac nightly line below is read from its output. If one does not pass, the whole gate runs here.
 
 Every decision prints one `GATE_ROUTE=<alias|local> ...` line on stderr. The record gains `where` (the alias, or `local`), and for a host `not_run` (stages and tests it did not run), `skipped` (its own count, `unknown` when no pytest run reported) and `ran_here`. `check` accepts such a record like any other and names the gaps on stderr: `where=<alias> not_run=<n>`, then one `NOT_RUN=` line each. A host's address is never printed or recorded. Tested in `tests/unit/gate_remote/test_gate_remote.py`.
+
+### Where gates ran
+
+Every run of the helper, local or routed, adds its host, tree, wall time (without the queue), exit and the stages a host left to this PC to the [lane event stream](../chief/lane-log.md), which keeps 30 days. A failed write is reported on stderr and never fails the gate.
+
+- `check` ends with `GATE_HOST=<alias|local|unknown> wall=<s>s` on stderr. `/issue-finish` puts that line in the PR's Validation section. `unknown` is a record from before the host was kept.
+- `gate_evidence.py history --since <YYYY-MM-DD>` prints the runs and the median time per host, and the merges that relied on each: a merge counts for the host whose gate passed exactly its tree. `unmatched` means no logged gate passed that tree, never that the gate was local.
 
 ## The Mac nightly line
 

@@ -22,12 +22,19 @@ Subcommands
         reason=...``. The command's stdout passes through unchanged and is read
         for the probe fake ratchet's ``MAC_NIGHTLY: unverified (...)`` line.
 
+        While it runs, ``gate-inflight/<pid>.json`` in the hooks-state folder marks the gate. The command gets that
+        file's path in ``FLEET_GATE_STAGE_FILE``, so a runner can add its current stage (``fleet_core/gate_stage.py``).
+
         With the launcher's "Run gates on other machines" setting on, a run labelled
         ``gate`` in a repo that opted in may run on a gate host instead of here
         (``gate_remote/route.py``); the record then names the host in ``where`` and lists
         what it did not run. Anything the host does not settle runs here.
 
-        A local run first queues for a gate slot (``port_sampler/guard.py``), so lanes gating
+        A run labelled ``gate`` first passes the cheap checks (``gate_cheap/checks.py``): changed files compile
+        and the repo's fast ratchets are clean. One that fails ends the run there, with no slot taken and no host
+        asked; the record keeps it as an ``early_stop``, never a pass. ``--no-cheap`` goes straight to the queue.
+
+        A local run then queues for a gate slot (``port_sampler/guard.py``), so lanes gating
         together do not use up the machine's TCP ports. The wait, bounded, and its
         ``PORT_GUARD=...`` outcome are reported on stderr and never change the result.
 
@@ -61,6 +68,10 @@ Subcommands
           MISSING   no recorded passing run (an early stop is a failed one), or ``--expect-cmd`` differs (exit 1)
           UNKNOWN   the tree hash could not be computed (exit 2)
         STALE names the changed paths on stderr.
+
+  history --since <YYYY-MM-DD> [--root <folder of the fleet's repos>]
+        Gate runs per host, each host's median time, and the merges whose tree a gate on that host
+        passed. A run with no host recorded is ``unknown``, a merge with no matching run ``unmatched``.
 
   check-red [--label red] [--repo <path>]
         Did the recorded run of ``L`` FAIL on a tree other than the current one (a bug fix's test seen red
@@ -97,17 +108,20 @@ import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, Iterator, List, Optional, Tuple
+from typing import Dict, Iterator, List, Optional, Sequence, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fleet_core import (
     fleet_toml,  # noqa: E402
+    gate_stage,  # noqa: E402
     hooks_state,  # noqa: E402
     runtime_files,  # noqa: E402
 )
 from fleet_core.process_tree import end_tree  # noqa: E402
 from fleet_core.state_rows import pid_state  # noqa: E402
 from fleet_core.utf8_stdio import ensure_utf8_stdio  # noqa: E402
+from gate_cheap import checks as cheap_checks  # noqa: E402
+from gate_remote import history as gate_history  # noqa: E402
 from gate_remote import route as gate_route  # noqa: E402
 from gate_remote import settings as gate_settings  # noqa: E402
 from git_run import run_git  # noqa: E402
@@ -117,6 +131,8 @@ from port_sampler import guard as port_guard  # noqa: E402
 from unit_history import ledger as unit_ledger  # noqa: E402
 
 EVIDENCE_NAME = "gate-evidence.json"
+# The lane log's label for a gate the cheap checks stopped: seconds long, so it stays out of the gate's own times.
+CHEAP_LABEL = "gate-cheap"
 # A marker per running gate under the hooks-state dir, so a lane never compacts
 # mid-gate. `hooks/lane_compact` reads the same folder (tree boundary: its own
 # spelling, held together by the acceptance suite).
@@ -232,10 +248,15 @@ def _inflight_dir() -> Path:
     return hooks_state.state_dir() / GATE_INFLIGHT_DIRNAME
 
 
+def _marker_path() -> Path:
+    """This process's in-flight marker."""
+    return _inflight_dir() / f"{os.getpid()}.json"
+
+
 @contextlib.contextmanager
 def inflight_marker(repo: Path, label: str) -> Iterator[None]:
     """Keep ``gate-inflight/<pid>.json`` for the gate's lifetime; never fails the gate."""
-    path: Optional[Path] = _inflight_dir() / f"{os.getpid()}.json"
+    path: Optional[Path] = _marker_path()
     body = {"pid": os.getpid(), "repo": str(repo), "label": label,
             "started": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
     try:
@@ -387,26 +408,64 @@ def _wants_units(argv: List[str]) -> bool:
 
 
 def run(repo: Path, label: str, argv: List[str], units: bool = False,
-        timeout_s: Optional[float] = None) -> Tuple[int, str]:
-    """Run ``argv`` in ``repo`` once a slot is free, or its gate on a host; ``(exit_code, EVIDENCE=... line)``."""
+        timeout_s: Optional[float] = None, cheap: bool = True) -> Tuple[int, str]:
+    """Run ``argv`` in ``repo`` once a slot is free, or its gate on a host; ``(exit_code, EVIDENCE=... line)``.
+
+    With ``cheap``, a repo's gate queues only after the cheap checks let it."""
     # The in-flight marker covers the wait too: a queued gate must not be compacted away.
     with inflight_marker(repo, label):
-        limit = port_guard.MAX_GATES
         # A gate inside a gate is part of its parent's run: it neither queues nor moves.
         if not port_guard.nested():
+            stopped = _run_cheap(repo, label, argv) if cheap and label == gate_route.GATE_LABEL else None
+            if stopped is not None:
+                return stopped
             settings = gate_settings.read()
             for note in settings.notes:
                 _note(f"⚠️ GATE_SETTINGS {note}")
-            limit = settings.max_local
-            result = _run_on_host(repo, label, argv, units, timeout_s, settings)
-            if result is not None:
-                return result
-        with port_guard.slot(repo.name, say=_note, limit=limit) as slot_env:
+            return _run_routed(repo, label, argv, units, timeout_s, settings)
+        with port_guard.slot(repo.name, say=_note) as slot_env:
             return _run_in_slot(repo, label, argv, units, timeout_s, slot_env)
 
 
+def _run_cheap(repo: Path, label: str, argv: List[str]) -> Optional[Tuple[int, str]]:
+    """``run``'s answer when a cheap check failed, or ``None`` when the gate may queue."""
+    started = time.monotonic()
+    failed = cheap_checks.run(repo, _note)
+    if not failed:
+        return None
+    seconds = time.monotonic() - started
+    before = tree_hash(repo)
+    _log_gate_run(repo, CHEAP_LABEL, 1, gate_route.LOCAL, seconds, before[0])
+    facts: Dict[str, object] = {"where": gate_route.LOCAL, "seconds": round(seconds),
+                                "early_stop": f"cheap checks before the queue: {', '.join(failed)}"}
+    return 1, _record(repo, label, argv, 1, before, facts, [], False)
+
+
+def _run_routed(repo: Path, label: str, argv: List[str], units: bool, timeout_s: Optional[float],
+                settings: gate_settings.Settings) -> Tuple[int, str]:
+    """Run the gate on a host or here, whichever is free first: one queued here goes to a host that frees."""
+    queued = gate_route.Queued()
+    since_ns, waited = time.time_ns(), 0.0
+    result = _run_on_host(repo, label, argv, units, timeout_s, settings, queued)
+    while result is None:
+        started = time.monotonic()
+        try:
+            with port_guard.slot(repo.name, say=_note, limit=settings.max_local, waiting=queued.look,
+                                 since_ns=since_ns, waited_s=waited) as slot_env:
+                return _run_in_slot(repo, label, argv, units, timeout_s, slot_env)
+        except gate_route.HostFree as free:
+            # Time on a host is not time in the queue, so only this wait counts towards its bound.
+            waited += time.monotonic() - started
+            _note(f"ℹ️ gate route: {free.host.alias} is idle after {waited:.0f}s in the queue here")
+            result = _run_on_host(repo, label, argv, units, timeout_s,
+                                  settings._replace(mode=gate_settings.ALWAYS, hosts=(free.host,)), queued)
+            if queued.hosts:
+                queued.hosts = settings.hosts
+    return result
+
+
 def _run_on_host(repo: Path, label: str, argv: List[str], units: bool, timeout_s: Optional[float],
-                 settings: gate_settings.Settings) -> Optional[Tuple[int, str]]:
+                 settings: gate_settings.Settings, queued: gate_route.Queued) -> Optional[Tuple[int, str]]:
     """``run``'s answer from a gate host, or ``None`` when the gate runs here."""
     own_reason = ("the gate reports per-unit history" if units or _wants_units(argv)
                   else "the run has a time ceiling" if timeout_s is not None else "")
@@ -417,12 +476,14 @@ def _run_on_host(repo: Path, label: str, argv: List[str], units: bool, timeout_s
         before = tree_hash(repo)
         return before
 
+    started = time.monotonic()
     done = gate_route.send(repo, label, settings, own_reason=own_reason, tree_of=tree_of,
-                           busy=lambda: port_guard.wait_reason(settings.max_local), say=_note)
+                           busy=lambda: port_guard.wait_reason(settings.max_local), say=_note, queued=queued)
     if done is None:
         return None
-    _log_gate_run(repo, label, done.code)
-    where = {"where": done.where, "not_run": done.not_run, "skipped": done.skipped, "ran_here": done.ran_here}
+    seconds = time.monotonic() - started
+    _log_gate_run(repo, label, done.code, done.where, seconds, before[0], done.ran_here)
+    where = {"where": done.where, "seconds": round(seconds), "not_run": done.not_run, "skipped": done.skipped, "ran_here": done.ran_here}
     return done.code, _record(repo, label, argv, done.code, before, where, mac_nightly_paths(done.output), done.probe_read)
 
 
@@ -440,12 +501,12 @@ def _run_in_slot(repo: Path, label: str, argv: List[str], units: bool, timeout_s
         if run_dir:
             env = {**unit_ledger.unit_env(run_dir, before[0]),
                    unit_ledger.EARLY_STOP_ENV: str(run_dir / unit_ledger.EARLY_STOP_FILE)}
-        code, probes, scanned = _run_gate(argv, repo, {**env, **slot_env}, timeout_s)
+        code, probes, scanned = _run_gate(argv, repo, _with_stage_file({**env, **slot_env}), timeout_s)
     except OSError as exc:
         print(f"gate_evidence: could not start {argv[0]!r}: {exc}", file=sys.stderr)
         code = 127
     seconds = time.monotonic() - started
-    facts: Dict[str, object] = {"where": gate_route.LOCAL}
+    facts: Dict[str, object] = {"where": gate_route.LOCAL, "seconds": round(seconds)}
     stopped = _early_stop(run_dir) if run_dir else ""
     if stopped:
         facts["early_stop"] = stopped
@@ -453,11 +514,20 @@ def _run_in_slot(repo: Path, label: str, argv: List[str], units: bool, timeout_s
     partly = _partly_run(run_dir) if run_dir else []
     if partly:
         facts["partly_run"] = partly
-    _log_gate_run(repo, label, code)
+    _log_gate_run(repo, label, code, gate_route.LOCAL, seconds, before[0])
     line = _record(repo, label, argv, code, before, facts, probes, scanned)
     if run_dir is not None:
         _record_units(run_dir, label, before[0], code, seconds)
     return code, line
+
+
+def _with_stage_file(env: Dict[str, str]) -> Dict[str, str]:
+    """``env`` naming this run's marker, or naming none: a parent gate's marker is never this run's to write."""
+    env.pop(gate_stage.STAGE_ENV, None)
+    marker = _marker_path()
+    if marker.is_file():
+        env[gate_stage.STAGE_ENV] = str(marker)
+    return env
 
 
 def _early_stop(run_dir: Path) -> str:
@@ -510,10 +580,11 @@ def _record(repo: Path, label: str, argv: List[str], code: int, hashed: Tuple[Op
     return f"EVIDENCE=recorded label={label} exit={code} wtree={after[:12]} where={facts['where']}{partly}{early}"
 
 
-def _log_gate_run(repo: Path, label: str, code: int) -> None:
-    """Count this run for the lane log (a red is a non-zero exit); never changes the gate's result."""
+def _log_gate_run(repo: Path, label: str, code: int, where: str, seconds: float, wtree: Optional[str],
+                  ran_here: Sequence[str] = ()) -> None:
+    """Count this run for the lane log and the host history; never changes the gate's result."""
     try:
-        lane_store.record_gate(repo, label, code)
+        lane_store.record_gate(repo, label, code, where=where, seconds=seconds, wtree=wtree, ran_here=ran_here)
     except (OSError, ValueError, TimeoutError) as exc:
         print(f"gate_evidence: lane log not written: {type(exc).__name__}", file=sys.stderr)
 
@@ -551,12 +622,14 @@ def check(repo: Path, label: str, expect_cmd: Optional[str] = None) -> Tuple[str
 
 
 def host_note(record: Dict[str, object]) -> str:
-    """For a record from a gate host, where it ran and what did not run there; empty for a local one."""
-    where = record.get("where", gate_route.LOCAL)
-    if where == gate_route.LOCAL:
-        return ""
+    """The ``GATE_HOST=`` line a PR's Validation section carries and, for a gate host, what did not run there."""
+    where = record.get("where", "unknown")
+    again = ", ".join(str(stage) for stage in record.get("ran_here") or [])
+    line = f"\nGATE_HOST={where} wall={record.get('seconds', 'unknown')}s" + (f" also run on the PC: {again}" if again else "")
+    if where in (gate_route.LOCAL, "unknown"):
+        return line
     rows = [str(row) for row in record.get("not_run") or []]
-    lines = [f"\nwhere={where} not_run={len(rows)} tests_skipped_there={record.get('skipped')}"]
+    lines = [line, f"where={where} not_run={len(rows)} tests_skipped_there={record.get('skipped')}"]
     # A left-out stage is a whole check, so every one is named; the tests are capped.
     stages = [row for row in rows if row.startswith("stage ")]
     tests = [row for row in rows if not row.startswith("stage ")]
@@ -621,6 +694,19 @@ def mac_nightly_state(repo: Path, label: str = "gate") -> Tuple[str, List[str], 
     return "none", [], ""
 
 
+def _print_history(since: str, root: Path) -> int:
+    """Gate runs per host and the merges that relied on each; exit 2 when nothing is recorded or the date is bad."""
+    start = lane_store.parse_ts(f"{since}T00:00:00Z")
+    if start is None:
+        print("GATE_HISTORY=unknown reason=--since is not a YYYY-MM-DD date")
+        return 2
+    rows = gate_history.gates(lane_store.read_rows(lane_store.events_file()), start)
+    landed, unread = gate_history.merges(root, start) if rows else ([], [])
+    lines = gate_history.report(rows, landed, unread)
+    print("\n".join(lines))
+    return 0 if rows else 2
+
+
 _CHECK_EXIT = {"FRESH": 0, "STALE": 1, "MISSING": 1, "UNKNOWN": 2}
 _CHECK_RED_EXIT = {"RED": 0, "NOT_RED": 1, "SAME_TREE": 1, "MISSING": 1, "UNKNOWN": 2}
 
@@ -639,6 +725,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     run_p.add_argument("--repo", type=Path, default=Path.cwd())
     run_p.add_argument("--units", action="store_true", help="record per-unit history for a gate that reports it")
     run_p.add_argument("--timeout-s", type=float, help=f"end the gate's process tree past this; exit {TIMED_OUT_EXIT}")
+    run_p.add_argument("--no-cheap", action="store_true", help="queue without the cheap checks; the gate is unchanged")
     chk = sub.add_parser("check")
     chk.add_argument("--label", required=True)
     chk.add_argument("--repo", type=Path, default=Path.cwd())
@@ -649,13 +736,18 @@ def main(argv: Optional[List[str]] = None) -> int:
     mac = sub.add_parser("mac-nightly")
     mac.add_argument("--label", default="gate")
     mac.add_argument("--repo", type=Path, default=Path.cwd())
+    past = sub.add_parser("history")
+    past.add_argument("--since", required=True, help="a UTC date, YYYY-MM-DD")
+    past.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[3], help="the folder of the fleet's repos")
     args = parser.parse_args(raw)
+    if args.cmd == "history":
+        return _print_history(args.since, args.root)
     repo = args.repo.resolve()
 
     if args.cmd == "run":
         if not command:
             parser.error("run needs a command after --")
-        code, line = run(repo, args.label, command, units=args.units, timeout_s=args.timeout_s)
+        code, line = run(repo, args.label, command, units=args.units, timeout_s=args.timeout_s, cheap=not args.no_cheap)
         sys.stdout.flush()
         print(line, flush=True)
         return code

@@ -19,7 +19,7 @@ from typing import Dict, Iterator, List, Optional, Set
 
 from ..css import DARK_SELECTOR_HINTS, normalize_value
 from ..exemptions import blank_comments, exemptions
-from ..files import is_third_party, read_text, rel
+from ..files import read_text, rel
 from ..tokens import ALIASES
 from ._ctx import _ContractsCtx, _file_row, _result
 
@@ -153,7 +153,7 @@ def _file_sites(ctx: _ContractsCtx, path: Path, definitions: List[_Definition], 
 def _check_palette_role(ctx: _ContractsCtx) -> List[dict]:
     by_file = {p: list(_definitions(read_text(p))) for p in ctx.css_files}
     # `_vendored/` bytes belong to the `vendored` lens: their names count, their values are not judged.
-    own = [p for p in ctx.css_files if not is_third_party(p) and "_vendored" not in p.parts]
+    own = ctx.own(ctx.css_files)
     if not any(by_file[p] for p in own):
         return [_result(RULE, "NA", "no custom property found")]
     defined = {d.name for found in by_file.values() for d in found} | set(_ROLE_OF)

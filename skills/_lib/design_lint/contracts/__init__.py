@@ -3,7 +3,7 @@
 `contracts()` is a thin orchestrator — it builds the shared `_ContractsCtx`
 once and runs `_CONTRACT_CHECKS` in numbered order. Each check lives in the
 per-concern module its subject belongs to (a11y, controls, modal, nav, icons,
-charts, states, typography, vendored_tokens, page_foot, color_scheme, dark_fills, foundations, palette, shadows, gradients, tints, radius, stripes, counters, settings_markup, class_override), so adding a design.md rule
+charts, states, typography, vendored_tokens, page_foot, color_scheme, dark_fills, foundations, palette, shadows, gradients, tints, radius, stripes, counters, settings_markup, class_override, js_colors), so adding a design.md rule
 means editing one small file and adding one row to the tuple below, not
 growing a single 1200-line section.
 """
@@ -15,7 +15,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 from ..css import strip_comments
 from ..files import find_vendored_root, is_third_party, read_text, rel
 from ..markup import _editor_modals
-from ._ctx import _ContractsCtx
+from ._ctx import _ContractsCtx, _result
 from .a11y import (
     _check_desktop_measure,
     _check_focus_visible_ring,
@@ -58,6 +58,7 @@ from .icons import (
     _check_icon_set,
     _check_icon_sizes,
 )
+from .js_colors import _check_js_color_literal
 from .modal import (
     _check_browser_dialog,
     _check_editor_modal_contract,
@@ -141,7 +142,12 @@ _CONTRACT_CHECKS: Tuple[Callable[["_ContractsCtx"], List[dict]], ...] = (
     _check_padded_counter,
     _check_settings_markup,
     _check_vendored_class_override,
+    _check_js_color_literal,
 )
+
+#: Checks that judge what an app adds around the components, so the repo that publishes them has no answer.
+_APP_ONLY = frozenset({"desktop-measure", "nav-fades", "vendored-class-override", "vendored-tokens", "token-values",
+                       "range-tab"})
 
 
 def build_ctx(
@@ -151,6 +157,7 @@ def build_ctx(
     js_files: List[Path],
     spec_light: Dict[str, str],
     spec_dark: Optional[Dict[str, str]] = None,
+    publisher: bool = False,
 ) -> _ContractsCtx:
     """The shared `_ContractsCtx` every contract set reads, the web-app one
     here and the web-page one in `design_lint.web_page`."""
@@ -192,6 +199,7 @@ def build_ctx(
         vendored_root=find_vendored_root(root),
         modals=_editor_modals(root, html_files),
         css_files=css_files,
+        publisher=publisher,
     )
 
 
@@ -202,14 +210,25 @@ def contracts(
     js_files: List[Path],
     spec_light: Dict[str, str],
     spec_dark: Optional[Dict[str, str]] = None,
+    publisher: bool = False,
 ) -> List[dict]:
     """Greppable design.md v2 component-contract checks (focus ring, reduced
     motion, desktop measure, switch on-color, native checkboxes, disclosure
     box, native <dialog>, nav rules, icon-size strays, ...). Thin orchestrator
     over `_CONTRACT_CHECKS`: builds the shared `_ContractsCtx` once, then runs
-    each check in numbered order and concatenates its `checks` entries."""
-    ctx = build_ctx(root, css_files, html_files, js_files, spec_light, spec_dark)
+    each check in numbered order and concatenates its `checks` entries.
+
+    `publisher` judges `_vendored/` as the repo's own files."""
+    ctx = build_ctx(root, css_files, html_files, js_files, spec_light, spec_dark, publisher)
     checks: List[dict] = []
     for check_fn in _CONTRACT_CHECKS:
         checks.extend(check_fn(ctx))
     return checks
+
+
+def without_app_checks(checks: List[dict]) -> List[dict]:
+    """`checks` of a publisher run with the app-only rows answered NA.
+
+    Runs after the accepted exceptions, so one written for an app-only check still matches its finding."""
+    return [_result(row["id"], "NA", "needs an app around the components") if row["id"] in _APP_ONLY else row
+            for row in checks]

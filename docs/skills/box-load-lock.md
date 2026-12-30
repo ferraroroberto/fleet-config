@@ -32,7 +32,7 @@ E:/automation/fleet-config/.venv/Scripts/python.exe E:/automation/fleet-config/s
 
 ## Port guard: gates queue for ports
 
-Several lanes gating at once can use up the machine's ephemeral TCP ports, and then every local web app stops answering ([recurring-gotchas.md](../standards/recurring-gotchas.md)). So `gate_evidence.py run` takes a **gate slot** before it hashes the tree and starts the command (`skills/_lib/port_sampler/guard.py`). It waits while either setting is exceeded:
+Several lanes gating at once can use up the machine's ephemeral TCP ports, and then every local web app stops answering ([recurring-gotchas.md](../standards/recurring-gotchas.md)). So `gate_evidence.py run`, once its [cheap checks](gate-evidence.md) pass, takes a **gate slot** before it hashes the tree and starts the command (`skills/_lib/port_sampler/guard.py`). It waits while either setting is exceeded:
 
 | Setting | Value | The gate waits while |
 |---|---|---|
@@ -41,7 +41,7 @@ Several lanes gating at once can use up the machine's ephemeral TCP ports, and t
 
 The slots use this lock's markers, tickets, arrival order and pid probe, with a counted acquire (`limit`), in their own folder `gate-slots/`. They are not in `box-load-lock/` because an acceptance run started by the helper takes that lock itself: with a burn queued in between, the run would wait for the burn and the burn for the run's own wrapper. A dead holder or waiter is dropped on the next look.
 
-A gate that would wait may run on another machine instead ([gate-evidence.md](gate-evidence.md), "Running on a gate host"); it then takes no slot. The bound is read once, when the gate starts.
+A gate that would wait may run on another machine instead ([gate-evidence.md](gate-evidence.md), "Running on a gate host"), at the start or later, when a host frees while it waits; it then takes no slot. The bound is read once, when the gate starts.
 
 A waiting gate prints a line at once and then every minute, naming the holders or the port reading, so it never looks like a hang. A gate waiting for ports keeps its place in the queue and holds no slot. One state line on stderr ends the wait, and the gate starts in every case:
 

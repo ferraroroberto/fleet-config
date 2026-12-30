@@ -118,6 +118,28 @@ def queue_checks(root: Path) -> None:
     check(waited > 0 and "queued gate" in lines[0] and "older-lane" in lines[0],
           f"a newcomer lets an older queued gate go first -- {lines}")
 
+    # ---- a gate that left the queue and comes back keeps its place and what is left of its wait ----
+    folder = slots(root, "back", (one, two))
+    (folder / ticket).write_text('{"repo": "older-lane"}', encoding="utf-8")
+
+    def leave() -> None:
+        queue = box_lock._scan(folder, lambda pid: True)[1]
+        raise LookupError([t["name"] == ticket for t in queue])
+
+    with mock.patch.dict(os.environ):
+        os.environ.pop(guard.SLOT_ENV, None)
+        for since, order in ((0, [False, True]), (None, [True, False])):
+            try:
+                with guard.slot("lane", lambda: FREE, folder, lambda pid: True, lambda line: None, waiting=leave, since_ns=since):
+                    check(False, "a full PC gives no slot")
+            except LookupError as left:
+                check(left.args[0] == order, f"arrived at {since}: its place in the queue -- {left}")
+        check([p.name for p in folder.iterdir() if p.name.startswith(box_lock.QUEUE)] == [ticket], "leaving drops its ticket")
+        lines = []
+        with guard.slot("lane", lambda: FREE, folder, lambda pid: True, lines.append, waited_s=guard.MAX_WAIT_MINUTES * 60):
+            pass
+        check("PORT_GUARD=timeout" in lines[-1], f"the bound covers the wait before it left -- {lines}")
+
     # ---- port use over the threshold: the gate waits, then starts when it drains ----
     readings = [FULL, FULL, FREE]
     folder = slots(root, "ports")
@@ -191,7 +213,7 @@ def gate_wiring_checks(root: Path) -> None:
     order = []
 
     @contextlib.contextmanager
-    def fake_slot(repo: str, say, limit):
+    def fake_slot(repo: str, say, limit=0, **_queue):
         order.append(f"slot {repo}")
         yield {guard.SLOT_ENV: "mine"}
         order.append("released")

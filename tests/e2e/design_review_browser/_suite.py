@@ -1,10 +1,11 @@
 """Shared preamble of the browser leg of the design-review suite: import paths, the harness, the throwaway hooks
 state and the sibling interpreter the fixture walks run through.
 
-Imported first by every part and by the entry (the script's own folder is on `sys.path`).
+Imported first by every part, each in its own process, and by the entry (the script's own folder is on `sys.path`).
 """
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -15,6 +16,7 @@ sys.path.insert(0, str(REPO / "skills" / "_lib"))
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
 sys.path.insert(0, str(REPO / "tests"))
 
+from acceptance.shared import seed_fleet_list_env  # noqa: E402
 from check_harness import CheckHarness  # noqa: E402
 from design_review import capture, plan  # noqa: E402
 from throwaway_dir import throwaway_dir  # noqa: E402
@@ -27,6 +29,9 @@ check = _h.check
 # Every hooks-state write in this file lands in a throwaway dir, never in the live one.
 STATE = throwaway_dir("design-review-test-state-")
 os.environ["CLAUDE_HOOKS_STATE_DIR"] = str(STATE)
+
+# The machine's fleet list is gitignored, so a worktree has none; the gate seeds this for its children, a direct run does not.
+seed_fleet_list_env()
 
 # ---- browser leg: the static fixture page through a sibling venv --------------
 
@@ -56,6 +61,20 @@ def _walk_run(argv: list, **kw) -> "subprocess.CompletedProcess":
         return subprocess.CompletedProcess(argv, 124, stdout="", stderr=f"walk timed out after {kw.get('timeout')}s")
 
 
+# The merge gate runs the smoke walks only; the nightly run and `GATE_FULL=1` run every walk.
+FULL = os.environ.get("GATE_FULL") == "1"
+
+
+class SmokeCut(Exception):
+    """Raised by `smoke_cut` to end a part's import: the rest of its walks belong to the full run."""
+
+
+def smoke_cut() -> None:
+    """End the calling part here in a smoke run. The entry reports the part as partly run, never as a pass."""
+    if not FULL:
+        raise SmokeCut
+
+
 interp = None
 for sibling in ("project-scaffolding", "app-launcher"):
     cand = capture.resolve_interpreter(plan.Target(name=sibling, root=FLEET / sibling, base_url="file:///"))
@@ -63,5 +82,10 @@ for sibling in ("project-scaffolding", "app-launcher"):
         interp = cand["python"]
         break
 scaffold = FLEET / "project-scaffolding"
+
+# Every part's walks read these resolved floors.
+from design_review import measure  # noqa: E402
+
+(STATE / "steps-params.json").write_text(json.dumps(measure.default_params()), encoding="utf-8")
 
 
