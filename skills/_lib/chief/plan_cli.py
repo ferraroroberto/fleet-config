@@ -57,7 +57,7 @@ def _summary(doc: Dict[str, Any]) -> str:
             f"updated_at={doc['updated_at']}")
 
 
-def _position_line(doc: Dict[str, Any], ref: str) -> str:
+def position_line(doc: Dict[str, Any], ref: str) -> str:
     """Where `ref` sits among the queued rows, the count under the Board's Queued heading. Read from
     the written plan, since settling it can move the row a command just placed."""
     repo, local = split_ref(ref)
@@ -350,9 +350,23 @@ def _audit(path: Path, migrate: bool) -> int:
     return {"violations": 1, "unknown": 3, "clean": 0}[verdict]
 
 
+def _tail(path: Path, args: argparse.Namespace) -> int:
+    """`plan tail`: show, set or clear the anchor `queue` and `file-queue` place `back` rows before."""
+    from chief import file_queue  # it imports this module for `position_line`
+
+    if args.clear or args.refs:
+        refs = file_queue.write_tail(path, [] if args.clear else args.refs)
+    else:
+        refs = file_queue.read_tail(path)
+    print(f"PLAN_TAIL={' '.join(refs) or 'none'}")
+    return 0
+
+
 def _run(args: argparse.Namespace) -> int:
     path = Path(args.plan_file) if args.plan_file else plan_file()
     action = args.plan_action
+    if action == "tail":
+        return _tail(path, args)
     if action == "remind":
         return _remind(path, args)
     if action == "fire-reminders":
@@ -380,7 +394,7 @@ def _run(args: argparse.Namespace) -> int:
         journal.log_transition(journal.journal_for_plan(path), kind, text, ref)
     print(_summary(doc) + "".join(f" id={item}" for item in added))
     if action in ("add", "move"):
-        print(_position_line(doc, args.ref))
+        print(position_line(doc, args.ref))
     for note in notes:
         print(note)
     return 0
@@ -402,6 +416,28 @@ def _add_hold_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--kind", default=None, help=_KIND_HELP)
     parser.add_argument("--reason", default=None, help=_REASON_HELP)
     parser.add_argument("--clears", default=None, help=_CLEARS_HELP)
+
+
+def _add_tail_parser(acts: argparse._SubParsersAction) -> None:
+    tail = acts.add_parser("tail", help="show or set the tail anchor: new back rows go before its first queued ref")
+    tail.add_argument("refs", nargs="*", help="<repo>#<N> ... (replaces the anchor)")
+    tail.add_argument("--clear", action="store_true")
+
+
+def _add_remind_parsers(acts: argparse._SubParsersAction) -> None:
+    rem = acts.add_parser("remind", help="store a follow-up reminder that fires as a mailbox event")
+    rem.add_argument("ref", nargs="?", default=None, help="<repo>#<N>")
+    rem.add_argument("--when", default=None, help="ISO time with Z or an offset, or after-job:<job id>")
+    rem.add_argument("--note", default=None, help="one line: what to do when it fires")
+    rem.add_argument("--list", action="store_true", help="print every reminder, fired ones included")
+    rem.add_argument("--drop", default=None, metavar="ID", help="drop one by id (a unique prefix is enough)")
+
+    fire = acts.add_parser("fire-reminders", help="publish one mailbox event per due reminder (the launcher's call)")
+    fire.add_argument("--now", default=None, help="ISO time with Z or an offset (default: the clock)")
+    fire.add_argument("--runs", default=None, metavar="PATH",
+                      help="JSON of finished Job runs ('-' reads stdin); without it every after-job reminder is unknown")
+
+    _add_tail_parser(acts)
 
 
 def add_cli(parser: argparse.ArgumentParser) -> None:
@@ -490,17 +526,7 @@ def add_cli(parser: argparse.ArgumentParser) -> None:
     dismiss.add_argument("--updated-at", default=None,
                          help="the plan's updated_at the caller saw; a plan written since refuses")
 
-    rem = acts.add_parser("remind", help="store a follow-up reminder that fires as a mailbox event")
-    rem.add_argument("ref", nargs="?", default=None, help="<repo>#<N>")
-    rem.add_argument("--when", default=None, help="ISO time with Z or an offset, or after-job:<job id>")
-    rem.add_argument("--note", default=None, help="one line: what to do when it fires")
-    rem.add_argument("--list", action="store_true", help="print every reminder, fired ones included")
-    rem.add_argument("--drop", default=None, metavar="ID", help="drop one by id (a unique prefix is enough)")
-
-    fire = acts.add_parser("fire-reminders", help="publish one mailbox event per due reminder (the launcher's call)")
-    fire.add_argument("--now", default=None, help="ISO time with Z or an offset (default: the clock)")
-    fire.add_argument("--runs", default=None, metavar="PATH",
-                      help="JSON of finished Job runs ('-' reads stdin); without it every after-job reminder is unknown")
+    _add_remind_parsers(acts)
 
     acts.add_parser("clear", help="reset to an empty plan")
     parser.set_defaults(func=_run)

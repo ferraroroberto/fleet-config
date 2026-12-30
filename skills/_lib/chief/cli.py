@@ -21,6 +21,7 @@ from . import (
     compact,
     dispatch,
     doctor,
+    file_queue,
     handover,
     heal,
     journal,
@@ -134,6 +135,7 @@ def _add_read_commands(sub: argparse._SubParsersAction) -> None:
 
     autopilot.add_parser(sub)
     doctor.add_parser(sub)
+    file_queue.add_parser(sub)
     handover.add_parser(sub)
     heal.add_parser(sub)
     journal.add_parser(sub)
