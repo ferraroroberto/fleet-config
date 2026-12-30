@@ -33,10 +33,6 @@ check(cov.get("clearance", {}).get("hidden_row_count") == 1 and cov["clearance"]
 check(clr.get("clearance", {}).get("hidden_row_count") == 0 and clr["clearance"]["bars"] == ["nav.pill"],
       f"LAYOUT-07: a list padded clear of the pill passes, and an open row-menu over its last row is no bar (#1464) -- {clr.get('clearance')}")
 smoke_cut()
-from measure_fixture import by_id  # noqa: E402
-
-check(by_id["desktop-light-home"]["metrics"]["clearance"] == {"bars": [], "hidden_rows": [], "hidden_row_count": 0},
-      "LAYOUT-07: a page with no fixed bottom bar has nothing to clear")
 
 # lanes: a board's lanes are each a <section>; the filter above them, in the pane, serves every lane (#1155)
 lanes_dir = STATE / "fixture-lanes"

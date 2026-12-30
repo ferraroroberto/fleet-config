@@ -33,6 +33,8 @@ by_id = {s["id"]: s for s in doc["screens"]}
 check(set(by_id) == {f"desktop-{t}-{v}" for t in ("light", "dark") for v in ("home", "list", "dialog-editdialog", "gear-settings")}
   and by_id["desktop-light-gear-settings"]["reason"] == "SETTINGS_GEAR_ABSENT", "screen ids from tabs + dialog + the Settings gear step (absent here)")
 home = by_id["desktop-light-home"]["metrics"]
+check(home["clearance"] == {"bars": [], "hidden_rows": [], "hidden_row_count": 0},
+      "LAYOUT-07: a page with no fixed bottom bar has nothing to clear")
 _cat_ok = capture.vendored_components(str(scaffold))["components"] is not None
 check(isinstance(home.get("inventory"), dict) and "error" not in home["inventory"]
       and (home["inventory"]["unmeasured"] is None) == _cat_ok == (doc["params"]["script"]["components"] is not None),
