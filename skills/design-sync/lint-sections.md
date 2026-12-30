@@ -346,6 +346,18 @@ from `docs/`, so it is read. The rule is `design_lint/files.py`'s `app_files`.
     `code`, `pre`, `kbd`, `samp`, SVG chart labels, a number touching `:`, `/`
     or `-`, and padding done in JavaScript (`padStart`).
     Exception: a comment `padded-counter-exempt: <reason>`.
+  - **js-color-literal** — a colour literal in an app-authored script (inline
+    `<script>` blocks included) or in an inline `style` attribute. `rgb()`,
+    `hsl()`, `oklch()` and their kin with a number first are colours wherever
+    they are written; a bare hex counts only as CSS or SVG text inside a string,
+    or where a key, variable, call or sibling `--token` string names a colour,
+    so `#add`, `#3446` and `/page#abc` pass. Comments, `vendor/`, `_vendored/`
+    and colours derived from a token are not judged. One row per file, naming
+    each literal and no total. Not checked: CSS named colours, a hex held under
+    a name that says nothing about colour (`const c = '#fff'`), SVG paint
+    attributes and `theme-color` in HTML, and a literal assembled from parts.
+    Exception: a comment `js-color-literal-exempt: <reason>`; above a
+    declaration it covers the whole object or array.
   - **settings-markup** — an app that vendors `settings-group` FAILs when its
     own HTML and JavaScript have no `settings-page` shell or no
     `settings-group-label`, or build a group header another way: a heading or
@@ -363,8 +375,8 @@ from `docs/`, so it is read. The rule is `design_lint/files.py`'s `app_files`.
   - **`OPT-IN`** — a finding of a contract that counts only where the repo's
     `[design_lint_ratchet] switch_on` names it (`design_lint/opt_in.py`;
     `palette-role`, `shadow-layer`, `decorative-gradient`, `tint-mix`,
-    `radius-role`, `accent-stripe`, `padded-counter`, `overline-caps` and
-    `vendored-class-override`). The status it would have is in `raised_status`.
+    `radius-role`, `accent-stripe`, `padded-counter`, `overline-caps`,
+    `js-color-literal` and `vendored-class-override`). The status it would have is in `raised_status`.
     `filing` never lists it: until a repo switches the contract on, the finding
     is reported and not filed.
   - **`ACCEPTED`** — a WARN/FAIL a repo already examined and accepted, via a

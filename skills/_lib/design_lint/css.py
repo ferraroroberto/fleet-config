@@ -60,25 +60,30 @@ def comment_spans(text: str, kind: str) -> List[Tuple[int, int]]:
     return spans
 
 
-def _strip_js_comments(text: str, *, blank_regex_literals: bool = False,
-                       spans: Optional[List[Tuple[int, int]]] = None) -> str:
-    """Blank out `//` line comments and `/* */` block comments, tracking
-    string/template-literal state so a `//` inside a URL or quoted string
-    (e.g. `'see https://example.com'`) isn't mistaken for a comment opener.
-    A bare per-line regex would flag emoji inside `//` comments as
-    rendered-text glyphs.
+def string_spans(text: str) -> List[Tuple[int, int]]:
+    """(start, end) of every string and template literal in a `js` source, quotes included."""
+    strings: List[Tuple[int, int]] = []
+    _strip_js_comments(text, strings=strings)
+    return strings
 
-    Regex literals (`/[^`]/g`) are skipped wholesale rather than fed through
-    the quote/backtick tracker above — a quote or backtick inside a regex's
-    character class would otherwise open a phantom string that swallows
-    every real comment for the rest of the file. `blank_regex_literals` also
-    drops the literal from the output, for callers reading the source as
-    rendered text. `spans` collects each comment's (start, end).
+
+def _strip_js_comments(text: str, *, blank_regex_literals: bool = False,
+                       spans: Optional[List[Tuple[int, int]]] = None,
+                       strings: Optional[List[Tuple[int, int]]] = None) -> str:
+    """Blank out `//` and `/* */` comments, tracking string and template
+    literals so a `//` inside `'https://example.com'` opens none.
+
+    Regex literals (`/[^`]/g`) are skipped whole: a quote inside one would
+    otherwise open a phantom string that swallows every later comment.
+    `blank_regex_literals` also drops them, for callers reading the source as
+    rendered text. `spans` and `strings` collect the (start, end) of each
+    comment and each closed string literal.
     """
     out: List[str] = []
     i, n = 0, len(text)
     in_str: Optional[str] = None
     last_sig: Optional[str] = None
+    opened, closed_strings = 0, [] if strings is None else strings
     while i < n:
         c = text[i]
         if in_str:
@@ -88,12 +93,14 @@ def _strip_js_comments(text: str, *, blank_regex_literals: bool = False,
                 i += 2
                 continue
             if c == in_str:
+                closed_strings.append((opened, i + 1))
                 in_str = None
                 last_sig = "x"
             i += 1
             continue
         if c in ("'", '"', "`"):
             in_str = c
+            opened = i
             out.append(c)
             i += 1
             continue

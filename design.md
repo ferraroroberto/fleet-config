@@ -223,6 +223,16 @@ other way is a declared exception: a comment `palette-role-exempt: <reason>` on
 the definition's line or the line above, for a surface that is not the app's own
 (a terminal's ground, a scrim over any page). `[lint: palette-role]`
 
+**A colour in script comes from a token.** A literal written in JavaScript or in
+an inline `style` attribute follows neither the theme nor the palette. A canvas
+or a chart reads the token instead,
+`getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()`,
+and draws again when `html[data-theme]` changes. A literal that cannot be a token
+(a terminal's ANSI colours, a library's fallback, a colour that is part of a
+saved picture) is declared with `js-color-literal-exempt: <reason>` on its line,
+or in a comment above it; above a declaration, one comment covers the whole
+object or array. `[lint: js-color-literal]`
+
 **One tint strength.** A palette colour used as a tinted fill is mixed at
 `accent-soft`'s 16%, on every surface, whether written as `color-mix()` or as a
 relative colour (`rgb(from var(--x) r g b / 0.16)`). A hairline may also take the

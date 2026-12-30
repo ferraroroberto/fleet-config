@@ -13,7 +13,8 @@ from typing import List
 STATUS = "OPT-IN"
 OPT_IN_CONTRACTS = frozenset({"palette-role", "shadow-layer", "decorative-gradient", "tint-mix",
                               "radius-role", "accent-stripe",
-                              "padded-counter", "vendored-class-override", "overline-caps"})
+                              "padded-counter", "vendored-class-override", "overline-caps",
+                              "js-color-literal"})
 
 
 def mark_opt_in(checks: List[dict]) -> List[dict]:
