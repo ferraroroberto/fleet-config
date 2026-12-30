@@ -418,6 +418,12 @@ def _add_hold_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--clears", default=None, help=_CLEARS_HELP)
 
 
+def _add_tail_parser(acts: argparse._SubParsersAction) -> None:
+    tail = acts.add_parser("tail", help="show or set the tail anchor: new back rows go before its first queued ref")
+    tail.add_argument("refs", nargs="*", help="<repo>#<N> ... (replaces the anchor)")
+    tail.add_argument("--clear", action="store_true")
+
+
 def add_cli(parser: argparse.ArgumentParser) -> None:
     """Mount the plan actions on `chief_ops.py plan`."""
     parser.add_argument("--plan-file", default=None, help="override the plan path (tests); default hooks/state/chief-plan.json")
@@ -516,9 +522,6 @@ def add_cli(parser: argparse.ArgumentParser) -> None:
     fire.add_argument("--runs", default=None, metavar="PATH",
                       help="JSON of finished Job runs ('-' reads stdin); without it every after-job reminder is unknown")
 
-    tail = acts.add_parser("tail", help="show or set the tail anchor: new back rows go before its first queued ref")
-    tail.add_argument("refs", nargs="*", help="<repo>#<N> ... (replaces the anchor)")
-    tail.add_argument("--clear", action="store_true")
-
+    _add_tail_parser(acts)
     acts.add_parser("clear", help="reset to an empty plan")
     parser.set_defaults(func=_run)
