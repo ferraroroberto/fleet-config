@@ -22,6 +22,9 @@ Subcommands
         reason=...``. The command's stdout passes through unchanged and is read
         for the probe fake ratchet's ``MAC_NIGHTLY: unverified (...)`` line.
 
+        While it runs, ``gate-inflight/<pid>.json`` in the hooks-state folder marks the gate. The command gets that
+        file's path in ``FLEET_GATE_STAGE_FILE``, so a runner can add its current stage (``fleet_core/gate_stage.py``).
+
         With the launcher's "Run gates on other machines" setting on, a run labelled
         ``gate`` in a repo that opted in may run on a gate host instead of here
         (``gate_remote/route.py``); the record then names the host in ``where`` and lists
@@ -110,6 +113,7 @@ from typing import Dict, Iterator, List, Optional, Sequence, Tuple
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fleet_core import (
     fleet_toml,  # noqa: E402
+    gate_stage,  # noqa: E402
     hooks_state,  # noqa: E402
     runtime_files,  # noqa: E402
 )
@@ -244,10 +248,15 @@ def _inflight_dir() -> Path:
     return hooks_state.state_dir() / GATE_INFLIGHT_DIRNAME
 
 
+def _marker_path() -> Path:
+    """This process's in-flight marker."""
+    return _inflight_dir() / f"{os.getpid()}.json"
+
+
 @contextlib.contextmanager
 def inflight_marker(repo: Path, label: str) -> Iterator[None]:
     """Keep ``gate-inflight/<pid>.json`` for the gate's lifetime; never fails the gate."""
-    path: Optional[Path] = _inflight_dir() / f"{os.getpid()}.json"
+    path: Optional[Path] = _marker_path()
     body = {"pid": os.getpid(), "repo": str(repo), "label": label,
             "started": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
     try:
@@ -492,7 +501,7 @@ def _run_in_slot(repo: Path, label: str, argv: List[str], units: bool, timeout_s
         if run_dir:
             env = {**unit_ledger.unit_env(run_dir, before[0]),
                    unit_ledger.EARLY_STOP_ENV: str(run_dir / unit_ledger.EARLY_STOP_FILE)}
-        code, probes, scanned = _run_gate(argv, repo, {**env, **slot_env}, timeout_s)
+        code, probes, scanned = _run_gate(argv, repo, _with_stage_file({**env, **slot_env}), timeout_s)
     except OSError as exc:
         print(f"gate_evidence: could not start {argv[0]!r}: {exc}", file=sys.stderr)
         code = 127
@@ -510,6 +519,15 @@ def _run_in_slot(repo: Path, label: str, argv: List[str], units: bool, timeout_s
     if run_dir is not None:
         _record_units(run_dir, label, before[0], code, seconds)
     return code, line
+
+
+def _with_stage_file(env: Dict[str, str]) -> Dict[str, str]:
+    """``env`` naming this run's marker, or naming none: a parent gate's marker is never this run's to write."""
+    env.pop(gate_stage.STAGE_ENV, None)
+    marker = _marker_path()
+    if marker.is_file():
+        env[gate_stage.STAGE_ENV] = str(marker)
+    return env
 
 
 def _early_stop(run_dir: Path) -> str:

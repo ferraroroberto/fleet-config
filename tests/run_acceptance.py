@@ -247,6 +247,7 @@ from acceptance.test_value.clone_parity_gate import _clone_spawn_parity_check  #
 from acceptance.test_value.test_value_ratchet_gate import _test_value_ratchet_check  # noqa: E402
 from acceptance.tree_boundary import _hooks_tree_boundary_check  # noqa: E402
 from acceptance.wire_checks.tool_id_leak_scanner import _tool_id_leak_unit_check  # noqa: E402
+from fleet_core import gate_stage  # noqa: E402
 from unit_history import ledger  # noqa: E402
 
 _RATCHET_CHECKS = (
@@ -591,6 +592,8 @@ def _worker_pool(plan: Plan, workers: Optional[int], medians: Mapping[str, float
 
 
 def _run_all(fail_fast: bool, workers: Optional[int]) -> int:
+    # Taken before any check or worker starts: no run one of them starts may write this gate's stage.
+    stage_file = gate_stage.take()
     seed_fleet_list_env()
     tally = Tally()
     plan = Plan()
@@ -600,6 +603,11 @@ def _run_all(fail_fast: bool, workers: Optional[int]) -> int:
     # Read before the state dir is redirected: the timings are in the machine's own ledger.
     medians = {} if narrowed else recorded_medians(ledger.load())
     fast = fast_units(medians)
+    stages = [*plan.block_names(fast), "closing checks"]
+
+    def enter(name: str) -> None:
+        gate_stage.stage(name, stages.index(name) + 1, len(stages), stage_file)
+
     # Every check's git works on a copy of the global config: none can write the user's.
     with isolated_global_config():
         # The runtime write bracket spans every check, so a log or state file any of
@@ -611,9 +619,10 @@ def _run_all(fail_fast: bool, workers: Optional[int]) -> int:
             # The pool copies the environment first: each worker isolates its own temp folder and state dir.
             with _worker_pool(plan, 0 if narrowed else workers, medians) as pool, \
                     state_dir_redirected(), isolated_temp_dir():
-                stopped = plan.run(tally, fast, fail_fast, pool)
+                stopped = plan.run(tally, fast, fail_fast, pool, enter)
                 if stopped:
                     report_early_stop(stopped)
+                enter("closing checks")
                 # After every other check, so a temp folder left by any of them is seen.
                 tally.run_unit(_temp_dir_leak_check)
             # After every other check, so a global config write by any of them is seen.
