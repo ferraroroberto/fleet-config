@@ -83,6 +83,7 @@ from fleet_core import state_rows
 
 from . import commands, digest, journal, launcher, mailbox, plan_cli, rails
 from .drain import drain
+from .plan_groups import history
 
 ACTOR = "autopilot"
 LEDGER_FILENAME = "chief-autopilot.json"
@@ -446,7 +447,7 @@ def _mark_plan_merged(plan_path: Path, ref: str) -> Optional[str]:
                             reason=None, clears=None, children=None)
     try:
         doc = chief_plan.load(plan_path)
-        if not any(f"{row['repo']}{row['ref']}".lower() == ref.lower() for row in doc["queue"]):
+        if not any(f"{row['repo']}{row['ref']}".lower() == ref.lower() for row in history.all_rows(doc)):
             return None
         chief_plan.update(plan_path, plan_cli._set_mutation(ns, events, []), actor=ACTOR)
     except (ValueError, OSError) as exc:

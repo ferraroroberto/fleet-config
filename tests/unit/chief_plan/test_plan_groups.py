@@ -19,7 +19,7 @@ sys.path.insert(0, str(REPO / "skills" / "_lib"))
 import chief_plan as cp  # noqa: E402
 import gh_issue_fetch  # noqa: E402
 from chief import plan_cli  # noqa: E402
-from chief.plan_groups import facts  # noqa: E402
+from chief.plan_groups import facts, history  # noqa: E402
 from chief.plan_groups.status import WAITING  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests" / "_lib"))
@@ -64,7 +64,7 @@ def store(*rows: dict, world: dict, asks: tuple = ()) -> None:
 
 
 def rows() -> dict:
-    return {facts.row_ref(r): r for r in cp.load(_PLAN)["queue"]}
+    return {facts.row_ref(r): r for r in history.all_rows(cp.load(_PLAN))}
 
 
 def journal() -> list:
@@ -98,7 +98,7 @@ check([now[f"a#{n}"]["status"] for n in range(1, 6)] == ["merged", "closed", "me
 check(not {"kind", "blocked_by", "reason", "clears", "live"} & set(now["a#1"]), "a closed-out row keeps no hold")
 check(sorted(journal()) == ["closed, not planned: title a#2", "merged: title a#1", "merged: title a#3"],
       f"each closed row writes one journal line (got {journal()})")
-check(json.loads(out)["queue"][1]["status"] == "closed" and "PLAN_UNKNOWN=a#4" in err and "PLAN_UNKNOWN" not in out,
+check([r["ref"] for r in json.loads(out)["queue"]] == ["#4"] and "PLAN_UNKNOWN=a#4" in err and "PLAN_UNKNOWN" not in out,
       f"show prints the settled plan alone on stdout and names the unread row on stderr (got {err!r})")
 before = _PLAN.read_bytes()
 plan("show")
@@ -229,6 +229,52 @@ cp.update(_PLAN, lambda d: None)
 facts.read_issues = _read
 check(rows()["a#1"]["status"] == "parked" and rows()["a#1"]["blocked_by"] == "z#2",
       f"a row re-parked meanwhile is judged on its new blocker (got {rows()})")
+
+# ---- finished rows live in `history`, and a position counts queued rows only --------------------------
+
+# A plan written before `history` existed: its finished rows sit in the queue.
+old = [row("a#1", "merged", note="abc"), row("a#2"), row("a#3", "closed"), row("a#4", "building"), row("a#5", "gate"),
+       held("a#6", "z#1"), row("a#7")]
+store(*old, world={"z#1": OPEN})
+stored = json.loads(_PLAN.read_text(encoding="utf-8"))
+stored.pop("history", None)
+_PLAN.write_text(json.dumps(stored), encoding="utf-8")
+code, out, err = plan("add", "b#1", "new")
+on_disk = json.loads(_PLAN.read_text(encoding="utf-8"))
+check(code == 0 and "POSITION=3 of 3 queued" in out.splitlines(),
+      f"add prints the place among queued rows, not the row count (got {out!r} {err!r})")
+check("rows=6 queued=3 history=2 " in out and "queue=" not in out, f"the summary counts each list by name (got {out!r})")
+check([r["ref"] for r in on_disk["queue"]] == ["#2", "#4", "#5", "#6", "#7", "#1"] and on_disk["history"] == [old[0], old[2]],
+      f"the first write moves finished rows over whole and in order, and loses none (got {on_disk})")
+
+code, out, _err = plan("move", "b#1", "--to", "1")
+check("POSITION=1 of 3 queued" in out.splitlines(), f"move prints the new place (got {out!r})")
+code, out, _err = plan("move", "a#4", "--to", "1")
+check("POSITION=none reason=building" in out.splitlines(), f"a row that is not queued has no place (got {out!r})")
+
+store(row("a#1", "merged"), row("a#2", after="a#1"), world={"a#2": OPEN})  # GitHub says nothing about a#1
+code, out, _err = plan("add", "a#3", "third")
+check("after" not in rows()["a#2"] and "PLAN_UNBLOCKED=a#2" in out, f"--after on a row in the history still clears (got {out!r})")
+
+before = _PLAN.read_bytes()
+for argv, word in ((("add", "a#1", "again"), "history"), (("move", "a#1", "--to", "1"), "no place in the queue"),
+                   (("add", "b#2", "wave", "--children", "a#1"), "already on the plan")):
+    code, _out, err = plan(*argv)
+    check(code == 2 and word in err and _PLAN.read_bytes() == before, f"{argv} on a finished ref is refused (got {err!r})")
+code, _out, err = plan("set", "a#1", "--note", "abc1234")
+check(code == 0 and cp.load(_PLAN)["history"][0]["note"] == "abc1234", f"a finished row's note can still be set (got {err!r})")
+code, _out, err = plan("set", "a#1", "--status", "queued")
+check(code == 0 and [r["ref"] for r in cp.load(_PLAN)["queue"]] == ["#2", "#3", "#1"] and cp.load(_PLAN)["history"] == [],
+      f"a reopened row goes back to the end of the queue (got {err!r})")
+plan("set", "a#1", "--status", "merged")
+code, _out, err = plan("remove", "a#1")
+check(code == 0 and "a#1" not in rows(), f"remove reaches the history (got {err!r})")
+
+both = cp.load(_PLAN)
+both["history"] = [row("a#2", "merged"), row("a#9")]
+found = " ".join(cp.validate(both))
+check("history[0]: a#2 is already queued" in found and "history[1].status" in found,
+      f"one ref sits in one list, and the history takes finished rows only (got {found!r})")
 
 # ---- what GitHub's answer means ----------------------------------------------------------------------
 

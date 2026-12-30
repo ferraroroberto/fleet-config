@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from . import conditions
 from .facts import Facts, Issue, after_refs, row_ref
+from .history import all_rows, split
 from .holds import release
 from .status import FINAL, MOVING, WAITING, QueueStatus
 
@@ -178,12 +179,14 @@ def _live(row: Dict[str, Any], by_ref: Dict[str, Dict[str, Any]], facts: Facts) 
 
 def reconcile(doc: Dict[str, Any], facts: Facts) -> List[Change]:
     """Apply the rules to `doc` in place; returns one change per row moved, in the order made."""
+    split(doc)  # a row a command just reopened is judged with the live ones
     changes = _settle(doc, facts)
-    by_ref = {row_ref(row).lower(): row for row in doc["queue"]}
+    split(doc)
+    by_ref = {row_ref(row).lower(): row for row in all_rows(doc)}
     # A row that unblocks can free the one behind it, so repeat until a pass moves nothing. Each
     # move removes a gate or a hold, so this ends.
     while True:
-        moved = [change for row in doc["queue"] if row["status"] not in FINAL
+        moved = [change for row in doc["queue"]
                  if (change := _recompute(row, by_ref, facts)) is not None]
         changes += moved
         if not moved:

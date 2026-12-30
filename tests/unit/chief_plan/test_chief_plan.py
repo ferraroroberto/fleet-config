@@ -441,7 +441,8 @@ try:
         return chief_cli.run("plan", *argv, state_dir=cli_dir)
 
     r = plan("add", "app-launcher#1273", "Code tab: Chat by default")
-    check(r.returncode == 0 and "PLAN=written" in r.stdout and "queue=1" in r.stdout,
+    check(r.returncode == 0 and "PLAN=written" in r.stdout and "rows=1 queued=1 " in r.stdout
+          and "POSITION=1 of 1 queued" in r.stdout.splitlines(),
           f"CLI add writes and reports one line (rc={r.returncode}, {r.stderr.strip()[:120]})")
     r = plan("set", "app-launcher#1273", "--status", "gate")
     check(r.returncode == 0, "CLI set changes status")
@@ -491,7 +492,7 @@ try:
           and asked.get("options", [{}])[0].get("recommended") is True,
           "CLI ask round-trips through show")
     asked_line = [ln for ln in r.stdout.splitlines() if 'Merge the capture copies?' in ln]
-    check(r.stdout.count("\n") <= 14 and len(asked_line) == 1
+    check(r.stdout.count("\n") <= 15 and len(asked_line) == 1
           and json.loads(asked_line[0].strip().rstrip(",")) == asked,
           "CLI show prints one row per line, a question's options on its own line")
     before = (cli_dir / "chief-plan.json").read_bytes()
@@ -582,7 +583,7 @@ try:
     check(r.returncode == 2 and "already" in r.stderr and (cli_dir / "chief-plan.json").read_bytes() == before,
           "CLI add --children refuses a duplicate child and writes nothing")
     r = plan("clear")
-    check(r.returncode == 0 and "queue=0" in r.stdout, "CLI clear resets to an empty plan")
+    check(r.returncode == 0 and "rows=0 queued=0 history=0 " in r.stdout, "CLI clear resets to an empty plan")
 finally:
     remove_dir(tmp)
 

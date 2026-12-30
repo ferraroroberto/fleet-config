@@ -315,7 +315,7 @@ just the launcher call):
   self-contained body, or `/issue-add` in a worker — then start it with
   `chief_ops.py dispatch <repo> <number>` as above. Filing alone never starts
   work; a `dispatch`, or `drain` on a queued row, does.
-- **Filing and queue order: first in, first out.** "file it": file and queue at the **back** (`plan add`, with its brief). "file it first" / "file it urgent": queue at the **front** (`plan move <ref> --to 1`). "file only": file, do not queue. All else you queue goes to the back; a security-incident fix may still go first. Say the queue position in your reply. Before filing read [filing-discipline.md](filing-discipline.md) "What a filing carries with it".
+- **Filing and queue order: first in, first out.** "file it": file and queue at the **back** (`plan add`, with its brief). "file it first" / "file it urgent": queue at the **front** (`plan move <ref> --to 1`). "file only": file, do not queue. All else you queue goes to the back; a security-incident fix may still go first. Say the queue position in your reply, read from the `POSITION=` line `plan add` or `plan move` prints, never from a row count. Before filing read [filing-discipline.md](filing-discipline.md) "What a filing carries with it".
 - Escalate to Roberto specifically: `chief_ops.py escalate --file <path>`
   (fleet-config#443) — a visibly distinct, higher-priority Telegram ping
   (🚨 banner, `attention` chat), for a genuine blocker only: a plan gate holding a

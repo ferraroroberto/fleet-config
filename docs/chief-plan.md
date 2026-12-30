@@ -28,6 +28,9 @@ The contract between the fleet chief, which writes the plan, and app-launcher's 
      "question": "Merge the two capture copies?", "detail": "One session was captured twice and the copies diverged.",
      "recommendation": "Merge: one index, no lost turns.",
      "options": [{"label": "Merge", "description": "keep one copy", "recommended": true}, {"label": "Leave"}]}
+  ],
+  "history": [
+    {"repo": "app-launcher", "ref": "#1201", "title": "Board: fold the lanes", "status": "merged", "note": "4190488"}
   ]
 }
 ```
@@ -40,7 +43,8 @@ The contract between the fleet chief, which writes the plan, and app-launcher's 
 | `lanes[].status` | `building` \| `gate` \| `idle` \| `waiting`. |
 | `queue[]` | The chief's intended order, first to last: `repo`, `ref`, `title` and `status` required; `note`, `brief` and `after` optional. `repo` + `ref` is unique. |
 | `queue[].ref` | `#N`, local to `repo`. |
-| `queue[].status` | `queued` \| `building` \| `gate` \| `merged` \| `closed` (its issue was closed as not planned) \| `parked` \| `waiting-roberto`. |
+| `queue[].status` | `queued` \| `building` \| `gate` \| `parked` \| `waiting-roberto`; `merged` and `closed` (its issue was closed as not planned) belong to `history`. |
+| `history[]` | The finished rows, oldest first: the same fields as `queue[]`, with `status` `merged` or `closed`. A ref is in `queue` or in `history`, never both. Optional, so older files load. |
 | `queue[].note` | Free text, one short line. |
 | `queue[].brief` | Path to the lane brief file for this issue (the chief writes it before queueing). `chief_ops.py drain` hands it to the lane it starts; a `queued` row without one is never drained. One line, at most 200 characters. |
 | `queue[].weight` | `heavy` or `light`, read by the admission queue (`skills/_lib/chief/admission.py`): heavy rows share the heavy slots. `plan add` stores a default (heavy for a repo with a `tests/e2e` tier or a `/propagate-vendored`/`/cleanup-fleet` brief, else light; drain's `documentation` audit rows are light); `plan set --weight` overrides it. A row with none gets the same default at dispatch, where a `documentation` label also makes it light. |
@@ -115,7 +119,7 @@ A label or schedule issue must be authored by the owner, because these repos are
 
 The Board groups the queue by these rows, so the rules live in code (`skills/_lib/chief/plan_groups/`). `chief_plan.update` applies 1, 2 and 4 on every write, whoever makes it, and `plan show` and `drain` apply them even when they change nothing else. Issue and machine state is read before the plan lock is taken, and each row is judged on the document loaded under it. A state that cannot be read changes no row: it is reported as `unknown`, never as closed or cleared.
 
-1. **A closed issue leaves the open groups.** Its row becomes `merged` (closed as completed, or a merged pull request) or `closed` (not planned).
+1. **A closed issue leaves the open groups.** Its row becomes `merged` (closed as completed, or a merged pull request) or `closed` (not planned), and moves to `history`, so `queue` holds only live work.
 2. **A held row releases itself when its gate clears.** That covers `blocked-by`, `owner`, a row waiting for an answer that carries `clears`, and an issue in `after`, which is removed once it closes. A row blocked by one that is itself queued or in a lane moves to `queued` with that issue added to its `after`: it leaves Blocked and still starts only once the blocker ships.
 3. **Only an issue with child issues is an umbrella.** A child is a GitHub sub-issue, the first issue a task-list item (`- [ ]`) of the body names, or a ref given with `--children`. An umbrella whose children are all closed is reported for a person to close (`PLAN_CLOSE_OUT=`, `DRAIN_CLOSE_OUT=`), never moved.
 4. **Records never sit on the plan.** `plan add` refuses an issue labelled `adr` or `meta`, and a write drops one already there. When the labels cannot be read, `plan add` writes the row and prints `PLAN_UNKNOWN=<ref>`; the next write checks it.
@@ -124,6 +128,10 @@ The Board groups the queue by these rows, so the rules live in code (`skills/_li
 Each row moved writes one journal line and prints `PLAN_CLOSED=`, `PLAN_UNBLOCKED=` or `PLAN_DROPPED=` (`DRAIN_…` in `drain`, `DRAIN_WOULD_…` in a dry run). `plan show` prints those lines on stderr, so its stdout stays the plan alone.
 
 `plan audit` lists every row that breaks a rule as `PLAN_VIOLATION rule=<n> …` with the command that fixes it, and changes nothing. It ends with `PLAN_AUDIT=clean` (exit 0), `violations` (exit 1) or `unknown` (exit 3: nothing wrong was found, but some state was not read). `plan audit --migrate` first settles the plan and copies a held row's note into its missing reason; what it still lists needs a person's word.
+
+## Finished rows
+
+A row that becomes `merged` or `closed` leaves `queue` for `history` in the same write. A file with finished rows still in `queue` is split when it is loaded and stored that way by its next write, under the plan lock, with every row kept. `after` and `blocked-by` conditions, drain's "already in the plan" check, `plan set` and `plan remove` read both lists, and `plan add` refuses a ref that is in `history`. `plan set <ref> --status queued` puts a reopened issue back at the end of the queue. Rows stay in `history` until `plan prune` or `plan clear` drops them.
 
 ## Parked rows
 
@@ -154,7 +162,8 @@ It prints `REMINDER_FIRED=<id> <ref> when=…` per published event and ends with
 
 Readers must be tolerant, so the card never errors:
 
-- A missing file or an empty `queue` renders an empty card.
+- A missing file or an empty `queue` renders an empty card. A missing `history` is an empty one.
+- A file no writer has touched since `history` was added still has `merged` and `closed` rows in `queue`: read a row's status, not only the list it is in.
 - Unknown fields are ignored.
 - An unknown status value renders as a neutral chip.
 - An unparseable file, or any `version` other than `1`, renders the empty card with a quiet "plan unreadable" note.
@@ -173,7 +182,7 @@ chief_ops.py plan add app-launcher#1273 "Code tab: Chat by default" [--status ga
 chief_ops.py plan set app-launcher#1273 --status merged [--note "4190488"] [--title "…"] [--model opus] [--kind K] [--reason "…"] [--clears C] [--children repo#N,repo#N] [--brief PATH] [--after "…"] [--weight heavy|light]   # --note "" / --model "" / --brief "" / --after "" / --weight "" clear; --status parked needs --reason and either --kind (owner | umbrella | "blocked-by <gate>") or --clears; --children records an umbrella's children and queues none
 chief_ops.py plan move app-launcher#1273 --to 1
 chief_ops.py plan remove app-launcher#1273
-chief_ops.py plan prune [--status merged …]     # drop every queue row with a status (default merged); lanes and waiting items stay
+chief_ops.py plan prune [--status merged …]     # drop every row with a status, from history too (default merged); lanes and waiting items stay
 chief_ops.py plan lane app-launcher gate --item "#1273" [--session <sid>] [--model opus]    # upsert, one lane per repo; an omitted --model keeps the lane's
 chief_ops.py plan drop-lane app-launcher
 chief_ops.py plan wait "Remember the last tab?" --ref app-launcher#1131      # = plan ask with only the question
@@ -189,4 +198,4 @@ chief_ops.py plan fire-reminders [--now <ISO time>] [--runs <path|->]   # the la
 chief_ops.py plan clear
 ```
 
-Success prints one line, `PLAN=written lanes=… queue=… waiting=… updated_at=…`; `wait`, `ask` and `remind` append the item's ` id=…`; `prune` prefixes ` PRUNED=<n>` (0 when nothing matched, the file is still re-stamped). `chief_plan.prune_plan_file(path, statuses=("merged",))` is the same operation through the locked writer for in-process callers (the Board's clear-merged button), so the app never writes the plan file itself. `plan set <repo#N> --status merged|parked` also drops the repo's lane when its `item` is that `#N` and prints `PLAN_LANE=dropped repo=<r>` (or `PLAN_LANE=none`) after the summary line. `chief_ops.py stop <sid>` does the same for a confirmed stop: it drops the lane whose `session` is that session (a full id or its 8-char prefix), else the repo's lane when the board shows no other live session there, and prints `PLAN_LANE=dropped repo=<r>`, `PLAN_LANE=none` or `PLAN_LANE=unknown reason=…` (unreadable plan, board, stale or unread session list; the row stays); a stop that is `UNCONFIRMED` or `STILL_LIVE` leaves it. `drain` prints `PLAN_LANE_STALE=<repo> session=<sid|none>` for each lane no live session backs (one dispatched in the last ten minutes is exempt while its card is not on the board yet), or `PLAN_LANE_STALE=unknown reason=board-unreadable` when the board cannot be read. `show` prints the plan as JSON with one row per line. A refusal prints `ERROR: <reason>` to stderr and exits 2.
+Success prints one line, `PLAN=written lanes=… rows=… queued=… history=… waiting=… updated_at=…`: `rows` is every live row in `queue`, `queued` the ones with that status. `add` and `move` then print `POSITION=<n> of <queued> queued`, the row's place among the `queued` rows as the Board lists them, or `POSITION=none reason=<status>` for a row that is not queued. `--at` and `--to` are places in the whole `queue` list, which also holds building and parked rows, so state a position only from that line. `wait`, `ask` and `remind` append the item's ` id=…`; `prune` prefixes ` PRUNED=<n>` (0 when nothing matched, the file is still re-stamped). `chief_plan.prune_plan_file(path, statuses=("merged",))` is the same operation through the locked writer for in-process callers (the Board's clear-merged button), so the app never writes the plan file itself. `plan set <repo#N> --status merged|parked` also drops the repo's lane when its `item` is that `#N` and prints `PLAN_LANE=dropped repo=<r>` (or `PLAN_LANE=none`) after the summary line. `chief_ops.py stop <sid>` does the same for a confirmed stop: it drops the lane whose `session` is that session (a full id or its 8-char prefix), else the repo's lane when the board shows no other live session there, and prints `PLAN_LANE=dropped repo=<r>`, `PLAN_LANE=none` or `PLAN_LANE=unknown reason=…` (unreadable plan, board, stale or unread session list; the row stays); a stop that is `UNCONFIRMED` or `STILL_LIVE` leaves it. `drain` prints `PLAN_LANE_STALE=<repo> session=<sid|none>` for each lane no live session backs (one dispatched in the last ten minutes is exempt while its card is not on the board yet), or `PLAN_LANE_STALE=unknown reason=board-unreadable` when the board cannot be read. `show` prints the plan as JSON with one row per line. A refusal prints `ERROR: <reason>` to stderr and exits 2.
