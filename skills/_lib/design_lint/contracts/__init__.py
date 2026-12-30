@@ -3,7 +3,7 @@
 `contracts()` is a thin orchestrator — it builds the shared `_ContractsCtx`
 once and runs `_CONTRACT_CHECKS` in numbered order. Each check lives in the
 per-concern module its subject belongs to (a11y, controls, modal, nav, icons,
-charts, states, typography, vendored_tokens, page_foot, color_scheme, dark_fills, foundations, palette, shadows, gradients, tints, radius, stripes, counters, settings_markup, class_override), so adding a design.md rule
+charts, states, typography, vendored_tokens, page_foot, color_scheme, dark_fills, foundations, palette, shadows, gradients, tints, radius, stripes, counters, settings_markup, class_override, js_colors), so adding a design.md rule
 means editing one small file and adding one row to the tuple below, not
 growing a single 1200-line section.
 """
@@ -58,6 +58,7 @@ from .icons import (
     _check_icon_set,
     _check_icon_sizes,
 )
+from .js_colors import _check_js_color_literal
 from .modal import (
     _check_browser_dialog,
     _check_editor_modal_contract,
@@ -141,6 +142,7 @@ _CONTRACT_CHECKS: Tuple[Callable[["_ContractsCtx"], List[dict]], ...] = (
     _check_padded_counter,
     _check_settings_markup,
     _check_vendored_class_override,
+    _check_js_color_literal,
 )
 
 #: Checks that judge what an app adds around the components, so the repo that publishes them has no answer.
