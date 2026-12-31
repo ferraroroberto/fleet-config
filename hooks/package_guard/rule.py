@@ -31,6 +31,10 @@ _PROTECTED_RE = re.compile(
 
 _QUOTED_RE = re.compile(r"\"[^\"]*\"|'[^']*'")
 _REDIRECT_TARGET_RE = re.compile(r">{1,2}\|?\s*(\"[^\"]*\"|'[^']*'|[^\s;|&<>()]+)")
+# A cmd.exe switch (`/s`, `/q`) vs. a Git Bash absolute path (`/e/automation/…`)
+# — both start with `/`, and treating the second as a flag would drop the
+# operand from the very command a guard exists to catch.
+_CMD_SWITCH_RE = re.compile(r"^/[A-Za-z]{1,3}$")
 
 # Verbs whose every operand is written, moved away or removed.
 _ALL_OPERANDS = frozenset({
@@ -98,6 +102,11 @@ def _unquote(token: str) -> str:
     return token.strip("\"'")
 
 
+def is_flag(token: str) -> bool:
+    """True for a `-x` option or a cmd.exe switch; `venv_discipline` reads it too."""
+    return token.startswith("-") or bool(_CMD_SWITCH_RE.match(token))
+
+
 def _redirect_targets(segment: str) -> List[str]:
     # A `>` inside quotes is text, so redirects are located on a masked copy.
     masked = _QUOTED_RE.sub(lambda m: "q" * len(m.group(0)), segment)
@@ -127,7 +136,7 @@ def _positionals(tokens: List[str], value_params: tuple) -> List[str]:
     for token in tokens:
         if skip:
             skip = False
-        elif _lib.is_flag(token):
+        elif is_flag(token):
             skip = token.lower() in value_params
         elif ">" not in token and "<" not in token:
             out.append(token)
