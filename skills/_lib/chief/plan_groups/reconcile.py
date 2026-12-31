@@ -20,6 +20,8 @@ RECORD_LABELS = frozenset({"adr", "meta"})
 NEEDS_OWNER = "needs-owner"
 _OWNER_LABELS = frozenset({NEEDS_OWNER, "needs-validation"})
 _MAX_AFTER = 200
+# How the journal line for an issue closed as not planned starts; the `closed_at` backfill reads it.
+NOT_PLANNED = "closed, not planned: "
 
 
 @dataclass(frozen=True)
@@ -94,7 +96,7 @@ def _settle(doc: Dict[str, Any], facts: Facts) -> List[Change]:
         if issue is not None and issue.closed:
             row["status"] = QueueStatus.MERGED if issue.completed else QueueStatus.CLOSED
             release(row)
-            text = f"merged: {row['title']}" if issue.completed else f"closed, not planned: {row['title']}"
+            text = f"merged: {row['title']}" if issue.completed else f"{NOT_PLANNED}{row['title']}"
             changes.append(Change("CLOSED", ref, f"status={row['status']}",
                                   "merged" if issue.completed else "note", text[:200]))
         elif issue is not None and issue.labels & RECORD_LABELS:
@@ -177,11 +179,12 @@ def _live(row: Dict[str, Any], by_ref: Dict[str, Dict[str, Any]], facts: Facts) 
     return f"{gate} is open" + (f" ({blocker['status']} in the plan)" if blocker else "")
 
 
-def reconcile(doc: Dict[str, Any], facts: Facts) -> List[Change]:
-    """Apply the rules to `doc` in place; returns one change per row moved, in the order made."""
-    split(doc)  # a row a command just reopened is judged with the live ones
+def reconcile(doc: Dict[str, Any], facts: Facts, now: Optional[str] = None) -> List[Change]:
+    """Apply the rules to `doc` in place; returns one change per row moved, in the order made.
+    `now` is the write's timestamp, stamped on each row this pass finishes."""
+    split(doc, now)  # a row a command just reopened is judged with the live ones
     changes = _settle(doc, facts)
-    split(doc)
+    split(doc, now)
     by_ref = {row_ref(row).lower(): row for row in all_rows(doc)}
     # A row that unblocks can free the one behind it, so repeat until a pass moves nothing. Each
     # move removes a gate or a hold, so this ends.

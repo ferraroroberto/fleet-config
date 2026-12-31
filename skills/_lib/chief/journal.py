@@ -151,7 +151,7 @@ def fit(text: str) -> str:
 
 
 def log_transition(path: Path, kind: str, text: str, ref: Optional[str] = None,
-                   actor: Optional[str] = None) -> Optional[str]:
+                   actor: Optional[str] = None, now: Optional[datetime] = None) -> Optional[str]:
     """`append` for a plan transition: a journal failure is logged and never raised.
 
     The plan was already written when this runs, and the chief's next move
@@ -159,7 +159,7 @@ def log_transition(path: Path, kind: str, text: str, ref: Optional[str] = None,
     good `plan` command into a failed one.
     """
     try:
-        return append(path, kind, fit(text), ref, actor=actor)
+        return append(path, kind, fit(text), ref, now=now, actor=actor)
     except Exception as exc:  # noqa: BLE001 -- any failure here must leave the plan command's result alone
         LOGGER.warning("⚠️ journal write skipped (%s %s): %s", kind, ref or "-", exc)
         return None

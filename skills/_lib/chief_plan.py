@@ -59,7 +59,8 @@ MAX_OPTIONS = 4
 TOP_FIELDS = {"version", "updated_at", "lanes", "queue", "waiting_on_roberto"}
 LANE_FIELDS = {"repo", "session", "item", "status", "model"}
 QUEUE_FIELDS = {"repo", "ref", "title", "status", "note", "model", "kind", "blocked_by", "brief", "after",
-                "trigger", "weight", "reason", "clears", "live", "children"}
+                "trigger", "weight", "reason", "clears", "live", "children",
+                "closed_at"}
 # A row's admission weight (`chief/admission.py`): heavy rows share the heavy slots.
 HEAVY, LIGHT = "heavy", "light"
 WEIGHTS = (HEAVY, LIGHT)
@@ -199,6 +200,8 @@ def validate(doc: Any) -> List[str]:
         _check_model(errors, where, row)
         _check_kind(errors, where, row)
         _check_dispatch_fields(errors, where, row)
+        if "closed_at" in row and not _is_stamp(row["closed_at"]):
+            errors.append(f"{where}.closed_at: must be a UTC timestamp like 2026-09-26T14:40:00Z")
     for i, row in enumerate(doc.get(history.HISTORY, [])):
         if isinstance(row, dict) and row.get("status") not in tuple(FINAL):
             errors.append(f"{history.HISTORY}[{i}].status: must be one of {', '.join(sorted(FINAL))}")
@@ -399,14 +402,17 @@ def update(
     with state_lock(path):
         doc = empty_plan() if reset else load(path)
         mutate(doc)
-        moved = reconcile.reconcile(doc, known)
-        doc["updated_at"] = iso_z(now or utc_now())
+        # One time for the file, the rows this write finishes and their journal lines.
+        moment = now or utc_now()
+        doc["updated_at"] = iso_z(moment)
+        moved = reconcile.reconcile(doc, known, doc["updated_at"])
         problems = validate(doc)
         if problems:
             raise ValueError("; ".join(problems))
         write_rows(path, doc)
     for change in moved:
-        journal.log_transition(journal.journal_for_plan(path), change.kind, change.text, change.ref, actor=actor)
+        journal.log_transition(journal.journal_for_plan(path), change.kind, change.text, change.ref,
+                               actor=actor, now=moment)
     if changes is not None:
         changes.extend(moved)
     return doc

@@ -30,7 +30,7 @@ The contract between the fleet chief, which writes the plan, and app-launcher's 
      "options": [{"label": "Merge", "description": "keep one copy", "recommended": true}, {"label": "Leave"}]}
   ],
   "history": [
-    {"repo": "app-launcher", "ref": "#1201", "title": "Board: fold the lanes", "status": "merged", "note": "4190488"}
+    {"repo": "app-launcher", "ref": "#1201", "title": "Board: fold the lanes", "status": "merged", "note": "4190488", "closed_at": "2026-09-26T12:10:00Z"}
   ]
 }
 ```
@@ -45,6 +45,7 @@ The contract between the fleet chief, which writes the plan, and app-launcher's 
 | `queue[].ref` | `#N`, local to `repo`. |
 | `queue[].status` | `queued` \| `building` \| `gate` \| `parked` \| `waiting-roberto`; `merged` and `closed` (its issue was closed as not planned) belong to `history`. |
 | `history[]` | The finished rows, oldest first: the same fields as `queue[]`, with `status` `merged` or `closed`. A ref is in `queue` or in `history`, never both. Optional, so older files load. |
+| `history[].closed_at` | UTC, `YYYY-MM-DDTHH:MM:SSZ`: when the row finished, the `ts` of the journal line written for it. The writer stamps it on the write that moves the row to `history` and drops it when the row returns to the queue. Optional: a row with no known time has none. |
 | `queue[].note` | Free text, one short line. |
 | `queue[].brief` | Path to the lane brief file for this issue (the chief writes it before queueing). `chief_ops.py drain` hands it to the lane it starts; a `queued` row without one is never drained. One line, at most 200 characters. |
 | `queue[].weight` | `heavy` or `light`, read by the admission queue (`skills/_lib/chief/admission.py`): heavy rows share the heavy slots. `plan add` stores a default (heavy for a repo with a `tests/e2e` tier or a `/propagate-vendored`/`/cleanup-fleet` brief, else light; drain's `documentation` audit rows are light); `plan set --weight` overrides it. A row with none gets the same default at dispatch, where a `documentation` label also makes it light. |
@@ -127,7 +128,7 @@ The Board groups the queue by these rows, so the rules live in code (`skills/_li
 
 Each row moved writes one journal line and prints `PLAN_CLOSED=`, `PLAN_UNBLOCKED=` or `PLAN_DROPPED=` (`DRAIN_…` in `drain`, `DRAIN_WOULD_…` in a dry run). `plan show` prints those lines on stderr, so its stdout stays the plan alone.
 
-`plan audit` lists every row that breaks a rule as `PLAN_VIOLATION rule=<n> …` with the command that fixes it, and changes nothing. It ends with `PLAN_AUDIT=clean` (exit 0), `violations` (exit 1) or `unknown` (exit 3: nothing wrong was found, but some state was not read). `plan audit --migrate` first settles the plan and copies a held row's note into its missing reason; what it still lists needs a person's word.
+`plan audit` lists every row that breaks a rule as `PLAN_VIOLATION rule=<n> …` with the command that fixes it, and changes nothing. It ends with `PLAN_AUDIT=clean` (exit 0), `violations` (exit 1) or `unknown` (exit 3: nothing wrong was found, but some state was not read). `plan audit --migrate` first settles the plan and copies a held row's note into its missing reason. It also gives a `history` row with no `closed_at` the time of its newest closing journal line, where the journal still holds one. What it still lists needs a person's word.
 
 ## Finished rows
 
