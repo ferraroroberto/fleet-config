@@ -562,6 +562,17 @@ def shell_words(text: str) -> list[str]:
     ]
 
 
+# A cmd.exe switch (`/s`, `/q`) vs. a Git Bash absolute path (`/e/automation/…`)
+# — both start with `/`, and treating the second as a flag would drop the
+# operand from the very command a guard exists to catch.
+_CMD_SWITCH_RE = re.compile(r"^/[A-Za-z]{1,3}$")
+
+
+def is_flag(token: str) -> bool:
+    """True for a `-x` option or a cmd.exe switch. `venv_discipline`, `package_guard`."""
+    return token.startswith("-") or bool(_CMD_SWITCH_RE.match(token))
+
+
 # Directory-changing verbs, Bash and PowerShell spellings, compared lowercased.
 # `secret_scan_guard` and `venv_discipline` each follow a
 # chain's `cd`s with their own tracker, since they differ on purpose about a

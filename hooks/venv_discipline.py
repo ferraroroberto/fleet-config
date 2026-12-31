@@ -233,18 +233,9 @@ def strip_nonexecuted_heredoc_bodies(cmd: str) -> str:
 
 # ------------------------------------------------------ .venv junction guard
 
-# A cmd.exe switch (`/s`, `/q`) vs. a Git Bash absolute path (`/e/automation/…`)
-# — both start with `/`, and treating the second as a flag would drop the
-# operand from the very command the guard exists to catch.
-_CMD_SWITCH_RE = re.compile(r"^/[A-Za-z]{1,3}$")
-
 # PowerShell resolves any unambiguous prefix of a parameter name, so `-r`,
 # `-rec` and `-Recurse` are all the same switch.
 _PS_RECURSE_RE = re.compile(r"^-r(?:e(?:c(?:u(?:r(?:s(?:e)?)?)?)?)?)?$", re.IGNORECASE)
-
-
-def _is_flag(token: str) -> bool:
-    return token.startswith("-") or bool(_CMD_SWITCH_RE.match(token))
 
 
 def _operand_path(raw: str, base: Path) -> Path:
@@ -454,7 +445,7 @@ def worktree_remove_operands(tokens: List[str]) -> Optional[List[str]]:
         return None
     workdir = _lib.git_globals(tokens, git + 1).workdir
     return [_lib.join_workdir(workdir, t)
-            for t in _without_redirects(tokens[index + 2:]) if not _is_flag(t)]
+            for t in _without_redirects(tokens[index + 2:]) if not _lib.is_flag(t)]
 
 
 def destructive_operands(segment: str) -> Tuple[Optional[str], List[str]]:
@@ -487,21 +478,21 @@ def destructive_operands(segment: str) -> Tuple[Optional[str], List[str]]:
             for t in tokens[1:]
         )
         if recursive:
-            return "rm -r", [t for t in tokens[1:] if not _is_flag(t)]
+            return "rm -r", [t for t in tokens[1:] if not _lib.is_flag(t)]
 
     # `Remove-Item -Recurse <path>` (PowerShell). PowerShell accepts any
     # unambiguous prefix of a parameter name, so `-r` and `-rec` are as legal
     # as `-Recurse` and must match too.
     if lowered[0] in {"remove-item", "ri", "rm", "del", "erase"}:
         if any(_PS_RECURSE_RE.match(t) for t in tokens[1:]):
-            return "Remove-Item -Recurse", [t for t in tokens[1:] if not _is_flag(t)]
+            return "Remove-Item -Recurse", [t for t in tokens[1:] if not _lib.is_flag(t)]
 
     # `rmdir /s <path>` / `del /s <path>` (cmd). Without `/s` both are safe:
     # `rmdir` removes a reparse point without following it, and `del` needs
     # `/s` before it will descend at all.
     if lowered[0] in {"rmdir", "rd", "del", "erase"}:
         if any(t.lower().lstrip("/").find("s") >= 0 and t.startswith("/") for t in tokens[1:]):
-            return lowered[0] + " /s", [t for t in tokens[1:] if not _is_flag(t)]
+            return lowered[0] + " /s", [t for t in tokens[1:] if not _lib.is_flag(t)]
 
     # `python -m venv [flags] <dir>` — creating or `--clear`-ing over a junction
     # writes through it just as surely as a delete does.
@@ -681,7 +672,7 @@ def directory_change(segment: str, base: Path,
     args = _without_redirects(tokens[1:])
     if verb in _lib.POP_VERBS:
         return ("pop", stack[-1]) if stack and not args else None
-    operands = [t for t in args if not _is_flag(t)]
+    operands = [t for t in args if not _lib.is_flag(t)]
     if len(operands) != 1 or _UNKNOWN_DIR_RE.search(operands[0]):
         return None
     target = Path(os.path.normpath(_operand_path(operands[0], base)))
