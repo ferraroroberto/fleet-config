@@ -860,7 +860,9 @@ class WindowsScopeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="scope_delay_") as folder:
             ready = Path(folder) / "pids"
             command = [sys.executable, "-I", "-c",
-                       f"import os,time;from pathlib import Path;Path({str(ready)!r}).write_text(f'{{os.getpid()}} {{os.getppid()}}');time.sleep(2)"]
+                       # Renamed into place: the parent reads as soon as the name exists.
+                       f"import os,time;from pathlib import Path;p=Path({str(ready)!r});t=p.with_suffix('.tmp');"
+                       f"t.write_text(f'{{os.getpid()}} {{os.getppid()}}');t.replace(p);time.sleep(2)"]
             scope = process_scope.ProcessScope()
             child = None
             def delayed(job, process):
