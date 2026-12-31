@@ -83,6 +83,8 @@ Per-topic references that the intro used to carry, one file each:
   attributes a port-exhaustion burst to a process.
 - **[`docs/operations/stall-probe.md`](docs/operations/stall-probe.md)** — the always-on host stall
   probe for whole-box freezes.
+- **[`docs/operations/listsync-prune.md`](docs/operations/listsync-prune.md)** — the weekly Job that
+  deletes OneDrive's ListSync logs older than 14 days.
 - **[`docs/operations/dead-code-beacon.md`](docs/operations/dead-code-beacon.md)** — the reversible
   `.pth` start beacon feeding the entry-point inventory
   (pilot: `automation`).
