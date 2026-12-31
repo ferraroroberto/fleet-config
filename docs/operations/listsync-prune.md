@@ -4,9 +4,11 @@ OneDrive's Microsoft Lists sync engine writes diagnostic logs of about 1 MB into
 
 ## Run it by hand
 
+From the repo root:
+
 ```powershell
-& E:/automation/fleet-config/.venv/Scripts/python.exe E:/automation/fleet-config/skills/_lib/listsync_prune.py --dry-run
-& E:/automation/fleet-config/.venv/Scripts/python.exe E:/automation/fleet-config/skills/_lib/listsync_prune.py
+& .\.venv\Scripts\python.exe skills/_lib/listsync_prune.py --dry-run
+& .\.venv\Scripts\python.exe skills/_lib/listsync_prune.py
 ```
 
 The dry run prints every file that would go and deletes nothing. A real run prints the files deleted, the space freed, the files skipped and the folder's size afterwards. That report is what the Jobs tab shows.
