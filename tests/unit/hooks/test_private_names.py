@@ -47,8 +47,8 @@ for text, want in [
     ("acme/secret-garden", {GARDEN}),
     ("secret-garden#12", {GARDEN}),
     ("https://github.com/acme/secret-garden.git", {GARDEN}),
-    ("E:/repos/secret-garden/app.py", {GARDEN}),
-    (r"E:\repos\secret-garden-wt-12\app.py", {GARDEN}),
+    ("E:/sample/secret-garden/app.py", {GARDEN}),
+    (r"E:\sample\secret-garden-wt-12\app.py", {GARDEN}),
     ("secret-garden-tools and my-secret-garden", set()),
     ("the secret garden", set()),
     ("secret-garden.com and secret-garden.py", set()),
@@ -129,10 +129,27 @@ try:
         "gh issue list --search secret-garden",
         "gh pr edit 5 --add-label secret-garden",
         "gh issue view 5 -R acme/secret-garden && git log --grep secret-garden",
-        "cd E:/repos/secret-garden-wt-1 && gh issue comment 5 -R acme/widget --body 'done'",
+        "cd E:/sample/secret-garden-wt-1 && gh issue comment 5 -R acme/widget --body 'done'",
         "ls secret-garden && gh issue comment 5 --body 'done'",
     ]:
         check(drive(cmd, public_repo) == "", f"allowed: {cmd!r}, got {drive(cmd, public_repo)[:80]!r}")
+
+    # ---- the real hook process, in each harness's refusal dialect ----
+    fixtures = REPO / "tests" / "fixtures" / "private_names"
+    launch = "import sys; sys.path.insert(0, sys.argv[1]); sys.argv = [sys.argv[2]]; import secret_scan_guard as g; g.main()"
+    for harness, target, want in (("claude", "acme/widget", 2), ("codex", "acme/widget", 0), ("codex", GARDEN, 0)):
+        done = subprocess.run(
+            [sys.executable, "-c", launch, str(REPO / "hooks"), f"C:/sample/.{harness}/hooks/secret_scan_guard.py"],
+            input=json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Bash", "cwd": str(tmp), "tool_input": {
+                "command": f"gh issue comment 5 -R {target} --body-file {(fixtures / 'naming_body.md').as_posix()}"}}),
+            capture_output=True, text=True, encoding="utf-8", timeout=60, creationflags=_lib.NO_WINDOW,
+            env={**os.environ, listing.PINNED_FILE_ENV: str(fixtures / "listing.json"), "PYTHONUTF8": "1"})
+        said = json.loads(done.stdout or "{}").get("hookSpecificOutput", {})
+        reason = done.stderr if harness == "claude" else said.get("permissionDecisionReason", "")
+        denied = done.returncode == 2 or said.get("permissionDecision") == "deny"
+        check(done.returncode == want and denied == (target != GARDEN)
+              and ("names 1 private repo(s)" in reason) == denied and "garden" not in reason.lower(),
+              f"{harness} process, target {target}: got exit {done.returncode} {done.stdout[:200]!r}")
 
     # ---- an unknown listing refuses with its own message; nothing else is touched ----
     text = drive(f"gh issue comment 5 --body-file {c}", public_repo, None, "`gh repo list` exited 1")

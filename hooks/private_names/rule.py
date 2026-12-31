@@ -99,8 +99,10 @@ def refusal(cmd: str, base: Path, read_body: Callable[[Path], Optional[str]]) ->
                 "broken, the owner can set `private_name_guard = false` under [global] in hooks/projects.toml.")
     named: FrozenSet[str] = frozenset()
     for post in found:
-        if _target(post) not in private:
-            named |= named_repos(_published(post, read_body), private, allow)
+        names = named_repos(_published(post, read_body), private, allow)
+        # The target costs a git spawn, so it is asked only for a post that names one.
+        if names and _target(post) not in private:
+            named |= names
     if not named:
         return None
     return (f"Blocked: this post names {len(named)} private repo(s), and its target is not a private repo. A private "

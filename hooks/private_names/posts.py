@@ -47,6 +47,9 @@ _API_FLAGS = {"-f": "raw", "--raw-field": "raw", "-F": "field", "--field": "fiel
               "-X": "method", "--method": "method", "-H": "skip", "--header": "skip", "-q": "skip", "--jq": "skip",
               "-t": "skip", "--template": "skip", "--hostname": "skip", "-p": "skip", "--preview": "skip",
               "--cache": "skip"}
+# Git Bash mounts this on the user's temp folder, which no Windows path rule knows.
+# security-exempt: a prefix compared with a path another command names; nothing is written there
+MSYS_TMP = "/tmp/"
 _WRITE_METHODS = {"POST", "PATCH", "PUT"}
 
 
@@ -106,9 +109,8 @@ def _cwd_at(text: str, base: Path, names: Dict[str, str]) -> Optional[Path]:
 
 
 def _resolve(raw: str, base: Optional[Path]) -> Optional[Path]:
-    # Git Bash mounts /tmp on the user's temp folder, which no Windows path rule knows.
-    if sys.platform == "win32" and raw.startswith("/tmp/"):
-        return Path(tempfile.gettempdir()) / raw[len("/tmp/"):]
+    if sys.platform == "win32" and raw.startswith(MSYS_TMP):
+        return Path(tempfile.gettempdir()) / raw[len(MSYS_TMP):]
     return shell_paths.resolve(raw, base)
 
 

@@ -13,7 +13,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "_lib"))
 from throwaway_dir import remove_dir  # noqa: E402
 
 HOOKS = REPO / "hooks"
-PRIVATE_NAMES = REPO / "tests" / "fixtures" / "private_names"
 sys.path.insert(0, str(HOOKS))
 import _lib  # noqa: E402
 from probe_codex_policies import (  # noqa: E402
@@ -53,8 +52,7 @@ def drive(hook: str, payload: dict, extra_env: dict[str, str] | None = None) -> 
     entry = f"C:/Users/test/.codex/hooks/{hook}.py"
     env = {k: v for k, v in os.environ.items() if k != "TELEGRAM_BOT_TOKEN"}
     env.update({"APP_LAUNCHER_SESSION_ID": "", "CLAUDE_SETTINGS_JSON_PATH":
-                str(Path(tempfile.gettempdir()) / "fleet-config-test-no-settings.json"),
-                "FLEET_PRIVATE_REPOS_FILE": str(PRIVATE_NAMES / "listing.json")})
+                str(Path(tempfile.gettempdir()) / "fleet-config-test-no-settings.json")})
     if extra_env:
         env.update(extra_env)
     return subprocess.run(
@@ -155,22 +153,6 @@ try:
     clean = drive("secret_scan_guard", pre_payload("Bash", {"command": "gh issue view 5"}, root))
     check(clean.returncode == 0 and not clean.stdout,
           "Codex secret-scan negative: gh read stays silent", clean.stdout + clean.stderr)
-
-    # Private repo names: a public post is denied with a count; the same body on a private repo passes.
-    naming = (PRIVATE_NAMES / "naming_body.md").as_posix()
-    for tool in ("Bash", "PowerShell"):
-        named = drive("secret_scan_guard", pre_payload(
-            tool, {"command": f"gh issue comment 5 -R acme/widget --body-file {naming}"}, root))
-        named_hso = output_json(named).get("hookSpecificOutput", {})
-        reason = named_hso.get("permissionDecisionReason", "")
-        check(named.returncode == 0 and named_hso.get("permissionDecision") == "deny"
-              and "names 1 private repo(s)" in reason and "garden" not in reason.lower(),
-              f"Codex private-name positive ({tool}): denied with a count, not the name",
-              named.stdout + named.stderr)
-    own = drive("secret_scan_guard", pre_payload(
-        "Bash", {"command": f"gh issue comment 5 -R acme/secret-garden --body-file {naming}"}, root))
-    check(own.returncode == 0 and not own.stdout,
-          "Codex private-name negative: a post to a private repo stays silent", own.stdout + own.stderr)
 
     # Dated docs: put the violation second to prove every patch target is read.
     dated = patch(("notes.txt", "safe"), ("docs/2026-09-05-retro.md", "bad"))
