@@ -100,6 +100,12 @@ and run its refresh flow inside this run.
 
 ### 3. Verification gate
 
+**One full gate per lane, last.** While fixing, run only the failed and affected
+tests, directly and not through `gate_evidence.py run --label gate`, so they never
+wait in the gate queue (fleet-config: `FLEET_GATE_ONLY=<unit>,<unit>` with
+`tests/run_acceptance.py`). Commit the docs and fixes first, then gate once. A red
+gate goes back to that loop, never straight to another gate.
+
 Run the gate the project's `CLAUDE.md` specifies (e.g.
 `C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -File scripts/verify-before-ship.ps1`)
 **through the evidence helper**, so its result is bound to the tree it ran
@@ -112,6 +118,9 @@ E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/skill
 It exits with the gate's own code; must exit 0. Do not proceed on a red gate.
 `GATE_CHEAP=fail` means a quick check failed before the queue and the gate did not run: fix it, then run
 again. Commit any file it says the static ratchet edited.
+Exit 6 with `EVIDENCE=refused` means nothing ran: this tree was already judged. `verdict=passed` →
+carry on with `check`; `verdict=failed` → fix it. Add `--flake-check` only to repeat the same tree
+because the failure looks like a flake, once, and say so in the PR body.
 No checker → say so explicitly, never claim tests passed when there are none.
 A structure-ratchet failure on root layout or placement is fixed by moving the
 file to where `docs/layout.md` says, never by adding an `extra_roots` entry.

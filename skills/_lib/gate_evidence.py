@@ -35,6 +35,11 @@ Subcommands
         and the repo's fast ratchets are clean. One that fails ends the run there, with no slot taken and no host
         asked; the record keeps it as an ``early_stop``, never a pass. ``--no-cheap`` goes straight to the queue.
 
+        A run labelled ``gate`` is refused, before any of that, on a tree its last full run already judged with
+        the same command, pass or fail: nothing runs, the record stays, the exit is ``REFUSED_EXIT`` (6) and the
+        last line is ``EVIDENCE=refused ...``. ``--flake-check`` marks a rerun that is meant to repeat the same tree. A run
+        narrowed by ``FLEET_GATE_ONLY`` is refused under this label too, because its pass would stand for the whole gate.
+
         A local run then queues for a gate slot (``port_sampler/guard.py``), so lanes gating
         together do not use up the machine's TCP ports. The wait, bounded, and its
         ``PORT_GUARD=...`` outcome are reported on stderr and never change the result.
@@ -151,6 +156,12 @@ DRAIN_TIMEOUT_SECONDS = 10
 SCAN_BUFFER_BYTES = 65536
 # `run --timeout-s`: the exit a gate ended at its ceiling reports, the `timeout` tool's convention.
 TIMED_OUT_EXIT = 124
+# `run --label gate` that was refused: nothing ran, so neither a pass nor a red gate.
+REFUSED_EXIT = 6
+# Exits that say nothing about the tree: the box lock stayed busy (or a ratchet was not confirmed), the run timed out,
+# the command never started. From SIGNAL_EXIT up, or below 0, the process was ended from outside.
+NO_VERDICT_EXITS = (3, TIMED_OUT_EXIT, 127)
+SIGNAL_EXIT = 128
 # `check` names this many of the tests a gate host left out; the record holds them all.
 NOT_RUN_SHOWN = 20
 _MAC_LINE_RE = re.compile(r"^\s*MAC_NIGHTLY:\s*unverified\s*\((?P<detail>.*)\)\s*$")
@@ -409,10 +420,15 @@ def _wants_units(argv: List[str]) -> bool:
 
 
 def run(repo: Path, label: str, argv: List[str], units: bool = False,
-        timeout_s: Optional[float] = None, cheap: bool = True) -> Tuple[int, str]:
+        timeout_s: Optional[float] = None, cheap: bool = True, flake_check: bool = False) -> Tuple[int, str]:
     """Run ``argv`` in ``repo`` once a slot is free, or its gate on a host; ``(exit_code, EVIDENCE=... line)``.
 
-    With ``cheap``, a repo's gate queues only after the cheap checks let it."""
+    With ``cheap``, a repo's gate queues only after the cheap checks let it. ``flake_check`` lets it repeat a tree
+    that was already judged."""
+    if label == gate_route.GATE_LABEL and not port_guard.nested():
+        refused = _refusal(repo, label, argv, flake_check)
+        if refused:
+            return REFUSED_EXIT, refused
     # The in-flight marker covers the wait too: a queued gate must not be compacted away.
     with inflight_marker(repo, label):
         # A gate inside a gate is part of its parent's run: it neither queues nor moves.
@@ -432,6 +448,41 @@ def run(repo: Path, label: str, argv: List[str], units: bool = False,
             return _run_in_slot(repo, label, argv, units, timeout_s, slot_env)
 
 
+def _refusal(repo: Path, label: str, argv: List[str], flake_check: bool) -> str:
+    """The ``EVIDENCE=refused`` line for a gate that must not run, after saying why on stderr; empty when it may."""
+    if os.environ.get(unit_ledger.ONLY_ENV, "").strip():
+        _note(f"❌ gate refused: {unit_ledger.ONLY_ENV} narrows this run, so its result cannot stand for the gate. "
+              "Run the named units directly, without gate_evidence.py.")
+        return f"EVIDENCE=refused label={label} reason=narrowed"
+    if flake_check:
+        return ""
+    evidence_path = git_path(repo, EVIDENCE_NAME)
+    record = _load(evidence_path).get(label) if evidence_path else None
+    if not isinstance(record, dict) or not _judged(record) or record.get("cmd_sha256") != _sha(_cmd_text(argv)):
+        return ""
+    current, _ = tree_hash(repo)
+    if current is None or record.get("wtree") != current:
+        return ""
+    passed = record["exit"] == 0
+    if passed and mac_nightly_state(repo, label)[0] == "unknown":
+        return ""  # the pass stands, but its output was not read to the end: only another run can answer that
+    verdict = "passed" if passed else "failed"
+    why = f" ({record['early_stop']})" if record.get("early_stop") else ""
+    step = ("Use that result: `check` prints FRESH." if passed else
+            "Fix the failure, run only the failed and affected tests directly (no gate queue), then run the gate once.")
+    _note(f"❌ gate refused: this exact tree already {verdict} the gate at {record.get('utc')}{why}. {step} "
+          "To repeat it on the same tree because the result may be a flake, add --flake-check.")
+    return f"EVIDENCE=refused label={label} reason=already_judged verdict={verdict} wtree={current[:12]}"
+
+
+def _judged(record: Dict[str, object]) -> bool:
+    """Did this record's run reach a verdict on its tree? The cheap checks alone, or a run cut short, did not."""
+    code = record.get("exit")
+    if record.get("cheap_only") or not isinstance(code, int) or isinstance(code, bool):
+        return False
+    return 0 <= code < SIGNAL_EXIT and code not in NO_VERDICT_EXITS
+
+
 def _run_cheap(repo: Path, label: str, argv: List[str]) -> Optional[Tuple[int, str]]:
     """``run``'s answer when a cheap check failed, or ``None`` when the gate may queue."""
     started = time.monotonic()
@@ -441,7 +492,7 @@ def _run_cheap(repo: Path, label: str, argv: List[str]) -> Optional[Tuple[int, s
     seconds = time.monotonic() - started
     before = tree_hash(repo)
     _log_gate_run(repo, CHEAP_LABEL, 1, gate_route.LOCAL, seconds, before[0])
-    facts: Dict[str, object] = {"where": gate_route.LOCAL, "seconds": round(seconds),
+    facts: Dict[str, object] = {"where": gate_route.LOCAL, "seconds": round(seconds), "cheap_only": True,
                                 "early_stop": f"cheap checks before the queue: {', '.join(failed)}"}
     return 1, _record(repo, label, argv, 1, before, facts, [], False)
 
@@ -731,6 +782,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     run_p.add_argument("--units", action="store_true", help="record per-unit history for a gate that reports it")
     run_p.add_argument("--timeout-s", type=float, help=f"end the gate's process tree past this; exit {TIMED_OUT_EXIT}")
     run_p.add_argument("--no-cheap", action="store_true", help="queue without the cheap checks; the gate is unchanged")
+    run_p.add_argument("--flake-check", action="store_true",
+                       help="repeat the gate on a tree it already judged, to tell a flake from a real result")
     chk = sub.add_parser("check")
     chk.add_argument("--label", required=True)
     chk.add_argument("--repo", type=Path, default=Path.cwd())
@@ -752,7 +805,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.cmd == "run":
         if not command:
             parser.error("run needs a command after --")
-        code, line = run(repo, args.label, command, units=args.units, timeout_s=args.timeout_s, cheap=not args.no_cheap)
+        code, line = run(repo, args.label, command, units=args.units, timeout_s=args.timeout_s, cheap=not args.no_cheap,
+                         flake_check=args.flake_check)
         sys.stdout.flush()
         print(line, flush=True)
         return code

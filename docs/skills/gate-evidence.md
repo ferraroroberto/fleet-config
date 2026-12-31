@@ -22,6 +22,19 @@ A failure is recorded like an early stop (below), so `check` answers `MISSING` a
 
 The static ratchet can sort imports in place. The line `the static ratchet edited files in place, commit them:` then names the files, and the gate runs on the edited tree. A gate started by another gate, and any other label, has no cheap checks. Tested in `tests/unit/gate_cheap/test_gate_cheap.py`.
 
+## One full gate per lane
+
+A lane fixes with the failed and affected tests, run directly, and gates once at the end. A direct run takes no gate slot. In this repo that is a test file run on its own, or `FLEET_GATE_ONLY=<unit>[,<unit>]` with `tests/run_acceptance.py`, using the names after `FAILED UNIT`.
+
+`run --label gate` holds a lane to that. It refuses, before the cheap checks and the queue, when the last recorded run of the same command already judged exactly this tree, pass or fail. Nothing runs, the record stays as it is, the exit is 6 and the last line is `EVIDENCE=refused label=gate reason=already_judged verdict=passed|failed`. Exit 6 is neither a pass nor a red gate: `check` still gives the answer.
+
+- **`run --flake-check` repeats the same tree on purpose**: a failure that looks like a flake, a failure whose cause was outside the tree (a full disk, a missing package), or an independent reviewer's own run.
+- **A run that reached no verdict may be repeated without a mark**: the cheap checks stopped it, the box lock stayed busy or a check was not confirmed (exit 3), it timed out (124), never started (127) or was killed. So may a pass whose Mac nightly state is still `unknown`, and a tree that could not be hashed.
+- **A gate narrowed by `FLEET_GATE_ONLY` is refused under this label** (`reason=narrowed`), marked or not, because its pass would stand for the whole gate.
+- Only the label's last record counts, so a tree gated, changed and changed back can be gated again. Other labels and a gate started inside a gate are never refused.
+
+Tested in `tests/unit/gate_cheap/test_gate_cheap.py`.
+
 ## Waiting for a gate slot
 
 `run` first queues until few enough other gates run and enough TCP ports are free, printing what it waits for and one `PORT_GUARD=ok|unknown|timeout|nested` line on stderr. The tree is hashed after the wait, so an edit made while queued does not void the evidence. The rules and the two settings are in [box-load-lock.md](box-load-lock.md).

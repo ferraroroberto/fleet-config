@@ -1,4 +1,5 @@
-"""Tests for skills/_lib/gate_cheap/ and its place before the queue in gate_evidence.py (fleet-config#2852).
+"""Tests for what gate_evidence.py does before the queue: the cheap checks in skills/_lib/gate_cheap/
+(fleet-config#2852) and the refusal to gate one unchanged tree twice (fleet-config#2853).
 
 The repo, its ratchet scripts, the evidence file and the slot folder are real, in temp folders; only the
 launcher's settings and the port reading are faked, so nothing depends on this machine's load.
@@ -140,6 +141,42 @@ def static_edit_is_gated(b: Bench) -> None:
           f"the gate's evidence is for the fixed tree ({line})")
 
 
+def judged_tree_is_refused(b: Bench) -> None:
+    b.write("app.py", "import json\n")
+    check(b.gate()[0] == 0, "fixture: the gate passes on a new tree")
+    code, line, err, ran = b.gate()
+    check(code == ge.REFUSED_EXIT and not ran and not b.took_slot, f"a second gate on that tree runs nothing ({code})")
+    check("EVIDENCE=refused" in line and "verdict=passed" in line and "--flake-check" in err, f"it says why and what to do ({line} {err})")
+    check(ge.check(b.repo, "gate")[0] == "FRESH", "the refusal keeps the recorded pass")
+    check(b.gate(label="e2e-full")[3] and b.gate(label="e2e-full")[3], "only the repo's gate is held to one run")
+    with mock.patch.dict(os.environ, {ge.unit_ledger.ONLY_ENV: "one_unit"}):
+        code, line, _, ran = b.gate(flake_check=True)
+    check(code == ge.REFUSED_EXIT and not ran and "reason=narrowed" in line, f"a run narrowed to some units is never the gate ({line})")
+
+    evidence = ge.git_path(b.repo, ge.EVIDENCE_NAME)
+    passed = ge._load(evidence)
+    for fields, refused, what in (
+            ({"exit": 1}, True, "a red one"),
+            ({"exit": 1, "early_stop": "2 fast units failed"}, True, "an early stop"),
+            ({"exit": 1, "early_stop": "docs", "cheap_only": True}, False, "the cheap checks alone"),
+            ({"exit": 3}, False, "a busy box lock"),
+            ({"exit": ge.TIMED_OUT_EXIT}, False, "a timeout"),
+            ({"exit": 127}, False, "a command that never started"),
+            ({"exit": 0xC000013A}, False, "a run that was killed"),
+            ({"cmd_sha256": "other"}, False, "another command")):
+        ge._store(evidence, {**passed, "gate": {**passed["gate"], **fields}})
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            line = ge._refusal(b.repo, "gate", [sys.executable, "-c", f"open({RAN!r}, 'w').close()"], False)
+        check(bool(line) is refused, f"{what} {'is' if refused else 'is not'} a verdict on the tree ({line!r})")
+        if "early_stop" in fields and refused:
+            check("2 fast units failed" in err.getvalue(), "the refusal repeats why the last gate failed")
+    ge._store(evidence, passed)
+    code, _, _, ran = b.gate(flake_check=True)
+    check(code == 0 and ran, "a rerun marked as a flake check runs")
+    b.write("app.py", "import re\n")
+    check(b.gate()[3], "an edited tree gates without a mark")
+
+
 tmp = Path(tempfile.mkdtemp(prefix="gate_cheap_"))
 bench = Bench(tmp)
 try:
@@ -150,6 +187,8 @@ try:
         unanswered_goes_on(bench)
         broken_file_is_caught(bench)
         static_edit_is_gated(bench)
+        bench.ratchet("static", "")
+        judged_tree_is_refused(bench)
 finally:
     remove_dir(bench.repo)
     remove_dir(tmp)
