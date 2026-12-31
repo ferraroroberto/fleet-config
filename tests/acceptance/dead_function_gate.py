@@ -6,7 +6,8 @@ while the code rots. The gate parses the runtime trees and fails on any
 top-level function whose name is never read as a name, attribute or import
 outside its own `def`. A call from `tests/` does not count, and neither does
 prose: a docstring or SKILL.md line that names the function is how the dead
-ones used to look alive.
+ones used to look alive. A function marked `@pytest.hookimpl` is called by
+pytest itself, by its name, so the mark is its caller.
 """
 from __future__ import annotations
 
@@ -29,6 +30,11 @@ def _referenced(tree: ast.AST) -> Set[str]:
     return refs
 
 
+def _is_pytest_hook(node: ast.AST) -> bool:
+    marks = (mark.func if isinstance(mark, ast.Call) else mark for mark in getattr(node, "decorator_list", []))
+    return any(isinstance(mark, ast.Attribute) and mark.attr == "hookimpl" for mark in marks)
+
+
 def dead_functions(sources: Dict[str, str]) -> List[str]:
     """`label:line name` for each top-level function in `sources` that no source in it references."""
     trees = {}
@@ -45,7 +51,7 @@ def dead_functions(sources: Dict[str, str]) -> List[str]:
             for node in tree.body
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
             and not (node.name.startswith("__") and node.name.endswith("__"))
-            and node.name not in refs]
+            and node.name not in refs and not _is_pytest_hook(node)]
 
 
 def _dead_function_unit_check() -> Tuple[int, int]:
@@ -65,4 +71,7 @@ def _dead_function_unit_check() -> Tuple[int, int]:
     check("dead_function: a docstring or a string that names the function is not a caller",
           dead_functions({"a.py": '"""calls :func:`orphan`."""\ndef orphan():\n    """orphan"""\nx = "orphan"\n'})
           == ["a.py:2 orphan"])
+    check("dead_function: a pytest hook needs no caller, another decorator does not excuse one",
+          dead_functions({"a.py": "@pytest.hookimpl(tryfirst=True)\ndef hook():\n    pass\n\n@functools.cache\ndef orphan():\n    pass\n"})
+          == ["a.py:6 orphan"])
     return check.failures, check.total
