@@ -183,6 +183,7 @@ def read_lane(path: str, since: float, until: float) -> Optional[Dict[str, Any]]
             for line in handle:
                 lane.add(line, until)
     except OSError as exc:
+        # security-exempt: a local report on this machine's own transcripts
         return {"error": str(exc)}
     if not lane.events or not lane.prompt or not _LANE_PROMPT.search(lane.prompt):
         return None

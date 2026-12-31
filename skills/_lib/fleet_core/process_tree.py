@@ -21,5 +21,6 @@ def end_tree(proc: subprocess.Popen) -> str:
             proc.kill()
         proc.wait(timeout=END_TIMEOUT_SECONDS)
     except (OSError, subprocess.SubprocessError) as exc:
+        # security-exempt: returned to a local command-line caller, which prints it for the operator
         return str(exc)
     return ""

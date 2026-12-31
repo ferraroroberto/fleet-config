@@ -87,6 +87,7 @@ function build(){
 }
 function meter(){
   const all=[...rows.values()],n=all.filter(r=>r.touched).length;
+  // security-exempt: only two counts reach this markup
   $("cnt").innerHTML=`${n}<small> of ${all.length} reviewed</small>`;
   $("pb").style.width=(all.length?100*n/all.length:0)+"%";
 }
