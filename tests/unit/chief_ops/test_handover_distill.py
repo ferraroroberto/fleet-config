@@ -104,11 +104,26 @@ def refusal_cases(root: Path) -> None:
     for label, bad in (("missing section", "## In-flight lanes\n- a"), ("overlong", reply("y" * d.BODY_MAX_CHARS)),
                        ("out of order", "\n".join(reversed(d.SECTIONS)))):
         code, line, prompts = run(state, bad)
-        check(code == 1 and "failed" in line and len(prompts) == 2, f"{label}: asked twice, then failed ({line})")
-        check(not (state / d.CURRENT_FILENAME).exists() and not (state / d.SIDECAR_FILENAME).exists(),
-              f"{label}: nothing is published")
+        check(code == 1 and "failed" in line and len(prompts) == 3, f"{label}: asked three times, then failed ({line})")
+        check(files(state) == {d.LOG_FILENAME}, f"{label}: nothing is published or archived")
     code, _line, prompts = run(state, "nonsense", reply())
     check(code == 0 and len(prompts) == 2, "a corrected second answer is published")
+
+    for over in (d.BODY_MAX_CHARS // 100, d.BODY_MAX_CHARS // 10):
+        long = reply("y" * (d.BODY_MAX_CHARS + over - len(reply(""))))
+        state = make_state(root, f"over_{over}")
+        code, line, prompts = run(state, long, reply("short"))
+        check(code == 0 and len(prompts) == 2, f"{over} over the cap: the retry publishes ({line})")
+        check(f"cut at least {len(long) - d.BODY_TARGET_CHARS} characters" in prompts[1] and long in prompts[1],
+              f"{over} over the cap: the retry sends the answer back with the size of the cut")
+        state = make_state(root, f"twice_{over}")
+        code, line, prompts = run(state, long, long, reply("short"))
+        check(code == 0 and f"at most {d.RETRY_TARGETS[1]} characters" in prompts[2],
+              f"{over} over twice: the third ask is stricter ({line})")
+
+    state = make_state(root, "late_fail", b"x" * (d.CHUNK_CHARS + 10))
+    code, line, _prompts = run(state, reply(), "nonsense")
+    check(code == 1 and files(state) == {d.LOG_FILENAME}, f"a failed last fold leaves no archive ({line})")
 
     state = make_state(root, "raced")
 
@@ -117,8 +132,8 @@ def refusal_cases(root: Path) -> None:
         return reply()
 
     code, line = d.distill(state, now=NOW, ask=racing)
-    check(code == 3 and "another pass published first" in line and not (state / d.CURRENT_FILENAME).exists(),
-          "a pass that lost the race publishes nothing")
+    check(code == 3 and "another pass published first" in line and not (state / d.CURRENT_FILENAME).exists()
+          and not (state / d.ARCHIVE_DIRNAME).exists(), "a pass that lost the race publishes and archives nothing")
     state = make_state(root, "unreadable_current")
     (state / d.CURRENT_FILENAME).write_bytes(b"\xff\xfe\xff")
     code, line, prompts = run(state)
@@ -210,7 +225,6 @@ def atomic_case(root: Path) -> None:
     raises and writes nothing, which is the outcome `distill` reports as failed.
     """
     state = make_state(root, "atomic")
-    archive = state / "a.md"
     stop, started, torn, published = threading.Event(), threading.Event(), [], []
 
     def reader() -> None:
@@ -232,7 +246,7 @@ def atomic_case(root: Path) -> None:
         for number in range(40):
             before = d._read_text(state / d.SIDECAR_FILENAME)
             try:
-                published.append(d.publish(state, body, b"x" * number, archive, before, "2026-11-30T00:00:00Z"))
+                published.append(d.publish(state, body, b"x" * number, "2026-11-30", before, "2026-11-30T00:00:00Z"))
             except PermissionError:
                 continue
     finally:

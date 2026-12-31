@@ -57,6 +57,8 @@ CURRENT_MAX_CHARS = 5500
 BODY_MAX_CHARS = 5200
 # What the model is asked for, so a small overshoot still publishes.
 BODY_TARGET_CHARS = 4500
+# What a refused reply's retries are told to fit, one per retry: the second is stricter than the first.
+RETRY_TARGETS = (BODY_TARGET_CHARS, BODY_TARGET_CHARS * 9 // 10)
 # One hub call's share of the log; a longer log is folded in over several calls, none of it dropped.
 CHUNK_CHARS = 200_000
 # A log written this recently means the chief is in the middle of a checkpoint.
@@ -77,6 +79,14 @@ class DistillError(Exception):
 
 class RefusedReply(DistillError):
     """The model answered, but not in the shape that may be published."""
+
+
+class OverlongReply(RefusedReply):
+    """The right shape, over the cap; `body` goes back to the model to be shortened."""
+
+    def __init__(self, body: str) -> None:
+        super().__init__(f"the reply is {len(body)} characters, over the {BODY_MAX_CHARS} limit")
+        self.body = body
 
 
 def _sha(data: bytes) -> str:
@@ -190,18 +200,31 @@ def checked_sections(reply: str) -> str:
     if body.endswith("```"):
         body = body[:-3].rstrip()
     if len(body) > BODY_MAX_CHARS:
-        raise RefusedReply(f"the reply is {len(body)} characters, over the {BODY_MAX_CHARS} limit")
+        raise OverlongReply(body)
     return body
 
 
+def correction(refused: RefusedReply, target: int) -> str:
+    """What a retry adds to the prompt. An overlong reply is sent back with the size of the cut."""
+    note = f"\nYour previous answer was refused: {refused}."
+    if not isinstance(refused, OverlongReply):
+        return f"{note} Answer again.\n"
+    return (f"{note} Shorten that answer, below, to at most {target} characters: cut at least "
+            f"{len(refused.body) - target} characters. Tighten the wording first, then drop the oldest settled "
+            f"decisions. Keep the four sections.\n\n===== PREVIOUS ANSWER =====\n{refused.body}\n===== END =====\n")
+
+
 def fold(previous: str, added: str, model: str, ask: Ask) -> str:
-    """One chunk folded into `previous`; a refused reply gets one corrected second try."""
+    """One chunk folded into `previous`; a refused reply is retried once per `RETRY_TARGETS` entry."""
     prompt = build_prompt(previous, added)
-    try:
-        return checked_sections(ask(prompt, model))
-    except RefusedReply as exc:
-        LOGGER.warning("⚠️ handover distill: %s; asking once more", exc)
-        return checked_sections(ask(f"{prompt}\nYour previous answer was refused: {exc}. Answer again.\n", model))
+    extra = ""
+    for target in RETRY_TARGETS:
+        try:
+            return checked_sections(ask(prompt + extra, model))
+        except RefusedReply as exc:
+            LOGGER.warning("⚠️ handover distill: %s; asking again", exc)
+            extra = correction(exc, target)
+    return checked_sections(ask(prompt + extra, model))
 
 
 # ---- files ------------------------------------------------------------------
@@ -253,21 +276,25 @@ def published_body(current: Optional[str]) -> str:
     return text[at:].strip() if at >= 0 else text.strip()
 
 
-def publish(state: Path, body: str, data: bytes, archive: Path, before: Optional[str], stamp: str) -> bool:
-    """Swap in the new state and sidecar; False when another pass published since `before` was read."""
-    text = (f"# Chief handover: current state\n\nDistilled {stamp} from {ARCHIVE_DIRNAME}/{archive.name}. "
-            f"Live data (plan, Board, GitHub) wins over this file on facts.\n\n{body}\n")
-    if len(text) > CURRENT_MAX_CHARS:
-        raise DistillError(f"the current state is {len(text)} characters, over the {CURRENT_MAX_CHARS} limit")
-    side = {"version": SIDECAR_VERSION, "offset": len(data), "sha256": _sha(data),
-            "archive": f"{ARCHIVE_DIRNAME}/{archive.name}", "distilled_at": stamp}
+def publish(state: Path, body: str, data: bytes, day: str, before: Optional[str], stamp: str) -> Optional[Path]:
+    """Archive `data`, swap in the new state and sidecar, and return the archive.
+
+    None, with nothing written, when another pass published since `before` was read.
+    """
     with state_lock(state / SIDECAR_FILENAME):
         if _read_text(state / SIDECAR_FILENAME) != before:
-            return False
+            return None
+        archive = write_archive(state, data, day)
+        text = (f"# Chief handover: current state\n\nDistilled {stamp} from {ARCHIVE_DIRNAME}/{archive.name}. "
+                f"Live data (plan, Board, GitHub) wins over this file on facts.\n\n{body}\n")
+        if len(text) > CURRENT_MAX_CHARS:
+            raise DistillError(f"the current state is {len(text)} characters, over the {CURRENT_MAX_CHARS} limit")
+        side = {"version": SIDECAR_VERSION, "offset": len(data), "sha256": _sha(data),
+                "archive": f"{ARCHIVE_DIRNAME}/{archive.name}", "distilled_at": stamp}
         # The state first: a reader between the two pairs it with the older offset, a repeat and never a gap.
         atomic_write_text(state / CURRENT_FILENAME, text, newline="\n", replace_retries=10)
         atomic_write_text(state / SIDECAR_FILENAME, json.dumps(side) + "\n", newline="\n", replace_retries=10)
-    return True
+    return archive
 
 
 # ---- the pass ---------------------------------------------------------------
@@ -300,14 +327,15 @@ def _run_pass(state: Path, model: str, full: bool, now: float, ask: Ask) -> Tupl
     if not added:
         return 0, "HANDOVER_DISTILL=nothing reason=nothing appended since the last distill"
     when = datetime.fromtimestamp(now, timezone.utc)
-    archive = write_archive(state, data, when.astimezone().strftime("%Y-%m-%d"))
     # A state whose offset no longer holds still carries open items, so the model gets it too.
     body = "" if full else published_body(current)
     chunks: List[str] = [added[at:at + CHUNK_CHARS] for at in range(0, len(added), CHUNK_CHARS)]
     for number, chunk in enumerate(chunks, 1):
         LOGGER.info("ℹ️ handover distill: folding part %d of %d", number, len(chunks))
         body = fold(body, chunk, model, ask)
-    if not publish(state, body, data, archive, before, when.strftime("%Y-%m-%dT%H:%M:%SZ")):
+    archive = publish(state, body, data, when.astimezone().strftime("%Y-%m-%d"), before,
+                      when.strftime("%Y-%m-%dT%H:%M:%SZ"))
+    if archive is None:
         return SKIPPED_EXIT, "HANDOVER_DISTILL=skipped: another pass published first"
     return 0, (f"HANDOVER_DISTILL=done archive={archive.name} snapshot_bytes={len(data)} parts={len(chunks)} "
                f"current_chars={len(body)}")
