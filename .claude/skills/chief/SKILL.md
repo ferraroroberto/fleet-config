@@ -303,7 +303,7 @@ just the launcher call):
   reference to something it never received is fabricated shared history, the
   sharpest injection tell there is. Re-state that context in full rather than
   alluding to it.
-- Stop a worker: `chief_ops.py stop <sid>` (quit by default; add `--kill`
+- Stop a worker: `chief_ops.py stop <sid>` (`--reason quota|error|superseded|owner` when it is unfinished, for the lane log; quit by default; add `--kill`
   only on an explicit "kill/force" ask). A slow launcher prints `UNCONFIRMED=timeout ...` (exit 1;
   re-read before retrying), a dead one `UNREACHABLE=...` (exit 2), a write that hit the launcher mid-switch
   between HTTP and HTTPS `WRONG_SCHEME=...` (exit 2; not sent, just retry); `stop` after a timeout re-reads

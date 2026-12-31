@@ -35,7 +35,12 @@ os.environ.pop("APP_LAUNCHER_SESSION_ID", None)
 import active_issue  # noqa: E402
 import chief_managed  # noqa: E402
 from chief.dispatch import lane_agent  # noqa: E402
-from lane_log import cli, report, store  # noqa: E402
+from lane_log import cli, record, report, store  # noqa: E402
+
+# GitHub as the lane log sees it: the merged PRs of a branch and the issue's state.
+github = {"prs": [{"mergedAt": "2999-01-01T00:00:00Z"}], "state": "CLOSED"}
+record._gh_json = lambda args: github["prs"] if args[0] == "pr" else {"state": github["state"]}
+active_issue.git_run.origin_slug = lambda path, **_: "owner/demo-repo"
 
 START = datetime.now(timezone.utc) - timedelta(minutes=90)
 END = START + timedelta(minutes=45)
@@ -149,6 +154,44 @@ try:
     check(rc == 0 and "ACTIVE_ISSUE=removed" in out, "an unwritable log does not fail the remove")
     shutil.rmtree(store.log_file())
 
+    def last_row():
+        return store.read_rows(store.log_file())[-1]
+
+    github.update(prs=[], state="CLOSED")
+    active_issue.add_marker(work, 13, "feat/13-gone")
+    run_quiet(["remove", str(work), "13"], active_issue.main)
+    check(last_row()["outcome"] == "closed-no-pr", "a lane closed with no merged PR is not a merge")
+
+    # ---- outcomes: the pull request decides a merge, not the issue's state ----
+    lane = {**marker, "slug": "owner/demo"}
+    for prs, state, want in (([{"mergedAt": store.iso_z(at(30))}], "CLOSED", "merged"),
+                             ([], "CLOSED", "closed-no-pr"),
+                             ([{"mergedAt": store.iso_z(at(-30))}], "CLOSED", "closed-no-pr"),
+                             ([], "OPEN", "stopped"),
+                             (None, "CLOSED", "unknown"),
+                             ([], None, "unknown")):
+        github.update(prs=prs, state=state)
+        check(record.lane_outcome(lane) == want, f"{prs} with issue {state} -> {want}")
+
+    github.update(prs=[], state="OPEN")
+    os.environ["APP_LAUNCHER_SESSION_ID"] = "sid-quota"
+    run_quiet(["add", str(work), "14", "feat/14-q"], active_issue.main)
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        chief_commands._log_stopped_lanes("sid-quota", "quota")
+    check((last_row()["issue"], last_row()["outcome"], last_row().get("reason")) == (14, "stopped", "quota")
+          and "LANE_LOG=stopped" in out.getvalue(), f"a stopped unfinished lane gets a row ({out.getvalue()!r})")
+    before = len(store.read_rows(store.log_file()))
+    chief_commands._log_stopped_lanes("sid-quota", None)
+    check(len(store.read_rows(store.log_file())) == before, "stopping it again logs nothing more")
+
+    run_quiet(["add", str(work), "15", "feat/15-r"], active_issue.main)
+    os.environ["APP_LAUNCHER_SESSION_ID"] = "sid-next"
+    run_quiet(["add", str(work), "15", "feat/15-r"], active_issue.main)
+    os.environ.pop("APP_LAUNCHER_SESSION_ID")
+    check((last_row()["issue"], last_row()["outcome"], last_row().get("reason")) == (15, "stopped", "replaced"),
+          "a session taking over an issue logs the earlier lane as stopped")
+
     # ---- summary ----
     now = datetime.now(timezone.utc)
 
@@ -163,15 +206,20 @@ try:
     since = now - timedelta(days=7)
     kept = report.rows_since(rows, since, {"pub"})
     entries = report.summarize(kept)
+    unfinished = [{**rows[0], "outcome": "stopped", "minutes": 900},
+                  {**rows[0], "outcome": "closed-no-pr", "minutes": 1}]
+    mixed = next(e for e in report.summarize(rows[:3] + unfinished) if e["model"] == "claude / opus")
+    check((mixed["merged"], mixed["stopped"], mixed["closed_no_pr"], mixed["median_minutes"]) == (3, 1, 1, "40"),
+          f"only merged rows count as merges or enter the medians ({mixed})")
     check(len(kept) == 4, "rows outside the window or on a non-public repo are left out")
     opus = next(e for e in entries if e["model"] == "claude / opus")
-    check((opus["lanes"], opus["median_minutes"], opus["median_gate_reds"], opus["median_steers"])
+    check((opus["merged"], opus["median_minutes"], opus["median_gate_reds"], opus["median_steers"])
           == (3, "40", "1", "0"), f"counts and medians per model ({opus})")
     check(entries[0]["model"] == "claude / opus", "most lanes first")
     text = report.render(entries, since, now)
-    check("claude / opus | 3 | 40 | 1 | 0 |" in text and "secret-repo" not in text and "pub" not in text.replace("public", ""),
+    check("claude / opus | 3 | 0 | 0 | 0 | 40 | 1 | 0 |" in text and "secret-repo" not in text and "pub" not in text.replace("public", ""),
           "the table names no repo")
-    check("No finished lanes" in report.render([], since, now), "an empty window says so")
+    check("No lanes in the window" in report.render([], since, now), "an empty window says so")
 
     for r in rows:
         store.append_log_row(r)
