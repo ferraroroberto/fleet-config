@@ -308,6 +308,7 @@
     "scheduled_runner": 97,
     "scheduled_runner_reap": 7,
     "scoped_discovery": 101,
+    "screen_files": 1,
     "send_file": 1,
     "session_state_writes": 1,
     "shell_parse": 13,
