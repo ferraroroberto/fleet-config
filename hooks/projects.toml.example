@@ -391,6 +391,9 @@ telegram_chat_log       = "-1004387099086"   # activity record and weekly digest
 # file (.env, *config*.json, ...). A false positive is fixed here, at once:
 #   secret_read_allow = ["*/some-repo/config/public_config.json"]   # path globs that may print
 #   secret_read_guard = false                                       # read sink off; commit/publish sinks stay on
+# It also refuses a post to a non-private GitHub repo that names a private one:
+#   private_name_allow = ["some-repo"]   # reads as prose; counts only as owner/name or name#N
+#   private_name_guard = false           # rule off
 # safe_kill_guard refuses these inside a scheduled run, where the restarted app
 # would die with the run (detached_restart.py is the way through). Default shown;
 # [] turns the rule off.

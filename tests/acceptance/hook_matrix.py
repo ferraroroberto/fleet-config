@@ -27,6 +27,7 @@ from acceptance.hook_cases.lifecycle_hooks import (
     py_syntax_cases,
 )
 from acceptance.hook_cases.package_guards import PACKAGE_GUARD_CASES
+from acceptance.hook_cases.private_names import PRIVATE_NAME_CASES
 from acceptance.hook_cases.safe_kill import SAFE_KILL_CASES
 from acceptance.hook_cases.shell_guards import (
     CONTEXT_FILTER_HOOK_CASES,
@@ -48,6 +49,7 @@ def matrix_cases() -> Tuple[List[Case], Path]:
     cases: List[Case] = [
         *PRE_COMMIT_CASES,
         *SECRET_SCAN_CASES,
+        *PRIVATE_NAME_CASES,
         *SAFE_KILL_CASES,
         *HOST_POWER_CASES,
         *VENV_CASES,

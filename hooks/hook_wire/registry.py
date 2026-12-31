@@ -94,6 +94,10 @@ class GlobalConfig:
     # Machine-local so a false positive is fixed without a merge.
     secret_read_guard: bool = True
     secret_read_allow: Sequence[str] = ()
+    # The private-repo-name rule on public GitHub posts: off switch, and repo
+    # names that read as prose and count only as `owner/name` or `name#N`.
+    private_name_guard: bool = True
+    private_name_allow: Sequence[str] = ()
     # Restarts safe_kill_guard refuses inside a scheduled run, each
     # "<script> <arg> …". An empty list turns the rule off.
     scheduled_restart_commands: Sequence[str] = DEFAULT_SCHEDULED_RESTART_COMMANDS
@@ -138,6 +142,9 @@ def load_registry(path: Optional[Path] = None) -> Registry:
     raw_allow = globals_table.get("secret_read_allow", [])
     secret_read_allow = tuple(
         g for g in (raw_allow if isinstance(raw_allow, list) else []) if isinstance(g, str) and g)
+    raw_names = globals_table.get("private_name_allow", [])
+    private_name_allow = tuple(
+        n for n in (raw_names if isinstance(raw_names, list) else []) if isinstance(n, str) and n)
     raw_restarts = globals_table.get("scheduled_restart_commands")
     # Anything but a list keeps the default: a typo must not turn the rule off.
     restarts = (tuple(c for c in raw_restarts if isinstance(c, str) and c.strip())
@@ -179,6 +186,8 @@ def load_registry(path: Optional[Path] = None) -> Registry:
             board_url=board_url,
             secret_read_guard=secret_read_guard,
             secret_read_allow=secret_read_allow,
+            private_name_guard=globals_table.get("private_name_guard", True) is not False,
+            private_name_allow=private_name_allow,
             scheduled_restart_commands=restarts,
             never_kill_projects=never_projects,
         ),

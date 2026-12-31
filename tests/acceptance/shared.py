@@ -174,6 +174,9 @@ def hook_env(extra_env: Dict[str, str] | None = None) -> Dict[str, str]:
     # be able to point the suite back at live state. Checks that want their own
     # dir pass it through `extra_env`, which still wins below.
     env["CLAUDE_HOOKS_STATE_DIR"] = TEMP_STATE_DIR
+    # secret_scan_guard asks which repos are private before any `gh` post; the
+    # synthetic listing keeps a real `gh repo list` and real names out of the suite.
+    env["FLEET_PRIVATE_REPOS_FILE"] = str(REPO / "tests" / "fixtures" / "private_names" / "listing.json")
     if extra_env:
         env.update(extra_env)
     return env

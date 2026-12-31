@@ -48,7 +48,7 @@ A hook is a small program the agent harness runs on a tool-call event. A `PreToo
 The hooks that protect quality, in plain terms:
 
 - **No attribution trailer** (`hooks/pre_commit_no_ai_trailer.py`): refuses an AI attribution trailer or session link in a commit message, in a `-F` message file, or in a `gh` issue or pull-request body.
-- **Secret scan** (`hooks/secret_scan_guard.py`): refuses a live credential in a commit diff, in a command, in a `gh` body, and a command or tool call that would print a secret-bearing file.
+- **Secret scan** (`hooks/secret_scan_guard.py`): refuses a live credential in a commit diff, in a command, in a `gh` body, and a command or tool call that would print a secret-bearing file. It also refuses a `gh` post that names a private repo when its target is not private (`hooks/private_names/`).
 - **Default-branch guard, edit half and commit half** (`hooks/branch_before_edit_guard.py`, `hooks/main_commit_guard.py`): a dispatched agent may not edit tracked files while its checkout sits on the default branch, and `git commit` on the default branch is refused unless a short-lived, path-scoped marker covers every staged file. Both halves are live in Claude Code; see [what is on by default](#what-is-on-by-default).
 - **Dangerous operations** (`hooks/safe_kill_guard.py`): refuses a force-push to the default branch, `--no-verify`, a blanket kill of every Python process, a kill that would reach app-launcher or a session host, and commands that would power off the host.
 - **Environment discipline** (`hooks/venv_discipline.py`, `hooks/bash_windows_path_guard.py`, `hooks/bash_cmdexe_syntax_guard.py`): wrong-interpreter and wrong-shell mistakes that otherwise fail silently.
