@@ -462,3 +462,20 @@ gate       = ["{python}", "-m", "pytest", "-q", "tests/api/security"]
 # Nightly CI on the Mac (project-scaffolding docs/testing/mac-runner.md).
 [ci.nightly]
 skip_reason = "The gate is tests/run_acceptance.py; its script-style tests stop pytest at collection"
+
+# [port_host_ratchet] -- fleet_ratchets.port_host_ratchet fails when a script or code file gains a port,
+# host or hub-address literal beyond .ratchets/port-host.json. The resolver listed owns the launcher's
+# default address; the hub defaults have no single owner yet, so they are baselined.
+[port_host_ratchet]
+enabled   = true
+baseline  = ".ratchets/port-host.json"
+resolvers = ["skills/_lib/chief/launcher_scheme.py"]
+
+# [clean_tree_ratchet] -- fleet_ratchets.clean_tree_ratchet fails when a start of this repo's code writes a
+# path into the work tree. This repo starts as the hooks a harness runs, so the smoke runs the PreToolUse
+# shell guards once each, with their state and home folder in the run's scratch folder.
+[clean_tree_ratchet]
+enabled      = true
+baseline     = ".ratchets/clean-tree.json"
+smoke        = ["{python}", "tests/_lib/start_smoke.py"]
+data_dir_env = "CLAUDE_HOOKS_STATE_DIR"

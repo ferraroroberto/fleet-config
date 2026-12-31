@@ -26,7 +26,7 @@ fleet-map freshness guards (`architecture_guards`), the static AST spawn-flag
 scanner (`spawn_scanner`), the hooks/ <-> skills/_lib tree-independence gate
 (`tree_boundary`), the ratchet table (`ratchet_stages`: static, docs, structure,
 comment, instruction, doc-reference, dead-code, convention, request-budget,
-glossary, personal-data, start-here and security), the runtime-write ratchet and the
+glossary, personal-data, start-here, security, port-host and clean-tree), the runtime-write ratchet and the
 snapshot/probe bracket around the whole run (`runtime_write/runtime_write_ratchet_gate`), the
 fleet-scope enumeration guard (`fleet_scope_guard`), the ratchet and skills
 index drift check (`docs_index/`), the foreign-tool-id-leak
@@ -174,6 +174,7 @@ from acceptance.prose_guards.skill_rule_checks import (  # noqa: E402
     _skill_git_rules_check,
 )
 from acceptance.ratchet_stages import (  # noqa: E402
+    _clean_tree_ratchet_check,
     _comment_ratchet_check,
     _conventions_ratchet_check,
     _dead_code_ratchet_check,
@@ -183,6 +184,7 @@ from acceptance.ratchet_stages import (  # noqa: E402
     _instruction_delta_check,
     _instruction_ratchet_check,
     _personal_data_ratchet_check,
+    _port_host_ratchet_check,
     _request_budget_ratchet_check,
     _security_ratchet_check,
     _start_here_ratchet_check,
@@ -237,7 +239,7 @@ _RATCHET_CHECKS = (
     _instruction_ratchet_check, _instruction_delta_check, _doc_refs_ratchet_check, _dead_code_ratchet_check,
     _conventions_ratchet_check, _runtime_write_ratchet_check, _request_budget_ratchet_check,
     _glossary_ratchet_check, _personal_data_ratchet_check, _start_here_ratchet_check,
-    _security_ratchet_check,
+    _security_ratchet_check, _port_host_ratchet_check, _clean_tree_ratchet_check,
 )
 # One named home per shared behaviour, no private copies: the single-home scan and
 # the git global-option walk it points at. The dead-function scan keeps the home

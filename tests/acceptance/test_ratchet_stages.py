@@ -260,6 +260,27 @@ def start_here_case() -> Case:
     ])
 
 
+def port_host_case() -> Case:
+    clean = "PORT = None\n"
+    return Case("app.py:1: [port-literal]", {**table("port_host"), "app.py": clean}, [
+        NO_BASELINE, INIT, CLEAN,
+        Step("a new port literal fails naming the file and the rule", 1, ("app.py", "port-literal"),
+             {"app.py": "PORT = 8765\n"}),
+        Step("reverting passes again", 0, files={"app.py": clean}),
+    ])
+
+
+def clean_tree_case() -> Case:
+    quiet, writes = "pass\n", "open('left.txt', 'w').close()\n"
+    tree = {**table("clean_tree", 'smoke = ["{python}", "smoke.py"]\n'), "smoke.py": quiet}
+    return Case("tree-write: left.txt", tree, [
+        NO_BASELINE, INIT, CLEAN,
+        Step("a start that writes into the tree fails naming the path", 1, ("left.txt",), {"smoke.py": writes}),
+        Step("a quiet start passes again", 0, files={"smoke.py": quiet, "left.txt": None}),
+        Step("a start that exits non-zero exits 3", 3, ("NOT CONFIRMED",), {"smoke.py": "raise SystemExit(1)\n"}),
+    ])
+
+
 def _clone_block() -> str:
     # 15 lines, ~150 tokens: over jscpd's min_lines=10 / min_tokens=100 defaults.
     return "".join(f"value_{i} = compute({i}, 'label_{i}') + offset_{i}\n" for i in range(15))
@@ -376,6 +397,7 @@ try:
         "instruction": instruction_case(), "personal_data": personal_data_case(scratch),
         "request_budget": request_budget_case(), "security": security_case(), "start_here": start_here_case(),
         "static": static_case(scratch), "structure": structure_case(),
+        "port_host": port_host_case(), "clean_tree": clean_tree_case(),
     }
     check(set(CASES) == set(stages.STAGES), f"every stage has a case, and no more: {set(CASES) ^ set(stages.STAGES)}")
     # static's end-to-end steps need ruff and jscpd; a machine without them fails, never skips.

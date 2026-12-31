@@ -100,6 +100,12 @@ _ROWS = (
     # Mostly Semgrep, which takes several times longer on a box running other gates (over 9 minutes seen).
     Stage("security", 1500, "no blocking finding beyond the baseline", "a blocking security finding beyond the baseline",
           "a listed scanner did not run, or a new finding could not be judged"),
+    Stage("port_host", 120, "no port or host literal beyond its baseline", "a new port or host literal",
+          "the sources could not be read, so nothing was checked"),
+    # The script bounds the smoke itself (`timeout_s`); this only has to outlast it and two tree reads.
+    Stage("clean_tree", 360, "starting the repo writes nothing into the work tree beyond its baseline",
+          "the start smoke wrote into the work tree",
+          "the start smoke or git could not be observed, so nothing was checked"),
 )
 
 STAGES: Dict[str, Stage] = {row.name: row for row in _ROWS}
@@ -145,6 +151,8 @@ _glossary_ratchet_check = _check_of("glossary")
 _personal_data_ratchet_check = _check_of("personal_data")
 _start_here_ratchet_check = _check_of("start_here")
 _security_ratchet_check = _check_of("security")
+_port_host_ratchet_check = _check_of("port_host")
+_clean_tree_ratchet_check = _check_of("clean_tree")
 
 
 def _instruction_delta_check() -> Tuple[int, int]:

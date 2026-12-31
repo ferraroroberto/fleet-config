@@ -34,6 +34,7 @@ Versioned home for user-scope coding-agent configuration. After `install.ps1`, `
 - `personal_data`: `docs/ratchets/safety/personal-data-ratchet.md`
 - `start_here`: `docs/ratchets/writing/start-here-ratchet.md`
 - `security`: `docs/ratchets/safety/security-ratchet.md`. semgrep, pip-audit and gitleaks run from `PATH`, never this venv.
+- `port_host`, `clean_tree`: the scaffold docs their rows in `docs/ratchets.md` link.
 
 ## Internal architecture
 
