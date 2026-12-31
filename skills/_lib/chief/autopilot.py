@@ -29,7 +29,9 @@ leaves every other event exactly where the chief's `inbox` finds it.
    (`mailbox.claim_one`), and the existing verbs run in order: `stop` (when
    the session is still live), `plan set --status merged` (when the plan has
    the row), `sweep --apply`, `ack`. A step that fails puts the event back
-   unclaimed (`mailbox.release_claim`) for the chief.
+   unclaimed (`mailbox.release_claim`) for the chief. The sweep covers the whole
+   fleet, so it fails a close-out only when this lane's own `<repo>-wt-<N>` is
+   still there; other worktrees it keeps are printed as `AUTOPILOT_SWEEP=info`.
 4. **Drain once.** `drain` then fills the freed slots with every rail it has.
    Its one retry is an unconfirmed dispatch: the Board is polled for the lane
    for up to `UNCONFIRMED_POLL_SECONDS`, a lane that appears is marked
@@ -81,7 +83,7 @@ import dirty_tree_check
 import git_run
 from fleet_core import state_rows
 
-from . import commands, digest, journal, launcher, mailbox, plan_cli, rails
+from . import chief_sweep, commands, digest, journal, launcher, mailbox, plan_cli, rails
 from .drain import drain
 from .plan_groups import history
 
@@ -467,7 +469,7 @@ def close_lane(args: argparse.Namespace, inbox: Path, path: Path, event: Dict[st
     steps: List[Callable[[], Optional[str]]] = [
         lambda: _stop_if_live(args, str(event.get("launcher_sid") or "")),
         lambda: _mark_plan_merged(plan_path, ref),
-        lambda: _sweep(args),
+        lambda: _sweep(args, str(event["repo"]), int(event["number"])),
     ]
     for step in steps:
         failure = step()
@@ -475,12 +477,29 @@ def close_lane(args: argparse.Namespace, inbox: Path, path: Path, event: Dict[st
             mailbox.release_claim(inbox, held, path.name)
             return "unknown", failure
     mailbox.ack_events(inbox, [str(event["id"])])
-    return "closed", "lane stopped, plan merged, worktrees swept"
+    return "closed", "lane stopped, plan merged, own worktree gone"
 
 
-def _sweep(args: argparse.Namespace) -> Optional[str]:
-    rc, out = _run_quiet(commands.cmd_sweep, argparse.Namespace(root=None, apply=True, base_url=args.base_url))
-    return None if rc == 0 else f"sweep left a worktree it could not remove ({_first_line(out)})"
+def _sweep(args: argparse.Namespace, repo: str, number: int) -> Optional[str]:
+    """Run the fleet-wide sweep; the failure reason only when this lane's own worktree is still there.
+
+    Its exit code counts every folder in the fleet that stays, and a busy fleet always has one."""
+    _, out = _run_quiet(commands.cmd_sweep, argparse.Namespace(root=None, apply=True, base_url=args.base_url))
+    name = f"{repo}{chief_sweep.WT_SEP}{number}"
+    own = "no sweep row for it"
+    for line in (raw.strip() for raw in out.splitlines()):
+        parts = line.split()
+        if len(parts) > 1 and parts[1].casefold() == name.casefold():
+            own = " ".join(parts)
+        elif line.startswith((chief_sweep.IN_USE + " ", "ERROR=")) or "-> STAYS" in line or "-> KEPT" in line:
+            print(f"AUTOPILOT_SWEEP=info {line}")
+    try:
+        (chief_sweep.default_root() / name).lstat()
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        return f"sweep: this lane's worktree {name} not checked ({type(exc).__name__})"
+    return f"sweep left this lane's worktree {name} ({own})"
 
 
 def _first_line(text: str) -> str:
