@@ -45,6 +45,13 @@ function Assert-Exit([string]$what) {
     if ($LASTEXITCODE -ne 0) { throw "$what failed with exit $LASTEXITCODE" }
 }
 
+# Windows PowerShell 5.1 turns a redirected native stderr line into an error, and 'Stop' would end the script on it.
+function Test-GitHubSignIn {
+    $ErrorActionPreference = 'Continue'
+    gh auth status *> $null
+    return ($LASTEXITCODE -eq 0)
+}
+
 if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
     throw 'winget is missing. Install "App Installer" from the Microsoft Store, then run this again.'
 }
@@ -64,8 +71,7 @@ foreach ($id in $Packages.Keys) {
     }
 }
 
-gh auth status *> $null
-if ($LASTEXITCODE -ne 0) {
+if (-not (Test-GitHubSignIn)) {
     Write-Host 'GitHub sign-in is needed for the private repos.'
     gh auth login --hostname github.com --git-protocol https --web
     Assert-Exit 'gh auth login'

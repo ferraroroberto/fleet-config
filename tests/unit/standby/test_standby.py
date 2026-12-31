@@ -12,6 +12,7 @@ import logging
 import os
 import socket
 import sqlite3
+import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -30,6 +31,34 @@ from throwaway_dir import throwaway_dir  # noqa: E402
 
 _h = CheckHarness()
 check = _h.check
+#: Runs bootstrap.ps1 with every tool replaced: nothing is installed, signed in to or cloned. The first `gh auth status`
+#: writes to stderr and exits 1, as it does on a clean machine.
+BOOTSTRAP_DRIVER = r"""
+param([string]$Script, [string]$Scratch)
+$global:calls = @(); $global:signedIn = $false; $global:Scratch = $Scratch
+function global:winget { $global:calls += "winget $args"; $global:LASTEXITCODE = 0 }
+function global:gh {
+    $global:calls += "gh $args"
+    if ("$args" -like 'auth status*' -and -not $global:signedIn) { cmd.exe /c "echo not logged in 1>&2 & exit 1" }
+    else { if ("$args" -like 'auth login*') { $global:signedIn = $true }; cmd.exe /c "exit 0" }
+}
+function global:git {
+    $global:calls += "git $args"
+    New-Item -ItemType Directory -Force (Join-Path $global:Scratch 'fleet/fleet-config') | Out-Null
+    cmd.exe /c "exit 0"
+}
+function global:py {
+    $global:calls += "py $args"
+    $dir = Join-Path $global:Scratch 'fleet/fleet-config/.venv/Scripts'
+    New-Item -ItemType Directory -Force $dir | Out-Null
+    Copy-Item "$env:WINDIR/System32/where.exe" (Join-Path $dir 'python.exe')
+    cmd.exe /c "exit 0"
+}
+foreach ($n in 'node', 'tailscale', 'claude', 'codex', 'copilot') { Set-Item "function:global:$n" { } }
+$env:FLEET_STANDBY_HOME = Join-Path $Scratch 'nohome'
+try { & $Script -FleetRoot (Join-Path $Scratch 'fleet') -Owner someone *> $null } catch { }
+$global:calls | ForEach-Object { "CALL $_" }
+"""
 NOW = datetime(2030, 1, 10, 12, 0, tzinfo=timezone.utc)
 logging.disable(logging.CRITICAL)
 
@@ -316,6 +345,20 @@ def start_app_checks() -> None:
         check("did not answer" in promote.start_app(app, timeout=1).detail, "a tray whose app never answers is not a pass")
 
 
+def bootstrap_checks() -> None:
+    base = throwaway_dir("standby-bootstrap-")
+    driver = base / "driver.ps1"
+    driver.write_text(BOOTSTRAP_DRIVER, encoding="ascii")
+    argv = [quiet.POWERSHELL, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(driver),
+            "-Script", str(REPO / "scripts" / "standby" / "bootstrap.ps1"), "-Scratch", str(base)]
+    done = subprocess.run(argv, capture_output=True, text=True, encoding="oem", errors="replace", timeout=60,
+                          stdin=subprocess.DEVNULL, creationflags=quiet.NO_WINDOW)
+    calls = [line.removeprefix("CALL ") for line in done.stdout.splitlines() if line.startswith("CALL ")]
+    check([" ".join(call.split()[:2]) for call in calls] == ["gh auth", "gh auth", "gh auth", "git clone", "py -3"],
+          f"a signed-out machine is signed in, then fleet-config is cloned and gets its .venv: {calls}")
+    check(not any(call.startswith("winget") for call in calls), "a tool that is already here is not installed again")
+
+
 def config_checks() -> None:
     base = throwaway_dir("standby-config-")
     here = base / "root" / "app"
@@ -328,6 +371,6 @@ def config_checks() -> None:
 
 
 for part in (restore_checks, database_checks, repo_checks, quiet_checks, main_machine_checks, cli_checks, go_live_checks, start_app_checks,
-             config_checks):
+             bootstrap_checks, config_checks):
     part()
 _h.report_and_exit("test_standby")
