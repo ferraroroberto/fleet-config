@@ -51,6 +51,10 @@ from _lib import LAUNCHER_SESSION_ID_ENV_VAR, NO_WINDOW, SCHEDULED_RUN_ENV_VAR, 
 from check_harness import PARTLY_EXIT, STACK_DUMP_ENV  # noqa: E402
 from throwaway_dir import remove_dir, temp_dir, throwaway_dir  # noqa: E402,F401
 
+# fleet-ratchets 7 leaves some checks to a weekly sweep. No sweep runs over this repo, so the gate and
+# every process it starts judge them on each change.
+os.environ.setdefault("FLEET_RATCHET_TIER", "weekly")
+
 # The exit code a standalone `tests/test_*.py` suite uses to say "I could not
 # establish my facts" -- distinct from 0 (ran, all passed) and from any other
 # non-zero (ran, failed). `_subprocess_unit_check` renders it as SKIP and it
