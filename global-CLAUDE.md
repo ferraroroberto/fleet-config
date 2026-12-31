@@ -75,7 +75,7 @@ Before finishing, ask: "What would a senior, perfectionist dev reject in review?
 - **No hardcoded paths or credentials.**
 - Implement only what was asked. No nice-to-haves. Three similar lines beats a premature abstraction — add a helper on the third caller, not the second; don't wrap framework scaffolds on day one.
 - **Comments state the present-tense *why*.** Decision history and issue-number narratives live in the issue and `git log`, never in comments; a magic constant still gets its why-comment. Enforcement: `project-scaffolding`'s `docs/ratchets/code/comment-ratchet.md`.
-- **Where code goes.** New code goes where the repo's `docs/layout.md` puts it. Where the structure ratchet is enabled it fails a file over 1,000 lines, a function over 100 lines, a directory past 40 modules or a `src`→`app` import, so split rather than grow.
+- **Where code goes.** New code goes where the repo's `docs/layout.md` puts it. Where the structure ratchet is enabled it fails a file over 1,000 lines, a function over 100 lines or a `src`→`app` import, so split rather than grow.
 
 ## Workflow defaults
 
@@ -149,7 +149,7 @@ Keep at most **3 background Opus sub-agents in flight** (sliding window: dispatc
 - Per-project *instances* (real script names, paths) stay in the project's own CLAUDE.md; the reusable *concept* goes to scaffolding.
 - Check for an existing `project-scaffolding` issue first; otherwise file one (master's template + label + `--assignee @me`).
 - If asked, draft the master change on a proper branch via its draft-PR pipeline, one issue per branch.
-- Standing architecture decisions live in `project-scaffolding`'s `docs/architecture-decisions.md`: read it before a design choice, and file a new fleet-wide decision as an `adr` issue there and add it to the register.
+- **A change that makes a design choice** (new module, storage, dependency, process, ratchet or cross-repo contract): open `project-scaffolding`'s `docs/architecture-decisions.md`, follow the entries that apply and name them in the PR body. A conflict with a record is raised as a question, never silently overridden. A new fleet-wide decision is an `adr` issue there, added to that register.
 - A convention that can be checked mechanically is enforced by a ratchet from the scaffold family, never a one-off check (the rule and the shared contract are in that register).
 
 ### Every repo carries a `.fleet.toml`

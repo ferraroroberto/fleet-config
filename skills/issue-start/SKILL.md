@@ -212,6 +212,9 @@ Pick the mode:
     because shape decisions are expensive to undo.
   - No type label or unknown label → **plan mode** (safe default).
 
+A design choice follows the decision-register rule in the global instructions
+("Project fleet"), in either mode.
+
 For a behaviour change, build the enforcing mechanism (hook, lint, test, code)
 rather than instruction text; a PR that adds prose says why in its body.
 
