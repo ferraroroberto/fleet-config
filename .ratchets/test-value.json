@@ -325,6 +325,7 @@
     "spawn_flake_trend": 8,
     "stall_probe": 5,
     "standalone_discovery": 1,
+    "standby": 40,
     "start_beacon": 5,
     "structural_scope": 1,
     "structure_census": 25,
