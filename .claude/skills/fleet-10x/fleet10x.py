@@ -42,6 +42,7 @@ sys.path.insert(0, str(_LIB))
 import git_run  # noqa: E402
 import quota_snapshot  # noqa: E402
 from fleet_core import (
+    fleet_dirs,  # noqa: E402
     fleet_repo_scan,  # noqa: E402
     fleet_toml,  # noqa: E402
     runtime_files,  # noqa: E402
@@ -50,8 +51,7 @@ from fleet_core.hooks_state import state_dir  # noqa: E402
 from fleet_core.utf8_stdio import ensure_utf8_stdio  # noqa: E402
 
 GITHUB = "https://github.com/ferraroroberto"
-# no-drive-path-exempt: fleet-root default for this machine; a flag or config overrides it
-DEFAULT_ROOT = Path("E:/automation")
+DEFAULT_ROOT = fleet_dirs.fleet_root()
 DEFAULT_MIN_COMMITS = 20
 DEFAULT_DAYS = 60
 # A quiet repo gets one line in the report; .fleet.toml descriptions run to

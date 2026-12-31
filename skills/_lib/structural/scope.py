@@ -27,7 +27,7 @@ from typing import Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import git_run  # noqa: E402
-from fleet_core import fleet_toml  # noqa: E402
+from fleet_core import fleet_dirs, fleet_toml  # noqa: E402
 from structure_debt.baseline import (  # noqa: E402
     Unknown,
     default_baseline,
@@ -38,8 +38,7 @@ from structure_debt.baseline import (  # noqa: E402
 # A `not encodable` or `repo-specific` reason shorter than this is a shrug, not a reason.
 MIN_NOT_ENCODABLE_WORDS = 8
 MIN_SCOPE_WHY_WORDS = 8
-# The fleet sibling layout: this file is <automation>/fleet-config/skills/_lib/structural/scope.py.
-DEFAULT_SCAFFOLD = Path(__file__).resolve().parents[4] / "project-scaffolding"
+DEFAULT_SCAFFOLD = fleet_dirs.repo_dir("project-scaffolding")
 CONVENTIONS_SCRIPT = "scripts/conventions_ratchet.py"
 # Both homes of the conventions baseline: a diff from before the move to `.ratchets/` still switches a rule.
 CONVENTIONS_BASELINES = (default_baseline("conventions"), legacy_baseline(default_baseline("conventions")))

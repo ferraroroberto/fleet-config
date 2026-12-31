@@ -83,7 +83,7 @@ import active_issue  # noqa: E402
 import dir_holders  # noqa: E402
 import git_run  # noqa: E402
 import worktree_residue  # noqa: E402
-from fleet_core import state_rows  # noqa: E402
+from fleet_core import fleet_dirs, state_rows  # noqa: E402
 from worktree import ignored  # noqa: E402
 from worktree_residue import WT_SEP  # noqa: E402
 
@@ -559,8 +559,8 @@ def format_report(findings: Sequence[Finding], sessions: Sequence[str], applied:
 
 
 def default_root() -> Path:
-    """The folder holding the fleet repos: the parent of this checkout's repo."""
-    return Path(__file__).resolve().parents[3].parent
+    """The folder holding the fleet repos: as the fleet path resolver finds it."""
+    return fleet_dirs.fleet_root()
 
 
 def add_cli(parser: argparse.ArgumentParser) -> None:

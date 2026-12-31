@@ -13,6 +13,7 @@ import tempfile
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+from fleet_core.fleet_dirs import repo_dir
 from gate_coverage import enforced as gate_enforced
 
 from .common import (
@@ -21,7 +22,6 @@ from .common import (
     LITE_GLOBAL,
     LITE_REPO,
     MASTER_REPO,
-    REPO_ROOT,
     RULES_MD,
     SOURCES_TOML,
     TITLE,
@@ -97,9 +97,8 @@ def _repos(args: argparse.Namespace) -> Dict[str, Path]:
 
 
 def _master_and_lite(repos: Dict[str, Path]) -> Tuple[str, str]:
-    root = REPO_ROOT.parent
-    master = repos.get(MASTER_REPO, root / MASTER_REPO) / "CLAUDE.md"
-    lite = repos.get(LITE_REPO, root / LITE_REPO) / LITE_GLOBAL
+    master = repos.get(MASTER_REPO, repo_dir(MASTER_REPO)) / "CLAUDE.md"
+    lite = repos.get(LITE_REPO, repo_dir(LITE_REPO)) / LITE_GLOBAL
     return ((_read(master) or b"").decode("utf-8", "replace"),
             (_read(lite) or b"").decode("utf-8", "replace"))
 

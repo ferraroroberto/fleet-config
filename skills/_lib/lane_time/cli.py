@@ -21,6 +21,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 _LIB = Path(__file__).resolve().parent.parent
 if str(_LIB) not in sys.path:
     sys.path.insert(0, str(_LIB))
+from fleet_core.fleet_dirs import fleet_root  # noqa: E402
 from fleet_core.hooks_state import state_dir  # noqa: E402
 from fleet_core.utf8_stdio import ensure_utf8_stdio  # noqa: E402
 
@@ -48,7 +49,7 @@ def _arguments(argv: Optional[Sequence[str]]) -> argparse.Namespace:
     parser.add_argument("--workers", type=int, default=min(8, os.cpu_count() or 1))
     parser.add_argument("--transcripts", type=Path, default=Path.home() / ".claude" / "projects")
     parser.add_argument("--state", type=Path, default=None, help="folder of the gate records")
-    parser.add_argument("--repos-root", type=Path, default=_LIB.parents[1].parent)
+    parser.add_argument("--repos-root", type=Path, default=fleet_root())
     parser.add_argument("--logs-root", type=Path, default=Path(tempfile.gettempdir()) / "claude" / "s")
     return parser.parse_args(argv)
 

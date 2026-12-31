@@ -31,7 +31,6 @@ from typing import Dict, List, Optional, Tuple
 
 SKILL_DIR = Path(__file__).resolve().parent
 REPO = SKILL_DIR.parents[2]
-AUTOMATION_ROOT = REPO.parent
 
 sys.path.insert(0, str(SKILL_DIR))
 sys.path.insert(0, str(REPO / "skills" / "_lib"))
@@ -42,6 +41,7 @@ import score  # noqa: E402
 import sources  # noqa: E402
 import x_reader  # noqa: E402
 import youtube_page  # noqa: E402
+from fleet_core.fleet_dirs import fleet_root, repo_dir  # noqa: E402
 from fleet_core.hooks_state import atomic_write_text  # noqa: E402
 from fleet_core.utf8_stdio import ensure_utf8_stdio  # noqa: E402
 from no_window import NO_WINDOW  # noqa: E402
@@ -61,7 +61,7 @@ EXIT_BAD_CONFIG = 3
 
 def x_python(settings: sources.Settings) -> Path:
     return Path(settings.x_python) if settings.x_python else (
-        AUTOMATION_ROOT / "app-launcher" / ".venv" / "Scripts" / "python.exe")
+        repo_dir("app-launcher") / ".venv" / "Scripts" / "python.exe")
 
 
 def x_profile_dir(settings: sources.Settings) -> Path:
@@ -157,7 +157,7 @@ def _known_repo(name: str) -> str:
     """The model's suggested repo when it is a fleet repo on this machine, else empty (it may invent one)."""
     if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", name or ""):
         return ""
-    return name if (AUTOMATION_ROOT / name / ".fleet.toml").is_file() else ""
+    return name if (repo_dir(name) / ".fleet.toml").is_file() else ""
 
 
 def rank(scored: List[score.Scored], top_n: int) -> Tuple[List[score.Scored], List[score.Scored]]:
@@ -240,7 +240,7 @@ def cmd_run(today: _dt.date) -> int:
     # An id the owner already decided on never comes back, whatever seen.json has aged out.
     new, dropped = select_new(results, {**seen, **{i: today.isoformat() for i in decided}})
     deferred = max(0, len(new) - settings.max_scored)
-    scored, errors = score.score_items(new[:settings.max_scored], score.fleet_profile(AUTOMATION_ROOT),
+    scored, errors = score.score_items(new[:settings.max_scored], score.fleet_profile(fleet_root()),
                                        config.likes, settings.model)
     top, unscored = rank(scored, settings.top_n)
     for entry in scored:

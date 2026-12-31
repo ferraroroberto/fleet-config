@@ -119,6 +119,7 @@ from typing import Dict, Iterator, List, Optional, Sequence, Tuple
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gate_workers  # noqa: E402
 from fleet_core import (
+    fleet_dirs,  # noqa: E402
     fleet_toml,  # noqa: E402
     gate_stage,  # noqa: E402
     hooks_state,  # noqa: E402
@@ -799,7 +800,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     mac.add_argument("--repo", type=Path, default=Path.cwd())
     past = sub.add_parser("history")
     past.add_argument("--since", required=True, help="a UTC date, YYYY-MM-DD")
-    past.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[3], help="the folder of the fleet's repos")
+    past.add_argument("--root", type=Path, default=fleet_dirs.fleet_root(), help="the folder of the fleet's repos")
     args = parser.parse_args(raw)
     if args.cmd == "history":
         return _print_history(args.since, args.root)
