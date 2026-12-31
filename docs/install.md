@@ -25,6 +25,8 @@ The folder is written only while this tree owns it: absent, empty, recorded for 
 
 `uninstall.ps1` removes `fleet.toml` and the three junctions only while `config_home` names this checkout and each junction still points where `install.ps1` put it; the folder goes when that leaves it empty.
 
+**Who reads it.** This repo's Python asks `skills/_lib/fleet_core/fleet_dirs.py` for the fleet root or a sibling repo, never its own parent folder or a drive path. It answers through the resolver `src/fleet_paths.py` (`FLEET_ROOT`, then `fleet.toml`, then the `.fleet.toml` marker above the checkout) and falls back to the old fixed path, with a logged warning, when the resolver answers `unknown`. `tests/unit/repo/test_fleet_dirs.py` fails a module that guesses the root itself.
+
 **Scratch runs.** `-HomeRoot <folder>` points the profile (and `HOME`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `PI_CODING_AGENT_DIR`, `COPILOT_HOME`) at an existing scratch folder for both scripts, so every write lands inside it; a `FLEET_HOME` outside it is refused. The agy and Copilot CLIs keep a home of their own that cannot be redirected, so their steps print `SKIP` under `-HomeRoot`. The UAC relaunch starts from the registry environment and would drop a redirected home, so `-HomeRoot` (and a `FLEET_HOME` set for the process only) refuses to elevate when symlinks are pending; run it from an already-elevated shell. `tests/unit/repo/fleet_home/test_install_fleet_paths.py` drives both scripts this way and compares the real harness homes' install targets before and after.
 
 ## Codex terminal footer opt-in

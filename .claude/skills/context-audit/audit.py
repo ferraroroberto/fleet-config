@@ -41,15 +41,13 @@ import sys
 from pathlib import Path
 from typing import Collection, Dict, List, NamedTuple, Optional, Tuple
 
-# Repo root = .../fleet-config ; fleet root = .../automation (its parent).
 REPO_ROOT = Path(__file__).resolve().parents[3]
-FLEET_ROOT = REPO_ROOT.parent
 GLOBAL_FILE = REPO_ROOT / "global-CLAUDE.md"
-SCAFFOLD_FILE = FLEET_ROOT / "project-scaffolding" / "CLAUDE.md"
 
 sys.path.insert(0, str(REPO_ROOT / "skills" / "_lib"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bootstrap_loads  # noqa: E402
+from fleet_core import fleet_dirs  # noqa: E402
 from fleet_core.fleet_repo_scan import fleet_repos, ignored_repos, is_linked_worktree  # noqa: E402
 from fleet_core.frontmatter import frontmatter_error  # noqa: E402
 from fleet_core.skill_description import (  # noqa: E402
@@ -58,6 +56,9 @@ from fleet_core.skill_description import (  # noqa: E402
     word_count,
 )
 from fleet_core.utf8_stdio import ensure_utf8_stdio  # noqa: E402
+
+FLEET_ROOT = fleet_dirs.fleet_root()
+SCAFFOLD_FILE = fleet_dirs.repo_dir("project-scaffolding") / "CLAUDE.md"
 
 # The repo whose `skills/` tier is junctioned into every agent home — its
 # descriptions are always-on in *every* repo's sessions, not just its own.

@@ -28,6 +28,7 @@ if str(_LIB) not in sys.path:
     sys.path.insert(0, str(_LIB))
 import git_run  # noqa: E402
 from fleet_core import runtime_files  # noqa: E402
+from fleet_core.fleet_dirs import fleet_root  # noqa: E402
 from fleet_core.utf8_stdio import ensure_utf8_stdio  # noqa: E402
 from no_window import NO_WINDOW  # noqa: E402
 
@@ -94,15 +95,15 @@ def refresh(with_install: bool) -> int:
     cfg = load()
     if _is_live():
         return _refuse("this machine is live; a restore would overwrite its current state")
-    fleet_root = REPO_ROOT.parent
-    projects = load_projects(fleet_root)
+    root = fleet_root()
+    projects = load_projects(root)
     before = quiet.check(projects)
     if before.state is not State.PASS:
         _say(before)
         return _refuse("fleet services may be running here, and a restore would overwrite their live files")
 
     steps = [_say(repos.sync_repos(projects, _url_base()))]
-    projects = load_projects(fleet_root)
+    projects = load_projects(root)
     problem = path_problem(projects)
     steps.append(_say(Step("paths", State.FAIL if problem else State.PASS, problem or "same fleet path as the main machine")))
     steps.append(_say(repos.sync_venvs(projects)))
@@ -110,7 +111,7 @@ def refresh(with_install: bool) -> int:
         steps.append(_say(restore.restore_leg(leg, cfg.legs[leg], projects, cfg.max_age_hours)))
     if with_install:
         steps.append(_say(_install()))
-    steps.append(_say(quiet.check(load_projects(fleet_root))))
+    steps.append(_say(quiet.check(load_projects(root))))
 
     code = exit_code(steps)
     report = {"finished_at": datetime.now(timezone.utc).isoformat(), "exit": code,
@@ -139,17 +140,17 @@ def _last_drill() -> Step:
 def status() -> int:
     load()
     log.info("role: %s", "live" if _is_live() else "standby")
-    return exit_code([_say(quiet.check(load_projects(REPO_ROOT.parent))), _say(_last_drill())])
+    return exit_code([_say(quiet.check(load_projects(fleet_root()))), _say(_last_drill())])
 
 
 def go_live(dry_run: bool) -> int:
     cfg = load()
-    projects = load_projects(REPO_ROOT.parent)
+    projects = load_projects(fleet_root())
     # A failed drill is shown and does not stop a promote: after a loss, last week's state is what there is.
     _say(_last_drill())
     main = _say(promote.check_main(cfg))
     if dry_run:
-        launcher = next((p.path for p in projects if p.name == "app-launcher"), REPO_ROOT.parent / "app-launcher")
+        launcher = next((p.path for p in projects if p.name == "app-launcher"), fleet_root() / "app-launcher")
         return exit_code([main, _say(promote.register_jobs(launcher, dry_run=True))])
     if main.state is not State.PASS:
         return _refuse("the main machine is not shown to be off")
@@ -160,7 +161,7 @@ def demote() -> int:
     load()
     if not _is_live():
         return _refuse("this machine is already a standby")
-    step = _say(quiet.check(load_projects(REPO_ROOT.parent)))
+    step = _say(quiet.check(load_projects(fleet_root())))
     if step.state is not State.PASS:
         return _refuse("stop what is listed above first")
     (standby_home() / LIVE_NAME).unlink()

@@ -33,7 +33,7 @@ from typing import Dict, List, Optional
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import fleet_status  # noqa: E402
 
-from fleet_core import committed_tree, fleet_repo_scan  # noqa: E402
+from fleet_core import committed_tree, fleet_dirs, fleet_repo_scan  # noqa: E402
 
 GATED = "gated"
 UNGATED = "ungated"
@@ -173,8 +173,8 @@ def format_report(s: Survey) -> str:
 def main(argv: Optional[List[str]] = None) -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="Report which active fleet repos lack a recognised gate.")
-    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[4],
-                        help="directory holding the fleet checkouts (default: beside this repo)")
+    parser.add_argument("--root", type=Path, default=fleet_dirs.fleet_root(),
+                        help="directory holding the fleet checkouts (default: the fleet root)")
     parser.add_argument("--projects-toml", type=Path, help="read this registry instead of hooks/projects.toml")
     args = parser.parse_args(argv)
     try:

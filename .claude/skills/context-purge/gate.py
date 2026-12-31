@@ -60,14 +60,16 @@ from pathlib import Path
 
 SKILL_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SKILL_DIR.parents[2]
-FLEET_ROOT = REPO_ROOT.parent
 
 sys.path.insert(0, str(REPO_ROOT / "skills" / "_lib"))
 import git_run  # noqa: E402
 from audit_ledger.audit_issue_client import run_audit_issue  # noqa: E402
+from fleet_core.fleet_dirs import fleet_root  # noqa: E402
 from fleet_core.fleet_repo_scan import ignored_repos, is_linked_worktree  # noqa: E402
 from fleet_core.utf8_stdio import ensure_utf8_stdio  # noqa: E402
 from worktree.gitops import remove_scratch_worktree  # noqa: E402
+
+FLEET_ROOT = fleet_root()
 
 # Repo-relative, matching every other _lib cross-reference
 # in the tree (e.g. .claude/skills/learning-log/gather.py's HELPER) — the
@@ -286,9 +288,9 @@ def surface_files(fleet: bool) -> dict[str, Path]:
     """{ledger key: absolute path} for the requested surface."""
     out: dict[str, Path] = {}
 
-    def add(path: Path) -> None:
+    def add(path: Path, repo: Path = REPO_ROOT) -> None:
         if path.is_file():
-            out[path.relative_to(FLEET_ROOT).as_posix()] = path
+            out[f"{repo.name}/{path.relative_to(repo).as_posix()}"] = path
 
     add(REPO_ROOT / "global-CLAUDE.md")
     add(REPO_ROOT / "CLAUDE.md")
@@ -301,9 +303,9 @@ def surface_files(fleet: bool) -> dict[str, Path]:
         for repo_dir in _sister_repos():
             if repo_dir.name in dormant:
                 continue
-            add(repo_dir / "CLAUDE.md")
+            add(repo_dir / "CLAUDE.md", repo_dir)
             for skill_md in sorted(repo_dir.glob(".claude/skills/*/SKILL.md")):
-                add(skill_md)
+                add(skill_md, repo_dir)
     return out
 
 

@@ -74,6 +74,7 @@ import ux_surface  # noqa: E402
 from design_lint.copy_state import BEHIND, DELETED, EDITED  # noqa: E402
 from design_lint.vendored import vendored  # noqa: E402
 from fleet_core import (
+    fleet_dirs,  # noqa: E402
     fleet_toml,  # noqa: E402
     hooks_state,  # noqa: E402
     runtime_files,  # noqa: E402
@@ -95,8 +96,7 @@ from .plan import (  # noqa: E402
 from .rubric import Rubric, resolve_params  # noqa: E402
 
 WALK_PY = Path(__file__).resolve().parent / "walk.py"
-# no-drive-path-exempt: fleet-root default for this machine; a flag or config overrides it
-DEFAULT_SCAFFOLD = "E:/automation/project-scaffolding"
+DEFAULT_SCAFFOLD = str(fleet_dirs.repo_dir("project-scaffolding"))
 PROBE_TIMEOUT_S = 5.0
 WALK_TIMEOUT_S = 1800.0
 SYNTHETIC_STOP_S = 30.0   # a launcher gets this long to clean up after its stdin closes

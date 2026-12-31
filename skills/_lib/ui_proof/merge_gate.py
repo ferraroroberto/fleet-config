@@ -30,11 +30,10 @@ from typing import Callable, List, Optional, Tuple
 
 import git_run
 import ux_surface
+from fleet_core.fleet_dirs import repo_dir
 
 from ui_proof import judge, proof
 
-# skills/_lib/ui_proof/merge_gate.py -> the folder that holds every fleet checkout.
-FLEET_ROOT = Path(__file__).resolve().parents[4]
 # Two of these at most per merge, inside the hook's 50 s bound on the whole gate.
 _GH_TIMEOUT_S = 20
 # A PR named by URL carries its own repo, which outranks the cwd's.
@@ -95,7 +94,7 @@ def resolve_checkout(cwd: Path, slug: Optional[str]) -> Tuple[Optional[Path], Op
         return here, here_slug, ""
     if here is not None and (here_slug or "").lower() == slug.lower():
         return here, here_slug, ""
-    sibling = FLEET_ROOT / slug.split("/", 1)[-1]
+    sibling = repo_dir(slug.split("/", 1)[-1])
     top = _toplevel(sibling) if sibling.is_dir() else None
     if top is not None and (git_run.origin_slug(top) or "").lower() == slug.lower():
         return top, slug, ""

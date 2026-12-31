@@ -33,7 +33,7 @@ Subcommands (all print JSON):
 
 Spec files are read from `~/.claude/design.md` + `design.dark.md` (junctioned
 there by install.ps1); override with --spec/--spec-dark for tests. The
-scaffold root for `vendored` defaults to E:/automation/project-scaffolding;
+scaffold root for `vendored` defaults to the fleet's project-scaffolding checkout;
 override with --scaffold.
 
 Run it as a **directory** — the `__main__.py` beside this file makes the

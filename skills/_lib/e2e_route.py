@@ -70,14 +70,13 @@ from pathlib import Path
 from typing import List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fleet_core import fleet_toml  # noqa: E402
+from fleet_core import fleet_dirs, fleet_toml  # noqa: E402
 from fleet_core.utf8_stdio import ensure_utf8_stdio  # noqa: E402
 from no_window import NO_WINDOW  # noqa: E402
 
 ensure_utf8_stdio()
 
-# no-drive-path-exempt: fleet-root default for this machine; a flag or config overrides it
-DEFAULT_SCAFFOLD = Path("E:/automation/project-scaffolding")
+DEFAULT_SCAFFOLD = fleet_dirs.repo_dir("project-scaffolding")
 CLASSIFIER_REL = Path("scripts/classify_e2e.py")
 SUITE_REL = Path("tests/e2e")
 KNOWN_TIERS = ("skip", "static", "full", "surface")

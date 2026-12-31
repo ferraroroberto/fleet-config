@@ -24,6 +24,8 @@ import json
 from pathlib import Path
 from typing import Dict, List, Optional
 
+from fleet_core.fleet_dirs import repo_dir
+
 from .accepted import apply_accepted
 from .adoption import adoption
 from .contracts import contracts, without_app_checks
@@ -77,8 +79,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                     help="which spec and lens set: a web app (design.md) or a web page (design.web.md)")
     ap.add_argument("--spec", help="spec file (default: the user-scope copy under ~/.claude)")
     ap.add_argument("--spec-dark", help="dark spec file for a web app (default: ~/.claude/design.dark.md)")
-    # no-drive-path-exempt: fleet-root default for this machine; a flag or config overrides it
-    ap.add_argument("--scaffold", default="E:/automation/project-scaffolding",
+    ap.add_argument("--scaffold", default=str(repo_dir("project-scaffolding")),
                     help="project-scaffolding root for the vendored byte-compare")
     ap.add_argument("--match", action="append", metavar="TERM",
                     help="checklist: only the rules that name this term (repeatable)")

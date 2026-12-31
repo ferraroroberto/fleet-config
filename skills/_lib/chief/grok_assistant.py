@@ -48,7 +48,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 # A direct run starts without `skills/_lib` on the path.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from fleet_core import runtime_files  # noqa: E402
+from fleet_core import fleet_dirs, runtime_files  # noqa: E402
 from no_window import NO_WINDOW  # noqa: E402
 
 logger = logging.getLogger("fleet_chief")
@@ -142,7 +142,7 @@ def permission_args(home: Path, python: str) -> List[str]:
     deny += [f"Bash(gh {sub}*)" for sub in GH_WRITES]
     deny += [f"Bash({cmd}*)" for cmd in SHELL_WRITES]
     deny += [f"Bash({python} {_posix(Path(__file__))} {verb}*)" for verb in ("ask", "start", "setup")]
-    deny += [f"Edit({_posix(REPO.parent)}/**)", f"Edit({_posix(session / 'BRIEF.md')})",
+    deny += [f"Edit({_posix(fleet_dirs.fleet_root())}/**)", f"Edit({_posix(session / 'BRIEF.md')})",
              f"Edit({_posix(session / '.claude')}/**)",
              f"Read({_posix(home / 'telegram.json')})", "Read(**/.env)", "Edit(**/.env)",
              "WebFetch"]

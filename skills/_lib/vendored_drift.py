@@ -97,15 +97,14 @@ from typing import Dict, Iterable, List, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import git_run  # noqa: E402
-from fleet_core import fleet_repo_scan  # noqa: E402
+from fleet_core import fleet_dirs, fleet_repo_scan  # noqa: E402
 from fleet_core.utf8_stdio import ensure_utf8_stdio  # noqa: E402
 from vendored_wave import ignore_block  # noqa: E402
 from vendored_wave.forks import fork_rows, parse_vendored_forks  # noqa: E402
 
 ensure_utf8_stdio()
 
-# no-drive-path-exempt: fleet-root default for this machine; a flag or config overrides it
-DEFAULT_SCAFFOLD = "E:/automation/project-scaffolding"
+DEFAULT_SCAFFOLD = str(fleet_dirs.repo_dir("project-scaffolding"))
 
 
 # ---- pure helpers (unit-tested without git) --------------------------------

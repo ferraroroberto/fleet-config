@@ -37,9 +37,9 @@ NOTIFY_SEND = REPO_ROOT / "hooks" / "notify_send.py"
 sys.path.insert(0, str(REPO_ROOT / "skills" / "_lib"))
 import git_run  # noqa: E402
 from fleet_core import fleet_toml, hooks_state, runtime_files  # noqa: E402
+from fleet_core.fleet_dirs import fleet_root  # noqa: E402
 from fleet_core.utf8_stdio import ensure_utf8_stdio  # noqa: E402
 from no_window import NO_WINDOW  # noqa: E402
-from repo_preflight import DEFAULT_FLEET_ROOT  # noqa: E402
 
 USED = "used"
 NOT_USED = "not used yet"
@@ -332,7 +332,7 @@ def main(argv: Optional[list[str]] = None, *, fetch: FetchFiles = fetch_pr_files
     ap = argparse.ArgumentParser(description="Write the private 'Shipped and used' report for /learning-log.")
     ap.add_argument("--features", required=True, help="features.json written by `gather.py gather`")
     ap.add_argument("--digest", required=True, help="the weekly digest markdown the report opens with")
-    ap.add_argument("--fleet-root", type=Path, default=DEFAULT_FLEET_ROOT)
+    ap.add_argument("--fleet-root", type=Path, default=fleet_root())
     ap.add_argument("--data-root", type=Path, help="runtime-data root holding <app>/usage.sqlite3")
     ap.add_argument("--state-dir", type=Path, help="where the report is kept (default: hooks state)")
     ap.add_argument("--no-send", action="store_true", help="write the report, send nothing")
