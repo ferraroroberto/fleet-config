@@ -75,6 +75,12 @@ def _is_gate_test(path: Path) -> bool:
     return path.name.startswith("test_") and (path.parent / path.name[len("test_"):]).exists()
 
 
+def _packaged_pages() -> Dict[str, str]:
+    """`<name>_ratchet` -> its page under `docs/`, for every page the pinned package ships."""
+    docs = Path(importlib.util.find_spec("fleet_ratchets").submodule_search_locations[0]) / "docs"
+    return {p.stem.replace("-", "_"): p.relative_to(docs).as_posix() for p in docs.rglob("*-ratchet.md")}
+
+
 def collect_ratchet_facts(repo: Path = REPO) -> Dict[str, Any]:
     """What the tree says the ratchets are; the index must agree with all of it."""
     fleet = tomllib.loads((repo / ".fleet.toml").read_text(encoding="utf-8"))
@@ -84,7 +90,8 @@ def collect_ratchet_facts(repo: Path = REPO) -> Dict[str, Any]:
         data = json.loads((repo / table["baseline"]).read_text(encoding="utf-8"))
         # The test-value baseline holds per-unit spawn budgets, which are a cost ceiling, not debt; its debt
         # is the open flakes it tolerates plus the units known not to be hermetic.
-        counts[name] = (len(data["entries"]) if "entries" in data
+        listed = data.get("entries", data.get("paths"))  # the clean-tree baseline lists paths
+        counts[name] = (len(listed) if listed is not None
                         else int(data.get("flake_count", 0)) + len(data.get("hermetic", [])))
     gates = {p.stem[: -len("_gate")]: p.relative_to(repo).as_posix()
              for p in (repo / "tests" / "acceptance").rglob("*_ratchet_gate.py") if not _is_gate_test(p)}
@@ -94,9 +101,11 @@ def collect_ratchet_facts(repo: Path = REPO) -> Dict[str, Any]:
         "tables": tables,
         "counts": counts,
         "gates": gates,
-        # The scaffold page of each ratchet sits in a group folder; the vendored copy's `src` names it.
-        "pages": {k[: -len("_doc")]: v["src"].removeprefix("docs/")
-                  for k, v in fleet["vendored"].items() if k.endswith("_ratchet_doc")},
+        # The scaffold page of each ratchet sits in a group folder: the package's copy of the pages names
+        # it, and the vendored copy's `src` where this repo has one.
+        "pages": {**_packaged_pages(),
+                  **{k[: -len("_doc")]: v["src"].removeprefix("docs/")
+                     for k, v in fleet["vendored"].items() if k.endswith("_ratchet_doc")}},
         "conventions_known": set(_packaged_literal("conventions_ratchet", "RULES")),
         "instruction_enforced": set(_packaged_literal("instruction_ratchet", "RULES")) - ADVISORY_RULES,
         "instruction_advisory": set(ADVISORY_RULES),

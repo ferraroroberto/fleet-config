@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "entries": [
+    {"key": ".claude/skills/fleet-health/capture.py", "counts": {"port-literal": 1, "hub-literal": 1}},
+    {"key": ".claude/skills/handover-distill/distill.py", "counts": {"port-literal": 1, "hub-literal": 1}},
+    {"key": ".claude/skills/insights-weekly/report.py", "counts": {"port-literal": 1, "hub-literal": 1}},
+    {"key": ".claude/skills/inspiration-scan/score.py", "counts": {"port-literal": 1, "hub-literal": 1}},
+    {"key": "architecture/fleet.data.js", "counts": {"port-literal": 3}},
+    {"key": "hooks/conversation/hub_client.py", "counts": {"port-literal": 1, "hub-literal": 1}},
+    {"key": "hooks/hub_bypass_warn.py", "counts": {"port-literal": 2, "hub-literal": 2}},
+    {"key": "skills/_lib/browser_verify.py", "counts": {"port-literal": 2, "hub-literal": 2}}
+  ]
+}
