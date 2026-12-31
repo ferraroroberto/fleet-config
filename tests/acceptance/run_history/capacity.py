@@ -7,8 +7,8 @@ import sys
 import time
 from typing import Optional, Tuple
 
-# One unit is a tree of short-lived processes; measured over a whole run, a worker keeps about 1.3 cores busy.
-CORES_PER_WORKER = 1.5
+from gate_workers import CORES_PER_WORKER
+
 # Past this the longest unit, not the worker count, sets the run's length, while ports and disk use keep growing.
 MAX_WORKERS = 8
 MIN_WORKERS = 2

@@ -105,12 +105,25 @@ Inside each of the two blocks the units run side by side in worker processes (`t
 - **Each worker has its own temp folder and its own hooks-state folder** (`hooks/state/gate-run/w<N>`), so a leftover folder still names its unit and two units never meet there.
 - **Units that share something else run one at a time**, in a serial lane beside the others. They are declared, each with its reason, in `tests/acceptance/run_history/shared_state.py`. A new unit that writes outside its temp folder or binds a port it picked earlier needs a row there; a row that names no unit stops the run.
 - **The checks around the run stay serial and last**: temp folder leaks, the global git config, clone spawn parity, the test value ratchet and the runtime write probe.
-- **The worker count** is two for every three cores, at most 8, scaled down by how busy the CPU is when the run starts, to a quarter of the cores on a full machine and never under 2. A load that cannot be read counts as a full machine. `--workers N` sets it.
+- **The worker count** is two for every three cores, at most 8, scaled down by how busy the CPU is when the run starts, to a quarter of the cores on a full machine and never under 2. A load that cannot be read counts as a full machine. `--workers N` sets it. While another gate holds worker tokens the load is not read: the shared limit below does the scaling.
 - **The output is the serial run's**: each unit's lines, unit report rows and spawn counts come out whole and in the listed order, however the units finished. A finished unit's lines can wait for an earlier one, so while they do the run says on stderr, once a minute, how many units finished and which are running.
 - **A worker that dies fails the unit it was running**; it is replaced and the other units still run.
 - **`run_acceptance.py --serial` runs every unit in one process**, one after another, to tell a clash between units from a real failure. A run narrowed by `FLEET_GATE_ONLY` is always serial.
 
 Tested in `tests/unit/unit_history/test_parallel_run.py`.
+
+## One worker limit for all gates
+
+Two gates may run at once, and together they run at most two workers for every three cores (10 on 16 cores). `gate_evidence.py run` puts every gate that holds a slot under this limit (`skills/_lib/gate_workers/`); the number of gates at once is a separate limit and does not change.
+
+- **A worker runs only while it holds a token.** A token is an OS lock on one of the files in `<hooks state>/gate-workers/`, so there are never more than the limit, and a gate that dies gives its tokens back at once.
+- **Each gate has a share**: the limit divided by the gates allowed at once. It may hold more while no other gate is short of its share, so a gate on its own is not slowed by a neighbour that is not there.
+- **This repo's gate** takes a token for each unit and gives it back when the unit ends, so the split follows the other gate within a unit's length.
+- **A gate that runs `pytest -n`** gets a small pytest plugin (`gate_workers/on_path/fleet_gate_workers.py`), named in `PYTEST_PLUGINS`, when its repo's `.venv` has pytest-xdist. Nothing to adopt. The plugin lowers the worker count to the tokens it gets and holds them until that pytest ends, since xdist cannot change the count later. It waits up to 15 seconds for its share, then starts with what it has, and never starts with none. It prints `GATE_WORKERS=<n> asked=<n> limit=<n> waited=<s>s`.
+- **Not counted**: a serial stage, which has no workers, a gate started without the helper, and what a worker starts itself, which its token covers.
+- **`GATE_WORKERS=unknown`** means the tokens could not be read or written. The gate then runs outside the limit, and says so.
+
+Tested in `tests/unit/gate_workers/test_gate_workers.py`.
 
 ## Per-unit run history
 

@@ -117,6 +117,7 @@ from pathlib import Path
 from typing import Dict, Iterator, List, Optional, Sequence, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import gate_workers  # noqa: E402
 from fleet_core import (
     fleet_toml,  # noqa: E402
     gate_stage,  # noqa: E402
@@ -508,7 +509,7 @@ def _run_routed(repo: Path, label: str, argv: List[str], units: bool, timeout_s:
         try:
             with port_guard.slot(repo.name, say=_note, limit=settings.max_local, waiting=queued.look,
                                  since_ns=since_ns, waited_s=waited) as slot_env:
-                return _run_in_slot(repo, label, argv, units, timeout_s, slot_env)
+                return _run_in_slot(repo, label, argv, units, timeout_s, slot_env, settings.max_local)
         except gate_route.HostFree as free:
             # Time on a host is not time in the queue, so only this wait counts towards its bound.
             waited += time.monotonic() - started
@@ -544,7 +545,7 @@ def _run_on_host(repo: Path, label: str, argv: List[str], units: bool, timeout_s
 
 
 def _run_in_slot(repo: Path, label: str, argv: List[str], units: bool, timeout_s: Optional[float],
-                 slot_env: Dict[str, str]) -> Tuple[int, str]:
+                 slot_env: Dict[str, str], gates: int = port_guard.MAX_GATES) -> Tuple[int, str]:
     before = tree_hash(repo)
     sys.stdout.flush()
     sys.stderr.flush()
@@ -557,6 +558,8 @@ def _run_in_slot(repo: Path, label: str, argv: List[str], units: bool, timeout_s
         if run_dir:
             env = {**unit_ledger.unit_env(run_dir, before[0]),
                    unit_ledger.EARLY_STOP_ENV: str(run_dir / unit_ledger.EARLY_STOP_FILE)}
+        if slot_env:  # a gate inside a gate runs under its parent's worker tokens
+            env = {**env, **gate_workers.env_for(repo, gates, env, _note)}
         code, probes, scanned = _run_gate(argv, repo, _with_stage_file({**env, **slot_env}), timeout_s)
     except OSError as exc:
         print(f"gate_evidence: could not start {argv[0]!r}: {exc}", file=sys.stderr)
