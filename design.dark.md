@@ -34,6 +34,13 @@ colors:   # hex values and mixes [lint: token-values]; P3 twins [review]
   # neutral control surfaces
   control-border: "#6e7681"   # input/select boundary + switch off-track — 3.77:1 vs card (WCAG 1.4.11); card hairlines keep border
   neutral-soft:   "color-mix(in srgb, var(--fg-muted) 16%, transparent)"   # chip / filter-pill fill — replaces canvas-subtle (true black) inside a card
+  # interaction states — a fill and the secondary text that stays readable on it (Interaction states)
+  state-hover:          "#21262d"   # the one hover fill, and a row's or option's keyboard focus
+  state-hover-muted:    "color-mix(in srgb, var(--fg) 12%, var(--fg-muted))"   # 4.81:1 on it
+  state-pressed:        "#2a3038"   # one step past hover, while held
+  state-pressed-muted:  "color-mix(in srgb, var(--fg) 25%, var(--fg-muted))"   # 4.97:1 on it
+  state-selected:       "var(--accent-soft)"   # selected, and open: its detail is showing
+  state-selected-muted: "color-mix(in srgb, var(--fg) 20%, var(--fg-muted))"   # 4.98:1 on it; accent-text also reads there
   # rounded-square icon-tile fills (Home-screen tiles) — the emphasis step, so a white glyph holds 4.6:1
   tile-green:    "#238636"
   tile-blue:     "#1f6feb"
@@ -87,6 +94,7 @@ components:
   button-ghost:    { backgroundColor: transparent, borderColor: "{colors.border}", textColor: "{colors.fg-muted}", rounded: "{rounded.md}" }   # ghost = TRANSPARENT fill on a hairline border — structural, identical to Light · transparent fill [lint: button-tiers]; the rest [review]
   button-surface:  { backgroundColor: "{colors.border-muted}", borderColor: "{colors.border}", textColor: "{colors.fg}", rounded: "{rounded.md}", height: "{components.control.height}" }   # LABELLED utility/toolbar button at the control height — a glyph-only control is the icon-button; dark fill is the control fill (border-muted #21262d), not true black, and the label is fg (12.88:1; fg-muted would be 4.08:1) (fleet-config#1375) · token fill [lint: button-tiers]; the rest [review]
   button-disabled: { backgroundColor: "{colors.border-muted}", borderColor: "{colors.border}", textColor: "{colors.fg-muted}" }   # ONE disabled recipe for every tier, both themes (home-automation#362); dark fill is the control fill (border-muted #21262d), not true black (fleet-config#1368) [review]
+  button-size:    { height: "{components.control.height}", paddingBlock: "{spacing.sm}", paddingInline: "{spacing.gutter}", heightLg: 48px, paddingBlockLg: "{spacing.gutter}", paddingInlineLg: "{spacing.md}" }   # structural, identical to Light (see design.md) [review]
   icon-button:    { backgroundColor: transparent, borderColor: transparent, shadow: none, textColor: "{colors.fg-muted}", hoverColor: "{colors.fg}", pressedColor: "{colors.accent-text}", glyph: "{icons.size.inline}", target: "{components.hit-target.min}" }   # a glyph on nothing — structural, identical to Light (see design.md) · unpainted header toggles and close [lint: icon-button-unpainted]; the rest [review]
   control:        { height: 36px, rounded: "{rounded.md}", backgroundColor: "{colors.border-muted}", borderColor: "{colors.control-border}", textColor: "{colors.fg}" }   # shared height for inline select / input so a row of controls lines up; dark fill is border-muted (#21262d), the same value as the disabled button, never canvas-subtle (fleet-config#1368) · height and dark fill [lint: token-values, dark-fill-token]; the rest [review]
   switch:         { width: 44px, height: 26px, rounded: "{rounded.pill}", thumbSize: 20px, trackOff: "{colors.control-border}", trackOn: "{colors.accent-fill}", thumbColor: "{colors.accent-fg}" }   # shadcn Switch — no text label; on = the app's accent (fleet-config#1200), never green · on-track [lint: switch-on-accent]; the rest [review]

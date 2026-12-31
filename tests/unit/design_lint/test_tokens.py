@@ -141,6 +141,14 @@ _ns_bad = {"light": {"--muted": ("#59636e", 1), "--neutral-soft": ("color-mix(in
 res7 = dl.map_tokens(_ns, _ns_d, _ns_bad, "s.css")
 check(any(d["role"] == "colors.neutral-soft" and d["kind"] == "value-drift" for d in res7["drift"]),
       "a derived value built on the wrong role still drifts")
+# the shared state tokens are roles: held to the spec where defined, not missing where they are not
+_st_l, _st_d = {"colors.state-hover": "#eaeef2"}, {"colors.state-hover": "#21262d"}
+res8 = dl.map_tokens(_st_l, _st_d, {"light": {}, "dark": {}}, "s.css")
+check(not res8["missing"], "an app without the shared token file has no missing state token")
+res9 = dl.map_tokens(_st_l, _st_d, {"light": {"--state-hover": ("#f6f8fa", 1)},
+                                    "dark": {"--state-hover": ("#21262d", 9)}}, "s.css")
+check([(d["role"], d["theme"]) for d in res9["drift"]] == [("colors.state-hover", "light")],
+      "a hover fill of an app's own is drift")
 
 
 # ---- adoption ratios ----

@@ -37,6 +37,12 @@ ALIASES: Dict[str, List[str]] = {
     "colors.attention-text": ["attention-text"],
     "colors.control-border": ["control-border"],
     "colors.neutral-soft": ["neutral-soft"],
+    "colors.state-hover": ["state-hover"],
+    "colors.state-hover-muted": ["state-hover-muted"],
+    "colors.state-pressed": ["state-pressed"],
+    "colors.state-pressed-muted": ["state-pressed-muted"],
+    "colors.state-selected": ["state-selected"],
+    "colors.state-selected-muted": ["state-selected-muted"],
     "colors.tile-green": ["tile-green"],
     "colors.tile-blue": ["tile-blue"],
     "colors.tile-purple": ["tile-purple"],
@@ -83,6 +89,9 @@ OPTIONAL_ROLES = {
     "colors.accent-fill", "colors.accent-text", "colors.success-text",
     "colors.danger-text", "colors.attention-text", "colors.control-border",
     "colors.neutral-soft",
+    # interaction states — the shared tokens.css defines them
+    "colors.state-hover", "colors.state-hover-muted", "colors.state-pressed",
+    "colors.state-pressed-muted", "colors.state-selected", "colors.state-selected-muted",
     # type roles added with the whole-pixel scale — optional until adopted
     "typography.heading-md.fontSize", "typography.body-sm.fontSize",
     "typography.overline.fontSize",
