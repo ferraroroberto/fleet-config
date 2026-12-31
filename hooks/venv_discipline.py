@@ -2,7 +2,8 @@
 
 Every project in the fleet uses `.venv` (never `venv`), never activates,
 always invokes via `& .\\.venv\\Scripts\\python.exe ...`. This hook catches
-the five common drifts:
+the five common drifts
+(rule 6, writes into an installed fleet package, is `package_guard/rule.py`'s):
 
   1. `python -m venv venv`   — wrong directory name
   2. `.\\.venv\\Scripts\\activate` / `source .venv/bin/activate`
@@ -96,6 +97,7 @@ from typing import Any, Dict, List, NamedTuple, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _lib  # noqa: E402
+from package_guard import rule as package_rule  # noqa: E402
 
 # 1) `python -m venv <name>` where name is NOT `.venv`.
 #
@@ -832,8 +834,28 @@ def main() -> None:
             )
 
     _refuse_venv_deletes(payload, cmd)
+    _refuse_package_writes(cmd, _lib.cwd(payload))
 
     _lib.allow()
+
+
+def _refuse_package_writes(cmd: str, base: Path) -> None:
+    """Rule 6: refuse a write into an installed fleet package, following the chain's `cd`s."""
+    stack: List[Path] = []
+    chain = _chain(cmd)
+    for index, (segment, _separator, quoted, starts_quoted) in enumerate(chain):
+        # A clause that opens inside quotes is a string's text, not a command.
+        if not starts_quoted:
+            package_rule.refuse_shell_clause(segment, base)
+        move = None if quoted else directory_change(segment, base, stack)
+        if move is None or not _carries_directory(_separator_after(chain, index)):
+            continue
+        kind, target = move
+        if kind == "push":
+            stack.append(base)
+        elif kind == "pop":
+            stack.pop()
+        base = target
 
 
 def _refuse_venv_deletes(payload: dict, cmd: str) -> None:

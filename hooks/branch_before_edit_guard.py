@@ -2,7 +2,8 @@
 dispatched worker.
 
 Triggers on `PreToolUse` for native `Edit`/`Write`/`MultiEdit` and Codex
-`apply_patch`. **Blocks** when any target file's own directory resolves to the repo's default branch
+`apply_patch`. It first refuses, in every session, an edit inside an installed
+fleet package (`package_guard/rule.py`). Then it **blocks** when any target file's own directory resolves to the repo's default branch
 (`main`/`master`, or whatever `origin/HEAD` says) **and** the process is a
 launcher-dispatched session (the `APP_LAUNCHER_SESSION_ID` env var App
 Launcher injects into Board/Job children — same idiom `session_state.py`
@@ -50,6 +51,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _lib  # noqa: E402
+from package_guard import rule as package_rule  # noqa: E402
 
 
 def _current_branch(target_dir: Path) -> "str | None":
@@ -117,6 +119,9 @@ def _existing_ancestor(directory: Path) -> Path:
 
 def main() -> None:
     payload = _lib.read_stdin_json()
+
+    # Holds in every session, so it runs before the launcher-only gate below.
+    package_rule.refuse_edit(payload)
 
     # Cheapest *and* most selective gate first. Only a
     # launcher-dispatched session can ever be blocked here, and the vast

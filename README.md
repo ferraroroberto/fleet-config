@@ -160,6 +160,7 @@ fleet-config/
 │   ├── ui_proof_merge_guard.py     # PreToolUse on Bash/PowerShell: refuse `gh pr merge` on a UX diff without .proof/<PR>/index.html or the proof judge's pass
 │   ├── main_commit_guard.py        # PreToolUse on Bash/PowerShell: refuse `git commit` on the default branch unless a scheduled map refresh holds its marker
 │   ├── venv_discipline.py
+│   ├── package_guard/              # rule.py: refuse writes into a fleet package installed in an app's .venv
 │   ├── py_syntax_check.py
 │   ├── docs_dated_filename_guard.py   # PreToolUse on Write: block dated YYYY-MM-DD- filenames under docs/
 │   ├── block_askuserquestion_chief.py # PreToolUse on AskUserQuestion: block for chief-managed sessions — enforce, don't just discourage
