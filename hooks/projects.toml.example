@@ -24,11 +24,11 @@
 #   restart_cmd = '...'
 #     The webapp restart restart_and_verify_webapp.py prefers over "kill the
 #     port PID and relaunch tray_cmd". Tray-owned apps need it: an idempotent
-#     tray.bat no-ops while the tray lives, while the one-liner below spawns a
-#     fresh uvicorn the tray adopts and never touches the :8446 session-host.
-#     A repo with no session-host may instead name its own `tray.bat --restart`,
-#     which leaves the webapp a child of the new tray. The acceptance run reads
-#     each recipe against its checkout (module, class, call signature, script).
+#     tray.bat no-ops while the tray lives. Name the restart the repo itself
+#     documents (its restart check, or `tray.bat --restart`), never a one-liner
+#     that builds the app's manager with no configuration: the app then listens
+#     by the defaults, not by its saved settings. The acceptance run fails such
+#     a recipe, and reads each other one against its checkout.
 #
 #   telegram_chat / telegram_chat_attention / telegram_chat_log = "-100..."
 #     Where pings go. A ping is "attention" (come look: blocked, awaiting
@@ -76,7 +76,7 @@ session_host_port   = 8446
 gate_trigger_globs  = ["app/webapp/**", "src/launcher.py", "src/session_host*.py"]
 gate_cmd            = "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -File scripts/verify-before-ship.ps1"
 tray_cmd            = "tray.bat"
-restart_cmd         = '& .\.venv\Scripts\python.exe -c "from app.webapp.manager import WebappManager; WebappManager().start(wait=True)"'
+restart_cmd         = '& .\tray.bat --restart'
 api_version_path    = "/api/version"
 
 [photo-ocr]
@@ -86,7 +86,7 @@ browser_scheme      = "https"
 gate_trigger_globs  = ["app/webapp/**"]
 gate_cmd            = "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -File scripts/verify-before-ship.ps1"
 tray_cmd            = "tray.bat"
-restart_cmd         = '& .\.venv\Scripts\python.exe -c "from app.webapp.manager import WebappManager; WebappManager().start(wait=True)"'
+restart_cmd         = '& .\.venv\Scripts\python.exe -m src.restart_check restart --port 8444'
 api_version_path    = "/api/version"
 
 [voice-transcriber]
@@ -95,7 +95,7 @@ webapp_port         = 8443
 browser_scheme      = "https"
 gate_cmd            = "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -File scripts/verify-before-ship.ps1"
 tray_cmd            = "tray.bat"
-restart_cmd         = '& .\.venv\Scripts\python.exe -c "from app.webapp.manager import WebappManager; WebappManager().start(wait=True)"'
+restart_cmd         = '& .\.venv\Scripts\python.exe -m src.restart_check restart --port 8443'
 api_version_path    = "/api/version"
 
 [home-automation]
@@ -110,7 +110,7 @@ backup_include_globs  = ["webapp.log", "watchdog.log"]
 webapp_port         = 8447
 browser_scheme      = "https"
 tray_cmd            = "tray.bat"
-restart_cmd         = '& .\.venv\Scripts\python.exe -c "from app.webapp.manager import WebappManager; WebappManager().start(wait=True)"'
+restart_cmd         = '& .\.venv\Scripts\python.exe -m src.restart_check restart --port 8447'
 api_version_path    = "/api/version"
 
 [local-llm-hub]
@@ -133,7 +133,7 @@ browser_scheme      = "https"
 # The recipe respawns the webapp only; the session host keeps running.
 session_host_port   = 8466
 tray_cmd            = "tray.bat"
-restart_cmd         = '& .\.venv\Scripts\python.exe -c "from app.webapp.manager import WebappManager; WebappManager().start(wait=True)"'
+restart_cmd         = '& .\.venv\Scripts\python.exe -m src.launching.restart_check restart'
 api_version_path    = "/api/version"
 
 [local-llm-hub-lite]
@@ -211,7 +211,7 @@ webapp_port      = 8502
 browser_scheme   = "https"
 tray_cmd         = "tray.bat"
 api_version_path = "/api/version"
-restart_cmd         = '& .\.venv\Scripts\python.exe -c "from app.tray.manager import WebappManager; WebappManager().start(wait=True)"'
+restart_cmd         = '& .\.venv\Scripts\python.exe -m src.restart_check restart --port 8502'
 
 [illustration-color-edit]
 cwd_prefix     = "E:/automation/illustration-color-edit"
@@ -291,7 +291,7 @@ webapp_port         = 8450
 browser_scheme      = "https"
 gate_cmd            = "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -File scripts/verify-before-ship.ps1"
 tray_cmd            = "tray.bat"
-restart_cmd         = '& .\.venv\Scripts\python.exe -c "from app.webapp.manager import WebappManager; WebappManager().start(wait=True)"'
+restart_cmd         = '& .\.venv\Scripts\python.exe -m src.restart_check restart --port 8450'
 api_version_path    = "/api/version"
 
 [pdf-to-markdown]
@@ -350,7 +350,7 @@ webapp_port         = 8448
 browser_scheme      = "https"
 gate_cmd            = "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -File scripts/verify-before-ship.ps1"
 tray_cmd            = "tray.bat"
-restart_cmd         = '& .\.venv\Scripts\python.exe -c "from app.webapp.manager import WebappManager; WebappManager().start(wait=True)"'
+restart_cmd         = '& .\.venv\Scripts\python.exe -m src.restart_check restart --port 8448'
 api_version_path    = "/api/version"
 
 [two-lanes-workshop]
@@ -371,7 +371,7 @@ webapp_port         = 8455
 browser_scheme      = "https"
 gate_cmd            = "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -File scripts/verify-before-ship.ps1"
 tray_cmd            = "tray.bat"
-restart_cmd         = '& .\.venv\Scripts\python.exe -c "from app.webapp.manager import WebappManager; WebappManager().start(wait=True)"'
+restart_cmd         = '& .\.venv\Scripts\python.exe -m src.restart_check restart --port 8455'
 api_version_path    = "/api/version"
 
 # ---- Fleet-wide settings ---------------------------------------------------------

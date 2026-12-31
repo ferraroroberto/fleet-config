@@ -18,8 +18,10 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Tuple
+from typing import Any, Optional, Tuple
 
 from acceptance.shared import (
     HOOKS,
@@ -317,11 +319,11 @@ def _restart_webapp_unit_checks() -> Tuple[int, int]:
     reg = _lib.load_registry()
     by_name = {p.name: p for p in reg.projects}
 
-    check("restart_cmd: app-launcher respawns through WebappManager",
-          "WebappManager" in (by_name["app-launcher"].restart_cmd or ""))
-    check("restart_cmd: voice-transcriber now has webapp_port 8443 + respawn cmd",
+    check("restart_cmd: app-launcher restarts through its tray, which spares the session host",
+          "tray.bat --restart" in (by_name["app-launcher"].restart_cmd or ""))
+    check("restart_cmd: voice-transcriber restarts through its restart check on :8443",
           by_name["voice-transcriber"].webapp_port == 8443
-          and "WebappManager" in (by_name["voice-transcriber"].restart_cmd or ""))
+          and "src.restart_check restart --port 8443" in (by_name["voice-transcriber"].restart_cmd or ""))
     check("restart_cmd: local-llm-hub keeps the tray_cmd path (no restart_cmd)",
           by_name["local-llm-hub"].restart_cmd is None)
 
@@ -340,14 +342,14 @@ def _restart_webapp_unit_checks() -> Tuple[int, int]:
         "app-launcher", 8445, Path("E:/automation/app-launcher"),
         by_name["app-launcher"].restart_cmd, "tray.bat",
     )
-    check("recovery_hint: leads with the manager respawn + flags it :8446-safe",
-          "WebappManager" in hint and "spares :8446" in hint)
-    check("recovery_hint: tray --restart present but flagged a :8446-destroying last resort",
-          "tray.bat --restart" in hint and "destroys :8446" in hint)
+    check("recovery_hint: leads with the repo's restart recipe",
+          "1) The repo's restart recipe" in hint and by_name["app-launcher"].restart_cmd in hint)
+    check("recovery_hint: the full tray restart is spelled so a shell finds it",
+          "2) Full tray restart" in hint and ".\\tray.bat --restart" in hint)
 
     tray_only = rw.recovery_hint("local-llm-hub", 8000, Path("E:/automation/local-llm-hub"), None, "tray.bat")
-    check("recovery_hint: no restart_cmd -> option 1 is the tray, no respawn line",
-          "WebappManager" not in tray_only and "1) Full clean restart" in tray_only)
+    check("recovery_hint: no restart_cmd -> option 1 is the tray, no recipe line",
+          "restart recipe" not in tray_only and "1) Full tray restart" in tray_only)
 
     captured = {}
     saved_popen = rw.subprocess.Popen
@@ -380,8 +382,58 @@ def _restart_webapp_unit_checks() -> Tuple[int, int]:
     _restart_verify_exit_code_cases(check, rw, head)
     _restart_listener_and_timeout_cases(check, rw)
     _restart_real_path_case(check, rw)
+    _restart_listening_change_cases(check, rw, head)
 
     return check.failures, check.total
+
+
+def _restart_listening_change_cases(check: _Checker, rw: Any, head: str) -> None:
+    """An app that comes back on another scheme or address is not reported as live."""
+    tls = ("https", ["0.0.0.0"])
+
+    def drive(before: Tuple[Optional[str], list], after: Tuple[Optional[str], list]) -> Tuple[int, str]:
+        saved = (rw._listeners, rw._scheme_of, rw._kill_pid, rw._wait_port_free, rw._restart_via_cmd,
+                 rw._git_head, rw._fetch_version, rw.TIME_WAIT_SETTLE_S, sys.argv)
+        now = [before]
+        rw._listeners = lambda port: [(address, 111) for address in now[0][1]]
+        rw._scheme_of = lambda port, path, timeout=2.0: now[0][0]
+        rw._kill_pid, rw._wait_port_free = lambda pid: None, lambda *_a: True
+        rw._restart_via_cmd = lambda cmd, cwd, port: now.__setitem__(0, after) or True
+        rw._git_head = lambda cwd: head
+        rw._fetch_version = lambda port, path, timeout=2.0: {"git_sha": head}
+        rw.TIME_WAIT_SETTLE_S = 0
+        sys.argv = ["restart_and_verify_webapp", "--cwd", "E:/automation/app-launcher"]
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+                code = rw.main()
+        finally:
+            (rw._listeners, rw._scheme_of, rw._kill_pid, rw._wait_port_free, rw._restart_via_cmd,
+             rw._git_head, rw._fetch_version, rw.TIME_WAIT_SETTLE_S, sys.argv) = saved
+        return code, out.getvalue().strip().splitlines()[-1]
+
+    code, last = drive(tls, ("http", ["127.0.0.1"]))
+    check("restart listening: https on every interface -> http on loopback exits 4 and names both",
+          code == 4 and "CHANGED" in last and "https on 0.0.0.0" in last and "http on 127.0.0.1" in last,
+          f"exit={code} last={last!r}")
+    code, last = drive(tls, ("https", ["127.0.0.1"]))
+    check("restart listening: the same scheme on another address is a change too", code == 4, f"exit={code}")
+    code, _ = drive(tls, tls)
+    check("restart listening: unchanged -> exit 0", code == 0, f"exit={code}")
+    code, last = drive((None, ["0.0.0.0"]), tls)
+    check("restart listening: a scheme that could not be read before is unconfirmed, never live",
+          code == 3 and "UNCONFIRMED" in last, f"exit={code} last={last!r}")
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), BaseHTTPRequestHandler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        with contextlib.redirect_stderr(io.StringIO()):
+            seen = rw._scheme_of(server.server_address[1], "/api/version")
+    finally:
+        server.shutdown()
+        server.server_close()
+    check("restart listening: an HTTP server answering only an error still reads as http",
+          seen == "http", f"got {seen!r}")
 
 
 def _restart_real_path_case(check: _Checker, rw: Any) -> None:
