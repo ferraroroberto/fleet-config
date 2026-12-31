@@ -31,7 +31,7 @@ _PROTECTED_RE = re.compile(
 
 _QUOTED_RE = re.compile(r"\"[^\"]*\"|'[^']*'")
 _REDIRECT_TARGET_RE = re.compile(r">{1,2}\|?\s*(\"[^\"]*\"|'[^']*'|[^\s;|&<>()]+)")
-# A cmd.exe switch (`/s`, `/q`) vs. a Git Bash absolute path (`/e/automation/…`)
+# A cmd.exe switch (`/s`, `/q`) vs. a Git Bash absolute path (`/e/<dir>/…`)
 # — both start with `/`, and treating the second as a flag would drop the
 # operand from the very command a guard exists to catch.
 _CMD_SWITCH_RE = re.compile(r"^/[A-Za-z]{1,3}$")
