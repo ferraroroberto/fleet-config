@@ -276,6 +276,40 @@ found = " ".join(cp.validate(both))
 check("history[0]: a#2 is already queued" in found and "history[1].status" in found,
       f"one ref sits in one list, and the history takes finished rows only (got {found!r})")
 
+# ---- closed_at: the time a row finished, the same as its journal line -----------------------------
+
+
+def stamps() -> dict:
+    """`{ref: ts}` of the journal's closing lines, newest winning."""
+    lines = [json.loads(line) for line in _JOURNAL.read_text(encoding="utf-8").splitlines()]
+    return {e["ref"]: e["ts"] for e in lines if e["kind"] == "merged" or e["text"].startswith("closed, not planned")}
+
+
+store(row("a#1"), row("a#2"), row("a#3", "merged"), world={"a#2": DROPPED})
+code, out, err = plan("set", "a#1", "--status", "merged")
+now = rows()
+check(code == 0 and {ref: now[ref].get("closed_at") for ref in ("a#1", "a#2")} == stamps(),
+      f"a row set merged or closed out by a write gets its journal line's time (got {now}, {stamps()})")
+check("closed_at" not in now["a#3"], "a row already finished when the file was loaded gets no invented time")
+plan("set", "a#1", "--status", "queued")
+check("closed_at" not in rows()["a#1"], "a re-queued row loses closed_at")
+_JOURNAL.unlink()
+cp.update(_PLAN, lambda d: cp.set_item(d, "a#1", "merged"), now=cp.parse_stamp("2030-05-06T07:08:09Z"))
+check(rows()["a#1"]["closed_at"] == "2030-05-06T07:08:09Z", "closed again, it gets the new time")
+
+store(row("a#1", "merged"), row("a#2", "closed"), row("a#3", "merged"), world={})
+_JOURNAL.write_text("".join(json.dumps({"ts": ts, "kind": kind, "ref": ref, "text": text}) + "\n" for ts, kind, ref, text in (
+    ("2026-01-02T00:00:00Z", "merged", "a#1", "merged: once"),
+    ("2026-01-03T00:00:00Z", "merged", "a#1", "merged: again"),
+    ("2026-01-04T00:00:00Z", "note", "a#1", "closed out a#1"),
+    ("2026-01-05T00:00:00Z", "note", "a#2", "closed, not planned: title a#2"),
+    ("2026-01-06T00:00:00Z", "parked", "a#3", "parked: title a#3"))), encoding="utf-8")
+code, out, err = plan("audit", "--migrate")
+now = rows()
+check([now[f"a#{n}"].get("closed_at") for n in (1, 2, 3)] == ["2026-01-03T00:00:00Z", "2026-01-05T00:00:00Z", None]
+      and "closed_at=2" in out,
+      f"--migrate backfills from the newest closing line and leaves a row with none without (got {now}, {out!r})")
+
 # ---- what GitHub's answer means ----------------------------------------------------------------------
 
 check(facts.task_children("a", "- [ ] #1 step\n- [x] 2. me/b#2\n- see #3\n* [ ] https://github.com/me/c/issues/4\n"

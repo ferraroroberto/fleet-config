@@ -332,10 +332,17 @@ def _audit(path: Path, migrate: bool) -> int:
     if migrate:
         filled: List[str] = []
         moved: List[Change] = []
-        update(path, lambda d: filled.extend(audit.migrate(d)), changes=moved)
+        entries = journal.read_entries(journal.journal_for_plan(path))
+        stamped: List[str] = []
+
+        def mutate(doc: Dict[str, Any]) -> None:
+            filled.extend(audit.migrate(doc))
+            stamped.extend(audit.backfill_closed_at(doc, entries))
+
+        update(path, mutate, changes=moved)
         for change in moved:
             print(change.line("PLAN"))
-        print(f"PLAN_MIGRATED={len(moved)} reasons_from_notes={len(filled)}")
+        print(f"PLAN_MIGRATED={len(moved)} reasons_from_notes={len(filled)} closed_at={len(stamped)}")
     doc = load(path)
     known = facts.gather(doc)
     violations, unread = audit.audit(doc, known)
@@ -391,7 +398,7 @@ def _run(args: argparse.Namespace) -> int:
     notes += [change.line("PLAN") for change in moved]
     # The plan is already written; a journal failure must not turn it into a failed command.
     for kind, text, ref in events:
-        journal.log_transition(journal.journal_for_plan(path), kind, text, ref)
+        journal.log_transition(journal.journal_for_plan(path), kind, text, ref, now=parse_stamp(doc["updated_at"]))
     print(_summary(doc) + "".join(f" id={item}" for item in added))
     if action in ("add", "move"):
         print(position_line(doc, args.ref))
@@ -449,7 +456,8 @@ def add_cli(parser: argparse.ArgumentParser) -> None:
 
     audit_p = acts.add_parser("audit", help="list every row that breaks a plan rule; exit 1 on any, 3 when unread")
     audit_p.add_argument("--migrate", action="store_true",
-                         help="first settle the plan and copy each held row's note into its missing reason")
+                         help="first settle the plan, copy each held row's note into its missing reason and "
+                              "backfill closed_at from the journal")
 
     lane = acts.add_parser("lane", help="set the lane for a repo (upsert)")
     lane.add_argument("repo")

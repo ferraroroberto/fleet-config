@@ -451,11 +451,12 @@ def _mark_plan_merged(plan_path: Path, ref: str) -> Optional[str]:
         doc = chief_plan.load(plan_path)
         if not any(f"{row['repo']}{row['ref']}".lower() == ref.lower() for row in history.all_rows(doc)):
             return None
-        chief_plan.update(plan_path, plan_cli._set_mutation(ns, events, []), actor=ACTOR)
+        doc = chief_plan.update(plan_path, plan_cli._set_mutation(ns, events, []), actor=ACTOR)
     except (ValueError, OSError) as exc:
         return f"plan not updated ({type(exc).__name__}: {exc})"
     for kind, text, event_ref in events:
-        journal.log_transition(journal.journal_for_plan(plan_path), kind, text, event_ref, actor=ACTOR)
+        journal.log_transition(journal.journal_for_plan(plan_path), kind, text, event_ref, actor=ACTOR,
+                               now=chief_plan.parse_stamp(doc["updated_at"]))
     return None
 
 

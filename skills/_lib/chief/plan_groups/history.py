@@ -18,10 +18,20 @@ def all_rows(doc: Dict[str, Any]) -> List[Dict[str, Any]]:
     return [*doc["queue"], *doc.get(HISTORY, [])]
 
 
-def split(doc: Dict[str, Any]) -> None:
+def split(doc: Dict[str, Any], now: Optional[str] = None) -> None:
     """Put each row in the list its status belongs to. A row that is no longer finished goes to the
-    end of the queue; the order within each list is kept."""
+    end of the queue; the order within each list is kept.
+
+    A row that finishes is stamped `closed_at` with `now`, the time of the write that moves it; a
+    load passes none, since it does not know when the row finished. A live row carries no stamp."""
     queue, past = doc["queue"], doc.get(HISTORY, [])
+    for row in [*queue, *past]:
+        if row["status"] not in FINAL:
+            row.pop("closed_at", None)
+    if now:
+        for row in queue:
+            if row["status"] in FINAL:
+                row.setdefault("closed_at", now)
     doc["queue"] = [row for row in queue if row["status"] not in FINAL] + [
         row for row in past if row["status"] not in FINAL]
     doc[HISTORY] = [row for row in past if row["status"] in FINAL] + [

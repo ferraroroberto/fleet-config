@@ -9,7 +9,8 @@ from __future__ import annotations
 from typing import Any, Dict, List, Tuple
 
 from .facts import Facts, row_ref
-from .reconcile import RECORD_LABELS, children, reconcile
+from .history import HISTORY
+from .reconcile import NOT_PLANNED, RECORD_LABELS, children, reconcile
 from .status import FINAL, WAITING, QueueStatus
 
 
@@ -72,3 +73,26 @@ def migrate(doc: Dict[str, Any]) -> List[str]:
     for row in filled:
         row["reason"] = row["note"]
     return [row_ref(row) for row in filled]
+
+
+def _closes(row: Dict[str, Any], entry: Dict[str, Any]) -> bool:
+    """Whether a journal line is the one that moved a row to its finished status."""
+    if entry.get("ref") != row_ref(row):
+        return False
+    if row["status"] == QueueStatus.MERGED:
+        return entry["kind"] == "merged"
+    return entry["kind"] == "note" and entry["text"].startswith(NOT_PLANNED)
+
+
+def backfill_closed_at(doc: Dict[str, Any], entries: List[Dict[str, Any]]) -> List[str]:
+    """Give each history row with no `closed_at` the time of its newest closing journal line (`entries`
+    is oldest first). A row the journal does not cover stays without; returns the refs filled."""
+    filled: List[str] = []
+    for row in doc.get(HISTORY, []):
+        if "closed_at" in row:
+            continue
+        times = [entry["ts"] for entry in entries if _closes(row, entry)]
+        if times:
+            row["closed_at"] = times[-1]
+            filled.append(row_ref(row))
+    return filled

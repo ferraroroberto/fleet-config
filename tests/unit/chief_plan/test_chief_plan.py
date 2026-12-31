@@ -147,6 +147,13 @@ check(cp.validate(_valid()) == [] and "brief" not in _valid()["queue"][0],
 
 # ---- validation --------------------------------------------------------------
 
+good = _valid()
+good["history"] = [{"repo": "app-launcher", "ref": "#1", "title": "t", "status": "merged",
+                    "closed_at": "2026-09-26T14:40:00Z"}]
+check(cp.validate(good) == [], "a finished row may carry the optional closed_at")
+good["history"][0]["closed_at"] = "yesterday"
+check(any("history[0].closed_at" in e for e in cp.validate(good)), "a closed_at that is no UTC stamp is rejected")
+
 check(cp.validate(_valid()) == [], "the brief's example plan validates")
 check(cp.validate([]) != [], "a non-object is rejected")
 
