@@ -17,11 +17,13 @@ Per repo, one line:
   PRIMARY=stale reason=<guard or restart detail> dirty tree, off main, claim held, restart
                                                  failed or its build identity not confirmed,
                                                  or a level tree behind an older running build
+  PRIMARY=changed reason=<before and after>      restarted, but the app now answers on another
+                                                 scheme or listening address
   PRIMARY=unknown reason=<why>                   server state not established: a web checkout
                                                  with no declared port, an unreadable build,
                                                  or an unreadable HEAD
 
-Only `live` counts as live: `stale` and `unknown` both exit 1 and are listed as stale primaries.
+Only `live` counts as live: `stale`, `unknown` and `changed` exit 1 and are listed as stale primaries.
 
 Restart only happens when the service was listening before the landing and HEAD moved; a
 service that is down is not started, and a level tree is not restarted.
@@ -149,6 +151,8 @@ def land_one(name: str, tbl: Mapping[str, object], never_kill: frozenset, issue:
     rc, last = restart(repo)
     if rc == 0:
         return Outcome(name, " | ".join([f"{first} restarted=yes build={(after or '')[:HEAD7]}", *extra]), True)
+    if rc == 4:
+        return Outcome(name, f"PRIMARY=changed reason=landed and restarted, but {last}", False)
     why = "restart not confirmed (build identity unknown)" if rc == 3 else f"restart failed (exit {rc})"
     return Outcome(name, f"PRIMARY=stale reason=landed but {why}: {last}", False)
 
@@ -181,6 +185,8 @@ def stale_line(outcomes: Sequence[Outcome]) -> str:
 def _reason(line: str) -> str:
     head = line.split(" | ", 1)[0]
     why = head.split("reason=", 1)[1] if "reason=" in head else head
+    if head.startswith("PRIMARY=changed"):
+        return f"changed: {why}"
     return f"unknown: {why}" if head.startswith(("PRIMARY=unknown", "WOULD=unknown")) else why
 
 

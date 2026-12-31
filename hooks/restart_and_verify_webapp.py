@@ -13,19 +13,20 @@ port-scoped kill, so a project whose own `webapp_port` is listed there
 
 Two restart strategies, chosen per project:
 
-* **`restart_cmd` (tray-owned apps — app-launcher / home-automation / photo-ocr / voice-transcriber / grocery-shopping-automation).**
-  Their webapp runs as a uvicorn *child* of a long-lived `launcher.py tray`.
-  An idempotent `tray.bat` no-ops while that tray lives, so it never respawns
-  the webapp — the old "kill PID + run tray_cmd" sequence left the webapp dead.
-  When `restart_cmd` is set we run it instead: it respawns a fresh
-  uvicorn through the app's `WebappManager`, which the tray adopts. It never
-  touches the `:8446` session-host (unlike `tray.bat --restart`, which cascades
-  a `/T` kill onto live PTY sessions). A just-killed port can linger in
+* **`restart_cmd` (tray-owned apps).** The restart the repo itself documents
+  (its restart check, or `tray.bat --restart`), so the app comes back with its
+  saved settings and listens where the tray and its launcher put it. A recipe
+  that builds the app's manager with no configuration does not: the defaults
+  can move it to loopback over plain HTTP. A just-killed port can linger in
   `TIME_WAIT` and make the respawn race-fail to bind, so the respawn is retried
   with a settle between attempts.
 
 * **`tray_cmd` (everything else, e.g. local-llm-hub).** Relaunch the tray and
   wait for the port. Unchanged default.
+
+The scheme that answers and the addresses the app listens on are read before
+the restart and again after it: a matching build on another scheme or address
+is not live for whoever used the old one.
 
 Replaces the manual ritual from `feedback_restart_webapp_after_changes.md`.
 
@@ -42,7 +43,9 @@ Exit codes:
     3 the webapp is up but its build identity is **unconfirmed** — HEAD could
       not be read, or `<api_version_path>` reported no `git_sha`. Distinct from
       both 0 and 2 on purpose: a check that could not establish the fact must
-      say so rather than fold into the passing state.
+      say so rather than fold into the passing state. Also when the app was
+      listening before and its scheme could not be read on both sides.
+    4 the app came back on another scheme or listening address
 """
 
 from __future__ import annotations
@@ -57,7 +60,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
-from typing import Optional
+from typing import NamedTuple, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _lib  # noqa: E402
@@ -114,17 +117,24 @@ def _first_line(text: Optional[str]) -> str:
     return ""
 
 
-def _pid_on_port(port: int) -> Optional[int]:
-    """The PID of the app's own listener on `port` (`APP_ADDRESSES`), else None."""
+def _listeners(port: int) -> list[tuple[str, int]]:
+    """`(address, pid)` for each of the app's own listeners on `port` (`APP_ADDRESSES`)."""
     res = _run_ps(
         "Get-NetTCPConnection -LocalPort " + str(port) + " -State Listen -ErrorAction SilentlyContinue | "
         "ForEach-Object { \"$($_.LocalAddress) $($_.OwningProcess)\" }"
     )
+    rows = []
     for line in (res.stdout or "").splitlines():
         parts = line.split()
         if len(parts) == 2 and parts[0] in APP_ADDRESSES and parts[1].isdigit():
-            return int(parts[1])
-    return None
+            rows.append((parts[0], int(parts[1])))
+    return rows
+
+
+def _pid_on_port(port: int) -> Optional[int]:
+    """The PID of the app's own listener on `port`, else None."""
+    rows = _listeners(port)
+    return rows[0][1] if rows else None
 
 
 def _kill_pid(pid: int) -> None:
@@ -199,6 +209,65 @@ def _fetch_version(port: int, path: str, timeout: float = 2.0) -> Optional[dict]
     return None
 
 
+def _scheme_of(port: int, path: str, timeout: float = 2.0) -> Optional[str]:
+    """The scheme that answers HTTP on the loopback port, None when neither does.
+
+    An error status is still an answer: the scheme is what is asked, not the page.
+    """
+    for scheme in ("https", "http"):
+        url = scheme + "://127.0.0.1:" + str(port) + path
+        try:
+            ctx = _INSECURE_CTX if scheme == "https" else None
+            # security-exempt: URL built here from a fixed 127.0.0.1 host and a port the repo's own recipe names
+            with urllib.request.urlopen(url, timeout=timeout, context=ctx):
+                return scheme
+        except urllib.error.HTTPError:
+            return scheme
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError):
+            continue
+    return None
+
+
+class Listening(NamedTuple):
+    addresses: tuple[str, ...]
+    scheme: Optional[str]
+
+
+def _observe(port: int, path: str) -> Optional[Listening]:
+    """How the app listens on `port` right now; None when nothing of it does."""
+    addresses = tuple(sorted({address for address, _pid in _listeners(port)}))
+    return Listening(addresses, _scheme_of(port, path)) if addresses else None
+
+
+def _describe(state: Listening) -> str:
+    return (state.scheme or "unknown scheme") + " on " + ", ".join(state.addresses)
+
+
+def _compare_listening(before: Optional[Listening], port: int, path: str, code: int) -> int:
+    """`code` from the build check, or 4 / 3 when the app no longer listens the way it did.
+
+    Nothing was listening before -> nothing to compare. The line goes to stdout
+    and is printed last, which is what `primaries.py` quotes.
+    """
+    if before is None:
+        return code
+    after = _observe(port, path)
+    if after is None or before.scheme is None or after.scheme is None:
+        print(
+            "[restart-webapp] UNCONFIRMED: could not compare how the app listens on :" + str(port)
+            + " (before: " + _describe(before) + "; after: "
+            + (_describe(after) if after else "nothing listening") + ")"
+        )
+        return code or 3
+    if after == before:
+        return code
+    print(
+        "[restart-webapp] CHANGED: the app on :" + str(port) + " answered " + _describe(before)
+        + " before the restart and " + _describe(after) + " after it"
+    )
+    return code if code == 2 else 4
+
+
 def _start_tray(tray_cmd: str, cwd: Path) -> None:
     # Use cmd /c start so the tray runs detached; we don't want to block on it.
     # Quote the tray_cmd for safety; assume it's a relative bat path.
@@ -212,9 +281,8 @@ def _start_tray(tray_cmd: str, cwd: Path) -> None:
 
 
 def _restart_via_cmd(restart_cmd: str, cwd: Path, port: int) -> bool:
-    """Run the project's `restart_cmd` (a WebappManager respawn) until the port
-    is listening. The respawn spawns a detached uvicorn that survives this call
-    and that the tray adopts. Retried because a just-killed port can linger in
+    """Run the project's `restart_cmd` until the port is listening. What it
+    starts is detached and survives this call. Retried because a just-killed port can linger in
     TIME_WAIT and make the first bind race-fail; never after a timeout, where a
     second run of a tray restart would stop what the first one is starting.
     Returns True once listening.
@@ -253,12 +321,12 @@ def recovery_hint(name: str, port: int, root: Path, restart_cmd: Optional[str], 
     ]
     n = 1
     if restart_cmd:
-        lines.append(f"[restart-webapp]   {n}) Re-spawn through the manager (tray adopts it; spares :8446):")
+        lines.append(f"[restart-webapp]   {n}) The repo's restart recipe:")
         lines.append(f"[restart-webapp]        {restart_cmd}")
         n += 1
     if tray_cmd:
-        lines.append(f"[restart-webapp]   {n}) Full clean restart (destroys :8446 PTY sessions — last resort):")
-        lines.append(f"[restart-webapp]        {tray_cmd} --restart")
+        lines.append(f"[restart-webapp]   {n}) Full tray restart:")
+        lines.append(f"[restart-webapp]        .\\{tray_cmd} --restart")
     return "\n".join(lines)
 
 
@@ -299,6 +367,8 @@ def main() -> int:
 
     print(f"[restart-webapp] project={project.name} port={port} root={project_root}")
 
+    before = _observe(port, api_path)
+
     # 1) Kill the running PID, if any. We only ever target this project's own
     #    webapp_port — the tray and the :8446 session-host are never touched.
     pid = _pid_on_port(port)
@@ -333,7 +403,7 @@ def main() -> int:
         print(recovery_hint(project.name, port, project_root, restart_cmd, project.tray_cmd), file=sys.stderr)
         return 2
 
-    return _verify_build(port, api_path, project_root)
+    return _compare_listening(before, port, api_path, _verify_build(port, api_path, project_root))
 
 
 def _verify_build(port: int, api_path: str, project_root: Path) -> int:

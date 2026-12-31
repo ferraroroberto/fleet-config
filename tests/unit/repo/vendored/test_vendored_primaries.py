@@ -137,6 +137,12 @@ for code, want in ((2, "restart failed (exit 2)"), (3, "restart not confirmed"))
     check(not out.live and want in out.line and "landed" in out.line and out.line.startswith("PRIMARY=stale reason="),
           f"restart exit {code}: stale, says the tree landed, never counted live ({out.line})")
 
+work = behind_clone("primaries-changed-")
+out = land("app", tbl(work), sp.SERVICE_LIVE, Recorder(4, "CHANGED: https before, http after"))
+check(not out.live and out.line.startswith("PRIMARY=changed reason=") and "http after" in out.line,
+      f"restart exit 4: its own state, never counted live ({out.line})")
+check(pr.stale_line([out]).startswith("STALE_PRIMARIES=1: app (changed: "), f"stale_line: a changed app is named as changed ({pr.stale_line([out])})")
+
 # ---- a dirty primary is the landing guard's call, and nothing restarts ----
 work = behind_clone("primaries-dirty-")
 (work / "README.md").write_text("edited\n", encoding="utf-8")
