@@ -24,6 +24,9 @@ and for Claude's `Read`/`Grep`, on the first alone:
   a relative file after a non-literal `cd $X`, or a missing/unreadable file is
   allowed, with one info-level breadcrumb on stderr for the last two cases so a
   miss stays diagnosable.
+  The same posts, and `gh api` writes to an issue, PR or comment, also go
+  through `private_names/rule.py`: a post whose target is not a private repo
+  may not name one.
 
 On the commit side, the one pattern that matters across this fleet is a
 Telegram **bot token** and Slack `xoxb-…` alike: the user keeps creds in a secret-managed
@@ -56,6 +59,7 @@ from typing import List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _lib  # noqa: E402
+from private_names import rule as private_names_rule  # noqa: E402
 from secret_scan import read_sink, shell_paths, tool_sink  # noqa: E402
 
 # Staged-diff timeout, a stated bound rather than a measured one: this runs on every commit in every
@@ -207,6 +211,11 @@ def main() -> None:
     # inline body merely mentions "git commit" gets the publish refusal.
     if GH_PUBLISH_RE.search(cmd):
         _guard_gh_publish(cmd, _lib.cwd(payload))
+
+    # A private repo's name on a public repo is a leak on the same posts.
+    reason = private_names_rule.refusal(cmd, _lib.cwd(payload), read_body)
+    if reason:
+        _lib.block(reason)
 
     if not _lib.runs_git_commit(cmd):
         _lib.allow()

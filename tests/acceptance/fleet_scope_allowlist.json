@@ -25,6 +25,11 @@
     "reason": "asks which repos are public so a weekly proposal never names a private one; it is not a run over repos"
   },
   {
+    "pattern": "gh_repo_list",
+    "files": ["hooks/private_names/listing.py", "hooks/private_names/rule.py"],
+    "reason": "asks which repos are private so a public post never names one; a dormant repo's name is just as private, and it is not a run over repos"
+  },
+  {
     "pattern": "gh_search_issues",
     "files": [".claude/skills/audit-fleet/SKILL.md", "skills/_lib/issue_state_gate.py"],
     "reason": "names the Search-API route as the one not to use, in prose"

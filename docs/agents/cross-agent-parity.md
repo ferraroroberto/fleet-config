@@ -59,6 +59,7 @@ The table records observed delivery semantics rather than treating a registratio
 |---|---|---|---|---|---|---|
 | GitHub inline-body quoting (`gh_body_file_guard`) | advises | advises | not verified | advises | unsupported | unsupported |
 | Live secret at commit, `gh` publish or printing read (`secret_scan_guard`) | blocks | blocks | not verified | not verified | unsupported | blocks |
+| Private repo name in a post to a non-private GitHub repo (`private_names/`, via `secret_scan_guard`) | blocks | blocks | not verified | not verified | unsupported | not verified |
 | Dated filenames under `docs/` (`docs_dated_filename_guard`) | blocks | blocks | blocks | blocks | unsupported | blocks |
 | Branch before launcher-dispatched edits (`branch_before_edit_guard`) | blocks | blocks | blocks | not verified | unsupported | blocks |
 | Downstream inline `claude -p` (`hub_bypass_warn`) | advises | advises | not verified | not verified | unsupported | unsupported |
