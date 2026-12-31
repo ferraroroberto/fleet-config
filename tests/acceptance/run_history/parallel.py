@@ -15,9 +15,20 @@ import sys
 import threading
 import time
 from collections import deque
-from typing import Container, Deque, Dict, Iterator, List, Mapping, Optional, Sequence
+from typing import (
+    BinaryIO,
+    Container,
+    Deque,
+    Dict,
+    Iterator,
+    List,
+    Mapping,
+    Optional,
+    Sequence,
+)
 
 from fleet_core import runtime_files
+from gate_workers.on_path.fleet_gate_tokens import Tokens
 from no_window import NO_WINDOW
 from unit_history import ledger
 
@@ -100,11 +111,15 @@ class _Worker:
 
 
 class Pool:
-    """The workers of one run; `env` is what they start with, before the parent's own isolation."""
+    """The workers of one run; `env` is what they start with, before the parent's own isolation.
+
+    With `tokens`, a unit starts only once its worker holds one of the tokens all gates on this machine share.
+    """
 
     def __init__(self, command: Sequence[str], count: int, env: Mapping[str, str], serial: Container[str],
-                 medians: Mapping[str, float]) -> None:
+                 medians: Mapping[str, float], tokens: Optional[Tokens] = None) -> None:
         self.count = count
+        self._tokens = tokens
         self._command, self._env, self._serial, self._medians = list(command), dict(env), serial, medians
         self._workers: List[Optional[_Worker]] = [None] * count
 
@@ -115,6 +130,19 @@ class Pool:
         for worker in self._workers:
             if worker is not None:
                 worker.close()
+
+    def _take_token(self) -> Optional[BinaryIO]:
+        """A shared worker token; None without a shared limit, or when it cannot be read, which is said once."""
+        tokens = self._tokens
+        if tokens is None:
+            return None
+        try:
+            return tokens.take()
+        except OSError as exc:
+            self._tokens = None
+            print(f"⚠️ GATE_WORKERS=unknown the shared limit could not be read ({type(exc).__name__}); "
+                  "the units left run outside it", file=sys.stderr, flush=True)
+            return None
 
     def _run_on(self, number: int, name: str) -> dict:
         worker = self._workers[number]
@@ -135,19 +163,23 @@ class Pool:
 
     def run(self, names: Sequence[str]) -> Iterator[dict]:
         """Run every unit in `names`; yield the results in that order as soon as each can be."""
-        schedule = Schedule(names, self._medians, self._serial)
+        schedule, tokens = Schedule(names, self._medians, self._serial), self._tokens
         finished: "queue.Queue[dict]" = queue.Queue()
         running: Dict[int, str] = {}
 
         def feed(number: int) -> None:
             while (name := schedule.take()) is not None:
-                running[number] = name
+                token = None
                 try:
+                    token = self._take_token()
+                    running[number] = name
                     answer = self._run_on(number, name)
                 except Exception as exc:  # noqa: BLE001 -- a lost result would leave the run waiting for ever
                     answer = self._dead(number, name, f"could not be used ({type(exc).__name__}: {exc})")
                 finally:
                     running.pop(number, None)
+                    if token is not None:
+                        tokens.release(token)
                     schedule.done(name)
                 finished.put(answer)
 

@@ -228,6 +228,7 @@ from acceptance.test_value.test_value_ratchet_gate import _test_value_ratchet_ch
 from acceptance.tree_boundary import _hooks_tree_boundary_check  # noqa: E402
 from acceptance.wire_checks.tool_id_leak_scanner import _tool_id_leak_unit_check  # noqa: E402
 from fleet_core import gate_stage  # noqa: E402
+from gate_workers.on_path import fleet_gate_tokens  # noqa: E402
 from unit_history import ledger  # noqa: E402
 
 _RATCHET_CHECKS = (
@@ -548,15 +549,24 @@ def _worker_pool(plan: Plan, workers: Optional[int], medians: Mapping[str, float
     unknown = shared_state.unknown_rows(plan.steps())
     if unknown:
         raise ValueError(f"shared_state.SERIAL_UNITS names units this gate does not have: {', '.join(unknown)}")
+    # Taken out of the environment here, so no run a unit starts waits for a token its own parent holds.
+    tokens = fleet_gate_tokens.from_env(os.environ)
     how = "as asked"
     if workers is None:
-        cores, busy = os.cpu_count() or 1, capacity.cpu_busy()
-        workers = capacity.worker_count(cores, busy)
-        how = f"{cores} cores, " + ("load unknown" if busy is None else f"{busy:.0%} busy")
+        cores = os.cpu_count() or 1
+        if tokens and tokens.in_use():
+            # The load is another gate's, and the tokens already hold the two of them to one limit.
+            workers, how = capacity.worker_count(cores, 0.0), f"{cores} cores, shared with another gate"
+        else:
+            busy = capacity.cpu_busy()
+            workers = capacity.worker_count(cores, busy)
+            how = f"{cores} cores, " + ("load unknown" if busy is None else f"{busy:.0%} busy")
+    if tokens:
+        how += f"; all gates together at most {tokens.limit}"
     print(f"Parallel run: {workers} workers ({how}); {len(shared_state.SERIAL_UNITS)} units share state and run "
           "one at a time", flush=True)
     command = [sys.executable, str(Path(__file__).resolve()), "--worker"]
-    with Pool(command, workers, os.environ, shared_state.SERIAL_UNITS, medians) as pool:
+    with Pool(command, workers, os.environ, shared_state.SERIAL_UNITS, medians, tokens) as pool:
         yield pool
 
 

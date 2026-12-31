@@ -237,6 +237,7 @@
     "gate_remote": 233,
     "gate_routing": 4,
     "gate_stage": 1,
+    "gate_workers": 5,
     "gh_issue_fetch": 1,
     "git_run": 84,
     "glossary_check": 1,
