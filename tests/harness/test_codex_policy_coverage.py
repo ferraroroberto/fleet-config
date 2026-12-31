@@ -168,6 +168,20 @@ try:
     check(durable_result.returncode == 0 and not durable_result.stdout,
           "Codex dated-docs negative: topic-named docs are allowed")
 
+    # Installed fleet package: both of Codex's write routes are denied.
+    module = ".venv/Lib/site-packages/fleet_helpers/modules/build_info.py"
+    for label, hook, tool, tool_input in (
+        ("apply_patch", "branch_before_edit_guard", "apply_patch",
+         {"command": patch(("notes.txt", "safe"), (module, "bad"))}),
+        ("shell", "venv_discipline", "Bash", {"command": f"Set-Content {module} x"}),
+    ):
+        result = drive(hook, pre_payload(tool, tool_input, root))
+        hso = output_json(result).get("hookSpecificOutput", {})
+        check(result.returncode == 0 and hso.get("permissionDecision") == "deny"
+              and "project-scaffolding" in hso.get("permissionDecisionReason", ""),
+              f"Codex installed-package positive ({label}): denied with the release route",
+              result.stdout + result.stderr)
+
     # Branch policy: a real main/feature repo, with the main violation second.
     repo = root / "repo"
     repo.mkdir()

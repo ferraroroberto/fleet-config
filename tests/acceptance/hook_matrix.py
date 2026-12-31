@@ -26,6 +26,7 @@ from acceptance.hook_cases.lifecycle_hooks import (
     SESSION_START_CASES,
     py_syntax_cases,
 )
+from acceptance.hook_cases.package_guards import PACKAGE_GUARD_CASES
 from acceptance.hook_cases.safe_kill import SAFE_KILL_CASES
 from acceptance.hook_cases.shell_guards import (
     CONTEXT_FILTER_HOOK_CASES,
@@ -52,6 +53,7 @@ def matrix_cases() -> Tuple[List[Case], Path]:
         *VENV_CASES,
         *WINDOWS_PATH_CASES,
         *DOCS_GUARD_CASES,
+        *PACKAGE_GUARD_CASES,
         *CONTEXT_FILTER_HOOK_CASES,
         *py_syntax_cases(tmp),
         *NOTIFY_ON_IDLE_CASES,
