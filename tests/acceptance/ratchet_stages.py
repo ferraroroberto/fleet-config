@@ -151,6 +151,7 @@ _glossary_ratchet_check = _check_of("glossary")
 _personal_data_ratchet_check = _check_of("personal_data")
 _start_here_ratchet_check = _check_of("start_here")
 _security_ratchet_check = _check_of("security")
+# "_port_host_ratchet_check" test-value-exempt: one row wiring a vendored ratchet, driven by test_ratchet_stages
 _port_host_ratchet_check = _check_of("port_host")
 _clean_tree_ratchet_check = _check_of("clean_tree")
 
