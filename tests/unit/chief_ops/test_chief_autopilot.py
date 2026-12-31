@@ -39,7 +39,8 @@ class World:
     """One scenario: a fresh state dir, mailbox, plan, registry and fakes that log every call."""
 
     def __init__(self, *, issue=None, prs_merged=True, verify=("CLEAN", ""), live=True,
-                 stop_rc=0, sweep_rc=0, drain_out="DRAIN=done added=0 dispatched=0\n", boards=None,
+                 stop_rc=0, sweep_rc=0, sweep_out="", own_worktree=False,
+                 drain_out="DRAIN=done added=0 dispatched=0\n", boards=None,
                  mode="on", branch_prs=()):
         self.root = Path(tempfile.mkdtemp(dir=_TMP))
         os.environ["CLAUDE_HOOKS_STATE_DIR"] = str(self.root / "state")
@@ -51,6 +52,10 @@ class World:
         self.live, self.stop_rc, self.sweep_rc, self.drain_out = live, stop_rc, sweep_rc, drain_out
         self.boards = list(boards or [])
         self.mode, self.branch_prs = mode, branch_prs
+        self.sweep_out, self.fleet = sweep_out, self.root / "fleet"
+        self.fleet.mkdir()
+        if own_worktree:
+            (self.fleet / "app-a-wt-7").mkdir()
         self.now = 0.0
         chief_managed.mark(_SID, "app-a", 7, dispatch_id="d1")
 
@@ -128,6 +133,7 @@ class World:
 
         def sweep(ns):
             self.calls.append(("sweep", ns.apply))
+            print(self.sweep_out, end="")
             return self.sweep_rc
 
         def fake_drain(ns):
@@ -136,11 +142,14 @@ class World:
             return 0
         launcher._request, commands.cmd_stop, commands.cmd_sweep, drain.cmd_drain = request, stop, sweep, fake_drain
         out = io.StringIO()
+        prior_root = commands.chief_sweep.default_root
+        commands.chief_sweep.default_root = lambda: self.fleet
         try:
             with contextlib.redirect_stdout(out):
                 rc = call()
         finally:
             launcher._request, commands.cmd_stop, commands.cmd_sweep, drain.cmd_drain = prior
+            commands.chief_sweep.default_root = prior_root
         return rc, out.getvalue()
 
     def journal(self):
@@ -202,7 +211,7 @@ check(w.kinds() == ["sweep", "drain"] and w.status() == "merged", f"a gone sessi
 
 # ---- a step that fails puts the event back, unclaimed -------------------------------------
 
-for label, kwargs in (("stop", {"stop_rc": 1}), ("sweep", {"sweep_rc": 1})):
+for label, kwargs in (("stop", {"stop_rc": 1}), ("sweep", {"sweep_rc": 1, "own_worktree": True})):
     w = World(**kwargs)
     w.event("e1")
     rc, out = w.run()
@@ -210,6 +219,31 @@ for label, kwargs in (("stop", {"stop_rc": 1}), ("sweep", {"sweep_rc": 1})):
     check(any(e["kind"] == "failed" and e.get("actor") == "autopilot" and label in e["text"] for e in w.journal()),
           f"a failed {label} journals failed with its reason")
     check("action=unknown" in out and rc == 1, f"a failed {label} reads unknown and exits 1")
+
+# ---- the sweep is judged by the finished lane's own worktree only ------------------------
+
+_OTHERS = ("in-use       app-b-wt-3  live active-issue marker app-b#3\n"
+           "orphan-empty app-c-wt-4  empty folder, not a git worktree  -> STAYS (busy: locked)\n")
+w = World(sweep_rc=1, sweep_out=_OTHERS)
+w.event("e1")
+rc, out = w.run()
+check("action=closed" in out and rc == 0 and w.files() == ([], []),
+      f"another lane's in-use worktree and a busy empty folder do not fail this close-out (got {out!r})")
+check(out.count("AUTOPILOT_SWEEP=info") == 2, f"each is reported as information (got {out!r})")
+
+w = World(sweep_rc=1, own_worktree=True,
+          sweep_out=_OTHERS + "finished     app-a-wt-7  branch=x  -> STAYS (remove-worktree exit 1)\n")
+w.event("e1")
+rc, out = w.run()
+check("action=unknown" in out and rc == 1 and w.files() == (["1000-e1.json"], []),
+      f"this lane's own worktree that cannot be removed is unknown (got {out!r})")
+
+# Kept without a removal attempt (exit 0) is still not gone.
+w = World(own_worktree=True, sweep_out="has-work     app-a-wt-7  branch=x dirty=1\n")
+w.event("e1")
+rc, out = w.run()
+check("action=unknown" in out and "has-work app-a-wt-7" in out and w.files()[0] == ["1000-e1.json"],
+      f"this lane's own worktree the sweep keeps is unknown, with its row as the reason (got {out!r})")
 
 # ---- the owner's condition: a report that shows something missing ---------------------------
 
