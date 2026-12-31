@@ -82,7 +82,7 @@ You are the only agent touching this checkout.
    e2e leg matters — prints FRESH for this tree; a prior build/review's
    report is never evidence on its own: STALE/MISSING/UNKNOWN → re-run the
    gate through the helper once, else watch CI; rerun a single documented
-   flake once), merge, land
+   flake once, with `run --flake-check`), merge, land
    the primary, and restart the project's tray per its CLAUDE.md if it has one.
    Merge + land BOTH depend on the checkout mode -- run
    `worktree_claim.py mode <path>` FROM <path> (step 1's cd; it answers about

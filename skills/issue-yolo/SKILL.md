@@ -195,7 +195,8 @@ Spawn a genuinely fresh independent context through the capability contract. Cla
    included; a newer comment beats the body) —
    never trust this run's own restatement of them.
 2. **Read the diff** against the base branch — `git diff <main>...<branch>`.
-3. **Independently re-run the project's verification gate** — never trust
+3. **Independently re-run the project's verification gate** (`gate_evidence.py run --flake-check`:
+   without the mark it refuses a tree already gated) — never trust
    Phase 3's report of PASS; a fresh `PASS` from a fresh run is the only
    trustworthy signal.
 4. **Judge** whether the diff plausibly and reasonably satisfies the fetched

@@ -104,7 +104,8 @@ class Bench:
                 mock.patch.object(guard, "MAX_WAIT_MINUTES", wait_minutes), \
                 contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
             # The cheap checks run before any routing and have their own suite, tests/unit/gate_cheap.
-            code, line = ge.run(self.repo, label, OK_CMD, cheap=False, **kwargs)
+            # One unchanged tree is gated over and over here, which only a marked rerun may do.
+            code, line = ge.run(self.repo, label, OK_CMD, cheap=False, flake_check=True, **kwargs)
         record = ge._load(ge.git_path(self.repo, ge.EVIDENCE_NAME)).get(label) or {}
         return code, line, err.getvalue(), record.get("where")
 

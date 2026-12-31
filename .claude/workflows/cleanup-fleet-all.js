@@ -306,7 +306,7 @@ ${ISOLATION_RULES}
 2. Check the handoff is committed: \`git status --porcelain\` must be empty. If it is not, the build agent left its work in a dirty tree — stop reviewing and report \`pass: false\` with feedback "uncommitted changes at handoff — commit your work on the branch before stopping". This is the one lane-boundary assertion the leniency rule below does not soften; absorbing it silently is what let it recur (fleet-config#641). Judge the **tree**, not the commit count: a build that legitimately changed nothing leaves a clean tree with no commits ahead, and that is not a failure.
 3. Fetch the current issue text with \`gh issue view ${issue.number} --repo ferraroroberto/${issue.repo}\` and use it as the acceptance-criteria source.
 4. Read the diff against the repo's default branch (e.g. \`git diff origin/main...${build.branch}\`).
-5. Independently re-run the project's verification gate yourself per its CLAUDE.md — do not just trust the builder's report of PASS.
+5. Independently re-run the project's verification gate yourself per its CLAUDE.md — do not just trust the builder's report of PASS. When it runs through gate_evidence.py, add \`--flake-check\` to \`run\`: without it a tree the builder already gated is refused (exit 6), which is not a red gate.
 6. Judge whether this diff plausibly and reasonably addresses the fetched acceptance criteria. Also list in \`unrequested\` each hunk that adds behaviour no criterion or issue comment asked for, as \`{location, description}\` (file or hunk, one line); an empty array when there is none. Entries are reported to the owner and never fail the review on their own.${preservationStep(bucket)}${structuralStep(issue, bucket)}
 
 Issue #${issue.number}: ${issue.title}
