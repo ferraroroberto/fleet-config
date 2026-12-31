@@ -205,8 +205,11 @@ document.getElementById("edge").innerHTML = DATA.edge.map(mini).join("");
 // so the committed PNG never bakes in real specs (used by the /system-map skill).
 const forcePH = new URLSearchParams(location.search).has("placeholders");
 const compute = Object.assign({}, DATA.compute, (!forcePH && window.LOCAL && window.LOCAL.compute) || {});
+// security-exempt: authored markup from this repo's data file and the owner's local specs
 document.getElementById("sp-gpu").innerHTML=compute.gpu;
+// security-exempt: authored markup from this repo's data file and the owner's local specs
 document.getElementById("sp-cpu").innerHTML=compute.cpu;
+// security-exempt: authored markup from this repo's data file and the owner's local specs
 document.getElementById("sp-ram").innerHTML=compute.ram;
 // enabling
 document.getElementById("enable").innerHTML = DATA.enabling.map(e=>{

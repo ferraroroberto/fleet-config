@@ -343,6 +343,7 @@ def post_session_input(base_url: str, sid: str, text: str) -> Dict[str, Any]:
         return {
             "ok": False, "reason": reason, "http_status": exc.code,
             "transport": transient_failure(exc),
+            # security-exempt: returned to the chief's own command line, which needs the launcher's answer
             "error": f"HTTP {exc.code}: {detail.strip()[:300] or exc.reason}",
         }
     except (OSError, ValueError) as exc:

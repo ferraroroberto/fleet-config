@@ -96,7 +96,7 @@ def log_problem() -> str:
         with path.open("a", encoding="utf-8"):
             pass
     except OSError as exc:
-        return str(exc)
+        return f"the call log cannot be opened: {type(exc).__name__}"
     return ""
 
 
@@ -217,10 +217,10 @@ def cmd_send(args: argparse.Namespace) -> int:
         return 0
     if posted.get("http_status") is None:
         write_log("send", name, "unconfirmed", len(text))
-        print(f"UNCONFIRMED target={name} chars={len(text)} reason={posted['error']} -- it may have landed")
+        print(f"UNCONFIRMED target={name} chars={len(text)} reason=no-answer -- it may have landed")
         return 2
     write_log("send", name, "failed", len(text))
-    print(f"FAILED target={name} chars={len(text)} reason={posted['error']}")
+    print(f"FAILED target={name} chars={len(text)} reason=HTTP {posted['http_status']}")
     return 1
 
 

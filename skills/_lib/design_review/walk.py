@@ -211,6 +211,7 @@ def load_geometry_js(scaffold_root: Optional[str]) -> Optional[str]:
     if not path.is_file():
         log.warning("GEOMETRY_MISSING: %s not found", path)
         return None
+    # security-exempt: a fixed file under the scaffold checkout the operator names
     spec = importlib.util.spec_from_file_location("_fleet_geometry", path)
     if spec is None or spec.loader is None:
         return None

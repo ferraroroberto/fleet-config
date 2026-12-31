@@ -125,6 +125,7 @@ def read_map(root: Optional[Path], rel: Optional[str] = None) -> Dict[str, objec
     try:
         return {"file": name, "entries": parse_map(path.read_text(encoding="utf-8")), "error": None}
     except (OSError, ValueError) as exc:
+        # security-exempt: a local report naming why the repo's own map did not parse
         return {"file": name, "entries": [], "error": f"{path.name}: {exc}"}
 
 

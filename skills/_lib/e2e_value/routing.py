@@ -39,6 +39,7 @@ def load_classifier(repo_root: Path):
     if not path.is_file():
         return None
     import importlib.util
+    # security-exempt: a fixed file in the repo under review, whose own gate runs it already
     spec = importlib.util.spec_from_file_location(f"classify_e2e_{abs(hash(str(path)))}", path)
     if spec is None or spec.loader is None:
         return None

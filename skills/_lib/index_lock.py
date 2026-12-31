@@ -208,6 +208,7 @@ def inspect(repo_path: Path, stale_after: float = STALE_AFTER_SECONDS) -> dict:
         return {
             "verdict": classify(True, None, None, stale_after),
             "path": str(lock), "age_seconds": None, "size": None,
+            # security-exempt: a local diagnosis of this machine's own lock file
             "detail": f"lock present but unstattable: {type(exc).__name__}: {exc}",
         }
 

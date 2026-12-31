@@ -224,6 +224,7 @@ h1 .hl { color: var(--accent); }
       var j = i + d;
       if (j < 0) { location.href = "s00-nav.html"; return; }
       if (j >= slides.length) return;
+      // security-exempt: the targets are slide filenames the deck's author writes into this file
       location.href = slides[j];
     });
   })();

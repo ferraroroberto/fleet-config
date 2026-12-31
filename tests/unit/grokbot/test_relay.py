@@ -207,8 +207,9 @@ try:
     fake.post_status = 409
     before = len(fake.posts)
     code, out = run(fake, "send", WORKER[:8], "--file", message("hello"))
-    check(code == 1 and out.startswith("FAILED") and "HTTP 409" in out and len(fake.posts) == before + 1,
+    check(code == 1 and out.startswith("FAILED") and len(fake.posts) == before + 1,
           "a launcher error is reported as FAILED, still a single POST")
+    check(out.strip().endswith("reason=HTTP 409"), "a FAILED line carries the status, never the launcher's answer body")
     fake.post_status = 200
 
     # --- read ------------------------------------------------------------------------------
@@ -346,6 +347,7 @@ try:
     code, out = run(fake, "send", WORKER[:8], "--file", message("hello"))
     check(code == 1 and out.startswith("REFUSED reason=log-unwritable") and len(fake.posts) == before,
           "an unwritable log refuses the send: no unaudited steer")
+    check("blocker" not in out, "the refusal names the error type, never the log path")
     os.environ["CLAUDE_HOOKS_STATE_DIR"] = str(state)
 
     # --- a direct run works (the script puts skills/_lib on its own path) ------------------

@@ -294,6 +294,7 @@ def _gather(repo_root: Path, log: Optional[Path]) -> Dict[str, object]:
         try:
             return {"source": source, "logs": [(path, [parse_junit(path)])]}
         except ET.ParseError as exc:
+            # security-exempt: a local report naming why the repo's own test results did not parse
             return {"error": f"JUnit XML unparsable: {exc}", "source": source}
     rel = None
     try:
