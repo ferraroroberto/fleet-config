@@ -21,6 +21,9 @@ from typing import Any, Dict, Optional, Tuple
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import _lib  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from src import fleet_paths, runtime_data  # noqa: E402
+
 try:  # Python 3.11+
     import tomllib
 except ModuleNotFoundError:  # pragma: no cover - older interpreters
@@ -38,6 +41,7 @@ EXIT_VERIFY_FAILED = 2         # the written snapshot does not match its own man
 EXIT_DEST_UNUSABLE = 3         # destination missing, unwritable, or on the source volume
 EXIT_ZERO_FILES_REGRESSION = 4 # a repo that had files last run backed up none this run
 EXIT_CRASHED = 5               # an unhandled error ended the run early
+EXIT_NOT_CONFIGURED = 6        # a leg has no destination (or no source root) in [backup]
 
 #: What the run's last log line says about each code.
 EXIT_REASONS = {
@@ -47,22 +51,26 @@ EXIT_REASONS = {
     EXIT_DEST_UNUSABLE: "a destination is unusable",
     EXIT_ZERO_FILES_REGRESSION: "a group backed up no files",
     EXIT_CRASHED: "unhandled error",
+    EXIT_NOT_CONFIGURED: "a leg is not configured",
 }
 
 _SEVERITY = {
     EXIT_DEST_UNUSABLE: 40,
     EXIT_VERIFY_FAILED: 30,
     EXIT_ZERO_FILES_REGRESSION: 20,
+    EXIT_NOT_CONFIGURED: 15,
     EXIT_REPO_FAILURE: 10,
     EXIT_OK: 0,
 }
 
-# `--check-freshness` reports three states, never two (global CLAUDE.md: a check
-# that cannot establish a fact must say so rather than pass).
+# `--check-freshness` never folds "could not establish" or "never set up" into ok
+# (global CLAUDE.md: a check that cannot establish a fact must say so).
 FRESHNESS_OK = "ok"
 FRESHNESS_STALE = "stale"
 FRESHNESS_UNKNOWN = "unknown"
-_FRESHNESS_EXIT = {FRESHNESS_OK: 0, FRESHNESS_STALE: 1, FRESHNESS_UNKNOWN: 2}
+FRESHNESS_NOT_CONFIGURED = "not-configured"
+_FRESHNESS_EXIT = {FRESHNESS_OK: 0, FRESHNESS_STALE: 1, FRESHNESS_UNKNOWN: 2,
+                   FRESHNESS_NOT_CONFIGURED: 3}
 
 
 
@@ -117,8 +125,8 @@ DB_SIDECAR_MARKERS: Tuple[str, ...] = ("-wal", "-shm", "-journal")
 #: enough that one wedged service cannot stall the nightly run.
 DB_LOCK_TIMEOUT_SECONDS = 30.0
 
-# Defaults for every `[backup]` key. projects.toml overrides any of them; these
-# exist so a fresh clone (or a test's throwaway TOML) is runnable with no config.
+# Selection defaults. projects.toml overrides any of them. Destinations have none:
+# where a backup goes is a fact about the machine.
 DEFAULT_DENY_DIRS: Tuple[str, ...] = (
     ".venv", "venv", "env", "node_modules", "__pycache__", ".pytest_cache",
     ".mypy_cache", ".ruff_cache", ".launcher-tmp", "site-packages", ".tox",
@@ -142,23 +150,25 @@ DEFAULT_DENY_GLOBS: Tuple[str, ...] = (
 class BackupConfig:
     """The `[backup]` table of projects.toml, with defaults filled in.
 
+    `None` means not configured: an unset destination, or a source root the
+    machine cannot resolve.
+
     A dedicated table rather than `[global]` keys: `_lib.load_registry` and
     `skills/_lib/fleet_core/fleet_repo_scan.fleet_repos` both enumerate projects.toml by
     "table carrying a `cwd_prefix`", so a `[backup]` table is invisible to them
     and adding one cannot perturb the fleet-membership list.
     """
 
-    source_root: Path
-    dest: Path
+    source_root: Optional[Path]
+    dest: Optional[Path]
     transcripts_src: Path
-    transcripts_dest: Path
+    transcripts_dest: Optional[Path]
     codex_sessions_src: Path
-    codex_sessions_dest: Path
-    # The relocated runtime-data root and its
-    # destination. `runtime_data_dest` has to live on E: — the legs cross
-    # volumes on purpose, and `_preflight` refuses a same-volume snapshot.
+    codex_sessions_dest: Optional[Path]
+    # The runtime-data root and its destination, which has to be another volume:
+    # `_preflight` refuses a same-volume snapshot.
     runtime_data_src: Path
-    runtime_data_dest: Path
+    runtime_data_dest: Optional[Path]
     keep_daily: int = 14
     keep_weekly: int = 8
     max_file_bytes: int = 10 * 1024 * 1024
@@ -240,18 +250,22 @@ def load_backup_config(path: Optional[Path] = None) -> BackupConfig:
         raw = table.get(key)
         return int(float(raw) * 1024 * 1024) if raw is not None else default_bytes
 
-    def _path(key: str, default: str) -> Path:
-        return Path(os.path.expanduser(str(table.get(key) or default)))
+    def _set(key: str) -> Optional[Path]:
+        raw = str(table.get(key) or "")
+        # A `<placeholder>` copied from the example is not a configured folder.
+        if not raw or "<" in raw:
+            return None
+        return Path(os.path.expanduser(raw))
 
     return BackupConfig(
-        source_root=_path("source_root", "E:/automation"),  # no-drive-path-exempt: machine default, overridable in [backup]
-        dest=_path("dest", "C:/Users/rober/backup/fleet-private"),  # no-drive-path-exempt: machine default, overridable in [backup]
-        transcripts_src=_path("transcripts_src", "~/.claude/projects"),
-        transcripts_dest=_path("transcripts_dest", "E:/backup/claude-transcripts"),  # no-drive-path-exempt: machine default, overridable in [backup]
-        codex_sessions_src=_path("codex_sessions_src", "~/.codex"),
-        codex_sessions_dest=_path("codex_sessions_dest", "E:/backup/codex-sessions"),  # no-drive-path-exempt: machine default, overridable in [backup]
-        runtime_data_src=_path("runtime_data_src", "C:/sqlite"),  # no-drive-path-exempt: machine default, overridable in [backup]
-        runtime_data_dest=_path("runtime_data_dest", "E:/backup/fleet-runtime-data"),  # no-drive-path-exempt: machine default, overridable in [backup]
+        source_root=_set("source_root") or fleet_paths.fleet_root().path,
+        dest=_set("dest"),
+        transcripts_src=_set("transcripts_src") or Path.home() / ".claude" / "projects",
+        transcripts_dest=_set("transcripts_dest"),
+        codex_sessions_src=_set("codex_sessions_src") or Path.home() / ".codex",
+        codex_sessions_dest=_set("codex_sessions_dest"),
+        runtime_data_src=_set("runtime_data_src") or runtime_data.fleet_data_root(),
+        runtime_data_dest=_set("runtime_data_dest"),
         keep_daily=int(table.get("keep_daily", 14)),
         keep_weekly=int(table.get("keep_weekly", 8)),
         max_file_bytes=_mb("max_file_mb", 10 * 1024 * 1024),

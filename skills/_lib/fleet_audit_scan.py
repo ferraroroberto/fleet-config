@@ -283,21 +283,11 @@ def _scan_gates(root: str, only: str | None, dry_run: bool) -> dict:
 
 # ---- detached launch + sentinel publish -----------------
 
-def _default_out_dir() -> Path:
-    """`E:/tmp` when it exists (this codebase's usual shared scratch location,
-    e.g. the `audit-practices-ledger.md` convention in the skill docs),
-    falling back to the system temp dir so this stays portable off this one
-    machine (tests, a future non-Windows box)."""
-    # no-drive-path-exempt: fleet-root default for this machine; a flag or config overrides it
-    fleet_tmp = Path("E:/tmp")
-    return fleet_tmp if fleet_tmp.is_dir() else Path(tempfile.gettempdir())
-
-
 def default_out_path() -> Path:
     """A fresh, unique sentinel path per invocation — two overlapping runs
     (a manual retry alongside a still-live scheduled one) must never collide
     on a fixed name and silently read each other's stale result."""
-    return _default_out_dir() / f"fleet-audit-scan-{os.getpid()}-{time.time_ns()}.json"
+    return Path(tempfile.gettempdir()) / f"fleet-audit-scan-{os.getpid()}-{time.time_ns()}.json"
 
 
 def run_and_publish(root: str, only: str | None, dry_run: bool, out_path: Path) -> dict:

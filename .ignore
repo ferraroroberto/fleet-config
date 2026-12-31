@@ -18,6 +18,8 @@
 /skills/_lib/unit_history/spawn_probe
 /skills/_lib/unit_history/unit_ledger.py
 /skills/_lib/unit_history/weekly_burst.py
+/src/fleet_paths.py
+/src/runtime_data.py
 /tests/e2e/_paced_browser.py
 /tests/host/_synthetic_host.py
 # END vendored-copies

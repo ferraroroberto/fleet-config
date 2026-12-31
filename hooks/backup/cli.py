@@ -36,11 +36,13 @@ from .config import (
     DATE_FMT,
     EXIT_CRASHED,
     EXIT_DEST_UNUSABLE,
+    EXIT_NOT_CONFIGURED,
     EXIT_OK,
     EXIT_REASONS,
     EXIT_REPO_FAILURE,
     EXIT_VERIFY_FAILED,
     EXIT_ZERO_FILES_REGRESSION,
+    FRESHNESS_NOT_CONFIGURED,
     FRESHNESS_OK,
     LATEST_DIR,
     MANIFEST_NAME,
@@ -299,8 +301,95 @@ def _selected(leg: str, groups: Dict[str, Selection], started: float) -> None:
                 len(groups), time.monotonic() - started)
 
 
+def _unset_keys(cfg: BackupConfig) -> Dict[str, str]:
+    """Each leg that cannot run for want of a folder, mapped to the `[backup]` key to set."""
+    needed = {
+        "repos": (("source_root", cfg.source_root), ("dest", cfg.dest)),
+        CLAUDE_SESSIONS_LEG: (("transcripts_dest", cfg.transcripts_dest),),
+        CODEX_SESSIONS_LEG: (("codex_sessions_dest", cfg.codex_sessions_dest),),
+        # The source root too: each app declares its kept folders under it.
+        RUNTIME_DATA_LEG: (("source_root", cfg.source_root),
+                           ("runtime_data_dest", cfg.runtime_data_dest)),
+    }
+    return {leg: next(key for key, path in pairs if path is None)
+            for leg, pairs in needed.items() if any(path is None for _, path in pairs)}
+
+
+def _not_configured(key: str) -> str:
+    return f"not configured: set {key} in the [backup] table of projects.toml"
+
+
 def _worst(codes: Sequence[int]) -> int:
     return max(codes, key=lambda code: _SEVERITY.get(code, 0), default=EXIT_OK)
+
+
+def _select_legs(cfg: BackupConfig, only: Optional[str], toml_path: Optional[Path],
+                 stack: contextlib.ExitStack) -> Tuple[
+                     List[Tuple[str, Dict[str, Selection], Path, Path]], List[str]]:
+    """Select every leg that can run; returns `(legs, names of the legs not configured)`.
+
+    Staging trees are entered on `stack`, which must outlive the writing of the legs.
+    """
+    unset = _unset_keys(cfg)
+    not_configured: List[str] = []
+    legs: List[Tuple[str, Dict[str, Selection], Path, Path]] = []
+
+    def _configured(leg: str) -> bool:
+        if leg not in unset:
+            return True
+        logger.error("❌ %s leg: %s", leg, _not_configured(unset[leg]))
+        not_configured.append(leg)
+        return False
+
+    if _configured("repos"):
+        leg_started = _selecting("repos")
+        repo_groups, skipped = collect_repos(cfg, only, toml_path)
+        _selected("repos", repo_groups, leg_started)
+        if skipped:
+            logger.info("ℹ️ opted out via projects.toml: %s", ", ".join(skipped))
+        legs.append(("repos", repo_groups, cfg.source_root, cfg.dest))
+
+    if not only:
+        if _configured(CLAUDE_SESSIONS_LEG):
+            leg_started = _selecting(CLAUDE_SESSIONS_LEG)
+            transcript_groups = {"projects": select_transcripts(cfg)}
+            _selected(CLAUDE_SESSIONS_LEG, transcript_groups, leg_started)
+            legs.append((CLAUDE_SESSIONS_LEG, transcript_groups,
+                         cfg.transcripts_src, cfg.transcripts_dest))
+        if not cfg.codex_sessions_src.is_dir():
+            logger.info("ℹ️ %s leg skipped: %s does not exist", CODEX_SESSIONS_LEG,
+                        cfg.codex_sessions_src)
+        elif _configured(CODEX_SESSIONS_LEG):
+            codex_staging = stack.enter_context(runtime_data_staging())
+            leg_started = _selecting(CODEX_SESSIONS_LEG)
+            codex_groups = {CODEX_SESSIONS_GROUP: select_codex_sessions(cfg, codex_staging)}
+            _selected(CODEX_SESSIONS_LEG, codex_groups, leg_started)
+            legs.append((CODEX_SESSIONS_LEG, codex_groups,
+                         cfg.codex_sessions_src, cfg.codex_sessions_dest))
+        if not cfg.runtime_data_src.is_dir():
+            # A skip, not a failure: the fleet's move to this root
+            # is still in flight, so an absent
+            # directory means "nothing has migrated yet", not "the backup
+            # broke". Said out loud, because a leg that quietly does nothing
+            # is indistinguishable from one that quietly stopped working.
+            logger.info(
+                "ℹ️ %s leg skipped: %s does not exist yet — no runtime data "
+                "has been relocated here (project-scaffolding#243)",
+                RUNTIME_DATA_LEG, cfg.runtime_data_src,
+            )
+        elif _configured(RUNTIME_DATA_LEG):
+            # `--dry-run` still takes the snapshots (into the temp staging
+            # tree it then throws away): "which databases can actually be
+            # snapshotted right now" is the one question a dry run of this
+            # leg exists to answer, and a report that assumed the answer
+            # would be worth nothing.
+            staging = stack.enter_context(runtime_data_staging())
+            leg_started = _selecting(RUNTIME_DATA_LEG)
+            runtime_groups = {RUNTIME_DATA_GROUP: select_runtime_data(cfg, staging)}
+            _selected(RUNTIME_DATA_LEG, runtime_groups, leg_started)
+            legs.append((RUNTIME_DATA_LEG, runtime_groups,
+                         cfg.runtime_data_src, cfg.runtime_data_dest))
+    return legs, not_configured
 
 
 def run(cfg: BackupConfig, *, dry_run: bool = False, only: Optional[str] = None,
@@ -318,57 +407,14 @@ def run(cfg: BackupConfig, *, dry_run: bool = False, only: Optional[str] = None,
     # launcher's no-output watchdog killed it. Each long wait names itself
     # first, so a kill always leaves the step it reached in the log.
     logger.info("▶️ backup started for %s%s", today, " (dry run)" if dry_run else "")
-    leg_started = _selecting("repos")
-    repo_groups, skipped = collect_repos(cfg, only, toml_path)
-    _selected("repos", repo_groups, leg_started)
-    if skipped:
-        logger.info("ℹ️ opted out via projects.toml: %s", ", ".join(skipped))
-
     # The runtime-data leg's database snapshots live in a temp tree that has to
     # outlive selection and survive until `run_leg` has copied out of it — hence
     # an ExitStack around the whole loop rather than a `with` per leg. It is
     # removed on every path out of here, including an exception.
     with contextlib.ExitStack() as stack:
-        legs = [("repos", repo_groups, cfg.source_root, cfg.dest)]
-        if not only:
-            leg_started = _selecting(CLAUDE_SESSIONS_LEG)
-            transcript_groups = {"projects": select_transcripts(cfg)}
-            _selected(CLAUDE_SESSIONS_LEG, transcript_groups, leg_started)
-            legs.append((CLAUDE_SESSIONS_LEG, transcript_groups,
-                         cfg.transcripts_src, cfg.transcripts_dest))
-            if cfg.codex_sessions_src.is_dir():
-                codex_staging = stack.enter_context(runtime_data_staging())
-                leg_started = _selecting(CODEX_SESSIONS_LEG)
-                codex_groups = {CODEX_SESSIONS_GROUP: select_codex_sessions(cfg, codex_staging)}
-                _selected(CODEX_SESSIONS_LEG, codex_groups, leg_started)
-                legs.append((CODEX_SESSIONS_LEG, codex_groups,
-                             cfg.codex_sessions_src, cfg.codex_sessions_dest))
-            else:
-                logger.info("ℹ️ %s leg skipped: %s does not exist", CODEX_SESSIONS_LEG,
-                            cfg.codex_sessions_src)
-            if cfg.runtime_data_src.is_dir():
-                # `--dry-run` still takes the snapshots (into the temp staging
-                # tree it then throws away): "which databases can actually be
-                # snapshotted right now" is the one question a dry run of this
-                # leg exists to answer, and a report that assumed the answer
-                # would be worth nothing.
-                staging = stack.enter_context(runtime_data_staging())
-                leg_started = _selecting(RUNTIME_DATA_LEG)
-                runtime_groups = {RUNTIME_DATA_GROUP: select_runtime_data(cfg, staging)}
-                _selected(RUNTIME_DATA_LEG, runtime_groups, leg_started)
-                legs.append((RUNTIME_DATA_LEG, runtime_groups,
-                             cfg.runtime_data_src, cfg.runtime_data_dest))
-            else:
-                # A skip, not a failure: the fleet's move to this root
-                # is still in flight, so an absent
-                # directory means "nothing has migrated yet", not "the backup
-                # broke". Said out loud, because a leg that quietly does nothing
-                # is indistinguishable from one that quietly stopped working.
-                logger.info(
-                    "ℹ️ %s leg skipped: %s does not exist yet — no runtime data "
-                    "has been relocated here (project-scaffolding#243)",
-                    RUNTIME_DATA_LEG, cfg.runtime_data_src,
-                )
+        legs, not_configured = _select_legs(cfg, only, toml_path, stack)
+        if not_configured:
+            codes.append(EXIT_NOT_CONFIGURED)
 
         for leg, groups, source, dest_root in legs:
             problem = _volume_problem(source, dest_root) if dry_run else _preflight(source, dest_root)
@@ -399,7 +445,7 @@ def run(cfg: BackupConfig, *, dry_run: bool = False, only: Optional[str] = None,
 
     exit_code = _worst(codes)
     if notify and not dry_run:
-        _notify(manifests, exit_code)
+        _notify(manifests, exit_code, not_configured)
     return exit_code, manifests
 
 
@@ -476,7 +522,12 @@ def _audit_sessions(cfg: BackupConfig) -> int:
     """Read-only: is every current native Claude/Codex session in its durable archive?"""
     audits: Dict[str, Dict[str, Any]] = {}
     with contextlib.ExitStack() as stack:
-        if cfg.transcripts_src.is_dir():
+        unset = _unset_keys(cfg)
+        if CLAUDE_SESSIONS_LEG in unset:
+            audits[CLAUDE_SESSIONS_LEG] = {
+                "status": "unknown", "reason": _not_configured(unset[CLAUDE_SESSIONS_LEG]),
+            }
+        elif cfg.transcripts_src.is_dir():
             audits[CLAUDE_SESSIONS_LEG] = audit_session_archive(
                 cfg.transcripts_dest, {"projects": select_transcripts(cfg)},
             )
@@ -484,7 +535,11 @@ def _audit_sessions(cfg: BackupConfig) -> int:
             audits[CLAUDE_SESSIONS_LEG] = {
                 "status": "unknown", "reason": f"{cfg.transcripts_src} does not exist",
             }
-        if cfg.codex_sessions_src.is_dir():
+        if cfg.codex_sessions_src.is_dir() and CODEX_SESSIONS_LEG in unset:
+            audits[CODEX_SESSIONS_LEG] = {
+                "status": "unknown", "reason": _not_configured(unset[CODEX_SESSIONS_LEG]),
+            }
+        elif cfg.codex_sessions_src.is_dir():
             staging = stack.enter_context(runtime_data_staging())
             audits[CODEX_SESSIONS_LEG] = audit_session_archive(
                 cfg.codex_sessions_dest,
@@ -528,8 +583,12 @@ def _check_freshness(cfg: BackupConfig) -> int:
             "state": "not-yet-active",
             "reason": f"{cfg.runtime_data_src} does not exist",
         }
+    unset = _unset_keys(cfg)
     for leg, dest_root in legs:
-        state, detail = freshness(dest_root, cfg)
+        if leg in unset:
+            state, detail = FRESHNESS_NOT_CONFIGURED, {"reason": _not_configured(unset[leg])}
+        else:
+            state, detail = freshness(dest_root, cfg)
         details[leg] = {"state": state, **detail}
         if _FRESHNESS_EXIT[state] > _FRESHNESS_EXIT[worst]:
             worst = state

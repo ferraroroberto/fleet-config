@@ -114,6 +114,8 @@ with tempfile.TemporaryDirectory() as _td:
 
 check(fas.default_out_path() != fas.default_out_path(),
       "default_out_path: two calls never collide on the same path")
+check(fas.default_out_path().parent == Path(tempfile.gettempdir()),
+      "default_out_path: the sweep writes to the system temp folder")
 check(str(fas.default_out_path()).endswith(".json"),
       "default_out_path: sentinel path is a .json file")
 

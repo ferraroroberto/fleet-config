@@ -134,7 +134,7 @@ check("architecture_ignore" not in real_data.get("backup", {}),
       "projects.toml: [backup] has not swallowed a [global] key")
 check(real_text.rindex("[backup]") > real_text.rindex("[global]"),
       "projects.toml: [backup] stays below [global]")
-check(real_data.get("backup", {}).get("source_root"),
+check(real_data.get("backup", {}).get("transcripts_dest"),
       "projects.toml: the real [backup] table is populated")
 check(bp.load_backup_config(real_toml).bulk_dir_bytes > 0,
       "projects.toml: the real config loads")

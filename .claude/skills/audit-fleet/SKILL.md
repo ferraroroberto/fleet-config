@@ -59,7 +59,7 @@ E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/skill
 
 Prints exactly one line: `LAUNCHED pid=<pid> out=<result-path> log=<log-path>`
 
-Capture `out=` verbatim as `SWEEP_RESULT` — never construct/guess the path; `fleet_audit_scan.py` generates a fresh unique one per invocation (`E:/tmp/fleet-audit-scan-<pid>-<ns>.json` when `E:/tmp` exists, system temp dir otherwise), so overlapping runs never collide. The detached child is the same `scan()`, spawned `CREATE_NEW_PROCESS_GROUP | NO_WINDOW` (same pattern as `hooks/restart_and_verify_webapp.py`) so it outlives this tool call. It publishes JSON to `SWEEP_RESULT` atomically (temp-file-then-rename) or an `{"error": "..."}` payload if it raises, so a crash is distinguishable from "still running".
+Capture `out=` verbatim as `SWEEP_RESULT` — never construct/guess the path; `fleet_audit_scan.py` generates a fresh unique one per invocation (`fleet-audit-scan-<pid>-<ns>.json` in the system temp folder), so overlapping runs never collide. The detached child is the same `scan()`, spawned `CREATE_NEW_PROCESS_GROUP | NO_WINDOW` (same pattern as `hooks/restart_and_verify_webapp.py`) so it outlives this tool call. It publishes JSON to `SWEEP_RESULT` atomically (temp-file-then-rename) or an `{"error": "..."}` payload if it raises, so a crash is distinguishable from "still running".
 
 **Wait** with a foreground blocking helper script — never `Monitor`, never a raw backgrounded Bash call (`fleet-config#609`, reopened):
 
@@ -132,7 +132,7 @@ Before each dispatch/refill, call `E:/automation/fleet-config/.venv/Scripts/pyth
 
 **Reactive fallback.** A sub-agent failure carrying a rate-limit signature ("Server is temporarily limiting requests", "usage limit", "rate limit", "429", "Overloaded") despite the proactive gate is treated as `PAUSE`: stop dispatching, wait (re-run `rate_gate.py check` for a fresh `WAIT_SECONDS`, conservative fallback wait if still `UNKNOWN`), resume. A failure *without* a rate-limit signature stays an ordinary per-repo `ERROR` and the window keeps refilling.
 
-Create one fresh run directory (`E:/tmp/audit-fleet-<date>-<HHMM>/`) for the proposal files. Prompt template (substitute `<name>` / `<path>` / `<run-dir>`; on a dry run append `Dry run: pass --dry-run to the skill; write nothing, no ledger, no security heal.`):
+Create one fresh run directory (`<temp>/audit-fleet-<date>-<HHMM>/`, `<temp>` being your session scratch folder or the system temp folder) for the proposal files. Prompt template (substitute `<name>` / `<path>` / `<run-dir>`; on a dry run append `Dry run: pass --dry-run to the skill; write nothing, no ledger, no security heal.`):
 
 ```
 Run a resting-state codebase audit on the <name> repo.
@@ -201,7 +201,7 @@ Merge this run's candidates into the returned body: **preserve every existing en
 - <YYYY-MM-DD>: +N capabilities, +M candidates from <repos>.
 ```
 
-Write to a **unique** temp file — never a fixed shared name (parallel sub-agents share `E:/tmp`, same rule as `skills/codebase-audit/SKILL.md` step 7): `E:/tmp/audit-practices-ledger-<short-sha>.md`, `<short-sha>` = `git rev-parse --short HEAD` in this repo. Then upsert:
+Write to a **unique** temp file — never a fixed shared name (parallel sub-agents share the temp folder, same rule as `skills/codebase-audit/SKILL.md` step 7): `<temp>/audit-practices-ledger-<short-sha>.md`, `<short-sha>` = `git rev-parse --short HEAD` in this repo. Then upsert:
 
 ```
 E:/automation/fleet-config/.venv/Scripts/python.exe C:/Users/rober/.claude/skills/_lib/audit_issue.py upsert \
