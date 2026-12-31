@@ -43,7 +43,7 @@ If the token immediately after `/screen` exists but doesn't match `^\d+m?$`, tre
 Run **one** command, passing the spec (`N` or `Nm`) as the argument:
 
 ```
-E:/automation/fleet-config/.venv/Scripts/python.exe "$HOME/.claude/skills/_lib/screen_files.py" <spec>
+E:/automation/fleet-config/.venv/Scripts/python.exe "$HOME/.claude/skills/_lib/screen_files.py" <spec>   # user-path-exempt: skills call the config repo venv by absolute path
 ```
 
 It prints one absolute path per line in **chronological oldest → newest** order, which is the order the images should be attached. On a non-zero exit it prints one `❌` line (folder not configured, folder missing, or no matching file): show that line and stop.
