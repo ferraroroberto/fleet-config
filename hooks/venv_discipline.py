@@ -24,6 +24,12 @@ repo, and any running app, is importing from. Only `worktree_claim.py
 remove-worktree` is safe: it strips the junction with a bare `rmdir`
 (reparse-safe, never `/s`) *before* calling git.
 
+Rule 4 also refuses a `git worktree remove` whose path it cannot establish: a
+shell variable, a glob, or a relative path that names nothing from here. The
+shell expands `$wt` after the hook has answered, so whether a junction is inside
+is unknown, and unknown is not a pass. Only this verb: it is the delete that
+follows a junction, while the shells' own recursive deletes unlink it.
+
 Rule 5 closes the other route. `email-archiver`'s venv was emptied during an
 unattended `/cleanup-fleet-all` run and the evidence could not distinguish a
 delete that walked *through* a junction from one aimed at the primary's own
@@ -326,6 +332,7 @@ def primary_venv_under(target: Path) -> Optional[Path]:
 # sanctioned in-place rebuild, and the escape hatch rule 5's own refusal points
 # at. A guard that refuses its own remedy is the expensive kind of wrong.
 VENV_BUILD_VERB = "python -m venv"
+WORKTREE_REMOVE_VERB = "git worktree remove"
 
 # `git clean` with the ignore rules off. `-x` drops them and
 # `-X` deletes *only* ignored paths, and every fleet repo ignores `.venv`, so in
@@ -344,6 +351,20 @@ GIT_CLEAN_SPARING_VERB = "git clean -x -e .venv"
 # from the checkout root — an allow on the exact command this rule exists for.
 _REDIRECT_RE = re.compile(r"^\d*(?:>>?|<)(&\d*)?")
 _ENV_ASSIGN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+
+
+def _without_redirects(tokens: List[str]) -> List[str]:
+    """`tokens` minus redirections; a bare operator (`>`, `2>`) takes its file along."""
+    out: List[str] = []
+    j = 0
+    while j < len(tokens):
+        redirect = _REDIRECT_RE.match(tokens[j])
+        if redirect is None:
+            out.append(tokens[j])
+        elif redirect.end() == len(tokens[j]) and not redirect.group(1):
+            j += 1
+        j += 1
+    return out
 
 
 def git_clean_operands(tokens: List[str]) -> Tuple[Optional[str], List[str]]:
@@ -416,6 +437,24 @@ def git_clean_operands(tokens: List[str]) -> Tuple[Optional[str], List[str]]:
     return verb, [_lib.join_workdir(workdir, p) for p in pathspecs] or [workdir or "."]
 
 
+def worktree_remove_operands(tokens: List[str]) -> Optional[List[str]]:
+    """The paths of a `git [globals] worktree remove`, or None for anything else.
+
+    `-C <dir>` is joined on, because git resolves a relative path against it.
+    """
+    lowered = [t.lower() for t in tokens]
+    git = next((i for i, t in enumerate(lowered)
+                if t.replace("\\", "/").rsplit("/", 1)[-1] in {"git", "git.exe"}), None)
+    if git is None or "worktree" not in lowered[git:]:
+        return None
+    index = lowered.index("worktree", git)
+    if lowered[index + 1:index + 2] != ["remove"]:
+        return None
+    workdir = _lib.git_globals(tokens, git + 1).workdir
+    return [_lib.join_workdir(workdir, t)
+            for t in _without_redirects(tokens[index + 2:]) if not _is_flag(t)]
+
+
 def destructive_operands(segment: str) -> Tuple[Optional[str], List[str]]:
     """`(verb, paths)` for a segment that deletes recursively or builds a venv.
 
@@ -435,12 +474,9 @@ def destructive_operands(segment: str) -> Tuple[Optional[str], List[str]]:
         return verb, operands
 
     # `git [-C <repo>] worktree remove [--force] <path>`
-    if "git" in lowered and "worktree" in lowered:
-        index = lowered.index("worktree")
-        if index + 1 < len(lowered) and lowered[index + 1] == "remove":
-            return "git worktree remove", [
-                t for t in tokens[index + 2:] if not _is_flag(t)
-            ]
+    removed = worktree_remove_operands(tokens)
+    if removed is not None:
+        return WORKTREE_REMOVE_VERB, removed
 
     # `rm -rf <path>` (a recursive flag anywhere in the flag run)
     if lowered[0] in {"rm", "rm.exe"}:
@@ -479,8 +515,8 @@ class Clause(NamedTuple):
 
     `rule` is `"junction"` when the delete would follow a worktree's `.venv`
     reparse point into the primary's real venv, `"primary"` when it is aimed at
-    a primary checkout's real venv directly, and `None` when it destroys
-    neither. A `None` clause is still a clause: it is recorded, never blocked.
+    a primary checkout's real venv directly, `"unresolved"` when a worktree
+    removal's path cannot be established, and `None` when it destroys neither. A `None` clause is still a clause: it is recorded, never blocked.
     """
 
     rule: Optional[str]
@@ -489,8 +525,27 @@ class Clause(NamedTuple):
     venv: Optional[Path]
 
 
-def _clauses_for(verb: str, operands: List[str], base: Path) -> List[Clause]:
+# What a shell expands after the hook has answered: variables, substitutions,
+# globs, braces, `%VAR%` and a leading `~`.
+_SHELL_EXPANDED_RE = re.compile(r"[$`*?\[\]{}]|%\w+%|^~")
+
+
+def _is_unresolved(operand: str, path: Path) -> bool:
+    """True when the worktree `operand` names cannot be known from the command string.
+
+    A relative operand that names nothing counts: git also accepts the unique
+    tail of a worktree's path, and an earlier `cd $dir` leaves the base stale.
+    """
+    if _SHELL_EXPANDED_RE.search(operand):
+        return True
+    return not Path(_lib.msys_to_drive(operand)).is_absolute() and not path.exists()
+
+
+def _clauses_for(verb: str, operands: List[str], base: Path, quoted: bool = False) -> List[Clause]:
     """One destructive segment's clauses, its operands resolved against `base`.
+
+    `quoted` marks a segment cut out of a quoted string. That is usually text
+    about a removal, so it is never refused merely for being unresolved.
 
     Junction first — a worktree's `.venv` is a reparse point, so rule 5's
     `is_dir()` would also be true of its target and would mislabel the more
@@ -511,6 +566,9 @@ def _clauses_for(verb: str, operands: List[str], base: Path) -> List[Clause]:
                     else junctioned_venv_under(path))
         if junction is not None:
             out.append(Clause("junction", verb, operand, junction))
+            continue
+        if verb == WORKTREE_REMOVE_VERB and not quoted and _is_unresolved(operand.strip("'\""), path):
+            out.append(Clause("unresolved", verb, operand, None))
             continue
         primary = (None if verb == VENV_BUILD_VERB
                    else primary_venv_under(path))
@@ -618,19 +676,7 @@ def directory_change(segment: str, base: Path,
     verb = tokens[0].lower()
     if verb not in _lib.CD_VERBS | _lib.PUSH_VERBS | _lib.POP_VERBS:
         return None
-    args: List[str] = []
-    rest = tokens[1:]
-    j = 0
-    while j < len(rest):
-        token = rest[j]
-        j += 1
-        redirect = _REDIRECT_RE.match(token)
-        if redirect:
-            # A bare operator (`>`, `2>`) takes the next token as its file.
-            if redirect.end() == len(token) and not redirect.group(1):
-                j += 1
-            continue
-        args.append(token)
+    args = _without_redirects(tokens[1:])
     if verb in _lib.POP_VERBS:
         return ("pop", stack[-1]) if stack and not args else None
     operands = [t for t in args if not _is_flag(t)]
@@ -659,7 +705,7 @@ def destructive_clauses(cmd: str, base: Path) -> List[Clause]:
     for index, (segment, _separator, quoted, _starts) in enumerate(chain):
         verb, operands = destructive_operands(segment)
         if verb:
-            out.extend(_clauses_for(verb, operands, base))
+            out.extend(_clauses_for(verb, operands, base, quoted))
             continue
         move = None if quoted else directory_change(segment, base, stack)
         if move is None or not _carries_directory(_separator_after(chain, index)):
@@ -826,8 +872,19 @@ def _refuse_venv_deletes(payload: dict, cmd: str) -> None:
             "with no `/s`."
         )
 
+    if hazard is not None and hazard.rule == "unresolved":
+        _lib.block(
+            "Blocked: `" + hazard.verb + " " + hazard.operand + "` names a path this guard "
+            "cannot resolve, so it cannot tell whether that worktree holds a `.venv` junction. "
+            "git's recursive delete follows one and empties the primary checkout's real venv. "
+            "Either write the worktree's full path out literally, so it can be checked, or use "
+            "the teardown that strips every link first and takes any path: "
+            "`worktree_claim.py remove-worktree --force-nonstandard-name <worktree-path>` "
+            "(it always forces, so save uncommitted work first)."
+        )
+
     # Rule 5. Only reachable with `hazard.rule == "primary"`: `_lib.block` is
-    # NoReturn, so the junction branch above never falls through to here.
+    # NoReturn, so the branches above never fall through to here.
     if hazard is not None:
         remedy = ("To clean ignored files and keep the venv, add `-e .venv` "
                   "(with `-x`; under `-X` it does not protect it). "

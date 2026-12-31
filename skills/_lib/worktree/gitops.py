@@ -420,7 +420,8 @@ def setup_worktree(repo: Path, issue: str, branch: str) -> Path:
             for done in linked:
                 _strip_junction(done)
             _strip_junction(link)
-            _git(repo, "worktree", "remove", "--force", str(wt), check=False)
+            if not remove_scratch_worktree(repo, wt):
+                err += f" (the half-made worktree is still at {wt})"
             sys.exit(f"Failed to junction {rel} into the worktree: {err}")
         linked.append(link)
     return wt
@@ -579,6 +580,22 @@ def _strip_undeclared_links(wt: Path) -> Optional[Path]:
         # logging-not-print-exempt: KEY=value or status line the worktree_claim CLI's caller reads from this stream
         print(f"# stripped undeclared link before removal: {link}", file=sys.stderr)
     return None
+
+
+def remove_scratch_worktree(repo: Path, wt: Path, *, timeout: Optional[float] = None) -> bool:
+    """Strip every directory link in `wt`, then have git remove it; True when it is gone.
+
+    For a throwaway tree the calling code made itself, so it skips
+    `remove_worktree`'s checks on the name and on ignored files, never the
+    strip. A link that survives stops the removal and leaves the tree.
+    """
+    stuck = _strip_undeclared_links(wt)
+    if stuck is not None:
+        # logging-not-print-exempt: KEY=value or status line the worktree_claim CLI's caller reads from this stream
+        print(f"REFUSING: {stuck} is a link that could not be stripped; {wt} was left in place.", file=sys.stderr)
+        return False
+    git_run.run_git(["-C", str(repo), "worktree", "remove", "--force", str(wt)], timeout=timeout)
+    return not wt.exists()
 
 
 def _report_removal(wt: Path) -> int:

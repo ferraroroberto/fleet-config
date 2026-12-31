@@ -127,6 +127,15 @@ def _venv_junction_block_cases(check: _Checker, verdict: Callable[..., int], tmp
          r"& .\.venv\Scripts\python.exe -m venv --clear .venv", 2, worktree, "PowerShell"),
         ("venv_junction: hazard in a later clause is not laundered by the first -> block",
          f"echo hi; rm -rf {wt}", 2, repo),
+        # The shell expands these after the hook has answered, so a junction inside is unknown.
+        ("venv_unresolved: `git worktree remove $S/fc` (bash variable) -> block",
+         f"S={tmp}; git worktree remove --force $S/repo-wt-847", 2, repo),
+        ("venv_unresolved: `git worktree remove \"$S\\fc\"` (PowerShell variable) -> block",
+         f'$S="{tmp}"; git -C {primary} worktree remove --force "$S\\repo-wt-847" 2>&1', 2, repo, "PowerShell"),
+        ("venv_unresolved: a glob operand -> block", "git worktree remove ../repo-wt-*", 2, repo),
+        ("venv_unresolved: a relative path naming nothing from here -> block", "git worktree remove wt-847", 2, repo),
+        ("venv_junction: a relative path is resolved against `git -C <dir>` -> block",
+         f"git -C {primary} worktree remove ../repo-wt-847", 2, primary / ".venv"),
     ]
     _venv_verdicts(check, verdict, [(*row, "Bash")[:5] for row in rows])
 
@@ -149,6 +158,14 @@ def _venv_junction_allow_cases(check: _Checker, verdict: Callable[..., int], tmp
         ("venv_junction: `rm -rf` on a path with no .venv at all -> allow", f"rm -rf {tmp / 'nothing-here'}", 0, tmp),
         ("venv_junction: `git worktree remove` on a junction-free worktree -> allow",
          f"git worktree remove {tmp / 'plain-wt'}", 0, primary),
+        ("venv_unresolved: a variable in a redirect is not the worktree path -> allow",
+         f"git worktree remove {tmp / 'plain-wt'} 2>$null", 0, primary),
+        ("venv_unresolved: `remove-worktree $wt` (the remedy it names) -> allow",
+         "E:/automation/fleet-config/.venv/Scripts/python.exe skills/_lib/worktree_claim.py remove-worktree "
+         "--force-nonstandard-name $wt", 0, primary),
+        ("venv_unresolved: `rm -rf $S/x` (does not follow a junction) -> allow", "rm -rf $S/x", 0, primary),
+        ("venv_unresolved: quoted text naming the command -> allow",
+         'gh issue comment 1 --body "first; git worktree remove $wt; last"', 0, primary),
         # ---- false positive 1: flags are not directory names ----
         ("venv_flags: venv reset with the canonical name -> allow (#847)", "python -m venv --clear .venv", 0, tmp),
         ("venv_flags: venv creation with a flag then the canonical name -> allow (#847)",

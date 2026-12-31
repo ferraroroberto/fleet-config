@@ -67,6 +67,7 @@ import git_run  # noqa: E402
 from audit_ledger.audit_issue_client import run_audit_issue  # noqa: E402
 from fleet_core.fleet_repo_scan import ignored_repos, is_linked_worktree  # noqa: E402
 from fleet_core.utf8_stdio import ensure_utf8_stdio  # noqa: E402
+from worktree.gitops import remove_scratch_worktree  # noqa: E402
 
 # Repo-relative, matching every other _lib cross-reference
 # in the tree (e.g. .claude/skills/learning-log/gather.py's HELPER) — the
@@ -367,7 +368,7 @@ def _commit_hashes(repo_dir: Path, commit_sha: str, relpaths: list[str]) -> dict
             if p.is_file():
                 out[relpath] = file_hash(p.read_bytes())
     finally:
-        git_run.run_git(["-C", str(repo_dir), "worktree", "remove", "--force", str(tmp)], timeout=WORKTREE_REMOVE_TIMEOUT_S)
+        remove_scratch_worktree(repo_dir, tmp, timeout=WORKTREE_REMOVE_TIMEOUT_S)
     return out
 
 

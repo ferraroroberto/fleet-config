@@ -305,6 +305,67 @@ def _raw_merge_sites_in_tree(tree, label: str) -> "list[str]":
     return offenders
 
 
+_WORKTREE_REMOVE_FILE = "skills/_lib/worktree/gitops.py"
+_WORKTREE_NAME_RE = re.compile(r"(?:^|_)(?:wt|worktree)(?:_|$)", re.IGNORECASE)
+
+
+def _raw_worktree_removals_in_tree(tree, label: str) -> "list[str]":
+    """Every scripted worktree removal in a parsed `tree`, as `label:line`: adjacent
+    `"worktree", "remove"` strings in an argv literal or a call's arguments, or an
+    `rmtree` of something named as a worktree (`wt`, `old_worktree`, `self.wt`)."""
+    offenders: list[str] = []
+    for node in ast.walk(tree):
+        items = node.elts if isinstance(node, (ast.List, ast.Tuple)) else node.args if isinstance(node, ast.Call) else []
+        words = [e.value if isinstance(e, ast.Constant) else None for e in items]
+        raw = any(a == "worktree" and b == "remove" for a, b in zip(words, words[1:]))
+        if isinstance(node, ast.Call) and node.args:
+            called = getattr(node.func, "attr", getattr(node.func, "id", ""))
+            target = getattr(node.args[0], "attr", getattr(node.args[0], "id", ""))
+            raw = raw or (called == "rmtree" and bool(_WORKTREE_NAME_RE.search(target)))
+        if raw:
+            offenders.append(f"{label}:{node.lineno}")
+    return offenders
+
+
+def _worktree_removal_unit_check() -> Tuple[int, int]:
+    """No runtime file removes a worktree except through `worktree/gitops.py`.
+
+    `git worktree remove` deletes through a junction, and every worktree's `.venv`
+    is one. The `venv_discipline` hook reads only the commands an agent types, so
+    a removal a script spawns is unguarded unless it goes through the one module
+    that strips the links first.
+    """
+    check = _Checker()
+
+    offenders = _scan(_raw_worktree_removals_in_tree, lambda label: label != _WORKTREE_REMOVE_FILE)
+    check(f"worktree_removal: no raw worktree removal in {', '.join(_SPAWN_SCAN_DIRS)} (use `remove_worktree` or "
+          f"`remove_scratch_worktree`; exempt: {_WORKTREE_REMOVE_FILE})",
+          not offenders,
+          "raw worktree removals at:\n" + "\n".join(offenders))
+
+    synthetic = (
+        "import shutil\n"
+        "git_run.run_git(['-C', repo, 'worktree', 'remove', '--force', str(wt)])\n"
+        "_git(repo, 'worktree', 'remove', str(tmp))\n"
+        "shutil.rmtree(old_worktree, ignore_errors=True)\n"
+        "shutil.rmtree(self.wt)\n"
+        "git_run.run_git(['worktree', 'list'])\n"
+        "shutil.rmtree(scratch)\n"
+        "print('never run git worktree remove by hand')\n"
+    )
+    _check_lines(check, _flagged_lines(_raw_worktree_removals_in_tree, synthetic), (
+        (2, True, "worktree_removal: an argv holding 'worktree', 'remove' is reported"),
+        (3, True, "worktree_removal: a git wrapper called with 'worktree', 'remove' is reported"),
+        (4, True, "worktree_removal: `rmtree` of a worktree-named variable is reported"),
+        (5, True, "worktree_removal: `rmtree` of a worktree-named attribute is reported"),
+        (6, False, "worktree_removal: another `git worktree` verb is NOT reported"),
+        (7, False, "worktree_removal: `rmtree` of another folder is NOT reported"),
+        (8, False, "worktree_removal: prose naming the command is NOT reported"),
+    ))
+
+    return check.failures, check.total
+
+
 def _merge_wrapper_unit_check() -> Tuple[int, int]:
     """No skill merges a PR except through `ui_proof merge`.
 

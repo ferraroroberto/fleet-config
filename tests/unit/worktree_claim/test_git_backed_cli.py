@@ -612,6 +612,33 @@ try:
           f"undeclared junction: an unstrippable link refuses (rc={rc}), worktree and target untouched")
     check(wc.remove_worktree(wt) == 0 and (real_top / "pkg" / "sentinel.txt").exists(),
           "undeclared junction: the retry with a working strip removes the worktree, target intact")
+
+    # The scripted route: a junctioned .venv in a throwaway tree, plus the setup
+    # rollback, which removes a half-made tree holding a live .venv junction.
+    real_venv = primary / ".venv"
+    real_venv.mkdir()
+    (real_venv / "sentinel.txt").write_text("keep me", encoding="utf-8")
+    scratch = und_base / "scratch"
+    _git_t(primary, "worktree", "add", "--detach", str(scratch))
+    ok, _ = wgit._junction(scratch / ".venv", real_venv)
+    check(ok and wgit.remove_scratch_worktree(primary, scratch) and not scratch.exists()
+          and (real_venv / "sentinel.txt").exists(),
+          "remove_scratch_worktree: a junctioned .venv is unlinked, the primary's venv survives")
+
+    _real_targets, _real_junction = wgit.worktree_junction_targets, wgit._junction
+    wgit.worktree_junction_targets = lambda repo: [".venv", "web"]
+    wgit._junction = lambda link, target: (
+        _real_junction(link, target) if link.name == ".venv" else (False, "forced failure"))
+    try:
+        wc.setup_worktree(primary, "2726", "fix/2726-x")
+        _rolled = "no exit"
+    except SystemExit as exc:
+        _rolled = str(exc)
+    finally:
+        wgit.worktree_junction_targets, wgit._junction = _real_targets, _real_junction
+    check("forced failure" in _rolled and not (und_base / "myrepo-wt-2726").exists()
+          and (real_venv / "sentinel.txt").exists(),
+          f"setup rollback: the half-made worktree goes, the primary's venv survives ({_rolled})")
 finally:
     remove_dir(und_base)
 

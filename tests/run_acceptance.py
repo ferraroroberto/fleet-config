@@ -220,6 +220,7 @@ from acceptance.spawn_scanner import (  # noqa: E402
     _merge_wrapper_unit_check,
     _no_window_unit_check,
     _origin_slug_wrapper_unit_check,
+    _worktree_removal_unit_check,
 )
 from acceptance.standalone_dispatch import _STANDALONE_UNIT_CHECKS  # noqa: E402
 from acceptance.system_map_coverage import _system_map_coverage_check  # noqa: E402
@@ -496,6 +497,7 @@ def _run_wiring_checks(plan: Plan) -> None:
 
     # ---- no runtime file hand-rolls its own GitHub-remote-URL regex ----
     plan.run_unit(_origin_slug_wrapper_unit_check)
+    plan.run_unit(_worktree_removal_unit_check)
 
     # ---- no hook names a foreign harness's own tool id outside edit_events.py (#1558) ----
     plan.run_unit(_tool_id_leak_unit_check)
