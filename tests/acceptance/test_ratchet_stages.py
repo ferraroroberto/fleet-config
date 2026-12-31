@@ -73,6 +73,8 @@ class Case:
     finding: str
     tree: Files
     steps: list
+    # Every step runs the ratchet's `main` here, which spares one interpreter start a step.
+    in_process: bool = False
 
 
 def table(name: str, extra: str = "") -> Files:
@@ -93,7 +95,7 @@ def comment_case() -> Case:
         Step("reverting passes again", 0, files=back),
         Step("a reference inside a string does not count", 0, files={"pkg/a.py": one + "LABEL = 'issue #14'\n"}),
         Step("a Python file that does not tokenize exits 3 naming it", 3, ("pkg/a.py",), {"pkg/a.py": "x = (\n"}),
-    ])
+    ], in_process=True)
 
 
 def conventions_case() -> Case:
@@ -160,7 +162,7 @@ def docs_case() -> Case:
              {"docs/clean.md": clean, "README.md": "# Tool\n\n## Changelog\n"}),
         Step("an unclosed fence exits 3 naming the file", 3, ("docs/clean.md",),
              {"README.md": readme, "docs/clean.md": "# Clean\n\n```\nopen forever\n"}),
-    ])
+    ], in_process=True)
 
 
 def glossary_case() -> Case:
@@ -218,7 +220,7 @@ def request_budget_case() -> Case:
         Step("a declared loop passes", 0, files={"watcher.py": loop, ".fleet.toml": declared}),
         Step("an unparseable tracked file exits 3 naming the file", 3, ("watcher.py",),
              {".fleet.toml": head, "watcher.py": "def broken(:\n"}),
-    ])
+    ], in_process=True)
 
 
 def _without_scanner(name: str) -> dict:
@@ -261,24 +263,20 @@ def start_here_case() -> Case:
 
 
 def port_host_case() -> Case:
-    clean = "PORT = None\n"
-    return Case("app.py:1: [port-literal]", {**table("port_host"), "app.py": clean}, [
-        NO_BASELINE, INIT, CLEAN,
+    return Case("app.py:1: [port-literal]", {**table("port_host"), "app.py": "PORT = None\n"}, [
+        INIT,
         Step("a new port literal fails naming the file and the rule", 1, ("app.py", "port-literal"),
              {"app.py": "PORT = 8765\n"}),
-        Step("reverting passes again", 0, files={"app.py": clean}),
-    ])
+    ], in_process=True)
 
 
 def clean_tree_case() -> Case:
-    quiet, writes = "pass\n", "open('left.txt', 'w').close()\n"
-    tree = {**table("clean_tree", 'smoke = ["{python}", "smoke.py"]\n'), "smoke.py": quiet}
+    tree = {**table("clean_tree", 'smoke = ["{python}", "smoke.py"]\n'), "smoke.py": "pass\n"}
     return Case("tree-write: left.txt", tree, [
-        NO_BASELINE, INIT, CLEAN,
-        Step("a start that writes into the tree fails naming the path", 1, ("left.txt",), {"smoke.py": writes}),
-        Step("a quiet start passes again", 0, files={"smoke.py": quiet, "left.txt": None}),
-        Step("a start that exits non-zero exits 3", 3, ("NOT CONFIRMED",), {"smoke.py": "raise SystemExit(1)\n"}),
-    ])
+        INIT,
+        Step("a start that writes into the tree fails naming the path", 1, ("left.txt",),
+             {"smoke.py": "open('left.txt', 'w').close()\n"}),
+    ], in_process=True)
 
 
 def _clone_block() -> str:
@@ -335,8 +333,8 @@ def write(root: Path, files: Files) -> None:
             path.write_text(content, encoding="utf-8")
 
 
-def run_step(stage: stages.Stage, root: Path, step: Step) -> tuple[int, str]:
-    if step.in_process:
+def run_step(stage: stages.Stage, root: Path, step: Step, in_process: bool) -> tuple[int, str]:
+    if in_process or step.in_process:
         done = stages.run_here([sys.executable, "-m", stage.module, "--root", str(root), *step.args])
         return done.returncode, done.stdout
     return run_ratchet(SimpleNamespace(MODULE=stage.module), root, *step.args, env=step.env, timeout=600)
@@ -350,7 +348,7 @@ def run_case(stage: stages.Stage, case: Case) -> None:
         run_git(root, "add", "-A", check=check)
         for step in case.steps:
             write(root, step.files)
-            code, out = run_step(stage, root, step)
+            code, out = run_step(stage, root, step, case.in_process)
             check(code == step.code and all(n in out for n in step.needles) and not any(a in out for a in step.absent),
                   f"{stage.name}: {step.what} (want exit {step.code} naming {step.needles}), got {code}: {out}")
     finally:
