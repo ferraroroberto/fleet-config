@@ -390,7 +390,7 @@ def _restart_webapp_unit_checks() -> Tuple[int, int]:
 def _restart_listening_change_cases(check: _Checker, rw: Any, head: str) -> None:
     """An app that comes back on another scheme or address is not reported as live."""
     tls = ("https", ["0.0.0.0"])
-    cwd = next(p.cwd_prefix for p in rw._lib.load_registry().projects if p.name == "app-launcher")
+    cwd = str(next(p.cwd_prefix for p in rw._lib.load_registry().projects if p.name == "app-launcher"))
 
     def drive(before: Tuple[Optional[str], list], after: Tuple[Optional[str], list]) -> Tuple[int, str]:
         saved = (rw._listeners, rw._scheme_of, rw._kill_pid, rw._wait_port_free, rw._restart_via_cmd,
