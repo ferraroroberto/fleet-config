@@ -35,6 +35,13 @@ colors:   # hex values and mixes [lint: token-values]; P3 twins [review]
   # neutral control surfaces
   control-border: "#818b98"   # input/select boundary + switch off-track — 3.45:1 vs card (WCAG 1.4.11); card hairlines keep border
   neutral-soft:   "color-mix(in srgb, var(--fg-muted) 16%, transparent)"   # chip / filter-pill fill; text on it is fg (fg-muted drops to 4.26:1)
+  # interaction states — a fill and the secondary text that stays readable on it (Interaction states)
+  state-hover:          "#eaeef2"   # the one hover fill, and a row's or option's keyboard focus
+  state-hover-muted:    "color-mix(in srgb, var(--fg) 12%, var(--fg-muted))"   # 5.13:1 on it
+  state-pressed:        "#dfe4ea"   # one step past hover, while held
+  state-pressed-muted:  "color-mix(in srgb, var(--fg) 25%, var(--fg-muted))"   # 5.42:1 on it
+  state-selected:       "var(--accent-soft)"   # selected, and open: its detail is showing
+  state-selected-muted: "color-mix(in srgb, var(--fg) 20%, var(--fg-muted))"   # 5.21:1 on it; accent-text also reads there
   # rounded-square icon-tile fills (Home-screen tiles) — the only saturated surfaces
   tile-green:    "#1f883d"
   tile-blue:     "#0969da"
@@ -97,6 +104,7 @@ components:
   button-ghost:    { backgroundColor: transparent, borderColor: "{colors.border}", textColor: "{colors.fg-muted}", rounded: "{rounded.md}" }   # quiet tertiary action — ghost = TRANSPARENT fill on a hairline border, never a tinted fill · transparent fill [lint: button-tiers]; the rest [review]
   button-surface:  { backgroundColor: "{colors.canvas-subtle}", borderColor: "{colors.border}", textColor: "{colors.fg-muted}", rounded: "{rounded.md}", height: "{components.control.height}" }   # LABELLED utility/toolbar button at the control height — a glyph-only control is the icon-button, never this tier · token fill [lint: button-tiers]; the rest [review]
   button-disabled: { backgroundColor: "{colors.canvas-subtle}", borderColor: "{colors.border}", textColor: "{colors.fg-muted}" }   # ONE disabled recipe for every tier, both themes (home-automation#362) — never opacity on a solid fill [review]
+  button-size:    { height: "{components.control.height}", paddingBlock: "{spacing.sm}", paddingInline: "{spacing.gutter}", heightLg: 48px, paddingBlockLg: "{spacing.gutter}", paddingInlineLg: "{spacing.md}" }   # the two button sizes: control height for ghost and surface, large for primary and tint; padding comes from here, never a raw px on a button [review]
   icon-button:    { backgroundColor: transparent, borderColor: transparent, shadow: none, textColor: "{colors.fg-muted}", hoverColor: "{colors.fg}", pressedColor: "{colors.accent-text}", glyph: "{icons.size.inline}", target: "{components.hit-target.min}" }   # a glyph on nothing (fleet-config#1259) — no fill, border or shadow at rest; hover/press move the glyph colour only; the 44px target is invisible · unpainted header toggles and close [lint: icon-button-unpainted]; the rest [review]
   control:        { height: 36px, rounded: "{rounded.md}", backgroundColor: "{colors.canvas-subtle}", borderColor: "{colors.control-border}", textColor: "{colors.fg}" }   # shared height for inline select / input so a row of controls lines up · height and dark fill [lint: token-values, dark-fill-token]; the rest [review]
   switch:         { width: 44px, height: 26px, rounded: "{rounded.pill}", thumbSize: 20px, trackOff: "{colors.control-border}", trackOn: "{colors.accent-fill}", thumbColor: "{colors.accent-fg}" }   # shadcn Switch — no text label; on = the app's accent (fleet-config#1200), never green · on-track [lint: switch-on-accent]; the rest [review]
@@ -129,6 +137,18 @@ components:
   row-swipe:      { deadZone: 8px, axisRatio: 1.5, edgeGuard: 24px, paneWidth: 88px, restOpenAt: 44px, commitAt: 55%, flickVelocity: 0.5px/ms, flickDistance: 30%, leading: "{colors.accent}" }   # one swipe action per side, also the row menu's first item (fleet-config#1392) [review]
   row-menu:       { backgroundColor: "{colors.canvas-subtle}", borderColor: "{colors.border}", rounded: "{rounded.md}", itemRounded: "{rounded.sm}", padding: "{spacing.xs}", minWidth: 200px, itemHeight: "{rows.sm}", itemTypography: "{typography.body}", itemWeight: 500, glyph: "{icons.size.inline}", textColor: "{colors.fg}", disabledColor: "{colors.fg-muted}", destructiveColor: "{colors.danger-text}", headerTypography: "{typography.body-sm}", headerColor: "{colors.fg}", viewportInset: "{spacing.sm}", aboveNavGap: "{spacing.sm}", anchorGap: 2px, zIndex: 200, hintColor: "{colors.fg-muted}", columnGap: "{spacing.md}", maxColumns: 3 }   # the kebab's floating action list (fleet-config#1393), and every other floating menu, desktop included — one raised surface a step above the card it opens over, 44px rows, danger last; the surface and the shortcut hint are the values that differ in dark [review]
 focus:            { outline: "2px solid {colors.accent}", offset: 2px }   # one tokenized :focus-visible ring app-wide (a control overrides only where it draws a custom ring); [lint: focus-visible-ring]
+motion:                           # durations and curves (Motion) — theme-independent [review]
+  fast: 150ms                     # a control changing state
+  base: 200ms                     # something small moving
+  slow: 500ms                     # the nav capsule's slide
+  ease: "cubic-bezier(0, 0, 0.58, 1)"
+  spring: "cubic-bezier(0.3, 1.35, 0.5, 1)"
+layers:                           # z-index of what floats over the page — theme-independent [review]
+  sticky: 4                       # a header over its own list
+  nav-fade: 110                   # the fades beside the nav pill
+  nav: 120
+  menu: 200                       # a floating menu, over the nav
+  toast: 400
 layout:                           # desktop placement (Layout) — theme-independent; measure [lint: desktop-measure]; wide layout [review]
   measure:     772px              # centered content column below the wide breakpoint
   wide:        1100px             # (min-width: 1100px) and (pointer: fine): left rail + master-detail
@@ -478,6 +498,25 @@ chip, a settings group, inline code and a plain button or field it is that role'
 token. The one number is the prompt bubble's small corner
 (`chat-turn.promptRounded`). A mark too small for any token declares itself with
 `radius-role-exempt: <reason>`. `[lint: radius-role]`
+
+## Interaction states
+
+Every web app takes these from the one shared token file, the vendored
+`tokens.css` (project-scaffolding), and defines no hover colour of its own. `[review]`
+
+- **Hover is `state-hover` and nothing else**: no ring, no accent. Every row that
+  opens or does something fills whole, only on a device that can hover, so a tap
+  leaves nothing stuck. `[review]`
+- **Open means selected.** A row whose detail is showing takes `state-selected`,
+  the accent tint, exactly as a selected row does, and keeps it under the
+  pointer. `[review]`
+- **Pressed is `state-pressed`**, one step past hover, while held. `[review]`
+- **Keyboard focus on a row or an option is the hover fill**, without a ring. Every
+  other control keeps the `focus` ring. `[review]`
+- **Secondary text steps with the fill.** `fg-muted` is too faint on these fills, so
+  each has its own `*-muted`. `[review]`
+- **The last row of a rounded group** is clipped by the group's corners and is as tall
+  as the others: no extra bottom padding. `[review]`
 
 ## Motion
 
