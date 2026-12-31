@@ -342,7 +342,8 @@ def start_app_checks() -> None:
         check(promote.start_app(project(base / "app")).state is State.FAIL, "an app with no tray settings is reported")
         ready.return_value = False
         bat.write_text("@exit /b 0\r\n", encoding="ascii")
-        check("did not answer" in promote.start_app(app, timeout=1).detail, "a tray whose app never answers is not a pass")
+        with mock.patch.object(promote, "READY_POLL_S", 0.2):
+            check("did not answer" in promote.start_app(app, timeout=1).detail, "a tray whose app never answers is not a pass")
 
 
 def bootstrap_checks() -> None:

@@ -92,7 +92,7 @@ def _copy(item: Item) -> str:
             for suffix in SIDECARS:
                 item.target.with_name(item.target.name + suffix).unlink(missing_ok=True)
         # runtime-write-exempt: restores the machine's own ignored files into each repo, this one's hooks/ included
-        os.replace(part, item.target)  # must-use-exempt: moves a hash-checked copy into place; no text is written
+        part.replace(item.target)  # must-use-exempt: moves a hash-checked copy into place; no text is written
     except OSError as exc:
         return str(exc)  # security-exempt: a local command prints it to the machine's owner; no server sends it
     return ""

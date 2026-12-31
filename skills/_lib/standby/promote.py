@@ -27,6 +27,7 @@ CONNECT_TIMEOUT_S = 5.0
 ROUNDS = 3
 ROUND_GAP_S = 5.0
 START_TIMEOUT_S = 180
+READY_POLL_S = 5.0
 _REFUSED = {errno.ECONNREFUSED, errno.ECONNRESET, 10061, 10054}
 
 #: Runs in app-launcher's own venv: a restored `jobs.json` creates no Task Scheduler entry by itself.
@@ -131,7 +132,7 @@ def start_app(project: Project, timeout: float = START_TIMEOUT_S) -> Step:
     while time.monotonic() < deadline:
         if browser_verify.app_reachable(url):
             return Step(name, State.PASS, f"answers at {url}")
-        time.sleep(2)
+        time.sleep(READY_POLL_S)
     return Step(name, State.FAIL, f"started, but {url} did not answer in {timeout:.0f} s")
 
 
