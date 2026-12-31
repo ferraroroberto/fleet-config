@@ -29,6 +29,7 @@ RESOLVER = Path(__file__).resolve().parents[3] / "src" / "fleet_paths.py"
 _MODULE_NAME = "_fleet_config_fleet_paths"
 
 # no-drive-path-exempt: the last fallback when the resolver answers unknown
+# user-path-exempt: the fleet folder of the main machine, holding no user name
 LEGACY_ROOT = Path("E:/automation")
 
 

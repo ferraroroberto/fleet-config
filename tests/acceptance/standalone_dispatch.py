@@ -78,7 +78,6 @@ _LEGACY_UNIT_NAMES: Dict[str, str] = {
     "unit/prompt_audit/test_evals_and_contracts.py": "prompt_audit_evals",
     "unit/prompt_audit/test_lint_and_inventory.py": "prompt_audit_lint",
     "unit/repo/merge_state/test_merge_wait.py": "merge_state_wait",
-    "unit/repo/test_fleet_dirs.py": "fleet_dirs",
     "unit/repo/test_fleet_toml.py": "fleet_toml_reader",
     "unit/slides/test_build_catalog.py": "slides_build_catalog",
     "unit/slides/test_component_request.py": "slides_component_request",

@@ -141,10 +141,12 @@ def probe_listening(base_url: str, timeout: float = PROBE_TIMEOUT_S) -> Dict[str
         with socket.create_connection((host, port), timeout=timeout):
             return {"status": "listening", "detail": None}
     except ConnectionRefusedError as exc:
+        # security-exempt: a local CLI's own result, for its terminal and run folder; no server answers with it
         return {"status": "NOT_LISTENING", "detail": f"{host}:{port} refused the connection ({exc})"}
     except socket.timeout:
         return {"status": "TIMEOUT", "detail": f"{host}:{port} did not answer within {timeout:g}s"}
     except OSError as exc:
+        # security-exempt: a local CLI's own result, for its terminal and run folder; no server answers with it
         return {"status": "NOT_LISTENING", "detail": f"{host}:{port}: {exc}"}
 
 
@@ -164,6 +166,7 @@ def resolve_interpreter(target: Target, override: Optional[str] = None) -> Dict[
                               text=True, encoding="utf-8", errors="replace", timeout=60,
                               creationflags=NO_WINDOW)
     except (OSError, subprocess.TimeoutExpired) as exc:
+        # security-exempt: a local CLI's own result, for its terminal and run folder; no server answers with it
         return {"python": str(python), "status": "PLAYWRIGHT_MISSING", "detail": f"probe failed: {exc}"}
     if proc.returncode != 0:
         return {"python": str(python), "status": "PLAYWRIGHT_MISSING",
@@ -431,6 +434,7 @@ class SyntheticInstance:
                                          stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
                                          creationflags=NO_WINDOW)
         except OSError as exc:
+            # security-exempt: a local CLI's own result, for its terminal and run folder; no server answers with it
             return {"url": None, "error": f"could not start {self.command[1]}: {exc}"}
         threading.Thread(target=self._pump, args=(self.proc.stdout,), daemon=True).start()
         deadline = time.monotonic() + self.startup_s
@@ -680,6 +684,7 @@ def prepare_e2e_dir(python: str, cap: Path, params: Dict[str, object], review: D
                               capture_output=True, text=True, encoding="utf-8", errors="replace",
                               timeout=E2E_SCRIPT_TIMEOUT_S, creationflags=NO_WINDOW)
     except (OSError, subprocess.TimeoutExpired) as exc:
+        # security-exempt: a local CLI's own result, for its terminal and run folder; no server answers with it
         return {"dir": str(cap), "geometry": None, "error": f"walk.py --emit-script did not run: {exc}"}
     if proc.returncode != 0 or not (cap / "script.js").is_file():
         return {"dir": str(cap), "geometry": None,

@@ -226,6 +226,7 @@
     "file_queue": 1,
     "fleet10x": 18,
     "fleet_audit_scan": 26,
+    "fleet_dirs": 1,
     "fleet_gate": 70,
     "fleet_password": 12,
     "fleet_private_backup": 25,
