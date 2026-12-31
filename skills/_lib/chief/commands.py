@@ -29,6 +29,7 @@ import owner_check
 import worktree_claim
 from fleet_core import hooks_state, state_rows
 from grokbot import status as grokbot_status
+from lane_log import record as lane_record
 from lane_log import store as lane_store
 from no_window import NO_WINDOW
 from vendored_wave import primaries
@@ -566,7 +567,21 @@ def cmd_stop(args: argparse.Namespace) -> int:
     if rc == 0:  # only a confirmed stop marks and retires; UNCONFIRMED / STILL_LIVE keep the events and the row
         print(stop_mark.apply(mailbox.chief_inbox_dir(), resolved_sid))
         _retire_plan_lane(args, resolved_sid)
+        _log_stopped_lanes(resolved_sid, getattr(args, "reason", None))
     return rc
+
+
+def _log_stopped_lanes(sid: str, reason: Optional[str]) -> None:
+    """Log each lane the stopped session never finished, one `LANE_LOG=` line per lane."""
+    try:
+        markers = active_issue.take_session_markers(sid)
+    except (OSError, ValueError, TimeoutError) as exc:
+        print(f"LANE_LOG=unknown reason={type(exc).__name__}: {exc}")
+        return
+    for marker in markers:
+        row = lane_record.record_ended(marker, reason=reason)
+        outcome = row["outcome"] if row else "unwritten"
+        print(f"LANE_LOG={outcome} ref={marker.get('repo')}#{marker.get('number')}")
 
 
 def _retire_plan_lane(args: argparse.Namespace, sid: str) -> None:

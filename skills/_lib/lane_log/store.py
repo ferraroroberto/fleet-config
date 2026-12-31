@@ -30,10 +30,15 @@ LOG_FILENAME = "lane-log.jsonl"
 
 KIND_GATE = "gate"
 KIND_STEER = "steer"
-# What a log row says happened to the lane: a lane is logged when its merge lands.
-OUTCOMES = ("merged",)
+# What a log row says happened to the lane. Only `merged` counts as a merge; `unknown` is a lane whose
+# pull request or issue could not be read.
+MERGED = "merged"
+CLOSED_NO_PR = "closed-no-pr"
+STOPPED = "stopped"
 UNKNOWN = "unknown"
-
+OUTCOMES = (MERGED, CLOSED_NO_PR, STOPPED, UNKNOWN)
+# Why a lane did not finish, when the caller knows. A closed set keeps prose out of the log.
+REASONS = ("quota", "error", "superseded", "owner", "replaced")
 # A lane lives for hours, never weeks: older events can no longer belong to a running lane.
 EVENT_MAX_AGE_DAYS = 30
 EVENT_MAX_ROWS = 5000
@@ -143,7 +148,7 @@ def count_events(events: List[Dict[str, Any]], marker: Dict[str, Any],
 
 
 def build_row(marker: Dict[str, Any], dispatch: Optional[Dict[str, Any]], events: List[Dict[str, Any]],
-              outcome: str, now: Optional[datetime] = None) -> Dict[str, Any]:
+              outcome: str, now: Optional[datetime] = None, reason: Optional[str] = None) -> Dict[str, Any]:
     """The finished-lane row for an active-issue ``marker``.
 
     ``dispatch`` is the chief's mark for the lane's session (``agent`` and ``model`` as dispatched), None
@@ -152,6 +157,8 @@ def build_row(marker: Dict[str, Any], dispatch: Optional[Dict[str, Any]], events
     """
     if outcome not in OUTCOMES:
         raise ValueError(f"outcome must be one of {', '.join(OUTCOMES)}, got {outcome!r}")
+    if reason is not None and reason not in REASONS:
+        raise ValueError(f"reason must be one of {', '.join(REASONS)}, got {reason!r}")
     end = now or utc_now()
     start = parse_ts(marker.get("started_at"))
     if start is None:
@@ -166,6 +173,8 @@ def build_row(marker: Dict[str, Any], dispatch: Optional[Dict[str, Any]], events
         "minutes": round(max((end - start).total_seconds(), 0.0) / 60, 1),
         "outcome": outcome,
     }
+    if reason and outcome != MERGED:
+        row["reason"] = reason
     row.update(count_events(events, marker, end))
     return row
 

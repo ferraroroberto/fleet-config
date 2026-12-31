@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 
 from chief_plan import WEIGHTS
+from lane_log.store import REASONS as LANE_STOP_REASONS
 
 from chief import chief_sweep
 from chief.models import DISPATCH_MODELS
@@ -194,6 +195,8 @@ def _add_act_commands(sub: argparse._SubParsersAction) -> None:
     st = sub.add_parser("stop", help="stop a live session (quit by default)")
     st.add_argument("sid")
     st.add_argument("--kill", action="store_true")
+    st.add_argument("--reason", choices=LANE_STOP_REASONS, default=None,
+                    help="why an unfinished lane is stopped, for the lane log")
     st.add_argument("--plan-file", default=None,
                     help="override the plan path (tests); default hooks/state/chief-plan.json")
     st.add_argument("--base-url", default=launcher.DEFAULT_BASE_URL)

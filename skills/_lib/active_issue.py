@@ -21,7 +21,7 @@ import socket
 import sys
 from datetime import datetime
 from pathlib import Path
-from typing import AbstractSet, Any, Callable, Dict, Mapping, Optional
+from typing import AbstractSet, Any, Callable, Dict, List, Mapping, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import git_run  # noqa: E402
@@ -60,6 +60,18 @@ def _remote_repo_name(repo_path: Path) -> Optional[str]:
     # call sites across the repo that need the same parse.
     slug = git_run.origin_slug(repo_path)
     return slug.rsplit("/", 1)[-1] if slug else None
+
+
+def take_session_markers(session_id: str, *, path: Optional[Path] = None) -> List[Dict[str, Any]]:
+    """Remove and return the markers ``session_id`` still owns: the lanes it never finished."""
+    target = path or state_file()
+    with state_rows.state_lock(target):
+        rows = state_rows.read_rows(target)
+        taken = {key: row for key, row in rows.items()
+                 if isinstance(row, dict) and row.get(OWNER_SESSION_FIELD) == session_id}
+        if taken:
+            state_rows.write_rows(target, {key: row for key, row in rows.items() if key not in taken})
+    return list(taken.values())
 
 
 def resolve_repo_name(repo: str | Path) -> str:
@@ -169,12 +181,15 @@ def add_marker(
     target = path or state_file()
     moment = now or state_rows.utc_now()
     repo_name = resolve_repo_name(repo)
+    slug = git_run.origin_slug(Path(repo).resolve())
     row: Dict[str, Any] = {
         "repo": repo_name,
         "number": issue,
         "branch": branch,
         STAMP_FIELD: state_rows.iso_z(moment),
         "checkout_key": checkout_key(Path(repo)),
+        # `owner/repo`, so the lane log can look its pull request up once the checkout is gone.
+        **({"slug": slug} if slug else {}),
         **owner_fields(environ),
     }
     with state_rows.state_lock(target):
@@ -220,15 +235,22 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     args = parser.parse_args(argv)
     if args.command == "add":
+        key = marker_key(resolve_repo_name(args.repo), args.issue)
+        previous = state_rows.read_rows(state_file()).get(key)
         row = add_marker(args.repo, args.issue, args.branch)
+        # Another session taking the issue over means the earlier one never finished it.
+        if (isinstance(previous, dict) and previous.get(OWNER_SESSION_FIELD)
+                and row.get(OWNER_SESSION_FIELD) not in (None, previous[OWNER_SESSION_FIELD])):
+            lane_record.record_ended(previous, reason="replaced")
         print(f"ACTIVE_ISSUE=added key={marker_key(row['repo'], row['number'])}")
     else:
         repo_name = resolve_repo_name(args.repo)
         marker = remove_marker(args.repo, args.issue)
         status = "removed" if marker else "absent"
         if marker:
-            # Removal follows a merge, so this is the one moment a lane's whole run is known.
-            lane_record.record_merged(marker)
+            # Removal ends the lane, so this is the moment its whole run is known.
+            marker.setdefault("slug", git_run.origin_slug(Path(args.repo).resolve()))
+            lane_record.record_ended(marker)
         print(f"ACTIVE_ISSUE={status} key={marker_key(repo_name, args.issue)}")
     return 0
 
