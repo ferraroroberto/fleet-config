@@ -85,6 +85,8 @@ Per-topic references that the intro used to carry, one file each:
   probe for whole-box freezes.
 - **[`docs/operations/listsync-prune.md`](docs/operations/listsync-prune.md)** — the weekly Job that
   deletes OneDrive's ListSync logs older than 14 days.
+- **[`docs/operations/standby-machine.md`](docs/operations/standby-machine.md)** — the warm-standby
+  machine: bootstrap from a clean Windows, the weekly restore drill, and promote.
 - **[`docs/operations/dead-code-beacon.md`](docs/operations/dead-code-beacon.md)** — the reversible
   `.pth` start beacon feeding the entry-point inventory
   (pilot: `automation`).

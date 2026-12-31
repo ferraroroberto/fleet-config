@@ -1,0 +1,22 @@
+# This machine's standby facts. Copied to %LOCALAPPDATA%\fleet-standby\config.toml by `cli.py init`.
+# Playbook: docs/operations/standby-machine.md
+
+# The four backup folders the main machine writes ([backup] in its hooks/projects.toml), as this machine
+# reaches them: a network share, or a disk carried over. Each one holds a `latest` folder.
+[restore]
+repos           = "<path to the fleet-private folder>"
+claude_sessions = "<path to the claude-transcripts folder>"
+codex_sessions  = "<path to the codex-sessions folder>"
+runtime_data    = "<path to the fleet-runtime-data folder>"
+max_age_hours   = 48
+
+# How to tell whether the main machine is alive. A witness is another always-on machine on the same private
+# network: when it does not answer either, this machine is the one that is cut off, and promote refuses.
+[main]
+addresses = ["<main machine name or IP>"]
+ports     = [8445, 8446, 8000]
+witnesses = ["<other machine>:<port>"]
+
+# The trays promote starts. The launcher starts the other registered trays itself.
+[promote]
+start = ["app-launcher"]
