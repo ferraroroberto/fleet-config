@@ -1,0 +1,61 @@
+<!doctype html>
+<!-- Row states, one list per case. "good" holds lists that pass or are not judged (every row has a hidden red layer behind it), "bad" one list per way to fail, "guarded" a
+     row under the no_go selector. The script counts the clicks each list got. Asserted by tests/e2e/design_review_browser/row_state_rules.py. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>design_review row states fixture</title>
+<style>
+  :root { --ground: #ffffff; --ink: #1f2328; --hover: #eaeef2; --tint: rgba(9, 105, 218, .16); }
+  :root[data-theme="dark"] { --ground: #161b22; --ink: #e6edf3; --hover: #21262d; --tint: rgba(47, 129, 247, .16); }
+  html, body { margin: 0; background: var(--ground); color: var(--ink); font: 16px system-ui, sans-serif; }
+  main { padding: 16px; } ul { list-style: none; margin: 0 0 24px; padding: 0; }
+  li { display: flex; min-height: 48px; transition: background-color .15s; } li button { font: inherit; color: inherit; border: 0; background: transparent; text-align: left; }
+  li { position: relative; } .behind { position: absolute; inset: 0; z-index: -1; visibility: hidden; background: #cf222e; }
+  .main { flex: 1; } .side { width: 48px; } summary { min-height: 48px; }
+  @media (hover: hover) and (pointer: fine) {
+    .grey > li:hover, details:hover { background: var(--hover); }
+    .inner .main:hover { background: var(--hover); }
+    .blue > li:hover { background: var(--tint); }
+  }
+  .opens-tint > li.is-open { background: var(--tint); }
+  .opens-grey > li.is-open { background: var(--hover); }
+</style>
+</head>
+<body>
+  <div role="tablist">
+    <button role="tab" data-tab="good" aria-controls="pane-good" aria-selected="true">Good</button>
+    <button role="tab" data-tab="bad" aria-controls="pane-bad" aria-selected="false">Bad</button>
+    <button role="tab" data-tab="guarded" aria-controls="pane-guarded" aria-selected="false">Guarded</button>
+  </div>
+  <main>
+    <section id="pane-good" role="tabpanel">
+      <ul id="whole" class="grey opens-tint" data-rows></ul>
+      <ul id="redrawn" class="grey opens-tint" data-rows data-redraw></ul>
+      <ul id="leaves" class="grey" data-rows data-leaves></ul>
+      <ul id="covers" class="grey" data-rows data-covers></ul>
+      <ul id="facts"><li>Disk is fine</li><li>Clock is right</li></ul>
+      <div id="folds"><details><summary>First section</summary>Words</details><details><summary>Second section</summary>Words</details></div>
+    </section>
+    <section id="pane-bad" role="tabpanel" hidden>
+      <ul id="no-hover" class="opens-tint" data-rows></ul>
+      <ul id="part-hover" class="inner opens-tint" data-rows></ul>
+      <ul id="blue-hover" class="blue opens-tint" data-rows></ul>
+      <ul id="grey-open" class="grey opens-grey" data-rows></ul>
+      <ul id="plain-open" class="grey" data-rows></ul>
+    </section>
+    <section id="pane-guarded" role="tabpanel" hidden><ul id="guard" class="grey opens-tint" data-rows></ul></section>
+  </main>
+  <dialog aria-label="Detail">One row's detail <button onclick="this.closest('dialog').close()">Close</button></dialog>
+  <script>
+    const tabs = [...document.querySelectorAll('[role=tab]')], by = (id) => document.getElementById(id);
+    const draw = (ul, open) => { ul.innerHTML = [0, 1, 2].map(i => `<li class="${i === open ? 'is-open' : ''}"><span class="behind"></span><button class="main">${ul.id} row ${i}</button><button class="side" aria-label="Star">*</button></li>`).join(''); };
+    document.querySelectorAll('[data-rows]').forEach(ul => { draw(ul, -1);
+      ul.addEventListener('click', (e) => { const li = e.target.closest('li'), at = [...ul.children].indexOf(li);
+        fetch('clicked-' + ul.id + '.txt').catch(() => {});
+        if ('leaves' in ul.dataset) ul.hidden = true; else if ('covers' in ul.dataset) document.querySelector('dialog').showModal(); else if ('redraw' in ul.dataset) draw(ul, at); else li.classList.add('is-open'); }); });
+    tabs.forEach(t => t.addEventListener('click', () => tabs.forEach(o => { o.setAttribute('aria-selected', String(o === t)); by('pane-' + o.dataset.tab).hidden = o !== t; })));
+  </script>
+</body>
+</html>

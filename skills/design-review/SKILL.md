@@ -46,8 +46,8 @@ page text to an issue, PR or comment.
   `measure`, which boots the command the target declares in
   `[design.review.synthetic]` (a throwaway copy with synthetic data), walks
   the URL it prints — steps marked `synthetic = true` included, under that
-  block's own `no_go`, every tab again with its reads held and then failing, then
-  every surface-map entry by its declared `walk` —
+  block's own `no_go`, every tab again with its reads held and then failing, one row of every list
+  clicked open, then every surface-map entry by its declared `walk` —
   and stops it. Use it for surfaces the live walk must
   not open, such as a session's Chat and Terminal views. A target without
   the block measures `UNMEASURED=SYNTHETIC_UNDECLARED`; a launcher that
@@ -139,7 +139,7 @@ Prints `TARGET= BASE_URL= ROOT= CLAUDE_MD= PROBE= DETAIL=`. Read `PROBE=`:
 
 Runs the walk as a child of the **target repo's** `.venv` interpreter (Playwright
 lives there; this repo's venv is stdlib-only), over the fixed matrix `iphone` (WebKit, 390px) / `android` (Chromium) / `desktop` (Chromium) ×
-light / dark — every primary tab, every `<dialog>`, the Settings pane behind
+light / dark (desktop legs also hover one row of every list) — every primary tab, every `<dialog>`, the Settings pane behind
 the header gear, and any `[design.review].extra_steps` the target's `.fleet.toml` opts into (a step that
 opens a sheet, dialog or menu declares `overlay = true`, and `primary = "<selector>"` for its main button, so LAYOUT-11 can hold it to the phone screen). A full
 app-launcher matrix takes ~4 minutes and leaves ~144 PNGs; run it once per
@@ -421,7 +421,8 @@ write-back) live there.
   step 1 with the target `CLAUDE.md`'s restart pointer; the user runs it.
   The one exception is web-page mode's own static preview: `measure-web`
   starts it on a free port and stops only the PID it started.
-- **Read-only walk, loopback only.** No form submits, no destructive
+- **Read-only walk, loopback only.** A live run hovers rows and clicks none;
+  only a synthetic one opens a row per list. No form submits, no destructive
   clicks beyond the target's own opt-in `extra_steps` and the one built-in
   click, the header **Settings gear** (#1217: the `home-head` button named
   "Settings", found by role and accessible name; it only switches a view

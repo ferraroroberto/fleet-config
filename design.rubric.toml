@@ -33,7 +33,7 @@
 # metrics.json, every evaluate output and every filed finding.
 
 [meta]
-version = "1.50.0"   # per-bump history: git log -- design.rubric.toml, and the issues/PRs it cites
+version = "1.51.0"   # per-bump history: git log -- design.rubric.toml, and the issues/PRs it cites
 seeded_from = "app-launcher rendered audit, 2026-09-21 (fleet-config#962)"
 
 [weights]
@@ -894,6 +894,36 @@ owner = "app"
 standard = "design.md empty-state block: the true-empty message in words, never an icon, a dash or a button alone. Read on every tab an empty block appears on; a tab that held data on every screen walked is unmeasured, never a pass. Whether the block has a way forward is COMP-10's"
 fix_template = "{count} empty-state blocks on {screen} show no words ({sample}); say in one line what is empty."
 mockup = "none"
+screens = ["tab"]
+
+[[rules]]
+id = "COMP-24"
+category = "components"
+title = "A list whose rows do not fill in grey under the pointer"
+metric = "rows.hover_bad"
+fail_when = "gt"
+threshold = 0
+severity = "P3"
+owner = "app"
+standard = "design.md Interaction states: hover is `state-hover` and nothing else, and every row that opens or does something fills whole. On each desktop leg the walk puts the pointer on one unselected row of every list on a tab and reads the row's fill at its left, middle and right. No change, a change on part of the row and a colour tint fail. A list is two or more stacked rows with a control over at least half the row; a row of facts, a menu, a picker's options and a disabled row are not judged. A row that is covered or gone is unmeasured, never a pass"
+fix_template = "{count} lists on {screen} do not fill the whole row in the hover grey ({sample}); use the shared `action-row` or `row-hover` states, or `--state-hover` on the row itself."
+mockup = "none"
+devices = ["desktop"]
+screens = ["tab"]
+
+[[rules]]
+id = "COMP-25"
+category = "components"
+title = "An open row that is not in the selected tint"
+metric = "rows.open_bad"
+fail_when = "gt"
+threshold = 0
+severity = "P3"
+owner = "app"
+standard = "design.md Interaction states: open means selected, so a row whose detail is showing takes `state-selected`, the accent tint, and never the hover grey. A synthetic run clicks the same row of each list, moves the pointer away and reads its fill again: a grey fill fails, and so does a row marked open (`is-open`, `is-selected`, `aria-current`, `aria-selected`) that looks like the others. A row that leaves the list or opens a sheet over it, unfolds in place, is another control's to tap or keeps no open state is n/a. A live run clicks no row, so it is unmeasured there, never a pass"
+fix_template = "{count} lists on {screen} do not show the open row as selected ({sample}); fill it with `--state-selected`, as `is-open` on the shared row does."
+mockup = "none"
+devices = ["desktop"]
 screens = ["tab"]
 
 [[rules]]

@@ -506,10 +506,10 @@ Every web app takes these from the one shared token file, the vendored
 
 - **Hover is `state-hover` and nothing else**: no ring, no accent. Every row that
   opens or does something fills whole, only on a device that can hover, so a tap
-  leaves nothing stuck. `[review]`
+  leaves nothing stuck (`COMP-24`). `[review]`
 - **Open means selected.** A row whose detail is showing takes `state-selected`,
   the accent tint, exactly as a selected row does, and keeps it under the
-  pointer. `[review]`
+  pointer (`COMP-25`). `[review]`
 - **Pressed is `state-pressed`**, one step past hover, while held. `[review]`
 - **Keyboard focus on a row or an option is the hover fill**, without a ring. Every
   other control keeps the `focus` ring. `[review]`

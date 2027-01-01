@@ -48,6 +48,7 @@ PARTS = (
     ("popovers_and_walks", "popovers", True),
     ("inventory_and_e2e", "inventory and the end-to-end walk", False),
     ("tells_rules", "tells", False),
+    ("row_state_rules", "row states", False),
     ("surface_map_walk", "the surface-map walk", True),
     ("boundary_rules", "boundary", False),
     ("spacing_rules", "spacing", True),

@@ -616,6 +616,8 @@ DERIVED: Dict[str, Callable[[dict, Rule, dict], tuple]] = {
     "states.loading_wordless": lambda m, rule, ctx: tells_rules.driven_state(m, "loading", ctx, NOT_APPLICABLE),
     "states.error_wordless": lambda m, rule, ctx: tells_rules.driven_state(m, "error", ctx, NOT_APPLICABLE),
     "states.empty_wordless": lambda m, rule, ctx: tells_rules.wordless_empty(m, ctx, NOT_APPLICABLE),
+    "rows.hover_bad": lambda m, rule, ctx: tells_rules.row_state(m, "hover", ("none", "partial", "tinted"), NOT_APPLICABLE),
+    "rows.open_bad": lambda m, rule, ctx: tells_rules.row_state(m, "open", ("grey", "unmarked"), NOT_APPLICABLE),
     "fit.violation_count": _d_fit_violations,
     "targets.small_share": _d_small_share,
     "targets.overlap_count": _d_overlap_count,

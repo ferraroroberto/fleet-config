@@ -96,6 +96,8 @@ DERIVED_METRICS = (
     "states.loading_wordless",
     "states.error_wordless",
     "states.empty_wordless",
+    "rows.hover_bad",
+    "rows.open_bad",
 )
 
 

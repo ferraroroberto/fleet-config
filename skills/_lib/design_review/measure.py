@@ -42,6 +42,7 @@ present on a successful run:
     feedback  toast_count, toasts_tinted [..], toasts_tinted_count, empty_state_count, empty_states_no_action [{sel, text}], empty_states_wordless [{sel, text}]
     tells     views, chip_lists, heading_labels (`tells/page_js.py`)
     states    (tab screens of one leg of a synthetic run, added by `tells/state_walk.py`) loading, error
+    rows      (tab screens of a desktop leg, added by `tells/row_walk.py`) count, lists [{sel, row, hover, open}]
     layout    control_overflow [..], control_overflow_count, overflow_x, scroll_w, inner_w, inner_h, pane_h, lists [..],
               rows_over_limit [..], danger_rows, content_w, content_span, pane_split, radii {r: n},
               open_section_count, empty_open_sections [{sel, label}], empty_open_section_count,
