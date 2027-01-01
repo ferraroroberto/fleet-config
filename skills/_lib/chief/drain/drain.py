@@ -6,7 +6,7 @@ judgment (verifying each merge, closing each lane) with the chief:
 
 1. **Switch.** `auto_drain` from `/api/board/chief/settings`. Only a literal
    `true` is on. Off, missing or unreadable prints `DRAIN=off reason=...`
-   and nothing else happens.
+   and nothing is queued or dispatched.
 2. **Intake.** An open issue joins the plan queue in one of two ways. An audit
    issue: its body starts with an `<!-- audit-managed: kind=<kind> -->` marker
    (not `cleanup-deferred`) and it still lists an unchecked `- [ ]` finding. A
@@ -56,6 +56,10 @@ Every action prints one line (`DRAIN_ADDED=`, `DRAIN_OPENED=`, `DRAIN_DISPATCHED
 `DRAIN_BRIEF=`, `DRAIN_SKIPPED=<ref> reason=`, `DRAIN_STOPPED=<ref> reason=`), then the
 summary `DRAIN=done added=N dispatched=M`. `--dry-run` prints `DRAIN_WOULD_*`
 lines and writes nothing: no plan, no ledger, no brief, no dispatch.
+
+**Rows with no brief.** Every run ends with `NO_BRIEF=<n> refs=<ref,...>`, the queued hand rows
+with no readable brief, which drain will never start (`NO_BRIEF=0` when none, `NO_BRIEF=unknown`
+when the plan or the ledger cannot be read). `plan add` and `plan set` refuse to create one.
 
 **Stale lanes.** After the board read, each plan lane no live session backs prints
 `PLAN_LANE_STALE=<repo> session=<sid|none>` (`lane_rows.stale_lines`); an unreadable board
@@ -136,10 +140,16 @@ from .. import (
 from ..plan_groups import audit, facts, history, reconcile
 from ..plan_groups.status import FINAL
 from ..timings import SETTINGS_PATH
+from .briefs import (
+    brief_unreadable,
+    ledger_file,
+    load_ledger_doc,
+    no_brief_line,
+    own_refs,
+)
 
 logger = logging.getLogger(__name__)
 
-LEDGER_FILENAME = "chief-drain.json"
 # The last real drain's idle-slot line; the Stop hook reads it through `slots-idle` while it is this fresh.
 LAST_FILENAME = "chief-drain-last.json"
 LAST_FRESH_SECONDS = 120
@@ -326,15 +336,6 @@ def no_lane_blockers(after: str, doc: Dict[str, Any], busy: Set[str]) -> Set[str
     return {item.split(" ", 1)[0][len("no-lane:"):].lower() for item in unmet}
 
 
-def _brief_unreadable(path: str) -> Optional[str]:
-    """The `reason=` text when the brief file cannot be loaded for dispatch; None when it can."""
-    try:
-        dispatch.load_dispatch_brief(path)
-    except ValueError as exc:
-        return f"brief-unreadable ({exc})"
-    return None
-
-
 def hand_row_skip(row: Dict[str, Any], doc: Dict[str, Any], busy: Set[str]) -> Optional[str]:
     """Why a hand-queued row is not dispatched this turn (the `reason=` text); None means eligible.
 
@@ -343,7 +344,7 @@ def hand_row_skip(row: Dict[str, Any], doc: Dict[str, Any], busy: Set[str]) -> O
     """
     if not row.get("brief"):
         return "no-brief"
-    unreadable = _brief_unreadable(row["brief"])
+    unreadable = brief_unreadable(row["brief"])
     if unreadable:
         return unreadable
     unmet = unmet_after(row["after"], doc, busy) if row.get("after") else None
@@ -386,7 +387,7 @@ def row_skip(row: Dict[str, Any], doc: Dict[str, Any], known: Set[str], busy: Se
     if f"{row['repo']}{row['ref']}".lower() in known:
         if row["repo"].lower() in busy:
             return "repo-busy"
-        unreadable = _brief_unreadable(row["brief"]) if row.get("brief") else None
+        unreadable = brief_unreadable(row["brief"]) if row.get("brief") else None
         return unreadable or live_state_skip(row)
     return hand_row_skip(row, doc, busy)
 
@@ -456,34 +457,6 @@ def _start_lane(args: argparse.Namespace, plan_path: Path, row: Dict[str, Any], 
 
 
 # ---- state ----------------------------------------------------------------------
-
-def ledger_file() -> Path:
-    return state_dir() / LEDGER_FILENAME
-
-
-def load_ledger_doc(path: Path) -> Dict[str, Any]:
-    """The whole ledger: `refs` (`{ref: {kind, added_at}}`), plus the triggers' `events`
-    (`{event id: {ref, at}}`) and `marks` (`{name: iso time}`). A missing file is empty; an
-    unparseable one, or one whose mappings are not mappings, raises ValueError."""
-    try:
-        doc = json.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return {"version": 1, "refs": {}, "events": {}, "marks": {}}
-    except (OSError, ValueError) as exc:
-        raise ValueError(f"{path.name} unreadable: {exc}") from exc
-    refs = doc.get("refs") if isinstance(doc, dict) else None
-    if not isinstance(refs, dict):
-        raise ValueError(f"{path.name} has no refs mapping")
-    for key in ("events", "marks"):
-        if not isinstance(doc.setdefault(key, {}), dict):
-            raise ValueError(f"{path.name} has a {key} entry that is not a mapping")
-    return doc
-
-
-def load_ledger(path: Path) -> Dict[str, Any]:
-    """`{ref: {kind, added_at}}`; a missing file is empty, an unparseable one raises ValueError."""
-    return load_ledger_doc(path)["refs"]
-
 
 def last_file() -> Path:
     return state_dir() / LAST_FILENAME
@@ -695,12 +668,19 @@ def _drain_cap_zero(base_url: str, plan_path: Path) -> int:
 
 
 def cmd_drain(args: argparse.Namespace, fetch: Optional[Callable] = None) -> int:
+    """One drain pass, then its `NO_BRIEF=` line, whichever way the pass ended."""
+    plan_path = Path(args.plan_file) if args.plan_file else chief_plan.plan_file()
+    code = _drain_pass(args, plan_path, fetch)
+    print(no_brief_line(plan_path))
+    return code
+
+
+def _drain_pass(args: argparse.Namespace, plan_path: Path, fetch: Optional[Callable]) -> int:
     reply, off = switches.read_switch(args.base_url, SWITCH_KEY, "DRAIN")
     if off is not None:
         print(off)
         return 0
 
-    plan_path = Path(args.plan_file) if args.plan_file else chief_plan.plan_file()
     if _cap_is_zero(reply):
         return _drain_cap_zero(args.base_url, plan_path)
     ledger_path = ledger_file()
@@ -827,7 +807,7 @@ def live_idle_line(args: argparse.Namespace, plan_path: Path) -> str:
         # copy is unknown here, and `drain` makes the fresh read.
         board = launcher._request(args.base_url, "/api/board")
         doc = chief_plan.load(plan_path)
-        known = {ref.lower() for ref in load_ledger(ledger_file())}
+        known = own_refs()
     except (urllib.error.URLError, TimeoutError, ValueError, OSError):
         return "SLOTS_IDLE=unknown reason=state-unreadable"
     unknown = _board_unknown(board)
@@ -868,7 +848,8 @@ def _launcher_settings(base_url: str) -> Optional[Dict[str, Any]]:
 
 def cmd_slots_idle(args: argparse.Namespace) -> int:
     """`chief_ops.py slots-idle`: the idle-slot line, from the last drain when it is under two
-    minutes old, else counted now; plus `SLOTS_COVERED=<id>` when an open ask answers for it, or
+    minutes old, else counted now; plus `NO_BRIEF=` when idle slots stand beside queued rows with no
+    brief, and `SLOTS_COVERED=<id>` when an open ask answers for it, or
     `SLOTS_COVERED=slots-idle source=dismissed` while the owner's dismissal of it still holds.
     The chief's Stop hook holds the turn end on it."""
     plan_path = Path(args.plan_file) if args.plan_file else chief_plan.plan_file()
@@ -883,6 +864,9 @@ def cmd_slots_idle(args: argparse.Namespace) -> int:
     print(line)
     value = line[len("SLOTS_IDLE="):].split()[0]
     if value not in ("0", "off"):
+        no_brief = no_brief_line(plan_path)
+        if no_brief != "NO_BRIEF=0":
+            print(no_brief)
         try:
             covered = covering_ask(chief_plan.load(plan_path))
         except ValueError as exc:

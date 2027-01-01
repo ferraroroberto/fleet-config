@@ -47,7 +47,7 @@ def labelled(*names: str) -> facts.Issue:
 
 def row(ref: str, status: str = "queued", **extra: str) -> dict:
     repo, local = cp.split_ref(ref)
-    return {"repo": repo, "ref": local, "title": f"title {ref}", "status": status, **extra}
+    return {"repo": repo, "ref": local, "title": f"title {ref}", "status": status, "brief": __file__, **extra}
 
 
 def held(ref: str, gate: str, **extra: str) -> dict:
@@ -78,6 +78,8 @@ def plan(*argv: str) -> tuple:
     parser = argparse.ArgumentParser()
     plan_cli.add_cli(parser)
     out, err = io.StringIO(), io.StringIO()
+    if argv[0] == "add":
+        argv = (*argv, "--brief", __file__)
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         try:
             code = plan_cli._run(parser.parse_args(["--plan-file", str(_PLAN), *argv]))

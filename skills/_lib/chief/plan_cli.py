@@ -117,6 +117,25 @@ def _lane_mutation(args: argparse.Namespace, events: List[JournalEvent]) -> Call
     return mutate
 
 
+def _require_briefs(doc: Dict[str, Any], refs: List[str]) -> None:
+    """Refuse a `queued` row drain could never start. Raised inside the mutation, so nothing is written."""
+    from chief.drain import (
+        briefs,  # imported late: it loads dispatch, which other actions never need
+    )
+
+    try:
+        own = briefs.own_refs()
+    except (ValueError, OSError) as exc:
+        logger.warning("⚠️ chief plan: drain ledger unreadable (%s); every queued row needs its own brief", exc)
+        own = set()
+    wanted = {"".join(split_ref(ref)) for ref in refs}
+    rows = [row for row in history.all_rows(doc) if _row_ref(row) in wanted]
+    bad = briefs.no_brief_refs({"queue": rows}, own)
+    if bad:
+        raise ValueError(f"{', '.join(bad)} cannot be queued without a readable brief, drain would never start it: "
+                         "pass --brief <path> (a file that exists and is not empty), or --status parked")
+
+
 def _set_mutation(args: argparse.Namespace, events: List[JournalEvent],
                   notes: List[str]) -> Callable[[Dict[str, Any]], None]:
     def mutate(doc: Dict[str, Any]) -> None:
@@ -125,6 +144,8 @@ def _set_mutation(args: argparse.Namespace, events: List[JournalEvent],
         prior = row["status"] if row else None
         set_item(doc, args.ref, args.status, args.note, args.title, args.model, args.kind,
                  args.brief, args.after, args.weight, args.reason, args.clears, args.children)  # raises for a ref that is not in the queue
+        if args.status == QueueStatus.QUEUED or args.brief is not None:
+            _require_briefs(doc, [args.ref])
         if args.status in (QueueStatus.MERGED, QueueStatus.PARKED):
             # A lane row says a worker is on the repo; the item it was on is done or shelved.
             dropped = lane_rows.drop_for_item(doc, repo, local)
@@ -171,6 +192,7 @@ def _mutation(action: str, args: argparse.Namespace, added: List[str],
         weight = args.weight or admission.default_weight(repo, admission.brief_text(args.brief))
         add_item(doc, args.ref, args.title, args.status, args.note, args.at, args.model, args.kind,
                  args.brief, args.after, args.children, weight=weight, reason=args.reason, clears=args.clears)
+        _require_briefs(doc, [args.ref, *str(args.children or "").replace(",", " ").split()])
         events.append(("filed", f"filed: {args.title}", f"{repo}{local}"))
 
     simple: Dict[str, Callable[[Dict[str, Any]], None]] = {
@@ -346,6 +368,13 @@ def _audit(path: Path, migrate: bool) -> int:
     doc = load(path)
     known = facts.gather(doc)
     violations, unread = audit.audit(doc, known)
+    from chief.drain import briefs  # same late import as `_require_briefs`
+
+    try:
+        violations += [f"rule=6 {ref} is queued with no readable brief, so drain never starts it: "
+                       f"plan set {ref} --brief <path>, or park it" for ref in briefs.no_brief_refs(doc, briefs.own_refs())]
+    except (ValueError, OSError) as exc:
+        unread.append(f"drain-ledger ({exc})")
     for line in violations:
         print(f"PLAN_VIOLATION {line}")
     for ref in unread:

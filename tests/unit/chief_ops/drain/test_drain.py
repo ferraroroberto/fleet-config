@@ -141,7 +141,7 @@ def _dispatched():
     return [(e["ref"], e.get("actor")) for e in entries if e["kind"] == "dispatched"]
 
 
-_ledger = _TMP / "state" / drain.LEDGER_FILENAME
+_ledger = drain.ledger_file()
 _briefs = _TMP / "state" / drain.BRIEF_DIRNAME
 _four = [_issue("app-a", 1), _issue("busy", 2), _issue("app-b", 3, kind="perf-review"), _issue("app-c", 4)]
 _busy_card = _session_card(project="busy", session_id="busy0000")
@@ -188,7 +188,7 @@ check("DRAIN_SKIPPED=busy#2 reason=repo-busy" in out, "an occupied repo is skipp
 check("DRAIN=done added=4 dispatched=2" in out and "DRAIN_STOPPED" not in out and "app-c#4 " not in out.replace("DRAIN_ADDED=app-c#4 ", ""),
       f"the pass stops once the free slots are filled, then the summary line (got {out!r})")
 check(all(b["repo"] != "app-z" for b in fake.posted), "a hand-queued row with no brief is not dispatched")
-check("DRAIN_SKIPPED=app-z#9 reason=no-brief" in out, f"a hand-queued row with no brief says why (got {out!r})")
+check("DRAIN_SKIPPED=app-z#9 reason=no-brief" in out and "NO_BRIEF=1 refs=app-z#9" in out, f"a hand row with no brief says why and is counted (got {out!r})")
 lanes = {lane["repo"]: lane for lane in doc["lanes"]}
 check(lanes.get("app-a", {}).get("session") == "lane1" and lanes["app-a"].get("item") == "#1"
       and lanes.get("app-b", {}).get("model") == "opus",
@@ -463,7 +463,7 @@ def _idle_lines(out):
 
 # Free slots and nothing eligible: the line names the count and why, and comes after the summary.
 fake, out, doc = _hand(chief_plan.empty_plan(), cards=[_busy_card])
-check(_idle_lines(out) == ["SLOTS_IDLE=2 reason=no-eligible-rows"] and out.splitlines()[-1] == _idle_lines(out)[0],
+check(_idle_lines(out) == ["SLOTS_IDLE=2 reason=no-eligible-rows"] and out.splitlines()[-2:] == [_idle_lines(out)[0], "NO_BRIEF=0"],
       f"free slots with an empty queue print SLOTS_IDLE=2 reason=no-eligible-rows, last (got {out!r})")
 check(json.loads(_last.read_text(encoding="utf-8"))["line"] == "SLOTS_IDLE=2 reason=no-eligible-rows",
       "a real drain records its idle-slot line for the Stop hook")
@@ -633,7 +633,7 @@ rc, lines, _ = _slots(_NoLauncher({"chief_ask_when_lane_free": True}), last=(30,
 check(lines == [_RAW], f"slots-idle, asking on: today's line (got {lines})")
 rc, lines, _ = _slots(FakeLauncher({"auto_drain": True, "chief_ask_when_lane_free": False}),
                       plan=_hand_plan(("app-a#1", {"brief": _brief})))
-check(lines == ["SLOTS_IDLE=3 reason=dispatchable-rows"], f"asking off: a row drain has not started still holds (got {lines})")
+check(lines == ["SLOTS_IDLE=3 reason=dispatchable-rows"] and _slots(FakeLauncher({"auto_drain": True}, cards=[_busy_card]), plan=_hand_plan(("app-a#1", {})))[1][1] == "NO_BRIEF=1 refs=app-a#1", f"asking off: an undrained row still holds, and slots-idle names a brief-less one (got {lines})")
 
 # An open ask named slots-idle covers the idle slots; any other ask does not.
 rc, lines, _ = _slots(FakeLauncher({"auto_drain": True}, cards=[_busy_card]), plan=_ask_plan("slots-idle"))
@@ -708,7 +708,7 @@ check(not fake.posted and _idle_lines(out) == [_UNREADABLE]
 _reset()
 fake = FakeLauncher({"auto_drain": True}, cap=0)
 rc, out, plan_path, fetched = _run(fake, _four, plan=_hand_plan(("app-a#9", {"brief": _brief})))
-check(rc == 0 and out.splitlines()[-1] == "DRAIN=cap-zero" and "SLOTS_IDLE" not in out,
+check(rc == 0 and out.splitlines()[-2:] == ["DRAIN=cap-zero", "NO_BRIEF=0"] and "SLOTS_IDLE" not in out,
       f"cap 0 prints DRAIN=cap-zero and never SLOTS_IDLE (got {out!r})")
 check(not fetched and not fake.posted and not _ledger.exists() and not _last.exists()
       and [r["ref"] for r in chief_plan.load(plan_path)["queue"]] == ["#9"],

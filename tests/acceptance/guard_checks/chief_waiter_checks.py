@@ -128,6 +128,14 @@ def _slots_gate_checks(check: _Checker, tmp: Path) -> None:
     os.utime(nudge, (old, old))
     code, _ = drive("SLOTS_IDLE=unknown reason=cap-unreadable")
     check("chief_slots_gate: unknown idle count holds too, once the window is over", code == 2)
+    import chief_waiter_stop  # noqa: PLC0415
+
+    note = chief_waiter_stop._no_brief_note
+    check("chief_slots_gate: the held message names the queued rows with no brief",
+          "2 queued row(s) have no readable brief" in note(["NO_BRIEF=2 refs=a#1,b#2"])
+          and "a#1,b#2" in note(["NO_BRIEF=2 refs=a#1,b#2"]))
+    check("chief_slots_gate: no brief-less row adds nothing; an unread count says unknown",
+          note(["NO_BRIEF=0"]) == "" and note([]) == "" and "unknown" in note(["NO_BRIEF=unknown reason=x"]))
     os.utime(nudge, (old, old))
     code, _ = drive("SLOTS_IDLE=2 reason=x\nSLOTS_COVERED=slots-idle")
     check("chief_slots_gate: a covering ask releases a hold that would otherwise fire", code == 0)

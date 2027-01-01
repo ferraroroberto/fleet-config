@@ -54,9 +54,9 @@ def order(root: Path) -> list:
 def seed(root: Path) -> None:
     """Three older rows: one with a long multi-part note, then a two-row tail chain."""
     plan = ["plan", "--plan-file", str(root / "chief-plan.json"), "add"]
-    run(root, *plan, "app-z#10", "older", "--note", "line one; " * 15)
-    run(root, *plan, "app-t#20", "tail one")
-    run(root, *plan, "app-t#21", "tail two")
+    run(root, *plan, "app-z#10", "older", "--brief", __file__, "--note", "line one; " * 15)
+    run(root, *plan, "app-t#20", "tail one", "--brief", __file__)
+    run(root, *plan, "app-t#21", "tail two", "--brief", __file__)
 
 
 def queue(root: Path, *argv: str) -> "tuple[int, str]":
