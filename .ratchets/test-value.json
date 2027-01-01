@@ -345,6 +345,8 @@
     "tray_lifecycle_restart": 21,
     "tray_lifecycle_spare": 27,
     "tray_lifecycle_spelling": 25,
+    "type_rules": 1,
+    "type_style": 1,
     "ui_proof": 96,
     "ui_proof_capture": 25,
     "ui_proof_gate": 96,
