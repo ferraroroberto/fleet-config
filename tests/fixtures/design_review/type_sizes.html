@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Type sizes</title>
+<!-- TYPE-09 and TYPE-10: ?case=four draws four sizes, each in a spec style, plus text the count leaves
+     out; ?case=five adds a fifth size that is no style of the spec. -->
+<style>
+  body { font: 400 17px/22px system-ui, sans-serif; margin: 0; padding: 12px; }
+  h1 { font: 700 22px/28px system-ui, sans-serif; }
+  p { margin: 8px 0; }
+  .meta { font: 400 15px/20px system-ui, sans-serif; }
+  .chip { font: 600 12px/16px system-ui, sans-serif; }
+  code { font-size: 13px; }
+  .glyph { font-size: 31px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); font-size: 19px; }
+  .fifth { font: 400 14px/20px system-ui, sans-serif; }
+</style>
+</head>
+<body>
+  <main>
+    <h1>Recent takes</h1>
+    <p>Each take is saved as it ends.</p>
+    <p class="meta">Last run two minutes ago</p>
+    <span class="chip">Running</span>
+    <p><code>take.wav</code> <span class="glyph">★</span> <span class="sr-only">Read aloud only</span></p>
+    <p class="fifth" hidden>A line off the scale</p>
+  </main>
+  <script>
+    if (new URLSearchParams(location.search).get('case') === 'five') document.querySelector('.fifth').hidden = false;
+  </script>
+</body>
+</html>

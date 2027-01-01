@@ -12,6 +12,7 @@ from _suite import (
     smoke_cut,
 )
 from design_review import evaluate as ev
+from design_review.rubric import load_specs
 from design_review_support import FIX, rubric
 from design_review_support import doc as _doc
 from design_review_support import specs as _specs
@@ -157,3 +158,37 @@ _ts_fb = ((tss[0].get("metrics") or {}).get("feedback") or {}) if tss else {}
 check(_ts_fb.get("toast_count") == 3 and _ts_fb.get("toasts_tinted_count") == 1
       and _ts_fb["toasts_tinted"][0]["sel"].startswith("div.toast.saved") and _ts_fb["toasts_tinted"][0]["via"] == "border",
       f"COLOR-05: of three visible toasts only the green-bordered one is tinted; the hidden one is not counted (#1200) -- {_ts_fb} ({proc_ts.stderr[-300:]})")
+
+# TYPE-09 / TYPE-10: four text sizes on a phone screen, each run in a style of the spec
+def _walk_sizes(case: str) -> list:
+    out_dir = STATE / f"fixture-type-sizes-{case}"
+    proc = _walk_run(
+        [str(interp), str(REPO / "skills" / "_lib" / "design_review" / "walk.py"), "--url", (FIX / "type_sizes.html").as_uri() + f"?case={case}",
+         "--out", str(out_dir), "--devices", "iphone", "--scaffold", str(scaffold), "--params", str(STATE / "steps-params.json")],
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600,
+    )
+    if proc.returncode != 0:
+        return [{"error": proc.stderr[-300:]}]
+    walked = json.loads((out_dir / "screens.json").read_text(encoding="utf-8"))
+    return [s for s in walked if s.get("status") == "ok"] or [{"error": f"no screen walked ok -- {walked}"}]
+
+
+def _size_rules(screens: list) -> dict:
+    d = _doc("compliant")
+    d["screens"] = [dict(d["screens"][0], id=s["id"], device="iphone", metrics=s["metrics"]) for s in screens]
+    real = load_specs(REPO / "design.md", REPO / "design.dark.md")
+    return {r["id"]: r for r in ev.evaluate(d, rubric, real)["rules"] if r["id"] in ("TYPE-09", "TYPE-10")}
+
+
+ts_four, ts_five = _walk_sizes("four"), _walk_sizes("five")
+_ts_good = all(_walk_failure(s) is None for s in ts_four + ts_five)
+check(_ts_good, f"type-sizes: both cases walk with metrics -- {[_walk_failure(s) or s['id'] for s in ts_four + ts_five]}")
+if _ts_good:
+    four, five = _size_rules(ts_four), _size_rules(ts_five)
+    sizes = sorted(float(px) for px in ts_four[0]["metrics"]["text"]["ui_sizes"])
+    check(sizes == [12, 15, 17, 22] and four["TYPE-09"]["status"] == "pass" and four["TYPE-10"]["status"] == "pass",
+          f"TYPE-09/10: four spec styles pass; 13px code, an icon character and hidden text are not counted -- {sizes} "
+          f"{four['TYPE-09']['status']} {four['TYPE-10']['status']} {four['TYPE-10']['evidence']}")
+    check(five["TYPE-09"]["status"] == "fail" and five["TYPE-10"]["status"] == "fail"
+          and any(i["why"] == "14px / 20px / 400" for e in five["TYPE-10"]["evidence"] for i in e["items"]),
+          f"TYPE-09/10: a fifth size, no style of the spec, fails both -- {five['TYPE-09']['status']} {five['TYPE-10']['evidence']}")

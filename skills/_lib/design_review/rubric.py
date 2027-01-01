@@ -70,6 +70,8 @@ _JUDGMENT_ID_RE = re.compile(r"^J-\d{2,}$")
 DERIVED_METRICS = (
     "targets.small_share",
     "text.under14_share",
+    "text.ui_size_count",
+    "text.off_style_count",
     "icons.off_step_count",
     "spec.pairs_under_aa",
     "text.uppercase_outside_role",

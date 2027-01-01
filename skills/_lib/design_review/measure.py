@@ -21,7 +21,7 @@ reading it) without losing the rest of the screen.
 Per-screen metrics object (`metrics.json` → `screens[].metrics`), all keys
 present on a successful run:
 
-    text      sizes {px: runs}, weights {w: runs}, runs, under14, under11 [..],
+    text      sizes {px: runs}, weights {w: runs}, ui_sizes {px: runs}, ui_styles [{px, line_px, weight, tab, control, count, sel, text}], runs, under14, under11 [..],
               min_px, low_contrast [..], low_contrast_count,
               body_font_family, break_all [..], uppercase [..], glyph_icons [..],
               raw_identifier_count, raw_identifiers [{sel, kind, text}],
@@ -401,7 +401,7 @@ def metric_value(metrics: Dict[str, object], path: str) -> object:
 def metric_paths() -> List[str]:
     """Every dotted path the script produces, for rubric validation."""
     keys = {
-        "text": ["sizes", "weights", "runs", "under14", "under11", "under11_count", "min_px",
+        "text": ["sizes", "weights", "ui_sizes", "ui_styles", "runs", "under14", "under11", "under11_count", "min_px",
                  "low_contrast", "low_contrast_count", "body_font_family", "break_all",
                  "break_all_count", "uppercase", "uppercase_count", "glyph_icons", "glyph_icon_count",
                  "raw_identifiers", "raw_identifier_count", "heading_smaller_than_body", "heading_smaller_than_body_count",

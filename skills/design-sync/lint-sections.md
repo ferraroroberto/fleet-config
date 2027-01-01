@@ -214,6 +214,16 @@ from `docs/`, so it is read. The rule is `design_lint/files.py`'s `app_files`.
     - **overline-caps** — an `overline` list group header still set in
       capitals; the role is sentence case. Opt-in: it reports `OPT-IN` until
       the repo's `switch_on` names it.
+    - **type-style** — a size, line height or weight that is no text style of
+      the spec (design.md Typography). Sizes come from stylesheets, `font`
+      shorthands, `var()` chains, inline `style` attributes and JavaScript;
+      `em` and `%` fail, except the Text size root steps and the code chip's
+      `components.code-inline.fontSize` on a code selector. A rule that sets a
+      size takes its line height from that style's token (`1` on an icon box and
+      `normal` on a form control pass); weight 700 under 22px fails. A value
+      that cannot be read is a finding. Projected slides are left out only
+      through `[design] slide_styles` in `.fleet.toml`; one line takes
+      `type-style-exempt: <reason>`. Opt-in.
     - **break-all** — `word-break: break-all` on a selector that is not a
       path, hash, URL or code string. Names want `overflow-wrap: anywhere`.
     - **glyph-icons** — arrow (U+2190–21FF) and geometric-shape
@@ -376,7 +386,7 @@ from `docs/`, so it is read. The rule is `design_lint/files.py`'s `app_files`.
     `[design_lint_ratchet] switch_on` names it (`design_lint/opt_in.py`;
     `palette-role`, `shadow-layer`, `decorative-gradient`, `tint-mix`,
     `radius-role`, `accent-stripe`, `padded-counter`, `overline-caps`,
-    `js-color-literal` and `vendored-class-override`). The status it would have is in `raised_status`.
+    `js-color-literal`, `type-style` and `vendored-class-override`). The status it would have is in `raised_status`.
     `filing` never lists it: until a repo switches the contract on, the finding
     is reported and not filed.
   - **`ACCEPTED`** — a WARN/FAIL a repo already examined and accepted, via a
