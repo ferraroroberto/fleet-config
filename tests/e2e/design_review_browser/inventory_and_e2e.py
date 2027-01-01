@@ -46,9 +46,10 @@ else:
           f"wrapping label; the hand-added button reads bespoke, its digits masked -- "
           f"{ {k: (_inv_by_key.get(k, {}).get('kind'), _inv_by_key.get(k, {}).get('component')) for k in _inv_expect} } ({_inv_out['a_err']})")
     _inv_bespoke = sorted(c["key"] for c in _inv.get("controls", []) if c["component"] == "bespoke")
-    check(_inv_bespoke == ["button#bespokeButton", "button#demoBaseButton", "input#demoBaseInput", "select#demoBaseSelect", "textarea#demoBaseTextarea"]
+    check(_inv_bespoke == ["button#bespokeButton", "button#demoBaseButton", "button.row-main", "input#demoBaseInput", "select#demoBaseSelect", "textarea#demoBaseTextarea",
+                            "textarea#demoScrollTextarea"]
           and not any(c["component"] == "bespoke" and _inv_owner.get(c["key"].split(".", 1)[-1]) for c in _inv.get("controls", [])),
-          f"inventory on demo.html: bespoke is only the added button and base's four bare elements (base styles elements, never a class); "
+          f"inventory on demo.html: bespoke is only the added button, the demo's bare list row and scrolling textarea, and base's four bare elements (base styles elements, never a class); "
           f"no control carrying a component's root class reads bespoke -- {_inv_bespoke}")
     check(_inv.get("controls_count") == sum(c["n"] for c in _inv.get("controls", [])) == sum(_inv.get("kinds", {}).values())
           == sum(_inv.get("components", {}).values()) and _inv.get("text_count") == len(_inv.get("text", [])) > 0
