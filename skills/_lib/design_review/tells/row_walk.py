@@ -113,8 +113,9 @@ def png_rows(data: bytes) -> "Tuple[int, List[bytes]]":
     width, height, depth, colour, _, _, interlaced = head
     if depth != 8 or colour not in (2, 6) or interlaced:
         raise ValueError("the screenshot is not an 8-bit RGB PNG")
-    bpp, raw = (3 if colour == 2 else 4), zlib.decompress(packed)
+    bpp = 3 if colour == 2 else 4
     step, rows, above = width * bpp, [], bytes(width * bpp)
+    raw = zlib.decompressobj().decompress(packed, height * (step + 1))
     for y in range(height):
         start = y * (step + 1)
         method, line = raw[start], bytearray(raw[start + 1:start + 1 + step])
