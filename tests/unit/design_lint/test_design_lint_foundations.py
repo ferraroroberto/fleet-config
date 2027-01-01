@@ -5,13 +5,14 @@ Run: `.venv/Scripts/python.exe tests/unit/design_lint/test_design_lint_foundatio
 
 from __future__ import annotations
 
-from _suite import _h, check  # noqa: E402
+from _suite import REPO, _h, check  # noqa: E402
 
 # isort: split
+from design_lint.spec import parse_spec  # noqa: E402
 from design_lint_support import run_contracts  # noqa: E402
 
 LIGHT = {"colors.danger": "#cf222e", "typography.body.fontSize": "1rem", "typography.label.fontSize": "0.875rem",
-         "components.code-listing.fontSize": "13px", "components.nav-bar.maxTabs": "2"}
+         "typography.footnote.fontSize": "0.8125rem", "components.nav-bar.maxTabs": "2"}
 RED = {"colors.danger": "#cf222e"}
 DARK = {"colors.danger": "#f85149"}
 THEMES = ':root {{ --danger: {light}; }}\n:root[data-theme="dark"] {{ --danger: {dark}; }}\n'
@@ -37,7 +38,7 @@ status("hardcoded-color", ".a { background: rgba(0, 0, 0, 0.5) }", "WARN")
 status("hardcoded-color", ":root { --x: #fff; }", "PASS")
 status("hardcoded-color", ".a { background: rgb(from var(--x) r g b / 0.2); box-shadow: 0 1px 2px rgba(0,0,0,.2); }", "PASS")
 
-# font-scale: 13px is the mono listing's size only
+# font-scale: 13px (Footnote) is a mono size only
 status("font-scale", ".a { font-size: 11px; }", "WARN")
 status("font-scale", ".a { font-size: 0.78rem; }", "WARN")
 status("font-scale", ".a { font-size: 13px; }", "WARN")
@@ -230,5 +231,27 @@ for css in (".card { border-radius: var(--radius); } .card { border-radius: var(
             ".card-header { border-radius: var(--radius-md); }",
             "/* radius-role-exempt: a 2px mark inside a 10px slot */\n.a { border-radius: 2px; }"):
     radius(css, "PASS")
+
+# The spec itself, mid-rollout: each changed size passes on the new value and the outgoing one,
+# and a third value is reported, by both checks.
+SPEC, SPEC_DARK = (parse_spec((REPO / name).read_text(encoding="utf-8")) for name in ("design.md", "design.dark.md"))
+for role, new, outgoing, third in (("body", "1.0625rem", "1rem", "1.125rem"), ("body-sm", "0.9375rem", "0.875rem", "0.8rem"),
+                                   ("label", "0.9375rem", "0.875rem", "0.8rem"), ("heading-lg", "1.375rem", "1.5rem", "1.75rem"),
+                                   ("heading-xl", "2rem", "2rem", "3rem")):
+    for value, want in ((new, False), (outgoing, False), (third, True)):
+        rows = run_contracts(f':root {{ --font-{role}: {value}; }} .a {{ font-size: {value}; }}',
+                             spec_light=SPEC, spec_dark=SPEC_DARK)
+        flagged = f"--font-{role} " in rows["token-values"]["detail"]
+        check(flagged == want, f"token-values on --font-{role}: {value} -> {rows['token-values']['detail'][:160]}")
+        check((rows["font-scale"]["status"] == "WARN") == want, f"font-scale on {role} {value} -> {rows['font-scale']}")
+status("font-scale", ".nav-tab span { font-size: 11px; }", "PASS", spec_light=SPEC)  # the tab label's outgoing size
+status("font-scale", ".meta { font-size: 11px; }", "WARN", spec_light=SPEC)          # and nowhere else
+
+# the color role table: every pair it allows is measured, and one under its floor is reported
+rows = run_contracts("a { top: 0; }", spec_light=SPEC, spec_dark=SPEC_DARK)
+check(rows["spec-contrast"]["status"] == "PASS", f"every allowed pair clears its floor -> {rows['spec-contrast']}")
+faint = {**SPEC, "colors.fg-muted": "#b0b4ba"}
+row = run_contracts("a { top: 0; }", spec_light=faint, spec_dark={})["spec-contrast"]
+check(row["status"] == "WARN" and "fg-muted on canvas" in row["detail"], f"a faint role is reported -> {row}")
 
 _h.report_and_exit("test_design_lint_foundations")

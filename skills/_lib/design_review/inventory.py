@@ -93,7 +93,7 @@ ROLE_TOKENS: Dict[str, Tuple[str, Optional[str]]] = {
     "heading-1": ("heading-xl", None),
     "heading-2": ("heading-lg", None),
     "heading-3": ("heading-md", None),
-    "row-title": ("body", "components.action-row.titleWeight"),
+    "row-title": ("headline", "components.action-row.titleWeight"),
     "secondary": ("body-sm", None),
     "button-label": ("label", None),
     "caption": ("caption", None),

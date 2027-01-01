@@ -158,18 +158,18 @@ for _theme, _tokens in src_specs.items():
 _new = {k for k in src_specs["light"] if k.startswith("colors.")} ^ {k for k in src_specs["dark"] if k.startswith("colors.")}
 check(not _new, f"both themes define the same colour token names (differs: {sorted(_new)})")
 
-# ---- type scale (#964): whole pixels, body-sm for secondary lines, no caps role ----
+# ---- text styles (#964, #2933): Apple's sizes in whole pixels, body-sm for secondary lines, no caps role ----
 
 _typo = {t: {k: v for k, v in s.items() if k.startswith("typography.")} for t, s in src_specs.items()}
 check(_typo["light"] == _typo["dark"], "typography is identical in both themes")
 _px = {k.split(".")[1]: float(v.replace("rem", "")) * 16 for k, v in _typo["light"].items() if k.endswith(".fontSize")}
 check(all(p == int(p) for p in _px.values()), f"every role lands on a whole pixel at a 16px root (got {_px})")
-check(sorted({int(p) for p in _px.values()}) == [12, 14, 16, 20, 24, 32], f"scale is 12/14/16/20/24/32 (got {sorted(set(_px.values()))})")
-check(_px.get("body-sm") == 14 and _typo["light"].get("typography.body-sm.fontWeight") == "400",
-      "body-sm is a 14px regular role for secondary lines")
+check(sorted({int(p) for p in _px.values()}) == [12, 13, 15, 17, 20, 22], f"scale is 12/13/15/17/20/22 (got {sorted(set(_px.values()))})")
+check(_px.get("body-sm") == 15 and _typo["light"].get("typography.body-sm.fontWeight") == "400",
+      "body-sm is a 15px regular role for secondary lines")
 _caps = [k.split(".")[1] for k, v in _typo["light"].items() if k.endswith(".textTransform") and v == "uppercase"]
 check(_caps == [], f"no role is set in capitals (got {_caps})")
-check(_px.get("overline") == 14 and "typography.overline.letterSpacing" not in _typo["light"], "a list group header is 14px with no added tracking")
+check(_px.get("overline") == 15 and "typography.overline.letterSpacing" not in _typo["light"], "a list group header is 15px with no added tracking")
 
 # ---- action-row contract (#965): one trailing accessory, destructive in the menu ----
 

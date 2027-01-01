@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 from typing import List
 
-from ..colormath import spec_pairs
+from ..colormath import role_pairs, spec_pairs
 from ..css import _BLOCK_RE
 from ..selectors import _compounds, _last_selector_line, _split_top_level_commas
 from ._ctx import _ContractsCtx, _evidence, _loc_at, _result
@@ -194,7 +194,7 @@ def _check_spec_contrast(ctx: _ContractsCtx) -> List[dict]:
     low: List[str] = []
     measured = 0
     for theme, tokens in (("light", ctx.spec_light), ("dark", ctx.spec_dark or {})):
-        for p in spec_pairs(tokens) if tokens else []:
+        for p in spec_pairs(tokens) + role_pairs(ctx.spec_light, tokens) if tokens else []:
             if p["ratio"] is None:
                 continue
             measured += 1

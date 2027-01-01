@@ -84,7 +84,7 @@ def _check_uppercase_role(ctx: _ContractsCtx) -> List[dict]:
     if heads:
         caps = _result("overline-caps", "WARN",
                        f"{len(heads)} list group header rule(s) still in capitals: the `overline` role is sentence "
-                       "case, 14px/600, no added tracking (design.md Typography): " + "; ".join(heads[:6]), first_head)
+                       "case, 15px/600, no added tracking (design.md Typography): " + "; ".join(heads[:6]), first_head)
     else:
         caps = _result("overline-caps", "PASS", "no list group header is set in capitals")
     if stray:

@@ -81,7 +81,7 @@ def _t_type_scale(rule: dict, v: Values) -> Mockup:
                 '<span class="mk-text" style="font-size:14px">Secondary line at body-sm</span>'
                 '<span class="mk-text" style="font-size:14px">Status &middot; last run at body-sm</span>'
                 '<span class="mk-note">secondary lines at 14px; 12px caption kept for chips, badges and timestamps</span></div>')
-    return {"now": now, "proposed": proposed, "caption": "Body scale: secondary lines move from caption to the 14px body-sm role."}
+    return {"now": now, "proposed": proposed, "caption": "Body scale: secondary lines move from caption to the body-sm role."}
 
 
 def _t_hit_target(rule: dict, v: Values) -> Mockup:
