@@ -102,6 +102,20 @@ _INTERACTIVE_COMPOUND_RE = re.compile(
     r"(^|[.#\[])(button|[\w-]*(?:btn|button|close|toggle|action|step|del)(?:[\w-]*)?)\b", re.I)
 
 
+def _expansion_classes(css_own: str) -> set:
+    """Classes that carry an outward-inset ::before/::after hit expansion."""
+    classes: set = set()
+    for bm in _BLOCK_RE.finditer(css_own):
+        sel_line = _last_selector_line(bm.group(1))
+        body = bm.group(2)
+        if not (re.search(rf"(?<![-\w])inset:\s*{_OUTWARD}", body)
+                or (re.search(rf"(?<![-\w])top:\s*{_OUTWARD}", body)
+                    and re.search(rf"(?<![-\w])left:\s*{_OUTWARD}", body))):
+            continue
+        classes.update(_PSEUDO_CLASS_RE.findall(sel_line))
+    return classes
+
+
 def _check_hit_target(ctx: _ContractsCtx) -> List[dict]:
     # 21. effective touch targets — every non-navigation pointer target
     #     presents >= components.hit-target.min (44px) effective (design.md
@@ -120,17 +134,7 @@ def _check_hit_target(ctx: _ContractsCtx) -> List[dict]:
         return [_result("hit-target", "NA", "spec declares no components.hit-target token")]
     min_px = int(min_m.group(1))
 
-    # classes that carry an outward-inset ::before/::after hit expansion
-    expansion_classes: set = set()
-    for bm in _BLOCK_RE.finditer(css_own):
-        sel_line = _last_selector_line(bm.group(1))
-        body = bm.group(2)
-        if not (re.search(rf"(?<![-\w])inset:\s*{_OUTWARD}", body)
-                or (re.search(rf"(?<![-\w])top:\s*{_OUTWARD}", body)
-                    and re.search(rf"(?<![-\w])left:\s*{_OUTWARD}", body))):
-            continue
-        expansion_classes.update(_PSEUDO_CLASS_RE.findall(sel_line))
-
+    expansion_classes = _expansion_classes(css_own)
     markup_class_sets = [set(mm.group(1).split())
                          for mm in _CLASS_ATTR_RE.finditer(markup_own)]
 
@@ -182,6 +186,71 @@ def _check_hit_target(ctx: _ContractsCtx) -> List[dict]:
             "expansion) — rendered rectangles/overlap need the browser leg")]
     return [_result("hit-target", "NA",
         "no fixed-size compact pointer-target rules found")]
+
+
+# A control by its own compound: a control element, `role=button`, or a class ending in a control word.
+_CONTROL_COMPOUND_RE = re.compile(
+    r"^(?:button|select|textarea|summary|input(?!\[type=[\"']?(?:checkbox|radio|range|hidden|file)))(?![\w-])"
+    r"|\[role=[\"']?button|\.[\w-]*(?:btn|button|close|toggle)(?![\w-])", re.I)
+_CONTROL_TAG_CLASS_RE = re.compile(r"<(?:button|select|textarea|summary)\b[^<>]*?\bclass=[\"']([^\"']+)[\"']", re.I)
+
+
+def _px(body: str, prop: str) -> int:
+    m = re.search(rf"(?<![-\w]){prop}:\s*(\d+)px", body)
+    return int(m.group(1)) if m else 0
+
+
+def _check_hit_target_axis(ctx: _ContractsCtx) -> List[dict]:
+    # 21b. the floor on one axis — `min-height`, `min-width` or a single fixed
+    #      dimension under components.hit-target.min on a control. A rule that
+    #      authors both `width` and `height` is `hit-target`'s, not this one's.
+    #      Opt-in (`opt_in.py`): it reads more than the gates already count.
+    min_m = re.match(r"(\d+)px", ctx.spec_light.get("components.hit-target.min", ""))
+    if not min_m:
+        return [_result("hit-target-axis", "NA", "spec declares no components.hit-target token")]
+    min_px = int(min_m.group(1))
+    expansion = _expansion_classes(ctx.css_own)
+    markup_sets = [set(m.group(1).split()) for m in _CLASS_ATTR_RE.finditer(ctx.markup_own)]
+    control_classes = {c for m in _CONTROL_TAG_CLASS_RE.finditer(ctx.markup_own) for c in m.group(1).split()}
+
+    rules = []  # (block start, compound, body)
+    for bm in _BLOCK_RE.finditer(ctx.css_own):
+        sel_line = _last_selector_line(bm.group(1))
+        if sel_line.startswith("@") or "nav" in sel_line.lower():
+            continue
+        for sel in _split_top_level_commas(sel_line):
+            comps = _compounds(sel)
+            if comps and "::" not in comps[-1]:
+                rules.append((bm.start(), sel.strip(), comps[-1], bm.group(2)))
+    # A floor the same selector declares elsewhere (a coarse-pointer block) covers that axis.
+    floored = {(sel, axis) for _, sel, _, body in rules for axis in ("width", "height")
+               if _px(body, f"min-{axis}") >= min_px}
+
+    flagged: List[str] = []
+    n_candidates = 0
+    for start, sel, compound, body in rules:
+        own = set(re.findall(r"\.([A-Za-z0-9_-]+)", compound))
+        if not (_CONTROL_COMPOUND_RE.search(compound) or own & control_classes):
+            continue
+        if _px(body, "width") and _px(body, "height"):
+            continue
+        sizes = {axis: max(_px(body, axis), _px(body, f"min-{axis}")) for axis in ("width", "height")}
+        if not any(sizes.values()):
+            continue
+        n_candidates += 1
+        low = [f"{axis} {px}px" for axis, px in sizes.items()
+               if 0 < px < min_px and (sel, axis) not in floored]
+        if not low or own & expansion or any(cs & own and cs & expansion for cs in markup_sets):
+            continue
+        flagged.append(f"{_loc_at(ctx.css_own, start)} {compound} {', '.join(low)}")
+    if flagged:
+        return [_result("hit-target-axis", "WARN",
+            f"{len(flagged)} control(s) with one dimension below the {min_px}px floor and no larger hit area "
+            "(design.md Touch targets): " + "; ".join(flagged[:6]))]
+    if n_candidates:
+        return [_result("hit-target-axis", "PASS",
+            f"every control sized on one axis reaches the {min_px}px floor or carries a larger hit area")]
+    return [_result("hit-target-axis", "NA", "no control sized on one axis")]
 
 
 def _check_spec_contrast(ctx: _ContractsCtx) -> List[dict]:

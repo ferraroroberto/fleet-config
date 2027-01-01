@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Targets inline in prose</title>
+<style>
+  body { font: 16px/1.5 sans-serif; margin: 0; padding: 12px; }
+  .toolbar { display: flex; gap: 40px; margin: 40px 0; }
+  .block { margin: 40px 0; }
+  .reply-file-chip { display: inline-block; padding: 1px 6px; font: inherit; border: 0; border-radius: 6px; }
+  .word-btn { display: inline; font: inherit; border: 0; padding: 0; }
+</style>
+<!-- left out: a link and a file chip inside prose -->
+<p>Read the <a href="#a" id="in-paragraph">setup guide</a> before the first run.</p>
+<ul><li>The change is in <button type="button" class="reply-file-chip" id="chip-in-prose">app.py</button> near the top.</li></ul>
+<!-- counted: the same link alone, a row of chips, a link alone on its line, a button inside a sentence -->
+<div class="toolbar"><a href="#b" id="in-toolbar">setup guide</a></div>
+<div class="block"><a href="#c" id="chip-row-a">one.py</a> <a href="#d" id="chip-row-b">two.py</a></div>
+<p class="block">The guide is below.<br><a href="#e" id="own-line">setup guide</a></p>
+<p class="block">Press <button type="button" class="word-btn" id="button-in-prose">undo</button> to go back.</p>
