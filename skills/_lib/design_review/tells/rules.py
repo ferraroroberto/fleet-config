@@ -1,7 +1,7 @@
-"""Scoring of the rendered tells: COMP-19 to COMP-23 and TYPE-08.
+"""Scoring of the rendered tells: COMP-19 to COMP-25 and TYPE-08.
 
-Pure: reads one screen's `metrics.tells` (`page_js.py`), `metrics.feedback` and `metrics.states` (`state_walk.py`) and
-returns the `(value, evidence items, unmeasured reason)` triple `evaluate.py`'s derived metrics return. `evaluate.py`
+Pure: reads one screen's `metrics.tells` (`page_js.py`), `metrics.feedback`, `metrics.states` (`state_walk.py`) and
+`metrics.rows` (`row_walk.py`) and returns the `(value, evidence items, unmeasured reason)` triple `evaluate.py`'s derived metrics return. `evaluate.py`
 owns the `n/a` convention, so its prefix is passed in.
 
 A finding is a fact whatever else is unknown. A clean count is a pass only when everything that could have changed it
@@ -134,6 +134,27 @@ def wordless_empty(m: dict, ctx: dict, not_applicable: str) -> Derived:
     if str(ctx.get("view")) in (ctx.get("empty_views") or ()):
         return None, [], f"{not_applicable}: its empty state was read on another screen"
     return None, [], "the empty state was not reached: this tab holds data on every screen walked"
+
+
+def row_state(m: dict, state: str, bad: Tuple[str, ...], not_applicable: str) -> Derived:
+    """COMP-24 (`hover`) / COMP-25 (`open`): lists whose row shows one of the `bad` states. One row per list is read."""
+    read = m.get("rows")
+    if not isinstance(read, dict):
+        return None, [], "rows not read on this screen (measured before the rule existed)"
+    if read.get("error"):
+        return None, [], str(read["error"])
+    lists = read.get("lists") or []
+    found = [l for l in lists if l[state]["state"] in bad]
+    if found:
+        return float(len(found)), [{"sel": f"{l['sel']} > {l['row']}", "why": l[state].get("why")} for l in found], None
+    unread = [l for l in lists if l[state]["state"] == "unread"]
+    if unread:
+        return None, [], f"{unread[0]['sel']}: {unread[0][state].get('why')}"
+    if read.get("count", 0) > len(lists):
+        return None, [], f"{read['count']} lists on this screen, {len(lists)} read: the rest were not checked"
+    if all(l[state]["state"] == "na" for l in lists):
+        return None, [], f"{not_applicable}: " + ("no row keeps an open state" if lists else "no list of rows that open or do something")
+    return 0.0, [], None
 
 
 def run_context(screens: List[dict]) -> Dict[str, object]:

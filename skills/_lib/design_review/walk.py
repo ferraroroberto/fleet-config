@@ -28,7 +28,9 @@ What it does, per device x theme, and nothing else:
      dialog or else the page, measure. Every click is vetoed when the
      element about to be clicked sits inside a `no_go` selector;
   6. on a synthetic run, once (the first device, light): each tab again with its data reads held, then failing, to
-     read whether its loading and error states show words (`tells/state_walk.py`).
+     read whether its loading and error states show words (`tells/state_walk.py`);
+  7. on each desktop leg, each tab again with one row of every list hovered, and on a synthetic run clicked, to read
+     the row's fill (`tells/row_walk.py`).
 
 With `--map-walk <plan.json>` it does none of that: it opens the listed surface-map entries, on a synthetic instance only
 (`map_walk.py`), and writes one `<out>/map/<id>.json` per entry it tried.
@@ -52,7 +54,7 @@ app. A screen that opened any also gets a full screenshot of that state.
 The glance tracker is an init script that only reads the first card's height every frame, and the idle wait only listens to request events.
 
 No submit, no fill, no session attach, no navigation away from the base URL. The only click beyond the
-primary tabs that needs no declaration is the Settings gear.
+primary tabs that needs no declaration is the Settings gear, and on a synthetic run one row per list.
 
 Output: `<out>/screens.json` — a list of screen records
 `{id, device, theme, view, kind, status, reason, error, screenshot,
@@ -97,7 +99,7 @@ import map_walk  # noqa: E402
 import measure  # noqa: E402
 import measure_js_fit  # noqa: E402
 import plan  # noqa: E402
-from tells import state_walk  # noqa: E402
+from tells import row_walk, state_walk  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from fleet_core import runtime_files  # noqa: E402
@@ -738,8 +740,9 @@ def _start_leg(pw, browser, device: str, theme: str, args: argparse.Namespace, s
 
 
 def walk_context(pw, device: str, theme: str, args: argparse.Namespace, script: str,
-                 params: dict, review: dict, shots: Path, drive_states: bool = False) -> List[Dict[str, object]]:
-    """Every screen for one device x theme leg: the tabs, the dialogs, the Settings gear, the extra steps, the driven states."""
+                 params: dict, review: dict, shots: Path, drive_states: bool = False,
+                 read_rows: bool = False) -> List[Dict[str, object]]:
+    """Every screen for one device x theme leg: the tabs, the dialogs, the Settings gear, the extra steps, the driven states, the rows."""
     try:
         browser = getattr(pw, plan.DEVICES[device]["engine"]).launch()
     except Exception as exc:  # noqa: BLE001 — a missing engine is a per-device fact, not a crash
@@ -763,8 +766,13 @@ def walk_context(pw, device: str, theme: str, args: argparse.Namespace, script: 
     if leg.pace is not None:
         log.info("✅ %s", leg.pace.report())  # type: ignore[attr-defined]
     ctx.close()
+    def fresh() -> "tuple[object, _Leg]":
+        return _start_leg(pw, browser, device, theme, args, script, params, review, shots)
+
     if drive_states:
-        state_walk.walk(lambda: _start_leg(pw, browser, device, theme, args, script, params, review, shots), leg.screens)
+        state_walk.walk(fresh, leg.screens)
+    if read_rows:
+        row_walk.walk(fresh, leg.screens, opens=args.synthetic)
     browser.close()
     return leg.screens
 
@@ -847,7 +855,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                 for theme in plan.THEMES:
                     t0 = time.time()
                     screens.extend(walk_context(pw, device, theme, args, script, params, review, shots,
-                                                drive_states=args.synthetic and (device, theme) == (devices[0], plan.THEMES[0])))
+                                                drive_states=args.synthetic and (device, theme) == (devices[0], plan.THEMES[0]),
+                                                read_rows="descriptor" not in plan.DEVICES[device]))
                     info.setdefault("legs", {})[f"{device}-{theme}"] = round(time.time() - t0, 1)  # type: ignore[union-attr]
     finally:
         info["finished"] = time.time()
