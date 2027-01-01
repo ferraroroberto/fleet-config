@@ -650,7 +650,7 @@ healthy→failing transition. `[review]`
 ## Touch targets
 
 **Every control presents an effective hit area of at least
-`components.hit-target.min` (44×44px)** `[lint: hit-target]`, with no tolerance: no control on
+`components.hit-target.min` (44×44px)** `[lint: hit-target, hit-target-axis]`, with no tolerance: no control on
 a screen may be under it. The one exception is a link or a file chip inline in
 prose. Two canonical ways to reach it: `[review]`
 

@@ -432,9 +432,29 @@ MEASURE_JS_CORE = r"""
     const rectOf = (el) => { const r = effRect(el);
       return {el, l: r.left - r.expandLeft, t: r.top - r.expandTop, rr: r.right + r.expandRight, b: r.bottom + r.expandBottom, vw: r.right - r.left, vh: r.bottom - r.top}; };
     const rects = els.map(rectOf);
+    // A link or file chip inline in a sentence or block of prose is exempt from the floor (design.md Touch
+    // targets). Prose is words outside any control on the same line of the same block: one in a `p` or a
+    // `blockquote`, two elsewhere, so a lone link, a row of chips and a flex row (its items are not `inline`) count.
+    const inlineInProse = (el) => {
+      if (!el.matches('a[href], [role=link], [class*=file-chip]') || !getComputedStyle(el).display.startsWith('inline')) return false;
+      let block = el.parentElement;
+      while (block && /^(inline|contents)$/.test(getComputedStyle(block).display)) block = block.parentElement;
+      if (!block) return false;
+      const words = {}; let line = 0, own = null;
+      const walk = (node) => { for (const c of node.childNodes) {
+        if (c === el) { own = line; continue; }
+        if (c.nodeType === 3) { words[line] = (words[line] || 0) + c.nodeValue.split(/\s+/).filter(w => /\p{L}/u.test(w)).length; continue; }
+        if (c.nodeType !== 1) continue;
+        if (c.tagName === 'BR') { line++; continue; }
+        const s = getComputedStyle(c);
+        if (s.display === 'none' || s.visibility === 'hidden' || s.position === 'absolute' || s.position === 'fixed') continue;
+        if (!/^(inline|contents)/.test(s.display)) { line++; continue; }
+        if (!c.matches(params.interactive)) walk(c); } };
+      walk(block);
+      return own !== null && (words[own] || 0) >= (block.matches('p, blockquote') ? 1 : 2); };
     const small = []; const floor = params.hitMin - params.hitTol;
     rects.forEach(x => { const w = x.rr - x.l, h = x.b - x.t;
-      if (w < floor || h < floor) small.push({sel: sel(x.el), label: txt(x.el).slice(0,30), w: Math.round(w), h: Math.round(h), vw: Math.round(x.vw), vh: Math.round(x.vh)}); });
+      if ((w < floor || h < floor) && !inlineInProse(x.el)) small.push({sel: sel(x.el), label: txt(x.el).slice(0,30), w: Math.round(w), h: Math.round(h), vw: Math.round(x.vw), vh: Math.round(x.vh)}); });
     // A target takes no tap outside an ancestor that clips its overflow: options scrolled out of a
     // menu's max-height lie over the rows beneath it. The overlap test clips each rect to every such
     // box on its containing-block chain (an absolutely positioned popup escapes a static clipper

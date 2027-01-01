@@ -50,7 +50,7 @@ files), so their `screen` keys are `spec-light` / `spec-dark`.
 
 `params` (per rule: the rubric's `params` table; per document: the resolved
 floors) and `evidence[].facts` (the numerator/denominator behind a share —
-`{count, total}` for `targets.small_share`, empty otherwise) are additive
+`{count, total}` for `targets.small_count`, empty otherwise) are additive
 keys added for the renderer: every `fix_template` placeholder must be
 fillable from this document alone, never from a re-read of `metrics.json`.
 
@@ -74,6 +74,8 @@ from design_lint.rules import BREAK_ALL_OK  # noqa: E402
 
 SCHEMA_VERSION = 1
 EVIDENCE_ITEMS = 8
+# Rules whose evidence names every control the walk listed, never a sample.
+ALL_ITEMS = ("targets.small_count",)
 
 # ---- derived metrics -------------------------------------------------------
 
@@ -97,11 +99,11 @@ def _share(num: object, den: object) -> Optional[float]:
     return 0.0 if den == 0 else round(float(num) / float(den), 4)
 
 
-def _d_small_share(m: dict, rule: Rule, ctx: dict) -> DerivedWithFacts:
+def _d_small_targets(m: dict, rule: Rule, ctx: dict) -> DerivedWithFacts:
     total, count = measure.metric_value(m, "targets.total"), measure.metric_value(m, "targets.small_count")
     if total is None or count is None:
         return None, [], _section_reason(m, "targets"), {}
-    return _share(count, total), list(measure.metric_value(m, "targets.small") or []), None, {"count": count, "total": total}
+    return float(count), list(measure.metric_value(m, "targets.small") or []), None, {"count": count, "total": total}
 
 
 def _d_under14_share(m: dict, rule: Rule, ctx: dict) -> Derived:
@@ -619,7 +621,7 @@ DERIVED: Dict[str, Callable[[dict, Rule, dict], tuple]] = {
     "rows.hover_bad": lambda m, rule, ctx: tells_rules.row_state(m, "hover", ("none", "partial", "tinted"), NOT_APPLICABLE),
     "rows.open_bad": lambda m, rule, ctx: tells_rules.row_state(m, "open", ("grey", "unmarked"), NOT_APPLICABLE),
     "fit.violation_count": _d_fit_violations,
-    "targets.small_share": _d_small_share,
+    "targets.small_count": _d_small_targets,
     "targets.overlap_count": _d_overlap_count,
     "text.under14_share": _d_under14_share,
     "text.ui_size_count": lambda m, rule, ctx: type_rules.sizes(m, _section_reason(m, "text"), NOT_APPLICABLE),
@@ -853,7 +855,7 @@ def _fold(result: dict, tally: _Tally, sid: str, value: Optional[float], items: 
         return
     result["measured"][sid] = value
     if fails(value, rule.fail_when, thr):
-        ev = {"screen": sid, "value": value, "items": items[:EVIDENCE_ITEMS], "facts": dict(facts)}
+        ev = {"screen": sid, "value": value, "items": items if rule.metric in ALL_ITEMS else items[:EVIDENCE_ITEMS], "facts": dict(facts)}
         tally.failed.append(ev)
         result["evidence"].append(ev)
     else:

@@ -369,7 +369,7 @@ check(all(s == "pass" for s in statuses_c.values()), f"compliant: every rule pas
 check(all(v["score"] == 100.0 and v["grade"] == "A" and not v["unmeasured"] for v in out_c["categories"].values()),
       "compliant: every category 100/A, measured")
 check(out_c["overall"] == {"score": 100.0, "grade": "A", "unmeasured": False}, "compliant: overall A")
-check(out_c["schema_version"] == 1 and out_c["rubric_version"] == "1.52.0" and out_c["target"] == "fixture-app"
+check(out_c["schema_version"] == 1 and out_c["rubric_version"] == "1.53.0" and out_c["target"] == "fixture-app"
       and out_c["commit"].startswith("0000") and out_c["generated_at"].endswith("Z"), "evaluate envelope keys")
 check([s["id"] for s in out_c["screens"]] == ["desktop-light-home", "iphone-light-home", "desktop-light-dialog-edit"],
       "evaluate echoes the screen list")
@@ -501,8 +501,23 @@ c01v = next(r for r in out_v["rules"] if r["id"] == "COLOR-01")
 check(any(i["component"] == "button-tint" and i["ratio"] == 4.13 for e in c01v["evidence"] for i in e["items"]),
       "COLOR-01 evidence names the 4.13:1 pair")
 t01v = next(r for r in out_v["rules"] if r["id"] == "TOUCH-01")
-check(t01v["measured"]["desktop-light-home"] == 0.3 and t01v["evidence"][0]["items"][0]["sel"] == "button.icon",
-      "TOUCH-01 share 3/10 with the small controls as evidence")
+check(t01v["measured"]["desktop-light-home"] == 3 and t01v["evidence"][0]["items"][0]["sel"] == "button.icon",
+      "TOUCH-01 counts 3 of 10, with the small controls as evidence")
+
+
+def _touch(side: int, under: int) -> dict:
+    doc = _doc("violating")
+    for screen in doc["screens"]:
+        screen["metrics"]["targets"] = {"total": 100, "small_count": under,
+                                        "small": [{"sel": f"button.n{i}", "w": side, "h": side} for i in range(under)]}
+    return next(r for r in ev.evaluate(doc, rubric, _specs("violating"))["rules"] if r["id"] == "TOUCH-01")
+
+
+one_small = _touch(43, 1)
+check(one_small["status"] == "fail" and one_small["evidence"][0]["items"] == [{"sel": "button.n0", "w": 43, "h": 43}],
+      f"TOUCH-01: one 43px control among 100 fails and is named with its size -> {one_small['reason']}")
+check(_touch(44, 0)["status"] == "pass", "TOUCH-01: the same screen with no control under the floor passes")
+check(len(_touch(43, 12)["evidence"][0]["items"]) == 12, "TOUCH-01 evidence names every control, not a sample")
 c02v = {e["screen"]: e["items"] for e in next(r for r in out_v["rules"] if r["id"] == "COMP-02")["evidence"]}
 check(c02v.get("desktop-light-home") == [{"box": "22x22", "count": 2, "elements": [
           {"glyph": "play", "host": "button.job-run", "label": "Run"}, {"glyph": "chevron-down", "host": "summary", "label": "More"}]}]

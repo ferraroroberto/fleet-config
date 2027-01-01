@@ -33,7 +33,7 @@ becoming a rule or a question — is a PR with a version bump, never code.
 and reads as "the rule fails when `metric <fail_when> threshold`"; `true` and
 `nonzero` ignore `threshold`. `metric` is a dotted per-screen path from
 `measure.py` (`targets.small_count`) or a derived metric `evaluate.py`
-computes (`targets.small_share`, `icons.off_step_count`, `spec.pairs_under_aa`).
+computes (`targets.small_count`, `icons.off_step_count`, `spec.pairs_under_aa`).
 `devices` / `screens` restrict where a rule applies (`screens` matches on the
 screen `kind`: `tab`, `dialog`, `step`). `mockup` is `none` or a key of the
 now-vs-proposed library (`mockups.MOCKUP_IDS`); an unknown key is refused
@@ -68,7 +68,7 @@ _JUDGMENT_ID_RE = re.compile(r"^J-\d{2,}$")
 # Derived metrics evaluate.py computes from raw metrics + the spec. Listed
 # here so rubric validation can name a typo instead of silently `unmeasured`.
 DERIVED_METRICS = (
-    "targets.small_share",
+    "targets.small_count",
     "text.under14_share",
     "text.ui_size_count",
     "text.off_style_count",

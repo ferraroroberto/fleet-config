@@ -39,7 +39,7 @@ check(dr.evaluate is ev and callable(ev.evaluate), "the package exports the eval
 
 # ---- rubric: the real file loads and names only metrics that exist ----------
 
-check(rubric.version == "1.52.0", "rubric meta.version stamped")
+check(rubric.version == "1.53.0", "rubric meta.version stamped")
 check(len(rubric.rules) == 63, f"63 seed rules loaded (got {len(rubric.rules)})")
 check(rubric.categories == ["typography", "color", "touch", "navigation", "layout", "components", "a11y"],
       "categories in rubric order")

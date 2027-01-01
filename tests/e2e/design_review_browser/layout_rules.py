@@ -1,7 +1,16 @@
 import json
 import subprocess
 
-from _suite import REPO, STATE, check, interp, scaffold, smoke_cut
+from _suite import (
+    REPO,
+    STATE,
+    _walk_failure,
+    _walk_run,
+    check,
+    interp,
+    scaffold,
+    smoke_cut,
+)
 from design_review import evaluate as ev
 from design_review import report as report_mod
 from design_review_support import FIX, rubric
@@ -32,6 +41,24 @@ check(cov.get("clearance", {}).get("hidden_row_count") == 1 and cov["clearance"]
       f"LAYOUT-07: a list ending under the pill at full scroll is hidden -- {cov.get('clearance')}")
 check(clr.get("clearance", {}).get("hidden_row_count") == 0 and clr["clearance"]["bars"] == ["nav.pill"],
       f"LAYOUT-07: a list padded clear of the pill passes, and an open row-menu over its last row is no bar (#1464) -- {clr.get('clearance')}")
+# TOUCH-01 leaves out a link or file chip inline in prose, and only that (#2935)
+_prose_dir = STATE / "fixture-prose-targets"
+_prose = _walk_run(
+    [str(interp), str(REPO / "skills" / "_lib" / "design_review" / "walk.py"), "--url", (FIX / "prose_targets.html").as_uri(),
+     "--out", str(_prose_dir), "--devices", "iphone", "--scaffold", str(scaffold),
+     "--params", str(STATE / "steps-params.json")],
+    capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600,
+)
+_prose_screens = json.loads((_prose_dir / "screens.json").read_text(encoding="utf-8")) if _prose.returncode == 0 else []
+_prose_screen = next((s for s in _prose_screens if s["id"] == "iphone-light-root"), {"error": _prose.stderr[-300:]})
+_prose_why = _walk_failure(_prose_screen)
+check(_prose_why is None, f"the prose-targets walk carries metrics -- {_prose_why}")
+if _prose_why is None:
+    _small = _prose_screen["metrics"]["targets"].get("small", [])
+    check(sorted(t["label"] for t in _small) == ["one.py", "setup guide", "setup guide", "two.py", "undo"],
+          f"TOUCH-01: only the link and the file chip inside prose are left out; the link alone in a toolbar and "
+          f"on its own line, a row of chips and a button in a sentence count -- {_small}")
+
 smoke_cut()
 
 # lanes: a board's lanes are each a <section>; the filter above them, in the pane, serves every lane (#1155)

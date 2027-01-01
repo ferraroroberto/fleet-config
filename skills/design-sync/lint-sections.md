@@ -183,6 +183,10 @@ from `docs/`, so it is read. The rule is `design_lint/files.py`'s `app_files`.
       lacks the token or the app authors no compact fixed-size controls.
       App-authored surfaces only (#940 — a bundled library's control
       chrome can't be widened in the app that vendored it).
+    - **hit-target-axis** (opt-in) — the same floor on one axis: a control
+      rule with a `min-height`, `min-width` or single fixed `height` /
+      `width` below it, and no hit-area expansion, WARNs. A rule authoring
+      both `width` and `height` stays `hit-target`'s.
     - **chart-tick-budget** — Chart.js present with no authored
       `maxTicksLimit`/`autoSkip` WARNs (phone x-axes collide); NA with no
       Chart.js.
@@ -386,7 +390,7 @@ from `docs/`, so it is read. The rule is `design_lint/files.py`'s `app_files`.
     `[design_lint_ratchet] switch_on` names it (`design_lint/opt_in.py`;
     `palette-role`, `shadow-layer`, `decorative-gradient`, `tint-mix`,
     `radius-role`, `accent-stripe`, `padded-counter`, `overline-caps`,
-    `js-color-literal`, `type-style` and `vendored-class-override`). The status it would have is in `raised_status`.
+    `js-color-literal`, `type-style`, `hit-target-axis` and `vendored-class-override`). The status it would have is in `raised_status`.
     `filing` never lists it: until a repo switches the contract on, the finding
     is reported and not filed.
   - **`ACCEPTED`** — a WARN/FAIL a repo already examined and accepted, via a

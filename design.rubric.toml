@@ -33,7 +33,7 @@
 # metrics.json, every evaluate output and every filed finding.
 
 [meta]
-version = "1.52.0"   # per-bump history: git log -- design.rubric.toml, and the issues/PRs it cites
+version = "1.53.0"   # per-bump history: git log -- design.rubric.toml, and the issues/PRs it cites
 seeded_from = "app-launcher rendered audit, 2026-09-21 (fleet-config#962)"
 
 [weights]
@@ -321,13 +321,13 @@ mockup = "none"
 [[rules]]
 id = "TOUCH-01"
 category = "touch"
-title = "Share of controls with an effective rect under hit-target.min exceeds 10% on a screen"
-metric = "targets.small_share"
+title = "A control has an effective rect under hit-target.min"
+metric = "targets.small_count"
 fail_when = "gt"
-threshold = 0.10
+threshold = 0
 severity = "P0"
 owner = "app"
-standard = "Apple HIG 44x44pt; WCAG 2.2 SC 2.5.8 Target Size (Minimum); design.md components.hit-target.min"
+standard = "Apple HIG 44x44pt; WCAG 2.2 SC 2.5.8 Target Size (Minimum); design.md components.hit-target.min (no tolerance; only a link or file chip inline in prose is exempt)"
 fix_template = "{count} of {total} controls on {screen} fall under {hit_min}px effective; apply the .hit-target expansion."
 mockup = "hit-target"
 

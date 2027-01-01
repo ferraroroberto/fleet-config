@@ -444,7 +444,7 @@ def _evidence(rule: dict) -> str:
         f'<tr><td class="ids">{_esc(e.get("screen"))}</td><td>{_esc(_compact(e.get("value")))}</td>'
         f'<td>{_esc(_sample_rows(e))}</td></tr>' for e in ev)
     return (f'<details class="evidence"><summary>Evidence — {len(ev)} screen{"s" if len(ev) != 1 else ""}</summary>'
-            f'<div class="tbl"><table><thead><tr><th>Screen</th><th>Value</th><th>Sample (≤{EVIDENCE_ITEMS} items)</th></tr></thead>'
+            f'<div class="tbl"><table><thead><tr><th>Screen</th><th>Value</th><th>Sample (≤{EVIDENCE_ITEMS} items; every control under the tap floor)</th></tr></thead>'
             f'<tbody>{rows}</tbody></table></div></details>')
 
 

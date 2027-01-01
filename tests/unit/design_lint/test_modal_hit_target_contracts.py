@@ -8,6 +8,7 @@ from __future__ import annotations
 import re
 
 from _suite import _h, check  # noqa: E402
+from design_lint.opt_in import mark_opt_in  # noqa: E402
 from design_lint_support import (  # noqa: E402
     GOOD_CSS,
     PRE_MODAL_CSS,
@@ -239,6 +240,35 @@ check(hit_not_exp["hit-target"]["status"] == "WARN",
 hit_na = run_contracts(GOOD_CSS, spec_light=HIT_SPEC)
 check(hit_na["hit-target"]["status"] == "NA",
       "hit-target: no fixed-size compact control rules -> NA")
+
+
+# ---- #2935: one dimension under the floor, opt-in ----
+
+axis_bad = run_contracts(".send-btn { height: 36px; }", '<button class="send-btn"></button>', spec_light=HIT_SPEC)
+check(mark_opt_in([axis_bad["hit-target-axis"]])[0]["raised_status"] == "WARN"
+      and ".send-btn height 36px" in axis_bad["hit-target-axis"]["detail"],
+      f"hit-target-axis: only `height: 36px` is found, counted once switched on -> {axis_bad['hit-target-axis']}")
+check(axis_bad["hit-target"]["status"] == "NA", "hit-target itself reads no more than before")
+
+axis_ok = run_contracts(".send-btn { height: 36px; }\n" + HIT_OK_CSS, '<button class="send-btn hit-target"></button>',
+                        spec_light=HIT_SPEC)
+check(axis_ok["hit-target-axis"]["status"] == "PASS", "hit-target-axis: the shared hit-area class beside it passes")
+
+AXIS_CSS = """
+button.compact { min-height: 32px; }
+.picker { min-width: 40px; }
+.row-btn { height: 36px; min-height: 44px; }
+.flex-btn { min-width: 0; }
+.action-meta { height: 18px; }
+.btn svg { height: 16px; }
+.touch-btn { height: 36px; }
+@media (pointer: coarse) { .touch-btn { min-height: 44px; } }
+"""
+axis_mix = run_contracts(AXIS_CSS, '<select class="picker"></select>', spec_light=HIT_SPEC)["hit-target-axis"]
+check(axis_mix["detail"].startswith("2 control(s)") and "button.compact height 32px" in axis_mix["detail"]
+      and ".picker width 40px" in axis_mix["detail"],
+      f"hit-target-axis: min-height and a markup-known control's min-width count; a floor, a zero, a non-control, "
+      f"an icon child and a floor declared for the same selector do not -> {axis_mix['detail']}")
 
 
 # ---- #342: chart contracts (static leg) ----
