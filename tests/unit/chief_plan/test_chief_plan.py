@@ -78,7 +78,7 @@ from chief import plan_cli  # noqa: E402
 _parser = argparse.ArgumentParser()
 add_cli(_parser)
 doc = _valid()
-_ns = _parser.parse_args(["add", "fleet-config#9", "t", "--brief", "", "--weight", "light"])
+_ns = _parser.parse_args(["add", "fleet-config#9", "t", "--brief", __file__, "--weight", "light"])
 plan_cli._mutation("add", _ns, [], [], [])(doc)
 check(doc["queue"][-1]["weight"] == "light", "plan add --weight sets the weight it is given")
 _ns = _parser.parse_args(["set", "fleet-config#9", "--weight", "heavy"])
@@ -447,7 +447,15 @@ try:
     def plan(*argv: str) -> subprocess.CompletedProcess:
         return chief_cli.run("plan", *argv, state_dir=cli_dir)
 
+    brief = str(tmp / "brief.md")
+    Path(brief).write_text("scope\n", encoding="utf-8")
     r = plan("add", "app-launcher#1273", "Code tab: Chat by default")
+    check(r.returncode == 2 and "without a readable brief" in r.stderr and "--brief <path>" in r.stderr
+          and not (cli_dir / "chief-plan.json").exists(),
+          f"CLI add of a queued row with no brief is refused and writes nothing ({r.stderr.strip()[:160]})")
+    r = plan("add", "app-launcher#1273", "Code tab: Chat by default", "--brief", str(tmp / "absent.md"))
+    check(r.returncode == 2 and "without a readable brief" in r.stderr, "CLI add refuses a brief that cannot be read")
+    r = plan("add", "app-launcher#1273", "Code tab: Chat by default", "--brief", brief)
     check(r.returncode == 0 and "PLAN=written" in r.stdout and "rows=1 queued=1 " in r.stdout
           and "POSITION=1 of 1 queued" in r.stdout.splitlines(),
           f"CLI add writes and reports one line (rc={r.returncode}, {r.stderr.strip()[:120]})")
@@ -562,9 +570,9 @@ try:
     check("skill:<name>" in _raises(plan_here, "lane", "fleet-config", "building", "--item", "upstream-sync"),
           "CLI lane still refuses a bare word item")
     plan_here("drop-lane", "fleet-config")
-    r = plan("add", "app-one#9", "hand row", "--brief", "E:/tmp/F_lifeos9.md", "--after", "app-one#8,no-lane:fleet-config")
+    r = plan("add", "app-one#9", "hand row", "--brief", brief, "--after", "app-one#8,no-lane:fleet-config")
     row = next((x for x in json.loads(plan("show").stdout)["queue"] if x["ref"] == "#9"), {})
-    check(r.returncode == 0 and row.get("brief") == "E:/tmp/F_lifeos9.md"
+    check(r.returncode == 0 and row.get("brief") == brief
           and row.get("after") == "app-one#8 no-lane:fleet-config",
           f"CLI add writes brief and a normalized after ({r.stderr.strip()[:120]})")
     r = plan("set", "app-one#9", "--after", "")
@@ -574,11 +582,19 @@ try:
     r = plan("set", "app-one#9", "--after", "soon")
     check(r.returncode == 2 and "unknown condition" in r.stderr and (cli_dir / "chief-plan.json").read_bytes() == before,
           "CLI set refuses an unparseable after and writes nothing")
+    before = (cli_dir / "chief-plan.json").read_bytes()
+    r = plan("set", "app-one#9", "--brief", "")
+    check(r.returncode == 2 and (cli_dir / "chief-plan.json").read_bytes() == before,
+          "CLI set --brief '' on a queued row is refused and writes nothing")
+    plan("set", "app-one#9", "--status", "gate")
     r = plan("set", "app-one#9", "--brief", "")
     row = next((x for x in json.loads(plan("show").stdout)["queue"] if x["ref"] == "#9"), {})
-    check(r.returncode == 0 and "brief" not in row, "CLI set --brief '' clears the brief")
+    check(r.returncode == 0 and "brief" not in row, "CLI set --brief '' clears the brief off a row that is not queued")
+    r = plan("set", "app-one#9", "--status", "queued")
+    check(r.returncode == 2 and "without a readable brief" in r.stderr,
+          f"CLI set --status queued without a brief is refused ({r.stderr.strip()[:160]})")
     r = plan("add", "project-scaffolding#630", "burn", "--status", "parked", "--kind", "umbrella",
-             "--reason", "one wave", "--brief", "E:/tmp/F_burn.md", "--children", "workflow-audit#540,video-tools#407")
+             "--reason", "one wave", "--brief", brief, "--children", "workflow-audit#540,video-tools#407")
     queue = json.loads(plan("show").stdout)["queue"]
     check(r.returncode == 0 and [f"{x['repo']}{x['ref']}" for x in queue[-3:]]
           == ["project-scaffolding#630", "workflow-audit#540", "video-tools#407"]

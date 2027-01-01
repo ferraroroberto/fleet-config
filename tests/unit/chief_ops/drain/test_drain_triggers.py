@@ -380,7 +380,7 @@ def _drain(settings, issues, dry_run=False):
 
 
 remove_dir(_TMP / "state")
-_ledger_path = _TMP / "state" / drain.LEDGER_FILENAME
+_ledger_path = drain.ledger_file()
 _issues = [_issue("app-a", 1, labels=("chief-queue",)), _issue("app-a", 2, labels=("chief-queue",), author="stranger")]
 
 rc, out, plan_path, fake = _drain(_on(trigger_label=False), _issues)

@@ -141,7 +141,8 @@ tmp = Path(tempfile.mkdtemp(prefix="plan-kind-"))
 try:
 
     def plan(*argv: str) -> subprocess.CompletedProcess:
-        return chief_cli.run("plan", *argv, state_dir=tmp)
+        brief = ("--brief", __file__) if argv[0] == "add" else ()
+        return chief_cli.run("plan", *argv, *brief, state_dir=tmp)
 
     r = plan("add", "app-one#1", "x", "--status", "parked")
     check(r.returncode == 2 and "umbrella" in r.stderr, f"CLI add --status parked without --kind exits 2 ({r.stderr.strip()[:80]})")

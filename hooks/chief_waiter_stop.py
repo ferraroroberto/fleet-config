@@ -67,7 +67,7 @@ import sys
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, Optional, Set
+from typing import Any, Dict, List, Optional, Set
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _lib  # noqa: E402
@@ -282,12 +282,25 @@ def slots_refusal(now: Optional[float] = None) -> Optional[str]:
         return None
     if not _write_marker(SLOTS_NUDGE_MARKER, clock):
         return None
+    no_brief = _no_brief_note(lines)
     what = "An idle-slot count that cannot be read is not fine" if value == "unknown" else f"{value} worker slot(s) idle"
     return (f"{what} ({idle.strip()}) and no open `plan ask --id slots-idle` covers it. Fill the slot before "
             "ending the turn: take the next agreed item (an umbrella's open rows, a pending wave), file any "
             "missing per-repo issue with a brief, `plan add` it (`--children` expands an umbrella), then run "
             "`chief_ops.py drain` again. Only when no agreed work is left, file `plan ask --id slots-idle` "
-            "with candidates for the owner.")
+            "with candidates for the owner." + no_brief)
+
+
+def _no_brief_note(lines: List[str]) -> str:
+    """The sentence naming queued rows drain can never start, or "" when `slots-idle` reports none."""
+    line = next((l for l in lines if l.startswith("NO_BRIEF=")), "")
+    value, _, detail = line[len("NO_BRIEF="):].partition(" ")
+    if value == "unknown":
+        return " Whether queued rows are missing a brief is unknown (" + detail + ")."
+    if not value.isdigit() or int(value) == 0:
+        return ""
+    return (f" {value} queued row(s) have no readable brief, so drain never starts them "
+            f"({detail.removeprefix('refs=')}): `plan set <ref> --brief <path>` or park them.")
 
 
 def lane_hold(payload: Dict[str, Any]) -> None:

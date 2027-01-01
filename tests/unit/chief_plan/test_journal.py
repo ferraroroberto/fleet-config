@@ -74,7 +74,7 @@ try:
     journal_path.unlink()
 
     def plan(*argv: str) -> subprocess.CompletedProcess:
-        out = ops("plan", *argv)
+        out = ops("plan", *argv, *(("--brief", __file__) if argv[0] == "add" else ()))
         check(out.returncode == 0, f"plan {' '.join(argv[:2])} succeeds ({out.stderr.strip()!r})")
         return out
 
@@ -134,7 +134,7 @@ try:
     broken.mkdir()
     (broken / journal.JOURNAL_FILENAME).mkdir()  # a directory where the journal file belongs
     out = subprocess.run([PYTHON, str(CHIEF_OPS), "plan", "--plan-file", str(broken / "chief-plan.json"),
-                          "add", "demo#1", "Still works"],
+                          "add", "demo#1", "Still works", "--brief", __file__],
                          capture_output=True, text=True, encoding="utf-8", env=env,
                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     check(out.returncode == 0 and out.stdout.startswith("PLAN=written") and "journal write skipped" in out.stderr,
