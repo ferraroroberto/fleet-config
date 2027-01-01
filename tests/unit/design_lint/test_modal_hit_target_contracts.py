@@ -8,13 +8,13 @@ from __future__ import annotations
 import re
 
 from _suite import _h, check  # noqa: E402
+from design_lint.opt_in import mark_opt_in  # noqa: E402
 from design_lint_support import (  # noqa: E402
     GOOD_CSS,
     PRE_MODAL_CSS,
     PRE_MODAL_HTML,
     run_contracts,
 )
-from design_lint.opt_in import mark_opt_in  # noqa: E402
 
 # ---- editor-modal contract (design.md `modal` component, fleet-config#307) ----
 # Fixtures mirror the real app-launcher#70 before/after (job-editor dialog):
