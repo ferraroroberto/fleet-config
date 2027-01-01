@@ -22,4 +22,5 @@
 /src/runtime_data.py
 /tests/e2e/_paced_browser.py
 /tests/host/_synthetic_host.py
+/tests/unit/security/README.md
 # END vendored-copies
