@@ -95,6 +95,8 @@ What stays flagged is read as a real defect: two blocks set more than `spacing.l
 | data row (app-launcher-lite) | `button.tr-edited-row` |
 | status chip as trailing link (app-launcher) | `button.jobs-run-btn` |
 | status chip as trailing link (app-launcher-lite) | `button.jobs-run-btn` |
+| file chip (app-launcher) | `button.tr-file-chip` |
+| file chip (app-launcher-lite) | `button.tr-file-chip` |
 | readout that opens a sheet (app-launcher-lite) | `button.cpu-reading` |
 | combobox trigger with per-option notes (app-launcher-lite) | `button.model-combo-trigger` |
 | model picker trigger (app-launcher-lite) | `button#teamOsModelBtn`, `button#codingPresetBtn` |
