@@ -101,6 +101,7 @@ The presets and every layout check live in the sibling `scripts/structure_layout
 | `static-site` | none | `src`, `tests`, `css`, `js`, `assets`, `games`, `content`, `site`, `scripts` | none |
 | `agent-workspace` | none | `src`, `tests`, `scripts` | none |
 | `service` | `src`, `tests`, `app_web`, `tray` | `scripts`, `config`, `launchers`, `assets` | none |
+| `desktop-tray` | `src`, `tests` | `scripts`, `data`, `brand`, `assets`, `config` | none |
 
 `docs`, `.github` and every hidden folder are allowed in every shape, and every shape lists `src` and `tests`, as required or allowed, so a vendored helper under `src/` and a contract check under `tests/` install at the same path in every repo. A set is required only where every repo of the shape has the folder, because `extra_roots` can add a folder but never waive one. A multi-tool `pipeline-cli` repo keeps each tool package under `tools/`, an untyped root folder that takes any file type, so it declares nothing in `extra_roots`.
 
@@ -135,7 +136,7 @@ An `extra_roots` entry the preset already lists, or an `extra_root_files` entry 
 
 ### Second-level placement
 
-A shape may declare `homes` (path patterns: `dir/` is the folder and everything below it, and a segment may be a glob, so `skills/*/` is every subfolder of `skills/`; `dir/*.py` is a file directly in `dir`). A file under one of the roots the homes name that matches no home is misplaced. The ratchet counts misplaced files per folder (`place:<folder>`) and fails on a new folder or a higher count, naming the homes. A shape may also name `surface_parents`: a folder directly under one (`webapp-tray`: `app/webapp/<package>/`) that tracks its own `server.py` is a home too, with everything below it, so a second, separately bound HTTP surface needs no deviation. A sibling folder without `server.py` stays misplaced. `webapp-tray`, `streamlit`, `skills-governance` and `service` declare homes, derived from where their adopters agree; `pipeline-cli`, `node`, `static-site` and `agent-workspace` declare none, and each one's contract table in [repo-layout.md](https://github.com/ferraroroberto/project-scaffolding/blob/main/docs/repo-standards/repo-layout.md) says why.
+A shape may declare `homes` (path patterns: `dir/` is the folder and everything below it, and a segment may be a glob, so `skills/*/` is every subfolder of `skills/`; `dir/*.py` is a file directly in `dir`). A file under one of the roots the homes name that matches no home is misplaced. The ratchet counts misplaced files per folder (`place:<folder>`) and fails on a new folder or a higher count, naming the homes. A shape may also name `surface_parents`: a folder directly under one (`webapp-tray`: `app/webapp/<package>/`) that tracks its own `server.py` is a home too, with everything below it, so a second, separately bound HTTP surface needs no deviation. A sibling folder without `server.py` stays misplaced. `webapp-tray`, `streamlit`, `skills-governance` and `service` declare homes, derived from where their adopters agree; `pipeline-cli`, `node`, `static-site`, `agent-workspace` and `desktop-tray` declare none, and each one's contract table in [repo-layout.md](https://github.com/ferraroroberto/project-scaffolding/blob/main/docs/repo-standards/repo-layout.md) says why.
 
 ```
 structure ratchet: 1 finding(s) above the baseline:

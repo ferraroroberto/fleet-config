@@ -61,6 +61,8 @@ An adopter that wants a different set replaces it with `ruff_rules` (below); `ru
 
 What counts as first-party comes from the repo's own ruff `isort` settings, so a module that is imported bare because its folder is put on `sys.path` (a Streamlit `views/` package, say) is declared in `[tool.ruff.lint.isort] known-first-party`, or ruff sorts it as third-party. Set `line-length` to the repo's real width too: ruff wraps an import that passes its 88-column default, and `E501` being unselected does not stop that.
 
+A check run fixes a new `order:` finding itself (`ruff --fix` on that file only), prints `IMPORT ORDER FIXED` and judges the fixed tree, so the fix is committed with the change. With `CI=true` it edits nothing and the finding fails.
+
 An adopter that sets its own `ruff_rules` list does not get `I001` unless it lists it.
 
 ## The three outcomes of a run

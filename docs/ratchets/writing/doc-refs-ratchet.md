@@ -115,8 +115,13 @@ retired = [
 - **Everywhere in the text, fences included.** A stale flag in a command example misleads as much as one in a sentence. Only HTML comments are skipped.
 - **Each hit prints its `why`**: `README.md:2: retired name `--old-flag`: flag removed; use --new-flag`. Every entry needs a non-empty `term` and `why`; an unknown key, an empty value or a repeated `term` exits 2.
 - **Counts like any other hit.** The baseline records `retired:<term>` per file, so a second occurrence fails and `--update-baseline` only shrinks. A legitimate mention (a doc that must name the removed thing) goes in `allow_refs` as `retired:<term>`.
-- **Scope widens to skills.** While `retired` is non-empty, every tracked `SKILL.md` and each Markdown file it links to is read as well, wherever it sits and whether or not `include` covers it, because that is where retired skill names linger. Those files are read for retired names only; their paths, links and ports are not checked. `exclude` and the vendored destinations still apply.
-- **Off when the list is empty**: no retired scan runs and no skill file is read.
+- **Scope widens to instruction files.** While `retired` is non-empty, every tracked `CLAUDE.md`, `AGENTS.md` and `SKILL.md`, and each Markdown file a `SKILL.md` links to, is read as well, wherever it sits and whether or not `include` covers it, because an agent obeys what those files still say. Outside `include` they are read for retired names only; their paths, links and ports are not checked. `exclude` and the vendored destinations still apply.
+- **Retired rules, not just names.** When a fleet decision retires a rule, list the phrase that states it, so no instruction file keeps telling an agent to follow it: `{ term = "old size limit", why = "the limit is retired; use the folder rules" }`. Pick the wording of the rule itself, so that a record saying it was retired does not match.
+- **Off when the list is empty**: no retired scan runs and no extra instruction file is read.
+
+## Decision records
+
+The [decision register](https://github.com/ferraroroberto/project-scaffolding/blob/main/docs/architecture-decisions.md) is held by its own test in `project-scaffolding`'s gate, not by this stage: a missing `Status` or `Decided` line, a one-way replacement, an entry over the word cap, and a snapshot that lacks an accepted `adr` issue all fail it. Only that repo holds a register; adopters get the retired-rule scan above.
 
 ## Allowed references
 

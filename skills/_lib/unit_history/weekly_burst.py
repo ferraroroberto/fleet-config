@@ -37,7 +37,7 @@ Opt-in, per adopter, in `.fleet.toml` (machine-local paths are arguments, never 
 A command's first item, when it is not an interpreter flag, is a repo-relative script, resolved inside
 the tree the leg runs in. A repo with its own gate wrapper builds a `Burst` and calls `main(argv, burst)`.
 
-stdlib only. Contract and adoption: docs/test-value-ratchet.md in project-scaffolding.
+stdlib only. Contract and adoption: docs/ratchets/testing/test-value-ratchet.md in project-scaffolding.
 """
 
 from __future__ import annotations
