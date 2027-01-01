@@ -7,8 +7,8 @@ from __future__ import annotations
 
 from _suite import REPO, _h, check  # noqa: E402
 from design_review import evaluate as ev
-from design_review_support import MISSING, rubric
 from design_review.rubric import load_specs
+from design_review_support import MISSING, rubric
 from design_review_support import doc as _doc
 
 SPECS = load_specs(REPO / "design.md", REPO / "design.dark.md")

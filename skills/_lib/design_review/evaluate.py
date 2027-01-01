@@ -64,14 +64,13 @@ import sys
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
-from . import fit_rule, gap_rule, measure, plan, surface_ids
+from . import fit_rule, gap_rule, measure, plan, surface_ids, type_rules
 from .rubric import Rubric, Rule, resolve_params, resolve_threshold
 from .tells import rules as tells_rules
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # skills/_lib, as design_review.rubric does
 from design_lint.colormath import _hex, parse_color, spec_pairs  # noqa: E402
 from design_lint.rules import BREAK_ALL_OK  # noqa: E402
-from design_lint.type_styles import CODE_ONLY, TAB_ONLY, spec_styles  # noqa: E402
 
 SCHEMA_VERSION = 1
 EVIDENCE_ITEMS = 8
@@ -112,50 +111,6 @@ def _d_under14_share(m: dict, rule: Rule, ctx: dict) -> Derived:
     if runs == 0:
         return None, [], NOT_APPLICABLE
     return _share(under, runs), [], None
-
-
-def _d_ui_sizes(m: dict, rule: Rule, ctx: dict) -> Derived:
-    """TYPE-09: how many distinct text sizes the screen draws."""
-    sizes = measure.metric_value(m, "text.ui_sizes")
-    if sizes is None:
-        return None, [], _section_reason(m, "text")
-    if not sizes:
-        return None, [], NOT_APPLICABLE
-    items = [{"px": float(px), "runs": n} for px, n in sorted(sizes.items(), key=lambda kv: float(kv[0]))]
-    return float(len(items)), items, None
-
-
-def _d_off_style(m: dict, rule: Rule, ctx: dict) -> Derived:
-    """TYPE-10: text runs whose size, line height and weight are no style of the spec.
-
-    Code is not measured, so the code-only style matches nothing. A form control may keep
-    the UA's `normal` line height, as the static leg allows."""
-    runs = measure.metric_value(m, "text.ui_styles")
-    styles = [s for s in spec_styles((ctx.get("specs") or {}).get("light", {})) if s.only != CODE_ONLY]
-    if runs is None:
-        return None, [], _section_reason(m, "text")
-    if not styles:
-        return None, [], "the spec declares no text styles"
-    if not runs:
-        return None, [], NOT_APPLICABLE
-
-    def matches(run: dict) -> bool:
-        px, line = run["px"], run.get("line_px")
-        for s in styles:
-            if abs(s.px - px) > 0.05 or (s.only == TAB_ONLY and not run.get("tab")):
-                continue
-            if s.weight is not None and s.weight != run.get("weight"):
-                continue
-            if line is None and run.get("control"):
-                return True
-            if s.ratio is None or (line is not None and abs(line - s.ratio * px) <= 0.5):
-                return True
-        return False
-
-    bad = [{"sel": r.get("sel"), "text": r.get("text"), "runs": r.get("count"),
-            "why": f"{r['px']:g}px / {'normal' if r.get('line_px') is None else format(r['line_px'], 'g') + 'px'} / {r.get('weight')}"}
-           for r in runs if not matches(r)]  # type: ignore[union-attr]
-    return float(sum(int(b["runs"] or 1) for b in bad)), bad, None
 
 
 def _d_icons_off_step(m: dict, rule: Rule, ctx: dict) -> Derived:
@@ -667,8 +622,8 @@ DERIVED: Dict[str, Callable[[dict, Rule, dict], tuple]] = {
     "targets.small_share": _d_small_share,
     "targets.overlap_count": _d_overlap_count,
     "text.under14_share": _d_under14_share,
-    "text.ui_size_count": _d_ui_sizes,
-    "text.off_style_count": _d_off_style,
+    "text.ui_size_count": lambda m, rule, ctx: type_rules.sizes(m, _section_reason(m, "text"), NOT_APPLICABLE),
+    "text.off_style_count": lambda m, rule, ctx: type_rules.off_style(m, ctx.get("specs") or {}, _section_reason(m, "text"), NOT_APPLICABLE),
     "icons.off_step_count": _d_icons_off_step,
     "text.uppercase_outside_role": _d_uppercase,
     "text.break_all_non_path": _d_break_all,
