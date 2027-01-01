@@ -33,7 +33,7 @@
 # metrics.json, every evaluate output and every filed finding.
 
 [meta]
-version = "1.51.0"   # per-bump history: git log -- design.rubric.toml, and the issues/PRs it cites
+version = "1.52.0"   # per-bump history: git log -- design.rubric.toml, and the issues/PRs it cites
 seeded_from = "app-launcher rendered audit, 2026-09-21 (fleet-config#962)"
 
 [weights]
@@ -213,6 +213,33 @@ severity = "P3"
 owner = "app"
 standard = "design.md typography, No eyebrow. Read on the nearest visible thing above each heading, at most 24px away: plain text of six words and 40 characters or fewer, smaller than the heading, in capitals (by text-transform, or five typed letters or more), letter spacing of 0.05em or more, or the accent colour. A link, a control and a plain muted label are not eyebrows"
 fix_template = "{count} labels on {screen} sit above a heading as an eyebrow ({sample}); drop the label, or move its fact to the context line under the heading."
+mockup = "none"
+
+[[rules]]
+id = "TYPE-09"
+category = "typography"
+title = "More than four distinct text sizes on a phone screen"
+metric = "text.ui_size_count"
+fail_when = "gt"
+threshold = 4
+severity = "P2"
+owner = "app"
+devices = ["iphone", "android"]
+standard = "design.md typography: at most four text sizes per screen. Tab labels count; code, icon characters, hidden text and declared embedded content do not (fleet-config#2847)"
+fix_template = "{screen} draws {value} text sizes ({sample}); keep four of the spec's styles and move the rest onto them."
+mockup = "none"
+
+[[rules]]
+id = "TYPE-10"
+category = "typography"
+title = "A text run that is no text style of the spec"
+metric = "text.off_style_count"
+fail_when = "gt"
+threshold = 0
+severity = "P2"
+owner = "app"
+standard = "design.md typography: every text takes the size, line height and weight of one style of the table, or its outgoing size until the rollout closes. Code, icon characters, hidden text and declared embedded content are not read"
+fix_template = "{count} text runs on {screen} match no style of the spec ({sample}); set each in one text style, size, line height and weight together."
 mockup = "none"
 
 # ---------------------------------------------------------------------------

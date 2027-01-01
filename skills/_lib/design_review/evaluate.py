@@ -64,7 +64,7 @@ import sys
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
-from . import fit_rule, gap_rule, measure, plan, surface_ids
+from . import fit_rule, gap_rule, measure, plan, surface_ids, type_rules
 from .rubric import Rubric, Rule, resolve_params, resolve_threshold
 from .tells import rules as tells_rules
 
@@ -622,6 +622,8 @@ DERIVED: Dict[str, Callable[[dict, Rule, dict], tuple]] = {
     "targets.small_share": _d_small_share,
     "targets.overlap_count": _d_overlap_count,
     "text.under14_share": _d_under14_share,
+    "text.ui_size_count": lambda m, rule, ctx: type_rules.sizes(m, _section_reason(m, "text"), NOT_APPLICABLE),
+    "text.off_style_count": lambda m, rule, ctx: type_rules.off_style(m, ctx.get("specs") or {}, _section_reason(m, "text"), NOT_APPLICABLE),
     "icons.off_step_count": _d_icons_off_step,
     "text.uppercase_outside_role": _d_uppercase,
     "text.break_all_non_path": _d_break_all,

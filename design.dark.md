@@ -59,7 +59,7 @@ colors:   # hex values and mixes [lint: token-values]; P3 twins [review]
   tile-purple-p3: "oklch(0.58 0.23 296)"
   tile-orange-p3: "oklch(0.57 0.17 45)"
   tile-yellow-p3: "oklch(0.57 0.13 75)"
-typography:   # sizes, new or outgoing [lint: token-values, font-scale]; weights, line heights and case [review]
+typography:   # sizes, new or outgoing [lint: token-values, font-scale]; weights and line heights [lint: type-style]; case [review]
   heading-xl: { fontSizeOutgoing: 2rem }   # retired from app screens: no new use; accepted until the Apple text-style rollout closes
   heading-lg: { fontFamily: "system-ui, sans-serif", fontSize: 1.375rem,  fontWeight: 700, lineHeight: 1.2727, fontSizeOutgoing: 1.5rem }   # 22/28, Title 2: dialog titles and every big number
   heading-md: { fontFamily: "system-ui, sans-serif", fontSize: 1.25rem,   fontWeight: 600, lineHeight: 1.25 }   # 20/25, Title 3: section and group titles
@@ -218,7 +218,7 @@ is showing. `[lint: text-size]`
 
 Unchanged from the Light theme: `[review]` the same system font stack, the same
 Apple text styles and four-size cap, and the same case rule (no label in
-capitals, `overline` included). `[lint: font-stack, font-scale, uppercase-role, overline-caps]`
+capitals, `overline` included). `[lint: font-stack, font-scale, type-style, uppercase-role, overline-caps]`
 
 ## Layout
 

@@ -69,7 +69,7 @@ mixes:   # theme-independent. A tinted fill takes accent-soft's strength and a h
   meter-track:    "color-mix(in srgb, currentColor 24%, transparent)"          # level-meter track inside a filled button
   toast-error:    "color-mix(in srgb, var(--danger) 75%, black)"               # the error toast's solid ground
   top-glass:      "color-mix(in srgb, var(--canvas) 50%, transparent)"         # the installed app's glass under the status bar
-typography:   # sizes, new or outgoing [lint: token-values, font-scale]; weights, line heights and case [review]
+typography:   # sizes, new or outgoing [lint: token-values, font-scale]; weights and line heights [lint: type-style]; case [review]
   heading-xl: { fontSizeOutgoing: 2rem }   # retired from app screens: no new use; accepted until the Apple text-style rollout closes
   heading-lg: { fontFamily: "system-ui, sans-serif", fontSize: 1.375rem,  fontWeight: 700, lineHeight: 1.2727, fontSizeOutgoing: 1.5rem }   # 22/28, Title 2: dialog titles and every big number
   heading-md: { fontFamily: "system-ui, sans-serif", fontSize: 1.25rem,   fontWeight: 600, lineHeight: 1.25 }   # 20/25, Title 3: section and group titles
@@ -365,7 +365,7 @@ Reference impls: home-automation `app/webapp/static/index.html` + `main.js`
 
 System font stack everywhere (no web-font payload, instant first paint). `[lint: font-stack, form-font-inherit]` Text
 follows Apple's default text styles (Human Interface Guidelines, Typography), and
-no screen sets a size outside this table. `[lint: font-scale]`
+no screen sets a size outside this table. `[lint: font-scale, type-style]`
 
 | Role | Apple style | Size / line height | Weight | Outgoing size |
 | --- | --- | --- | --- | --- |
@@ -382,11 +382,17 @@ no screen sets a size outside this table. `[lint: font-scale]`
 - **Sizes are `rem` at a 16px root**, so the Text size setting scales them
   (17px is `1.0625rem`, 15px `0.9375rem`, 13px `0.8125rem`, 22px `1.375rem`).
   **Line heights are unitless ratios** of the table, one token per role, so a
-  component reads right inside an app that still sets the outgoing size. `[review]`
+  component reads right inside an app that still sets the outgoing size. A rule
+  that sets a size takes the line height from that style's token; `1` on an
+  icon box and `normal` on a form control are the exceptions. `[lint: type-style]`
 - **Weight follows the style:** semibold up to Title 3, bold from Title 2. Weight
-  700 is never used under 22px. `[review]`
+  700 is never used under 22px. `[lint: type-style]`
+- **Size, line height and weight make one style.** A text run that matches no
+  row of the table is measured as `TYPE-10`. `[review]`
 - **At most four text sizes per screen.** Tab labels count. Code, icons and
-  projected slide content do not. `[review]`
+  projected slide content do not (measured as `TYPE-09`). An app declares its
+  slide stylesheets in `.fleet.toml` (`[design] slide_styles`), never by file
+  name. `[review]`
 - **Rollout:** each changed role names its outgoing value (`fontSizeOutgoing` in
   the front matter), and an app may carry either the new or the outgoing size
   until the rollout closes. A third value is a finding. `[lint: token-values, font-scale]`

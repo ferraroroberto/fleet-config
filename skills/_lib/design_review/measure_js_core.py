@@ -72,6 +72,21 @@ MEASURE_JS_CORE = r"""
   // ---- text: sizes, weights, contrast, wrapping, transforms, glyph icons
   section('text', () => {
     const sizes = {}, weights = {}, low = [], under11 = [], breakAll = [], upper = [], glyphs = [];
+    // The text TYPE-09 and TYPE-10 count: the app's own, so not code, not a run drawn only of symbols (an icon
+    // character) and not text clipped away for screen readers only. Embedded content is already not `visible`.
+    const uiSizes = {}, uiStyles = {};
+    const ICON_ONLY = /^(?:[\p{S}\p{Extended_Pictographic}‍️⋮]|\s)+$/u;
+    // The Small and Large text steps scale the root, so a size is compared with the spec at the default step.
+    const STEP = {small: 0.9375, large: 1.125}[document.documentElement.dataset.textsize] || 1;
+    const uiRun = (el, raw, s, px) => {
+      if (el.closest('pre, code, kbd, samp') || ICON_ONLY.test(raw)) return;
+      const box = el.getBoundingClientRect(); if ((box.width <= 1 && box.height <= 1) || s.clipPath === 'inset(50%)') return;
+      uiSizes[px] = (uiSizes[px]||0)+1;
+      const base = r2(px / STEP), lh = s.lineHeight === 'normal' ? null : r2(parseFloat(s.lineHeight) / STEP);
+      const tab = !!el.closest('[role=tab], nav.tabs'), control = !!el.closest('button, input, select, textarea');
+      const key = [base, lh, s.fontWeight, tab, control].join('|');
+      (uiStyles[key] = uiStyles[key] || {px: base, line_px: lh, weight: +s.fontWeight, tab, control, count: 0, sel: sel(el), text: raw.slice(0, 40)}).count++;
+    };
     let runs = 0, under14 = 0, minPx = Infinity;
     const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
     const seen = new Set();
@@ -108,6 +123,7 @@ MEASURE_JS_CORE = r"""
       const s = getComputedStyle(el); const px = Math.round(parseFloat(s.fontSize)*100)/100;
       runs++; sizes[px] = (sizes[px]||0)+1; weights[s.fontWeight] = (weights[s.fontWeight]||0)+1;
       if (px < 14) under14++; if (px < minPx) minPx = px;
+      uiRun(el, raw, s, px);
       const fg = rgba(s.color); const bg = bgOf(el); const cr = ratio(over(fg,bg), bg);
       const large = px>=24 || (px>=18.66 && +s.fontWeight>=700);
       // WCAG 2.2 SC 1.4.3 exempts text in an inactive UI component: a disabled control's label is still a
@@ -160,7 +176,7 @@ MEASURE_JS_CORE = r"""
       if (own[3] >= 0.02) { const behind = bgOf(host), now = over(own, behind);
         if (lum(behind) < 0.2 && lum(now) + 0.005 < lum(behind)) why.push('darker than its card'); }
       if (why.length) codeOff.push({sel: sel(el), text: txt(el), px: r2(px), why: why.join(', ')}); });
-    return { sizes, weights, runs, under14, under11: under11.slice(0,CAP), under11_count: under11.length,
+    return { sizes, weights, ui_sizes: uiSizes, ui_styles: Object.values(uiStyles), runs, under14, under11: under11.slice(0,CAP), under11_count: under11.length,
       heading_smaller_than_body: inverted.slice(0,CAP), heading_smaller_than_body_count: inverted.length,
       code_off_spec: codeOff.slice(0,CAP), code_off_spec_count: codeOff.length,
       min_px: runs ? minPx : null, low_contrast: low.slice(0,CAP), low_contrast_count: low.length,

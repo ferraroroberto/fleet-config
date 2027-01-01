@@ -304,6 +304,19 @@ no_chat_surface = true
 
 `skills/_lib/design_review/plan.py` (`load_no_chat_surface`) is the one reader. `/design-review` records the value in `metrics.json` and COMP-18 alone consumes it. A declared app whose walk does reach a turn header is still measured, never silenced: the screens without a turn say the declaration conflicts, and a failing run carries it in the evidence. A non-boolean value or an unparseable file is reported as `unmeasured` with the reason, never read as an opt-out. This is not a general per-rule n/a switch: COMP-18 is the one rule whose subject is structurally absent from some apps. An app opts in from its own repo; none is declared centrally.
 
+### Optional per-repo `[design] slide_styles` key
+
+Projected slides use their own sizes. An app names those files so `design_lint`'s `type-style` leaves them out; it never guesses from a file name.
+
+```toml
+[design]
+slide_styles = ["app/static/slides.css", "app/static/deck/*.css"]
+```
+
+| key | meaning |
+|---|---|
+| `slide_styles` | optional; a list of repo-relative paths or `fnmatch` patterns of stylesheets, pages or scripts that only draw projected slides. A value that is not a list of paths, or an unparseable file, is a `type-style` finding and leaves nothing out |
+
 ### Optional per-repo `[worktree]` table (fleet-config#620)
 
 `skills/_lib/worktree_claim.py` junctions a repo's `.venv` into every fresh

@@ -12,13 +12,13 @@ from typing import Dict, Iterator, List, Optional, Set, Tuple
 from ..css import _ANY_DECL_RE, _BLOCK_RE, _COLOR_LITERAL_RE, normalize_value
 from ..selectors import selector_group
 from ..tokens import ALIASES, app_props, map_tokens
+from ..type_styles import length_px
 from ._ctx import _ContractsCtx, _loc_at, _result
 
 _VAR_ONLY_RE = re.compile(r"var\(\s*(--[\w-]+)\s*\)")
 # A shadow, a filter or a mask draws depth or a shape, not a palette surface.
 _NOT_PALETTE_PROPS = frozenset({"box-shadow", "text-shadow", "filter", "backdrop-filter", "-webkit-backdrop-filter",
                                 "mask", "mask-image", "-webkit-mask", "-webkit-mask-image"})
-_SIZE_RE = re.compile(r"(\d*\.?\d+)(px|rem)")
 _MONO_RE = re.compile(r"mono|\bcode\b|\bpre\b", re.I)
 # Roles whose size is on the scale only where the role is: Footnote is mono code, and the
 # tab label's outgoing size was the nav tabs' alone.
@@ -27,7 +27,6 @@ _SCOPED_SIZES = {"typography.footnote.fontSize": _MONO_RE,
 _SYSTEM_FONT_RE = re.compile(r"system-ui|-apple-system|monospace|inherit|initial|var\(", re.I)
 _WEB_FONT_RE = re.compile(r"@font-face|fonts\.(?:googleapis|gstatic|bunny)\.")
 _TILE_VAR_RE = re.compile(r"var\(\s*--tile-(?:green|blue|purple|orange|yellow)\b")
-_ROOT_PX = 16
 
 
 def in_vendored(ctx: _ContractsCtx, blob: str, pos: int) -> bool:
@@ -95,25 +94,19 @@ def _check_hardcoded_color(ctx: _ContractsCtx) -> List[dict]:
                    "every colour comes from a custom property")
 
 
-def _px(value: str) -> Optional[float]:
-    """A `px` or `rem` size in px at the 16px root, else None."""
-    m = _SIZE_RE.fullmatch(value)
-    return float(m.group(1)) * (_ROOT_PX if m.group(2) == "rem" else 1) if m else None
-
-
 def _check_font_scale(ctx: _ContractsCtx) -> List[dict]:
     # A px or rem `font-size` sits on the type scale; a scoped role's size counts
     # only in a rule of its kind. em and % are relative, so not judged.
     # A size the spec is leaving (`fontSizeOutgoing`) stays on the scale until its rollout closes.
-    scale: Set[Optional[float]] = {_px(v) for k, v in ctx.spec_light.items()
+    scale: Set[Optional[float]] = {length_px(v) for k, v in ctx.spec_light.items()
                                    if k.startswith("typography.") and k.endswith((".fontSize", ".fontSizeOutgoing"))
                                    and k not in _SCOPED_SIZES}
     if not scale or not ctx.css_own.strip():
         return [_result("font-scale", "NA", "no CSS, or the spec declares no type scale")]
-    scoped = {_px(ctx.spec_light[k]): rx for k, rx in _SCOPED_SIZES.items() if k in ctx.spec_light}
+    scoped = {length_px(ctx.spec_light[k]): rx for k, rx in _SCOPED_SIZES.items() if k in ctx.spec_light}
     sites: List[str] = []
     for sel, body, prop, value, loc in _own_decls(ctx):
-        px = _px(value) if prop == "font-size" else None
+        px = length_px(value) if prop == "font-size" else None
         if px is not None and px not in scale and not (px in scoped and scoped[px].search(sel + body)):
             sites.append(f"{loc} {value}")
     return _report("font-scale", sites, "font size(s) off the type scale (design.md Typography)",

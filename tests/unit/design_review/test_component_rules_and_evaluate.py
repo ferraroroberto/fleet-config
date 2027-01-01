@@ -369,7 +369,7 @@ check(all(s == "pass" for s in statuses_c.values()), f"compliant: every rule pas
 check(all(v["score"] == 100.0 and v["grade"] == "A" and not v["unmeasured"] for v in out_c["categories"].values()),
       "compliant: every category 100/A, measured")
 check(out_c["overall"] == {"score": 100.0, "grade": "A", "unmeasured": False}, "compliant: overall A")
-check(out_c["schema_version"] == 1 and out_c["rubric_version"] == "1.51.0" and out_c["target"] == "fixture-app"
+check(out_c["schema_version"] == 1 and out_c["rubric_version"] == "1.52.0" and out_c["target"] == "fixture-app"
       and out_c["commit"].startswith("0000") and out_c["generated_at"].endswith("Z"), "evaluate envelope keys")
 check([s["id"] for s in out_c["screens"]] == ["desktop-light-home", "iphone-light-home", "desktop-light-dialog-edit"],
       "evaluate echoes the screen list")
@@ -491,11 +491,11 @@ check(all(s == "fail" for s in statuses_v.values()), f"violating: every rule fai
 check(all(r["evidence"] and r["evidence"][0]["screen"] for r in out_v["rules"]), "every failing rule carries evidence with a screen id")
 check(all(r["measured"] for r in out_v["rules"]), "every failing rule carries measured values keyed by screen")
 cat_v = out_v["categories"]
-check(cat_v["typography"]["score"] == 100 - (12 + 25 + 12 + 12 + 6 + 6 + 6 + 2) and cat_v["typography"]["grade"] == "F",
-      "typography: penalties once per rule (P1+P0+P1+P1+P2+P2+P2+P3)")
+check(cat_v["typography"]["score"] == 100 - (12 + 25 + 12 + 12 + 6 + 6 + 6 + 2 + 6 + 6) and cat_v["typography"]["grade"] == "F",
+      "typography: penalties once per rule (P1+P0+P1+P1+P2+P2+P2+P3+P2+P2)")
 check(cat_v["touch"]["score"] == 100 - (25 + 25 + 12) and cat_v["navigation"]["score"] == 100 - (12 + 6 + 12 + 2 + 2),
       "touch / navigation scores (navigation: NAV-01 P1 + NAV-02 P2 + NAV-03 P1 + NAV-04 P3 + NAV-05 P3)")
-check(cat_v["typography"]["failed"] == ["TYPE-01", "TYPE-02", "TYPE-03", "TYPE-04", "TYPE-05", "TYPE-06", "TYPE-07", "TYPE-08"], "failed ids listed in rule order")
+check(cat_v["typography"]["failed"] == ["TYPE-01", "TYPE-02", "TYPE-03", "TYPE-04", "TYPE-05", "TYPE-06", "TYPE-07", "TYPE-08", "TYPE-09", "TYPE-10"], "failed ids listed in rule order")
 check(out_v["overall"]["grade"] == "F" and not out_v["overall"]["unmeasured"], "violating: overall F, fully measured")
 c01v = next(r for r in out_v["rules"] if r["id"] == "COLOR-01")
 check(any(i["component"] == "button-tint" and i["ratio"] == 4.13 for e in c01v["evidence"] for i in e["items"]),
