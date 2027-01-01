@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- Static fixture for COMP-08, a destructive control in a dialog or menu (fleet-config#1364). Walked at the desktop leg
-     (1440x900): two tabs each open one row menu (a <details> popover, opened by the walk) and four dialogs are opened
+     (1440x900): two tabs each open one row menu (a <details> popover, opened by the walk) and each dialog is opened
      with showModal().
        menu      Rename, then Delete last in danger-text with no fill            -> pass
        menubad   the same menu, Delete a filled red row                          -> filled
@@ -11,6 +11,8 @@
        confirmdialog  a confirm: only Cancel beside a tinted Delete (no confirm exemption, #1403) -> filled
        resetdialog  Clear search and Clear filters, filled and larger than Done: they only reset a view (#2098) -> pass
        historydialog  Clear history, filled: it destroys data                                  -> filled
+       toggledialog  an on switch, checkbox, radio and tab, each filled and labelled "delete", beside a filled
+                     Delete: a state is not an action (#2844)                                  -> filled, Delete only
      A Clear button on the page, outside every dialog and menu, is filled on purpose: the rule reads overlay surfaces only.
      Asserted by tests/unit/design_review/. -->
 <html lang="en">
@@ -39,6 +41,7 @@
   dialog button.danger { color: #a40e26; border-color: #a40e26; }
   dialog button.danger.fill { background: #cf222e; color: #ffffff; }
   dialog button.danger.tint { background: rgba(207, 34, 46, 0.16); }
+  dialog button.toggle { width: 44px; height: 24px; background: #0969da; border: 0; border-radius: 12px; }
   .page-clear { height: 44px; font: inherit; background: #cf222e; color: #ffffff; border: 0; }
 </style>
 <script>
@@ -92,5 +95,12 @@
   <dialog id="historydialog"><h3>Activity</h3><div class="row">
     <button type="button" class="small">Done</button>
     <button type="button" class="small danger fill">Clear history</button></div></dialog>
+  <dialog id="toggledialog"><h3>Permissions</h3><div class="row">
+    <button type="button" class="toggle" role="switch" aria-checked="true" aria-label="Allow skills to delete events"></button>
+    <button type="button" class="toggle" role="checkbox" aria-checked="true" aria-label="Also delete attachments"></button>
+    <button type="button" class="toggle" role="radio" aria-checked="true" aria-label="Delete after 30 days"></button>
+    <button type="button" class="toggle" role="tab" aria-selected="true" aria-label="Remove rules"></button></div><div class="row">
+    <button type="button" class="small">Redo</button>
+    <button type="button" class="small danger fill">Delete</button></div></dialog>
 </body>
 </html>
