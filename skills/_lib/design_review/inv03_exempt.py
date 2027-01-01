@@ -42,6 +42,7 @@ EXEMPT_SHAPES: Tuple[ExemptShape, ...] = (
     *_both_editions("drill row or card heading", "button#appsScanRow", "button#otherPortsRow", "button#jobsAgendaOpen", "button.tr-edited-head"),
     *_both_editions("data row", "button.tr-edited-row"),
     *_both_editions("status chip as trailing link", "button.jobs-run-btn"),
+    *_both_editions("file chip", "button.tr-file-chip"),
     ExemptShape("readout that opens a sheet", "app-launcher-lite", ("button.cpu-reading",)),
     ExemptShape("combobox trigger with per-option notes", "app-launcher-lite", ("button.model-combo-trigger",)),
     ExemptShape("model picker trigger", "app-launcher-lite", ("button#teamOsModelBtn", "button#codingPresetBtn")),
