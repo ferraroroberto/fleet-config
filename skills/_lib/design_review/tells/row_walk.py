@@ -25,6 +25,8 @@ log = logging.getLogger("design_review.walk")
 LISTS_MAX = 8          # lists read per tab; `count` keeps the true total, so a tab past it is never a clean pass
 PAINT_SETTLE_MS = 400  # a row's own colour transition, which design.md keeps under this
 OPEN_SETTLE_MS = 1200
+# The ordinary walk already waited out each tab's reads; a list still missing after this is reported, not waited for.
+READS_MAX_MS, READS_STEP_MS = 3000, 100
 BAND_INSET, BAND_W = 4, 20   # px: a band this wide, this far in, is mostly the row's own ground beside an avatar or a glyph
 # A channel has to move this far to be a fill (blending rounds by 1 or 2; the hover grey moves one by 10 or more).
 FILL_MIN = 4.0
@@ -190,13 +192,17 @@ class _Rows:
         self.leg, self.page, self.tab = leg, leg.page, tab
         self.params = {"exclude": ", ".join(leg.params.get("excludeSelectors") or []), "noGo": leg.no_go}
 
-    def load(self) -> dict:
-        """The tab freshly opened, and its lists."""
-        self.leg.open_base()
+    def load(self, fresh: bool = True) -> dict:
+        """The tab's lists, on a fresh page or the one the last tab left; `busy` while the page still waits for data."""
+        if fresh:
+            self.leg.open_base()
         if self.tab["index"] is not None:
             self.leg.open_tab(self.tab["index"])
-        self.leg.inflight.wait_quiet(self.page)
-        return self.page.evaluate(LISTS_JS, self.params)
+        waited = 0
+        while self.leg.inflight.pending and waited < READS_MAX_MS:
+            self.page.wait_for_timeout(READS_STEP_MS)
+            waited += READS_STEP_MS
+        return {**self.page.evaluate(LISTS_JS, self.params), "busy": bool(self.leg.inflight.pending)}
 
     def _at(self, want: dict) -> dict:
         return {**self.params, "want": want}
@@ -251,11 +257,14 @@ def _said(exc: Exception) -> str:
     return (str(exc).splitlines() or [type(exc).__name__])[0][:120]
 
 
-def _read_tab(leg, tab: dict, opens: bool) -> Dict[str, object]:
+def _read_tab(leg, tab: dict, opens: bool, fresh: bool) -> Dict[str, object]:
+    """One tab's reading. Hovering changes nothing, so only a tab after an opened row needs a `fresh` page."""
     rows = _Rows(leg, tab)
-    seen = rows.load()
+    seen = rows.load(fresh)
     if not seen["mouse"]:
         return {"error": "the page does not see a mouse on this leg, so no hover rule applies"}
+    if seen["busy"] and not seen["lists"]:
+        return {"error": "the tab was still reading its data and showed no list of rows"}
     lists: List[Dict[str, object]] = []
     for want in seen["lists"][:LISTS_MAX]:
         try:
@@ -281,11 +290,14 @@ def walk(new_leg: Callable[[], tuple], screens: List[dict], opens: bool) -> None
     try:
         leg.open_base()
         leg.find_tabs()
+        fresh = False
         for tab in list(leg.tabs):
             tab_id = str(tab["id"] or f"tab{tab['index']}")
             try:
-                got[tab_id] = _read_tab(leg, tab, opens)
+                got[tab_id] = _read_tab(leg, tab, opens, fresh)
+                fresh = opens and bool(got[tab_id].get("lists"))
             except Exception as exc:  # noqa: BLE001 -- one tab that does not open leaves the others to read
+                fresh = True
                 got[tab_id] = {"error": f"the row pass could not open this tab ({_said(exc)})"}
                 log.warning("row walk %s: %s", tab_id, got[tab_id]["error"])
     except Exception as exc:  # noqa: BLE001 -- a pass that never loaded read no row
