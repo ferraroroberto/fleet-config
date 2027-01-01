@@ -25,10 +25,12 @@ from typing import Dict, List, Optional, Tuple
 
 AA_NORMAL = 4.5
 AA_LARGE = 3.0
+TINT_PCT = 16  # the one strength of a tinted fill (design.md `mixes`)
 
 _HEX_RE = re.compile(r"^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 _RGB_RE = re.compile(r"^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([0-9.]+)\s*)?\)$")
 _MIX_RE = re.compile(r"^color-mix\(\s*in\s+srgb\s*,\s*var\(--([A-Za-z0-9-]+)\)\s+(\d+(?:\.\d+)?)%\s*,\s*transparent\s*\)$")
+_TWO_MIX_RE = re.compile(r"^color-mix\(\s*in\s+srgb\s*,\s*var\(--([A-Za-z0-9-]+)\)\s+(\d+(?:\.\d+)?)%\s*,\s*var\(--([A-Za-z0-9-]+)\)\s*\)$")
 _VAR_RE = re.compile(r"^var\(--([A-Za-z0-9-]+)\)$")
 
 RGBA = Tuple[float, float, float, float]
@@ -64,6 +66,14 @@ def parse_color(value: str, tokens: Dict[str, str], depth: int = 0) -> Optional[
         if base is None:
             return None
         return (base[0], base[1], base[2], float(m.group(2)) / 100.0)
+    m = _TWO_MIX_RE.match(v)
+    if m:
+        first = parse_color(tokens.get(f"colors.{m.group(1)}", ""), tokens, depth + 1)
+        second = parse_color(tokens.get(f"colors.{m.group(3)}", ""), tokens, depth + 1)
+        if first is None or second is None:
+            return None
+        share = float(m.group(2)) / 100.0
+        return composite((first[0], first[1], first[2], share), second)
     return None
 
 
@@ -121,4 +131,31 @@ def spec_pairs(tokens: Dict[str, str]) -> List[Dict[str, object]]:
         large = "heading" in typo
         out.append({"component": name, "fg": _hex(fg_c), "bg": _hex(bg_c),
                     "ratio": round(contrast(fg_c, bg_c), 2), "threshold": AA_LARGE if large else AA_NORMAL})
+    return out
+
+
+def role_pairs(roles: Dict[str, str], tokens: Dict[str, str]) -> List[Dict[str, object]]:
+    """Every foreground/ground pair the spec's color role table allows, in one theme's `tokens`.
+
+    `roles` is the parsed spec that carries the table (`color-roles.*`). Words need
+    AA's text ratio, a glyph or a boundary the graphic one; a ground is composited
+    over the card, and `<colour>-tint` is that colour at the tint strength."""
+    card = parse_color("var(--card)", tokens) or (255.0, 255.0, 255.0, 1.0)
+    out: List[Dict[str, object]] = []
+    for key, names in roles.items():
+        if not (key.startswith("color-roles.") and key.endswith(".roles")):
+            continue
+        stem = key.rsplit(".", 1)[0]
+        may, on = roles.get(f"{stem}.may", ""), roles.get(f"{stem}.on", "")
+        threshold = AA_NORMAL if "text" in may else AA_LARGE
+        for fg_name in filter(None, names.split(",")):
+            for bg_name in filter(None, on.split(",")):
+                raw = (f"color-mix(in srgb, var(--{bg_name[:-5]}) {TINT_PCT}%, transparent)"
+                       if bg_name.endswith("-tint") else f"var(--{bg_name})")
+                fg, bg = parse_color(f"var(--{fg_name})", tokens), parse_color(raw, tokens)
+                ratio = None
+                if fg is not None and bg is not None:
+                    ground = composite(bg, card)
+                    ratio = round(contrast(composite(fg, ground), ground), 2)
+                out.append({"component": f"{fg_name} on {bg_name}", "ratio": ratio, "threshold": threshold})
     return out

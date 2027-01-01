@@ -20,6 +20,10 @@ _NOT_PALETTE_PROPS = frozenset({"box-shadow", "text-shadow", "filter", "backdrop
                                 "mask", "mask-image", "-webkit-mask", "-webkit-mask-image"})
 _SIZE_RE = re.compile(r"(\d*\.?\d+)(px|rem)")
 _MONO_RE = re.compile(r"mono|\bcode\b|\bpre\b", re.I)
+# Roles whose size is on the scale only where the role is: Footnote is mono code, and the
+# tab label's outgoing size was the nav tabs' alone.
+_SCOPED_SIZES = {"typography.footnote.fontSize": _MONO_RE,
+                 "typography.tab-label.fontSizeOutgoing": re.compile(r"tab", re.I)}
 _SYSTEM_FONT_RE = re.compile(r"system-ui|-apple-system|monospace|inherit|initial|var\(", re.I)
 _WEB_FONT_RE = re.compile(r"@font-face|fonts\.(?:googleapis|gstatic|bunny)\.")
 _TILE_VAR_RE = re.compile(r"var\(\s*--tile-(?:green|blue|purple|orange|yellow)\b")
@@ -73,7 +77,7 @@ def _check_token_values(ctx: _ContractsCtx) -> List[dict]:
     for d in report["drift"]:  # type: ignore[attr-defined]
         theme = d["theme"]
         values = {_follow(f"--{name}", app[theme], app["light"]) for name in ALIASES[d["role"]]}
-        if normalize_value(d["spec"]) not in values:
+        if values.isdisjoint(normalize_value(v) for v in d["accepted"]):
             sites.append(f"{d['var']} ({theme}) is {d['app'] or 'unset'}, {d['role']} is {d['spec']}")
     sites += [f"no custom property for {m['role']}" for m in report["missing"]]  # type: ignore[attr-defined]
     return _report("token-values", sites, "design token(s) off the spec (design.md Colors)",
@@ -98,17 +102,19 @@ def _px(value: str) -> Optional[float]:
 
 
 def _check_font_scale(ctx: _ContractsCtx) -> List[dict]:
-    # A px or rem `font-size` sits on the type scale. The one size off it is the
-    # code listing's, and only for mono text. em and % are relative, so not judged.
+    # A px or rem `font-size` sits on the type scale; a scoped role's size counts
+    # only in a rule of its kind. em and % are relative, so not judged.
+    # A size the spec is leaving (`fontSizeOutgoing`) stays on the scale until its rollout closes.
     scale: Set[Optional[float]] = {_px(v) for k, v in ctx.spec_light.items()
-                                   if k.startswith("typography.") and k.endswith(".fontSize")}
+                                   if k.startswith("typography.") and k.endswith((".fontSize", ".fontSizeOutgoing"))
+                                   and k not in _SCOPED_SIZES}
     if not scale or not ctx.css_own.strip():
         return [_result("font-scale", "NA", "no CSS, or the spec declares no type scale")]
-    listing = _px(ctx.spec_light.get("components.code-listing.fontSize", ""))
+    scoped = {_px(ctx.spec_light[k]): rx for k, rx in _SCOPED_SIZES.items() if k in ctx.spec_light}
     sites: List[str] = []
     for sel, body, prop, value, loc in _own_decls(ctx):
         px = _px(value) if prop == "font-size" else None
-        if px is not None and px not in scale and not (px == listing and _MONO_RE.search(sel + body)):
+        if px is not None and px not in scale and not (px in scoped and scoped[px].search(sel + body)):
             sites.append(f"{loc} {value}")
     return _report("font-scale", sites, "font size(s) off the type scale (design.md Typography)",
                    "every fixed font size is on the type scale")

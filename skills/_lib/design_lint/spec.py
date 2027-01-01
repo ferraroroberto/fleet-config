@@ -9,6 +9,24 @@ import re
 from typing import Dict, List, Optional, Tuple
 
 _INLINE_MAP_RE = re.compile(r"^\{(.*)\}$", re.S)
+_ROLE_TABLE_HEAD = "| color role |"
+_BACKTICKED_RE = re.compile(r"`([a-z0-9-]+)`")
+
+
+def _color_role_rows(lines: List[str]) -> Dict[str, str]:
+    """The body's color role table as `color-roles.<n>.roles|may|on`, comma-joined."""
+    flat: Dict[str, str] = {}
+    head = next((i for i, line in enumerate(lines) if line.lower().startswith(_ROLE_TABLE_HEAD)), None)
+    if head is None:
+        return flat
+    for n, line in enumerate(lines[head + 2:]):  # past the header and its dashes
+        if not line.startswith("|"):
+            break
+        roles, _apple, may, on = [cell.strip() for cell in line.strip("|").split("|")][:4]  # a rule tag may trail a row
+        flat[f"color-roles.{n}.roles"] = ",".join(_BACKTICKED_RE.findall(roles))
+        flat[f"color-roles.{n}.may"] = may
+        flat[f"color-roles.{n}.on"] = ",".join(_BACKTICKED_RE.findall(on))
+    return flat
 
 
 def _strip_comment(value: str) -> str:
@@ -73,7 +91,8 @@ def parse_spec(text: str) -> Dict[str, str]:
 
     Tolerant, indent-tracked, line-based parser for the fleet's known format
     (no YAML dependency): flat leaves, nested groups (icons.size), and inline
-    `{ k: v, ... }` maps. `{path.to.token}` references resolve afterwards.
+    `{ k: v, ... }` maps. `{path.to.token}` references resolve afterwards. The
+    one thing read from the body is the color role table.
     """
     lines = text.splitlines()
     # isolate the frontmatter block
@@ -127,4 +146,5 @@ def parse_spec(text: str) -> Dict[str, str]:
             flat[k] = v
         if not changed:
             break
+    flat.update(_color_role_rows(lines))
     return flat

@@ -118,7 +118,7 @@ threshold = 0.40
 severity = "P1"
 owner = "spec"
 standard = "Apple HIG Typography: 17pt body; WCAG 1.4.4 Resize Text"
-fix_template = "Raise the body scale: {share:.0%} of text runs on {screen} render under 14px. Move secondary lines (paths, status, row meta) to the 14px body-sm role."
+fix_template = "Raise the body scale: {share:.0%} of text runs on {screen} render under 14px. Move secondary lines (paths, status, row meta) to the body-sm role."
 mockup = "type-scale"
 
 [[rules]]

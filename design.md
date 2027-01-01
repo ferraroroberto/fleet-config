@@ -69,15 +69,18 @@ mixes:   # theme-independent. A tinted fill takes accent-soft's strength and a h
   meter-track:    "color-mix(in srgb, currentColor 24%, transparent)"          # level-meter track inside a filled button
   toast-error:    "color-mix(in srgb, var(--danger) 75%, black)"               # the error toast's solid ground
   top-glass:      "color-mix(in srgb, var(--canvas) 50%, transparent)"         # the installed app's glass under the status bar
-typography:   # sizes [lint: token-values, font-scale]; weights, line heights and case [review]
-  heading-xl: { fontFamily: "system-ui, -apple-system, Segoe UI, sans-serif", fontSize: 2rem,    fontWeight: 700, lineHeight: 1.15, letterSpacing: "-0.02em" }
-  heading-lg: { fontFamily: "system-ui, sans-serif", fontSize: 1.5rem,  fontWeight: 700, lineHeight: 1.2 }
-  heading-md: { fontFamily: "system-ui, sans-serif", fontSize: 1.25rem, fontWeight: 700, lineHeight: 1.25 }   # 20px — section / group title between body and heading-lg
-  body:       { fontFamily: "system-ui, sans-serif", fontSize: 1rem,    fontWeight: 400, lineHeight: 1.5 }
-  body-sm:    { fontFamily: "system-ui, sans-serif", fontSize: 0.875rem, fontWeight: 400, lineHeight: 1.45 }   # 14px — every secondary line: paths, status, "last run", row meta, helper copy
-  label:      { fontFamily: "system-ui, sans-serif", fontSize: 0.875rem, fontWeight: 600, lineHeight: 1.1 }   # 14px — field and control labels, button text
-  caption:    { fontFamily: "system-ui, sans-serif", fontSize: 0.75rem, fontWeight: 600, lineHeight: 1.1 }   # 12px — chips, badges and timestamps only
-  overline:   { fontFamily: "system-ui, sans-serif", fontSize: 0.875rem, fontWeight: 600, lineHeight: 1.1 }   # 14px in fg-muted — list group headers only (date groups), in sentence case with no added tracking; never a Settings group label (that is `settings-group.label*`)
+typography:   # sizes, new or outgoing [lint: token-values, font-scale]; weights, line heights and case [review]
+  heading-xl: { fontSizeOutgoing: 2rem }   # retired from app screens: no new use; accepted until the Apple text-style rollout closes
+  heading-lg: { fontFamily: "system-ui, sans-serif", fontSize: 1.375rem,  fontWeight: 700, lineHeight: 1.2727, fontSizeOutgoing: 1.5rem }   # 22/28, Title 2: dialog titles and every big number
+  heading-md: { fontFamily: "system-ui, sans-serif", fontSize: 1.25rem,   fontWeight: 600, lineHeight: 1.25 }   # 20/25, Title 3: section and group titles
+  headline:   { fontFamily: "system-ui, sans-serif", fontSize: 1.0625rem, fontWeight: 600, lineHeight: 1.2941, fontSizeOutgoing: 1rem }   # 17/22, Headline: row and card titles
+  body:       { fontFamily: "system-ui, sans-serif", fontSize: 1.0625rem, fontWeight: 400, lineHeight: 1.2941, fontSizeOutgoing: 1rem }   # 17/22, Body
+  body-sm:    { fontFamily: "system-ui, sans-serif", fontSize: 0.9375rem, fontWeight: 400, lineHeight: 1.3333, fontSizeOutgoing: 0.875rem }   # 15/20, Subheadline: every secondary line (paths, status, "last run", row meta, helper copy)
+  label:      { fontFamily: "system-ui, sans-serif", fontSize: 0.9375rem, fontWeight: 600, lineHeight: 1.3333, fontSizeOutgoing: 0.875rem }   # 15/20, Subheadline: field and control labels, button text
+  overline:   { fontFamily: "system-ui, sans-serif", fontSize: 0.9375rem, fontWeight: 600, lineHeight: 1.3333, fontSizeOutgoing: 0.875rem }   # 15/20, Subheadline, in fg-muted: list group headers only (date groups), in sentence case with no added tracking; never a Settings group label (that is `settings-group.label*`)
+  footnote:   { fontFamily: "system-ui, sans-serif", fontSize: 0.8125rem, fontWeight: 400, lineHeight: 1.3846 }   # 13/18, Footnote: mono code only (a listing, and inline code inside 15px text)
+  caption:    { fontFamily: "system-ui, sans-serif", fontSize: 0.75rem,   fontWeight: 600, lineHeight: 1.3333 }   # 12/16, Caption 1: chips, badges and timestamps only
+  tab-label:  { fontFamily: "system-ui, sans-serif", fontSize: 0.75rem,   fontWeight: 600, lineHeight: 1.3333, fontSizeOutgoing: 0.6875rem }   # 12/16, Caption 1: the nav tabs' labels
 rounded:   # [lint: token-values]
   sm:   8px
   md:   12px
@@ -100,7 +103,7 @@ rows:   # [lint: row-height-scale]
 components:
   card:           { backgroundColor: "{colors.card}", textColor: "{colors.fg}", rounded: "{rounded.lg}", padding: "{spacing.md}" }   # [review]
   button-primary: { backgroundColor: "{colors.accent-fill}", textColor: "{colors.accent-fg}", borderColor: "{colors.accent-border-strong}", rounded: "{rounded.md}", typography: "{typography.label}", height: 48px }   # · token fill [lint: button-tiers]; the rest [review]
-  button-tint:     { backgroundColor: "{colors.accent-soft}", textColor: "{colors.accent-text}", borderColor: "{colors.accent-border-soft}", rounded: "{rounded.md}", fontWeight: 700, height: 48px }   # secondary emphasis — the accent-tinted action (home-automation .big-btn) · token fill and accent text [lint: button-tiers]; the rest [review]
+  button-tint:     { backgroundColor: "{colors.accent-soft}", textColor: "{colors.accent-text}", borderColor: "{colors.accent-border-soft}", rounded: "{rounded.md}", fontWeight: 600, height: 48px }   # secondary emphasis — the accent-tinted action (home-automation .big-btn) · token fill and accent text [lint: button-tiers]; the rest [review]
   button-ghost:    { backgroundColor: transparent, borderColor: "{colors.border}", textColor: "{colors.fg-muted}", rounded: "{rounded.md}" }   # quiet tertiary action — ghost = TRANSPARENT fill on a hairline border, never a tinted fill · transparent fill [lint: button-tiers]; the rest [review]
   button-surface:  { backgroundColor: "{colors.canvas-subtle}", borderColor: "{colors.border}", textColor: "{colors.fg-muted}", rounded: "{rounded.md}", height: "{components.control.height}" }   # LABELLED utility/toolbar button at the control height — a glyph-only control is the icon-button, never this tier · token fill [lint: button-tiers]; the rest [review]
   button-disabled: { backgroundColor: "{colors.canvas-subtle}", borderColor: "{colors.border}", textColor: "{colors.fg-muted}" }   # ONE disabled recipe for every tier, both themes (home-automation#362) — never opacity on a solid fill [review]
@@ -117,18 +120,18 @@ components:
   reference-pill: { backgroundColor: "{colors.accent-soft}", textColor: "{colors.accent-text}", borderColor: "{colors.accent-border-soft}", rounded: "{rounded.pill}", padding: "{components.chip.padding}", typography: "{components.chip.typography}" }   # a link to something openable (folder, AI conversation, issue, URL) — the chip geometry, never resized into a control box (fleet-config#1259) [review]
   code-inline:    { backgroundColor: "{colors.neutral-soft}", textColor: "{colors.fg}", rounded: "{rounded.code}", padding: "1px 6px", fontFamily: mono, fontSize: 0.875em }   # inline code in rendered prose (a reply, a doc): mono at 0.875em of the text around it, never caption-sized; never canvas-subtle inside a card (the dark black hole) [review]
   file-chip:      { backgroundColor: "{colors.accent-soft}", textColor: "{colors.accent-text}", borderColor: "{colors.accent-border-soft}", rounded: "{components.code-inline.rounded}", padding: "0 5px", fontFamily: mono, fontSize: "{components.code-inline.fontSize}", glyph: file }   # code-inline that opens something (a file's diff): the reference-pill colours on the code chip's geometry; the 1px hairline replaces 1px of padding so both chips sit the same height in a line [review]
-  code-listing:   { backgroundColor: "{colors.card}", borderColor: "{colors.border}", rounded: "{rounded.md}", fontFamily: mono, fontSize: 13px, lineHeight: 1.5, header: "{typography.caption}", headerColor: "{colors.fg-muted}", headerMinHeight: "{components.hit-target.min}" }   # a fenced block or a diff: the card surface on a hairline, a small header (language, copy as an unpainted `icon-button`); 13px is the one sanctioned off-scale size, for mono listings only [review]
+  code-listing:   { backgroundColor: "{colors.card}", borderColor: "{colors.border}", rounded: "{rounded.md}", fontFamily: mono, fontSize: "{typography.footnote.fontSize}", lineHeight: "{typography.footnote.lineHeight}", header: "{typography.caption}", headerColor: "{colors.fg-muted}", headerMinHeight: "{components.hit-target.min}" }   # a fenced block or a diff: the card surface on a hairline, a small header (language, copy as an unpainted `icon-button`); 13px is the one sanctioned off-scale size, for mono listings only [review]
   chat-turn:      { promptFill: "{colors.accent-soft}", promptBorder: "{colors.accent-border-soft}", promptText: "{colors.fg}", promptMaxWidth: "min(85%, 560px)", promptRounded: "{rounded.lg} {rounded.lg} 4px {rounded.lg}", headerMinHeight: "{rows.sm}", stepLineMinHeight: "{rows.sm}", stepLine: "{typography.body-sm}", stepLineColor: "{colors.fg-muted}", partsGap: 12px }   # one exchange with an agent: prompt bubble, then the agent's turn as one block on the canvas (no card) [review]
   disclosure:     { align: left, chevron: right, closedHeight: 52px, summaryPadding: "0 14px", bodyPadding: "12px 14px 14px" }   # collapsible details/summary header — the summary owns height+padding; the card's own padding is zeroed so cards align when closed · closed box and chevron [lint: disclosure-box, chevron-placement]; the rest [review]
   modal:          { rounded: "{rounded.lg}", closeSize: 34px, rowPadding: "12px 0", primaryButton: "{components.button-primary}" }   # editor <dialog> — heading-lg title + × close, label/value rows on a top-border divider, one full-width primary · close button and primary [lint: modal-header, modal-footer]; the rest [review]
   list-row:       { rowPadding: "{components.modal.rowPadding}", divider: "{colors.border-muted}" }   # repeating entries inside a card — flat rows spanning the card's width on a top hairline, never nested canvas-subtle cards (photo-ocr .history-item, post-photo-ocr#73) [review]
   scrollbar:      { width: 6px, track: transparent, thumbColor: "color-mix(in srgb, var(--fg-muted) 35%, transparent)", hoverColor: "color-mix(in srgb, var(--fg-muted) 65%, transparent)", activeColor: "{colors.fg-muted}", rounded: "{rounded.pill}", inset: "{spacing.xs}", minThumb: "{components.hit-target.min}" }   # thin thumb, no track or arrows; inset only in a rounded pane (Component contracts) [review]
-  settings-group: { pageInset: 20px, rounded: "{rounded.group}", border: none, contentPadding: "0 {spacing.md}", labelSize: 1rem, labelWeight: 700, labelColor: "{colors.fg-muted}", labelCase: sentence }   # the full Settings page: iOS-style inset groups, label outside and above each card (the vendored settings-group, project-scaffolding#850) [review]
-  action-row:     { minHeight: "{rows.md}", title: "{typography.body}", titleWeight: 600, meta: "{typography.body-sm}", metaColor: "{colors.fg-muted}", leadingToggles: 1, trailingAccessories: 1, extraVisibleActions: 1, accessorySize: "{components.hit-target.min}", destructiveColor: "{colors.danger-text}", filterAboveRows: 12, filterHeight: 44px, filterBorder: "{colors.control-border}", filterSheetAt: 2 }   # a list row that does something: tap the row = primary action, one trailing kebab/chevron, destructive only in the menu [review]
+  settings-group: { pageInset: 20px, rounded: "{rounded.group}", border: none, contentPadding: "0 {spacing.md}", labelSize: "{typography.body-sm.fontSize}", labelWeight: 600, labelColor: "{colors.fg-muted}", labelCase: sentence }   # the full Settings page: iOS-style inset groups, label outside and above each card (the vendored settings-group, project-scaffolding#850) [review]
+  action-row:     { minHeight: "{rows.md}", title: "{typography.headline}", titleWeight: 600, meta: "{typography.body-sm}", metaColor: "{colors.fg-muted}", leadingToggles: 1, trailingAccessories: 1, extraVisibleActions: 1, accessorySize: "{components.hit-target.min}", destructiveColor: "{colors.danger-text}", filterAboveRows: 12, filterHeight: 44px, filterBorder: "{colors.control-border}", filterSheetAt: 2 }   # a list row that does something: tap the row = primary action, one trailing kebab/chevron, destructive only in the menu [review]
   empty-state:    { iconSize: "{icons.size.feature}", gap: "{spacing.sm}", padding: "{spacing.xl} {spacing.md}", actionMinWidth: 96px, textColor: "{colors.fg-muted}" }   # icon + one-line reason + optional action, centered [review]
   icon-tile:      { rounded: "{rounded.md}", iconSize: "{icons.size.feature}", iconColor: "{colors.accent-fg}" }   # Home-screen rounded-square — one tile-* fill, centered Lucide glyph [review]
-  page-header:    { minHeight: "{rows.md}", padding: "0 14px", title: "{typography.body}", titleWeight: 700, context: "{typography.body-sm}", contextColor: "{colors.fg-muted}", trailingActions: 2, statusReadout: 1, actionSize: "{components.hit-target.min}" }   # every pane's first element — the vendored home-head: tab title, one context line, trailing theme toggle + Settings gear, always both, on every tab, plus at most one status readout [review]
-  toast:          { backgroundColor: "{colors.card}", textColor: "{colors.fg}", borderColor: "{colors.border}", rounded: "{rounded.md}", padding: "12px 18px", typography: "{typography.label}", fontWeight: 700, maxWidth: 560px, offsetAboveNav: 8px }   # neutral frosted toast (fleet-config#1200) — the nav-bar glass, centred above the nav; only a real error tints (danger), success never does · no green [lint: toast-neutral]; the rest [review]
+  page-header:    { minHeight: "{rows.md}", padding: "0 14px", title: "{typography.headline}", titleWeight: 600, context: "{typography.body-sm}", contextColor: "{colors.fg-muted}", trailingActions: 2, statusReadout: 1, actionSize: "{components.hit-target.min}" }   # every pane's first element — the vendored home-head: tab title, one context line, trailing theme toggle + Settings gear, always both, on every tab, plus at most one status readout [review]
+  toast:          { backgroundColor: "{colors.card}", textColor: "{colors.fg}", borderColor: "{colors.border}", rounded: "{rounded.md}", padding: "12px 18px", typography: "{typography.label}", fontWeight: 600, maxWidth: 560px, offsetAboveNav: 8px }   # neutral frosted toast (fleet-config#1200) — the nav-bar glass, centred above the nav; only a real error tints (danger), success never does · no green [lint: toast-neutral]; the rest [review]
   hit-target:     { min: 44px }   # minimum effective pointer-target square, app-wide — see Touch targets [lint: hit-target]
   avatar:         { size: 36px, rounded: "{rounded.md}", backgroundColor: "{colors.neutral-soft}", glyph: "{icons.size.nav-tab}", badgeSize: 12px, badgeRing: "{colors.card}", badgeAlive: "{colors.success}", badgeDown: "{colors.danger}" }   # a row's leading squircle; the corner badge means alive (up) or down (should be up), nothing else (fleet-config#1332) [review]
   meter:          { height: 6px, rounded: "{rounded.pill}", track: "{colors.neutral-soft}", fillUnderPace: "{colors.accent}", fillAheadOfPace: "{colors.attention}", fillCritical: "{colors.danger}", criticalAt: 90%, paceTick: 2px, allocationAttentionAt: 75% }   # a usage bar coloured by pace, not raw percent (fleet-config#1332); an allocation bar by headroom (fleet-config#1386) [review]
@@ -289,6 +292,48 @@ purpose: each holds a verified ratio, and a wide-gamut variant would move it.
 on P3 displays. Icon-tile glyphs are graphics, so they need 3:1 against the
 tile fill (WCAG 1.4.11), not 4.5:1. `[review]`
 
+### Colour roles
+
+The colours are the fleet's own; each role names the Apple semantic colour it
+stands for, and what it may colour. Apple's default blue, grey, green and red
+read 3.5, 3.3, 2.2 and 3.6:1 on white, under Apple's own 4.5:1 minimum for text
+up to 17pt, so their values are not taken. `[review]`
+
+**May colour:** `text` is `color` on words (4.5:1); `graphic` is an icon, dot,
+boundary or focus ring: `color`, `fill`, `stroke`, `border-color`,
+`outline-color` (3:1); `background` is `background-color`; `hairline` is the
+`border-color` of a card or divider (no floor). **On** lists the grounds a text or
+graphic role may sit on; `x-tint` is that colour at 16% over `card`. Every pair
+the table allows clears its floor in both themes, and `spec-contrast` reports
+one that does not. `[review]`
+
+| Color role | Apple semantic color | May colour | On |
+| --- | --- | --- | --- |
+| `canvas` | systemBackground | background | |
+| `canvas-subtle` | secondarySystemBackground | background | |
+| `card` | secondarySystemGroupedBackground | background | |
+| `neutral-soft` | systemFill | background | |
+| `accent-soft`, `accent-fill` | tint fill | background | |
+| `state-hover`, `state-pressed`, `state-selected` | systemGray5, systemGray4, tertiarySystemFill | background | |
+| `tile-green`, `tile-blue`, `tile-purple`, `tile-orange`, `tile-yellow` | systemGreen, systemBlue, systemPurple, systemOrange, systemYellow | background | |
+| `border` | opaqueSeparator | hairline | |
+| `border-muted` | separator | hairline, background | |
+| `accent-border-soft`, `accent-border-strong` | separator on a tint | hairline | |
+| `fg` | label | text, graphic | `canvas`, `canvas-subtle`, `card`, `neutral-soft`, `state-hover`, `state-pressed`, `accent-soft` |
+| `fg-muted` | secondaryLabel | text, graphic | `canvas`, `canvas-subtle`, `card` |
+| `state-hover-muted` | secondaryLabel on a fill | text, graphic | `state-hover` |
+| `state-pressed-muted` | secondaryLabel on a fill | text, graphic | `state-pressed` |
+| `state-selected-muted` | secondaryLabel on a fill | text, graphic | `state-selected` |
+| `accent` | link, tintColor | text, graphic | `canvas`, `canvas-subtle`, `card` |
+| `accent-text` | link on a tint | text, graphic | `canvas`, `card`, `accent-soft` |
+| `accent-fg` | white on a filled button | text, graphic | `accent-fill` |
+| `accent-fg` | white glyph on an icon tile | graphic | `tile-green`, `tile-blue`, `tile-purple`, `tile-orange`, `tile-yellow` |
+| `success`, `danger`, `attention` | systemGreen, systemRed, systemOrange | graphic, background | `canvas`, `card` |
+| `success-text` | systemGreen, darkened for text | text, graphic | `canvas`, `card`, `success-tint` |
+| `danger-text` | systemRed, darkened for text | text, graphic | `canvas`, `card`, `danger-tint` |
+| `attention-text` | systemOrange, darkened for text | text, graphic | `canvas`, `card`, `attention-tint` |
+| `control-border` | systemGray | graphic | `canvas`, `canvas-subtle`, `card` | `[review]`
+
 ### Theme switching (user-selectable)
 
 Every app ships **both** themes, user-selectable — never dark-only or OS-only. A
@@ -318,12 +363,34 @@ Reference impls: home-automation `app/webapp/static/index.html` + `main.js`
 
 ## Typography
 
-System font stack everywhere (no web-font payload, instant first paint). `[lint: font-stack, form-font-inherit]` Bold,
-tight headings; relaxed body. `[review]` The scale is whole pixels at a 16px root —
-12 / 14 / 16 / 20 / 24 / 32 — and the eight roles cover every text need: don't
-introduce ad-hoc sizes. `[lint: font-scale]`
+System font stack everywhere (no web-font payload, instant first paint). `[lint: font-stack, form-font-inherit]` Text
+follows Apple's default text styles (Human Interface Guidelines, Typography), and
+no screen sets a size outside this table. `[lint: font-scale]`
 
-- **Secondary lines use `body-sm`** (14px, regular): paths, status lines,
+| Role | Apple style | Size / line height | Weight | Outgoing size |
+| --- | --- | --- | --- | --- |
+| `tab-label` | Caption 1 | 12 / 16 | 600 | 11px |
+| `caption`: chips, badges, timestamps | Caption 1 | 12 / 16 | 600 | none |
+| `footnote`: code listing, and inline code inside 15px text | Footnote | 13 / 18 | 400 | none |
+| `body-sm`, `label`, `overline`, and inline code inside 17px text | Subheadline | 15 / 20 | 400 or 600 | 14px |
+| `body` | Body | 17 / 22 | 400 | 16px |
+| `headline`: row and card titles | Headline | 17 / 22 | 600 | 16px |
+| `heading-md`: section titles | Title 3 | 20 / 25 | 600 | none |
+| `heading-lg`: dialog titles, and every big number | Title 2 | 22 / 28 | 700 | 24px |
+| `heading-xl` | none | retired from app screens | | 32px | `[review]`
+
+- **Sizes are `rem` at a 16px root**, so the Text size setting scales them
+  (17px is `1.0625rem`, 15px `0.9375rem`, 13px `0.8125rem`, 22px `1.375rem`).
+  **Line heights are unitless ratios** of the table, one token per role, so a
+  component reads right inside an app that still sets the outgoing size. `[review]`
+- **Weight follows the style:** semibold up to Title 3, bold from Title 2. Weight
+  700 is never used under 22px. `[review]`
+- **At most four text sizes per screen.** Tab labels count. Code, icons and
+  projected slide content do not. `[review]`
+- **Rollout:** each changed role names its outgoing value (`fontSizeOutgoing` in
+  the front matter), and an app may carry either the new or the outgoing size
+  until the rollout closes. A third value is a finding. `[lint: token-values, font-scale]`
+- **Secondary lines use `body-sm`** (15px, regular): paths, status lines,
   "last run", the meta line under a row title. Helper copy is `body-sm` in
   `fg-muted` at regular weight, never italic, and at most one line under its
   group, shown only while it explains something on screen; a permanent note
@@ -334,22 +401,22 @@ introduce ad-hoc sizes. `[lint: font-scale]`
   visible as a line (fleet-config#1386). `[review]`
 - **`caption` (12px) is for chips, badges and timestamps only**, never for a
   line people read. `[review]`
-- **Code is mono at two sizes.** Inline code is the `code-inline` chip at
-  0.875em of the text around it (14px in body), never `caption`: a 12px chip
-  reads as a timestamp, not as code. A listing (a fenced block, a diff) is
-  13px / 1.5 on the `code-listing` frame. 13px is the one sanctioned size off
-  the 12 / 14 / 16 scale, and only for mono listings: mono glyphs are wider
-  than the system face, so 14px fits too few columns on a 390px phone and
-  12px is too small to read a diff on it. Use the stack `ui-monospace,
-  SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace`. Both sizes
-  and the dark fill are measured as `COMP-17` (fleet-config#1342). `[review]`
+- **Code is mono, at Footnote or Subheadline.** Inline code is the `code-inline`
+  chip, never `caption`: a 12px chip reads as a timestamp, not as code. It is
+  13px inside 15px text and 15px inside 17px text, which the chip writes as
+  0.875em of the text around it. A listing (a fenced block, a diff) is the
+  `footnote` role, 13/18, on the `code-listing` frame: mono glyphs are wider than
+  the system face, so 15px fits too few columns on a 390px phone and 12px is too
+  small to read a diff on it. Use the stack `ui-monospace, SFMono-Regular, Menlo,
+  Consolas, "Liberation Mono", monospace`. Both sizes and the dark fill are
+  measured as `COMP-17` (fleet-config#1342). `[review]`
 - **`label`** carries field and control labels and button text;
   **`heading-md`** titles a section or group inside a view. A heading is never
   rendered smaller than the body text it introduces (measured as `TYPE-07`,
   fleet-config#1341). `[review]`
 - **No label is set in capitals.** No role carries
   `text-transform: uppercase`. A list group header (e.g. a date
-  group) is the `overline` role: sentence case, 14px/600 in `fg-muted`, with
+  group) is the `overline` role: sentence case, 15px/600 in `fg-muted`, with
   no added letter spacing. Chips and badges are sentence case. Numbers and units are never
   transformed: "3M 33S" reads as mega, not minutes. Use weight, size and
   colour, not case, for hierarchy. `[lint: uppercase-role, overline-caps]`
@@ -422,6 +489,16 @@ and behavior stay the same: `[review]`
 Below 1100px, or on a coarse pointer at any width, nothing changes: the
 772px measure and the tab placement described in the Navigation contract
 apply. `[review]`
+
+**Spacing steps: 4, 8, 12, 16, 24 and 32px** (`spacing`). Apple publishes no
+spacing scale, so these are the fleet's. A padding, margin or gap off the steps
+is a finding, except the named component values: the chip's 2px; the inline code
+chip's 1px and 6px; the file chip's 5px; the 14px inset of the page header and
+the disclosure; the toast's 18px; the segmented control's 3px inset; the row
+menu's 2px anchor and row gap, 10px glyph-to-label gap and 1px Qt item margin;
+the nav bar's 21px margin; and the settings group's 20px page inset. Around a
+control with a visible shape leave about 12px, and about 24px around one without
+(Apple's guidance). `[review]`
 
 A
 single **`spacing.gutter` (12px)** sets every gap — between cards/tiles *and* from
@@ -566,9 +643,10 @@ healthy→failing transition. `[review]`
 
 ## Touch targets
 
-**Every non-navigation pointer target presents an effective hit area of at
-least `components.hit-target.min` (44×44px)** — the nav contract's 44px
-floor, generalized app-wide. `[lint: hit-target]` Two canonical ways to reach it: `[review]`
+**Every control presents an effective hit area of at least
+`components.hit-target.min` (44×44px)** `[lint: hit-target]`, with no tolerance: no control on
+a screen may be under it. The one exception is a link or a file chip inline in
+prose. Two canonical ways to reach it: `[review]`
 
 - **Isolated compact control** — keep the compact visual (e.g. a 34×34 icon
   button) and expand the hit area invisibly with one shared utility class
@@ -690,7 +768,7 @@ identically; treat every bullet as a hard requirement, not a suggestion. `[revie
   icon-only. `[lint: nav-tabs]` The icon is a **Lucide** glyph (see Icons). `[review]`
 - **At most five primary destinations** (`nav-bar.maxTabs`), `[lint: nav-tabs]` per HIG's
   five-tab ceiling and Material's three to five. Five is what keeps every
-  label legible at 320px. A sixth tab forces 11px labels and ~53px tabs, and
+  label legible at 320px. A sixth tab forces smaller labels and ~53px tabs, and
   pushes the nav toward icon-only. `[review]` **Settings is never a tab** `[lint: nav-tabs]`, at any nav
   size and in any app, however few tabs the app has: it is always the trailing
   gear in the page header (an `icon-button` gear beside the theme toggle),
@@ -842,7 +920,7 @@ hand-picked per app. `[review]`
   `[review]`
 - **page header** (`page-header`) — **the first element of every tab's pane**,
   so every tab opens the same way. It is one card row at `rows.md` (52px,
-  `0 14px` inset): a leading `icons.size.title` glyph plus a bold title that
+  `0 14px` inset): a leading `icons.size.title` glyph plus a semibold title that
   **names the current tab**, one ellipsized context line (`body-sm`,
   `fg-muted`; e.g. "3 running", "Last run 06:00"), and **at most two trailing
   icon buttons** at the 44px hit target: the theme toggle and the Settings
@@ -913,7 +991,7 @@ hand-picked per app. `[review]`
   fallback line is never a button (project-scaffolding#1411). `[review]`
 - **card** (`card`) — the base content group: `rounded.lg` (16px) surface at
   `spacing.md` padding on a hairline border. Its **header** is one row: a
-  leading `icons.size.title` glyph + a bold title (`label`/`body` weight 700),
+  leading `icons.size.title` glyph + a `headline` title,
   optional muted meta (`body-sm`, `fg-muted`), and a right-pinned chevron *or*
   meta value. A card that is collapsible drops its own padding to `0` and
   delegates to the disclosure contract (above). `[review]`
@@ -1020,10 +1098,10 @@ hand-picked per app. `[review]`
   only fire are never one. A painted or bordered verb inside a list row is
   measured as `COMP-14`, a glyph-only button in general as `COMP-05`. A **count chip** is not a verb: a button whose whole visible label is a plus and a number ("+3", "+3 more") discloses more of the same row and acts on nothing, so `COMP-14` skips it and it may keep its tag-like pill (fleet-config#1429, owner decision 2026-10-14). The exemption is the label, never the paint or the position: a painted "Archive", "+ Add" or any other word on the same row still fails.
   The **date tile** is the weekday over the day number in a 44px square
-  (the floor), today tinted `accent-soft`, all text at least 14px; the
+  (the floor), today tinted `accent-soft`, all text at least 15px; the
   title then says what the day *is* ("Booked", "Holiday") and the one meta
-  line gives the reason (parking-manager#113, #114). **Title:** `body` at weight
-  600, one line, truncated with an ellipsis, `[review]` never broken mid-word. `[lint: break-all]` **One
+  line gives the reason (parking-manager#113, #114). **Title:** `headline`,
+  one line, truncated with an ellipsis, `[review]` never broken mid-word. `[lint: break-all]` **One
   line on every width**, a kanban lane card included: the full title lives
   in the detail view or drawer and in the `title` attribute, and a
   two-line clamp counts as a wrap under COMP-07 (task-os#396; owner
@@ -1254,7 +1332,7 @@ hand-picked per app. `[review]`
   at `layout.measure`. It is **iOS-style inset groups**: each card inset
   `settings-group.pageInset` (about 20px) from the page edge, radius about
   20px, **no border**, its content `spacing.md` inside. A **group label sits
-  outside and above its card**: sentence case, 16px/700 (`labelSize`,
+  outside and above its card**: sentence case, 15px/600 (`labelSize`,
   `labelWeight`), `fg-muted`, never all caps. `[review]` The page is the
   vendored `settings-page` shell and every group label its
   `settings-group-label`; the `overline` role is not a Settings label (it
@@ -1432,7 +1510,7 @@ hand-picked per app. `[review]`
   collapse), then its parts in order at a 12px rhythm. Never one card per
   text fragment, each with its own "who · when" header (measured as `COMP-18`,
   fleet-config#1344). **Reply text follows
-  the type scale:** `##` is `heading-md`, `###` is body bold, so a heading
+  the type scale:** `##` is `heading-md`, `###` is `headline`, so a heading
   never renders smaller than the body around it. **Tool work is a quiet step
   line:** one flat `rows.sm` row per run of tool calls, chevron, a
   plain-words label in `body-sm` `fg-muted` ("Ran 2 commands, read 3
@@ -1466,7 +1544,7 @@ hand-picked per app. `[review]`
   overlay. The surface is the **nav-bar's glass**:
   the translucent card fill and its hairline, `backdrop-filter: blur(20px)
   saturate(1.25)` (with the `-webkit-` twin), `rounded.md`, `--shadow`.
-  Text is `fg`, `label` at weight 700, line-height 1.5, centred, padded
+  Text is `fg` in `label`, centred, padded
   `12px 18px`. **`width: max-content`** with `max-width: min(100vw - 24px,
   560px)` makes it one line whenever the message fits (without it the box
   shrinks to the 50vw left of its anchor and wraps at half the screen);
@@ -1483,7 +1561,7 @@ hand-picked per app. `[review]`
   the same in every app (fleet-config#1393; the owner asked for one ⋮ menu with
   one font, one glyph size and one placement). **Rows:** `rows.sm` (44px) tall,
   the `icons.size.inline` (16px) glyph then the label with a 10px gap and
-  `0 12px` padding, the label in `body` (1rem) at weight 500 in `fg`; no glyph
+  `0 12px` padding, the label in `body` at weight 500 in `fg`; no glyph
   where an item names none, and a brand mark, where an item has one, is 18px.
   **Surface:** a raised layer one step above the card it opens over —
   `canvas-subtle` in light, `border-muted` in dark (the values the vendored CSS
@@ -1656,11 +1734,11 @@ byte-for-byte components. `[review]`
 - **Do** ship the persisted Small / Default / Large text-size setting (`<app>.textsize`, stamped pre-paint as `html[data-textsize]`) — it is what makes the zoom lock acceptable. `[lint: text-size]`
 - **Do** render a repeating list of entries (history, activity log) as flat rows spanning their card on a hairline divider — never nested cards per entry. `[review]`
 - **Do** inset every list section (rounded cards inside the gutter) on phone and desktop, keep swipe actions on those inset rows with the reveal clipped to the card's radius, and put every filter, sort and view toggle of a view with two or more into one **Filters & sort** sheet whose trigger shows the active count. `[review]`
-- **Do** open Settings as a full page from the header gear: inset groups about 20px in, radius about 20px, no border, with a sentence-case 16px/700 muted label above each card. `[review]`
+- **Do** open Settings as a full page from the header gear: inset groups about 20px in, radius about 20px, no border, with a sentence-case 15px/600 muted label above each card. `[review]`
 - **Do** make a list row's primary action the row itself, with one leading slot (avatar, toggle or time), one trailing kebab for the rest, one shared renderer per kind of row (a variation is an optional field, never a fork), and a filter field above any list that can exceed ~12 rows. `[review]`
 - **Do** give every fact one home: other tabs show the same component in a smaller form, or nothing. `[review]`
 - **Do** pin every single-column stack grid's track to `minmax(0, 1fr)` — never a bare `1fr`/`auto`/implicit track behind a no-wrap or scrollable child. `[review]`
-- **Do** give every non-navigation pointer target a ≥44×44px *effective* hit area `[lint: hit-target]` — invisible expansion for isolated compact controls, real geometry for adjacent clusters; expanded rectangles never overlap. `[review]`
+- **Do** give every control a ≥44×44px *effective* hit area `[lint: hit-target]` — invisible expansion for isolated compact controls, real geometry for adjacent clusters; expanded rectangles never overlap. `[review]`
 - **Do** preserve and label last-known data when a background refresh fails (`Last updated … · live data unavailable`) and disable freshness-sensitive actions — stale state is never actionable. `[review]`
 - **Do** pair every colour-distinguished chart series with a non-colour cue (dash / point style / fill) and a viewport-aware tick budget. `[lint: chart-noncolor-cue, chart-tick-budget]`
 - **Don't** paint an icon-only button (a fill, border or shadow at rest), paint a verb on a list row, or resize a reference pill into a control box. `[review]`

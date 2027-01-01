@@ -59,15 +59,18 @@ colors:   # hex values and mixes [lint: token-values]; P3 twins [review]
   tile-purple-p3: "oklch(0.58 0.23 296)"
   tile-orange-p3: "oklch(0.57 0.17 45)"
   tile-yellow-p3: "oklch(0.57 0.13 75)"
-typography:   # sizes [lint: token-values, font-scale]; weights, line heights and case [review]
-  heading-xl: { fontFamily: "system-ui, -apple-system, Segoe UI, sans-serif", fontSize: 2rem,    fontWeight: 700, lineHeight: 1.15, letterSpacing: "-0.02em" }
-  heading-lg: { fontFamily: "system-ui, sans-serif", fontSize: 1.5rem,  fontWeight: 700, lineHeight: 1.2 }
-  heading-md: { fontFamily: "system-ui, sans-serif", fontSize: 1.25rem, fontWeight: 700, lineHeight: 1.25 }   # 20px — section / group title between body and heading-lg
-  body:       { fontFamily: "system-ui, sans-serif", fontSize: 1rem,    fontWeight: 400, lineHeight: 1.5 }
-  body-sm:    { fontFamily: "system-ui, sans-serif", fontSize: 0.875rem, fontWeight: 400, lineHeight: 1.45 }   # 14px — every secondary line: paths, status, "last run", row meta, helper copy
-  label:      { fontFamily: "system-ui, sans-serif", fontSize: 0.875rem, fontWeight: 600, lineHeight: 1.1 }   # 14px — field and control labels, button text
-  caption:    { fontFamily: "system-ui, sans-serif", fontSize: 0.75rem, fontWeight: 600, lineHeight: 1.1 }   # 12px — chips, badges and timestamps only
-  overline:   { fontFamily: "system-ui, sans-serif", fontSize: 0.875rem, fontWeight: 600, lineHeight: 1.1 }   # 14px in fg-muted — list group headers only (date groups), in sentence case with no added tracking; never a Settings group label
+typography:   # sizes, new or outgoing [lint: token-values, font-scale]; weights, line heights and case [review]
+  heading-xl: { fontSizeOutgoing: 2rem }   # retired from app screens: no new use; accepted until the Apple text-style rollout closes
+  heading-lg: { fontFamily: "system-ui, sans-serif", fontSize: 1.375rem,  fontWeight: 700, lineHeight: 1.2727, fontSizeOutgoing: 1.5rem }   # 22/28, Title 2: dialog titles and every big number
+  heading-md: { fontFamily: "system-ui, sans-serif", fontSize: 1.25rem,   fontWeight: 600, lineHeight: 1.25 }   # 20/25, Title 3: section and group titles
+  headline:   { fontFamily: "system-ui, sans-serif", fontSize: 1.0625rem, fontWeight: 600, lineHeight: 1.2941, fontSizeOutgoing: 1rem }   # 17/22, Headline: row and card titles
+  body:       { fontFamily: "system-ui, sans-serif", fontSize: 1.0625rem, fontWeight: 400, lineHeight: 1.2941, fontSizeOutgoing: 1rem }   # 17/22, Body
+  body-sm:    { fontFamily: "system-ui, sans-serif", fontSize: 0.9375rem, fontWeight: 400, lineHeight: 1.3333, fontSizeOutgoing: 0.875rem }   # 15/20, Subheadline: every secondary line (paths, status, "last run", row meta, helper copy)
+  label:      { fontFamily: "system-ui, sans-serif", fontSize: 0.9375rem, fontWeight: 600, lineHeight: 1.3333, fontSizeOutgoing: 0.875rem }   # 15/20, Subheadline: field and control labels, button text
+  overline:   { fontFamily: "system-ui, sans-serif", fontSize: 0.9375rem, fontWeight: 600, lineHeight: 1.3333, fontSizeOutgoing: 0.875rem }   # 15/20, Subheadline, in fg-muted: list group headers only (date groups), in sentence case with no added tracking; never a Settings group label (that is `settings-group.label*`)
+  footnote:   { fontFamily: "system-ui, sans-serif", fontSize: 0.8125rem, fontWeight: 400, lineHeight: 1.3846 }   # 13/18, Footnote: mono code only (a listing, and inline code inside 15px text)
+  caption:    { fontFamily: "system-ui, sans-serif", fontSize: 0.75rem,   fontWeight: 600, lineHeight: 1.3333 }   # 12/16, Caption 1: chips, badges and timestamps only
+  tab-label:  { fontFamily: "system-ui, sans-serif", fontSize: 0.75rem,   fontWeight: 600, lineHeight: 1.3333, fontSizeOutgoing: 0.6875rem }   # 12/16, Caption 1: the nav tabs' labels
 rounded:   # [lint: token-values]
   sm:   8px
   md:   12px
@@ -90,7 +93,7 @@ rows:   # [lint: row-height-scale]
 components:
   card:           { backgroundColor: "{colors.card}", textColor: "{colors.fg}", rounded: "{rounded.lg}", padding: "{spacing.md}" }   # [review]
   button-primary: { backgroundColor: "{colors.accent-fill}", textColor: "{colors.accent-fg}", borderColor: "{colors.accent-border-strong}", rounded: "{rounded.md}", typography: "{typography.label}", height: 48px }   # · token fill [lint: button-tiers]; the rest [review]
-  button-tint:     { backgroundColor: "{colors.accent-soft}", textColor: "{colors.accent-text}", borderColor: "{colors.accent-border-soft}", rounded: "{rounded.md}", fontWeight: 700, height: 48px }   # secondary emphasis — structural, identical to Light (see design.md) · token fill and accent text [lint: button-tiers]; the rest [review]
+  button-tint:     { backgroundColor: "{colors.accent-soft}", textColor: "{colors.accent-text}", borderColor: "{colors.accent-border-soft}", rounded: "{rounded.md}", fontWeight: 600, height: 48px }   # secondary emphasis — structural, identical to Light (see design.md) · token fill and accent text [lint: button-tiers]; the rest [review]
   button-ghost:    { backgroundColor: transparent, borderColor: "{colors.border}", textColor: "{colors.fg-muted}", rounded: "{rounded.md}" }   # ghost = TRANSPARENT fill on a hairline border — structural, identical to Light · transparent fill [lint: button-tiers]; the rest [review]
   button-surface:  { backgroundColor: "{colors.border-muted}", borderColor: "{colors.border}", textColor: "{colors.fg}", rounded: "{rounded.md}", height: "{components.control.height}" }   # LABELLED utility/toolbar button at the control height — a glyph-only control is the icon-button; dark fill is the control fill (border-muted #21262d), not true black, and the label is fg (12.88:1; fg-muted would be 4.08:1) (fleet-config#1375) · token fill [lint: button-tiers]; the rest [review]
   button-disabled: { backgroundColor: "{colors.border-muted}", borderColor: "{colors.border}", textColor: "{colors.fg-muted}" }   # ONE disabled recipe for every tier, both themes (home-automation#362); dark fill is the control fill (border-muted #21262d), not true black (fleet-config#1368) [review]
@@ -107,17 +110,17 @@ components:
   reference-pill: { backgroundColor: "{colors.accent-soft}", textColor: "{colors.accent-text}", borderColor: "{colors.accent-border-soft}", rounded: "{rounded.pill}", padding: "{components.chip.padding}", typography: "{components.chip.typography}" }   # a link to something openable — structural, identical to Light (see design.md) [review]
   code-inline:    { backgroundColor: "{colors.neutral-soft}", textColor: "{colors.fg}", rounded: "{rounded.code}", padding: "1px 6px", fontFamily: mono, fontSize: 0.875em }   # structural, identical to Light (see design.md) [review]
   file-chip:      { backgroundColor: "{colors.accent-soft}", textColor: "{colors.accent-text}", borderColor: "{colors.accent-border-soft}", rounded: "{components.code-inline.rounded}", padding: "0 5px", fontFamily: mono, fontSize: "{components.code-inline.fontSize}", glyph: file }   # structural, identical to Light (see design.md) [review]
-  code-listing:   { backgroundColor: "{colors.card}", borderColor: "{colors.border}", rounded: "{rounded.md}", fontFamily: mono, fontSize: 13px, lineHeight: 1.5, header: "{typography.caption}", headerColor: "{colors.fg-muted}", headerMinHeight: "{components.hit-target.min}" }   # structural, identical to Light (see design.md) [review]
+  code-listing:   { backgroundColor: "{colors.card}", borderColor: "{colors.border}", rounded: "{rounded.md}", fontFamily: mono, fontSize: "{typography.footnote.fontSize}", lineHeight: "{typography.footnote.lineHeight}", header: "{typography.caption}", headerColor: "{colors.fg-muted}", headerMinHeight: "{components.hit-target.min}" }   # structural, identical to Light (see design.md) [review]
   chat-turn:      { promptFill: "{colors.accent-soft}", promptBorder: "{colors.accent-border-soft}", promptText: "{colors.fg}", promptMaxWidth: "min(85%, 560px)", promptRounded: "{rounded.lg} {rounded.lg} 4px {rounded.lg}", headerMinHeight: "{rows.sm}", stepLineMinHeight: "{rows.sm}", stepLine: "{typography.body-sm}", stepLineColor: "{colors.fg-muted}", partsGap: 12px }   # structural, identical to Light (see design.md) [review]
   disclosure:     { align: left, chevron: right, closedHeight: 52px, summaryPadding: "0 14px", bodyPadding: "12px 14px 14px" }   # collapsible details/summary header — structural, identical to Light (see design.md) · closed box and chevron [lint: disclosure-box, chevron-placement]; the rest [review]
   modal:          { rounded: "{rounded.lg}", closeSize: 34px, rowPadding: "12px 0", primaryButton: "{components.button-primary}" }   # editor <dialog> — structural, identical to Light (see design.md) · close button and primary [lint: modal-header, modal-footer]; the rest [review]
   list-row:       { rowPadding: "{components.modal.rowPadding}", divider: "{colors.border-muted}" }   # repeating entries inside a card — structural, identical to Light (see design.md) [review]
   scrollbar:      { width: 6px, track: transparent, thumbColor: "color-mix(in srgb, var(--fg-muted) 35%, transparent)", hoverColor: "color-mix(in srgb, var(--fg-muted) 65%, transparent)", activeColor: "{colors.fg-muted}", rounded: "{rounded.pill}", inset: "{spacing.xs}", minThumb: "{components.hit-target.min}" }   # same mixes over the dark fg-muted; geometry identical to Light (see design.md) [review]
-  settings-group: { pageInset: 20px, rounded: "{rounded.group}", border: none, contentPadding: "0 {spacing.md}", labelSize: 1rem, labelWeight: 700, labelColor: "{colors.fg-muted}", labelCase: sentence }   # the full Settings page: inset groups — structural, identical to Light (see design.md) [review]
-  action-row:     { minHeight: "{rows.md}", title: "{typography.body}", titleWeight: 600, meta: "{typography.body-sm}", metaColor: "{colors.fg-muted}", leadingToggles: 1, trailingAccessories: 1, extraVisibleActions: 1, accessorySize: "{components.hit-target.min}", destructiveColor: "{colors.danger-text}", filterAboveRows: 12, filterHeight: 44px, filterBorder: "{colors.control-border}", filterSheetAt: 2 }   # tap the row = primary action — structural, identical to Light (see design.md) [review]
+  settings-group: { pageInset: 20px, rounded: "{rounded.group}", border: none, contentPadding: "0 {spacing.md}", labelSize: "{typography.body-sm.fontSize}", labelWeight: 600, labelColor: "{colors.fg-muted}", labelCase: sentence }   # the full Settings page: inset groups — structural, identical to Light (see design.md) [review]
+  action-row:     { minHeight: "{rows.md}", title: "{typography.headline}", titleWeight: 600, meta: "{typography.body-sm}", metaColor: "{colors.fg-muted}", leadingToggles: 1, trailingAccessories: 1, extraVisibleActions: 1, accessorySize: "{components.hit-target.min}", destructiveColor: "{colors.danger-text}", filterAboveRows: 12, filterHeight: 44px, filterBorder: "{colors.control-border}", filterSheetAt: 2 }   # tap the row = primary action — structural, identical to Light (see design.md) [review]
   empty-state:    { iconSize: "{icons.size.feature}", gap: "{spacing.sm}", padding: "{spacing.xl} {spacing.md}", actionMinWidth: 96px, textColor: "{colors.fg-muted}" }   # icon + one-line reason + optional action, centered [review]
   icon-tile:      { rounded: "{rounded.md}", iconSize: "{icons.size.feature}", iconColor: "{colors.accent-fg}" }   # Home-screen rounded-square — one tile-* fill, centered Lucide glyph [review]
-  page-header:    { minHeight: "{rows.md}", padding: "0 14px", title: "{typography.body}", titleWeight: 700, context: "{typography.body-sm}", contextColor: "{colors.fg-muted}", trailingActions: 2, statusReadout: 1, actionSize: "{components.hit-target.min}" }   # every pane's first element — structural, identical to Light (see design.md) [review]
+  page-header:    { minHeight: "{rows.md}", padding: "0 14px", title: "{typography.headline}", titleWeight: 600, context: "{typography.body-sm}", contextColor: "{colors.fg-muted}", trailingActions: 2, statusReadout: 1, actionSize: "{components.hit-target.min}" }   # every pane's first element — structural, identical to Light (see design.md) [review]
   hit-target:     { min: 44px }   # minimum effective pointer-target square — structural, identical to Light (see design.md Touch targets) [lint: hit-target]
   avatar:         { size: 36px, rounded: "{rounded.md}", backgroundColor: "{colors.neutral-soft}", glyph: "{icons.size.nav-tab}", badgeSize: 12px, badgeRing: "{colors.card}", badgeAlive: "{colors.success}", badgeDown: "{colors.danger}" }   # a row's leading squircle, alive/down badge — structural, identical to Light (see design.md) [review]
   meter:          { height: 6px, rounded: "{rounded.pill}", track: "{colors.neutral-soft}", fillUnderPace: "{colors.accent}", fillAheadOfPace: "{colors.attention}", fillCritical: "{colors.danger}", criticalAt: 90%, paceTick: 2px, allocationAttentionAt: 75% }   # a usage bar coloured by pace, an allocation bar by headroom — structural, identical to Light (see design.md) [review]
@@ -213,8 +216,8 @@ is showing. `[lint: text-size]`
 
 ## Typography
 
-Unchanged from the Light theme: `[review]` the same system font stack, the same eight
-roles on the same whole-pixel scale, and the same case rule (no label in
+Unchanged from the Light theme: `[review]` the same system font stack, the same
+Apple text styles and four-size cap, and the same case rule (no label in
 capitals, `overline` included). `[lint: font-stack, font-scale, uppercase-role, overline-caps]`
 
 ## Layout

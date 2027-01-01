@@ -145,18 +145,23 @@ def map_tokens(
     spec_name = {var: "--" + role.split(".", 1)[1] for role, var in chosen.items()}
     for role, candidates in ALIASES.items():
         spec_vals = {"light": spec_light.get(role), "dark": spec_dark.get(role)}
-        if spec_vals["light"] is None and spec_vals["dark"] is None:
+        # During a rollout the spec names the value it is leaving (`<key>Outgoing`) and an app
+        # may carry either. A retired role has only that one.
+        outgoing = {"light": spec_light.get(f"{role}Outgoing"), "dark": spec_dark.get(f"{role}Outgoing")}
+        retired = spec_vals["light"] is None and spec_vals["dark"] is None
+        if retired and outgoing["light"] is None and outgoing["dark"] is None:
             continue
         var = chosen.get(role)
         if var is None:
-            if role not in OPTIONAL_ROLES:
+            if role not in OPTIONAL_ROLES and not retired:
                 missing.append({"role": role, "candidates": candidates})
             continue
         claimed.add(var)
         for theme in ("light", "dark"):
-            spec_v = spec_vals[theme]
-            if spec_v is None:
+            accepted = [v for v in (spec_vals[theme], outgoing[theme]) if v is not None]
+            if not accepted:
                 continue
+            spec_v = accepted[0]
             got = app[theme].get(var)
             if got is None:
                 # dark themes inherit theme-invariant structural tokens from
@@ -168,13 +173,13 @@ def map_tokens(
                         == normalize_value(spec_vals["dark"] or "")):
                     continue
                 drift.append({"role": role, "var": var, "theme": theme,
-                              "app": None, "spec": spec_v,
+                              "app": None, "spec": spec_v, "accepted": accepted,
                               "file": fname, "line": 0, "kind": "missing-theme-value"})
                 continue
             app_v, line = got
-            if normalize_value(_spec_refs(app_v, spec_name)) != normalize_value(spec_v):
+            if normalize_value(_spec_refs(app_v, spec_name)) not in {normalize_value(v) for v in accepted}:
                 drift.append({"role": role, "var": var, "theme": theme,
-                              "app": app_v, "spec": spec_v,
+                              "app": app_v, "spec": spec_v, "accepted": accepted,
                               "file": fname, "line": line, "kind": "value-drift"})
             else:
                 matches.append({"role": role, "var": var, "theme": theme})
