@@ -228,6 +228,15 @@ from `docs/`, so it is read. The rule is `design_lint/files.py`'s `app_files`.
       that cannot be read is a finding. Projected slides are left out only
       through `[design] slide_styles` in `.fleet.toml`; one line takes
       `type-style-exempt: <reason>`. Opt-in.
+    - **color-role** — a colour role outside the job the spec's table gives it
+      (design.md Colour roles): a role with no `text` on `color` (a surface or
+      border colour, a status base where its `-text` twin belongs), a role with
+      no `background` behind words (a rule that sets `color` too), and
+      `fg-muted` words on a ground under 4.5:1 in either theme. `var()` chains
+      are followed; a `color-mix()` is a new colour. Left out: icons, dots,
+      rings and masks, a background with no words, borders, outlines, `fill`,
+      `stroke`, and the contrast of a disabled control. One line takes
+      `color-role-exempt: <reason>`. Opt-in.
     - **break-all** — `word-break: break-all` on a selector that is not a
       path, hash, URL or code string. Names want `overflow-wrap: anywhere`.
     - **glyph-icons** — arrow (U+2190–21FF) and geometric-shape
@@ -390,7 +399,7 @@ from `docs/`, so it is read. The rule is `design_lint/files.py`'s `app_files`.
     `[design_lint_ratchet] switch_on` names it (`design_lint/opt_in.py`;
     `palette-role`, `shadow-layer`, `decorative-gradient`, `tint-mix`,
     `radius-role`, `accent-stripe`, `padded-counter`, `overline-caps`,
-    `js-color-literal`, `type-style`, `hit-target-axis` and `vendored-class-override`). The status it would have is in `raised_status`.
+    `js-color-literal`, `type-style`, `hit-target-axis`, `color-role` and `vendored-class-override`). The status it would have is in `raised_status`.
     `filing` never lists it: until a repo switches the contract on, the finding
     is reported and not filed.
   - **`ACCEPTED`** — a WARN/FAIL a repo already examined and accepted, via a
