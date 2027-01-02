@@ -67,7 +67,8 @@ def _used(window: Dict[str, Any]) -> str:
 def _format_rate_limit_lines(rows: Optional[List[Dict[str, Any]]], error: Optional[str]) -> List[str]:
     """Claude's weekly window, then Gemini's two windows when the launcher sends
     an `antigravity` row — `?` with the reason when there is no reading, never
-    `None%`. Rows that could not be read leave both unknown: that is not the same
+    `None%`. A Gemini window the launcher could not measure names its reason
+    after the tokens. Rows that could not be read leave both unknown: that is not the same
     as a launcher with no Gemini row, which prints no Gemini line."""
     if rows is None:
         why = f"(rate limits unreadable: {error})"
@@ -92,11 +93,13 @@ def _format_rate_limit_lines(rows: Optional[List[Dict[str, Any]]], error: Option
     if state != "available":
         lines.append(f"gemini_5h=? gemini_7d=? ({state or '?'}: {gemini.get('reason') or '?'})")
         return lines
-    parts = []
+    parts, unknown = [], []
     for token, key in (("gemini_5h", "five_hour"), ("gemini_7d", "weekly")):
         window = gemini.get(key) or {}
         parts.append(f"{token}={_used(window)} resets={window.get('resets_at') or '?'}")
-    lines.append(" ".join(parts))
+        if _used(window) == "?" and window.get("reason"):
+            unknown.append(f"({token} unknown: {window['reason']})")
+    lines.append(" ".join(parts + unknown))
     return lines
 
 

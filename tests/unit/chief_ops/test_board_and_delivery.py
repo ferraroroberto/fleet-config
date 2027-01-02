@@ -639,4 +639,13 @@ def test_delivery_refuses_illegal_transitions() -> None:
 
 test_delivery_refuses_illegal_transitions()
 
+# ---- the Gemini line ----------------------------------------------------------
+
+_mute_row = {"harness": "antigravity", "state": "available", "five_hour": {"used_percentage": 0.1},
+             "weekly": {"used_percentage": None, "reason": "running_window_reports_no_use"}}
+_mute_out = co.format_board_digest({}, quota=([_mute_row], None))
+check("gemini_7d=? resets=? (gemini_7d unknown: running_window_reports_no_use)" in _mute_out
+      and "gemini_7d=0" not in _mute_out,
+      "fc#2793: a Gemini window the launcher could not measure reads unknown with its reason, never 0%")
+
 _h.report_and_exit("test_board_and_delivery")
