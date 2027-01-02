@@ -89,6 +89,25 @@ with tempfile.TemporaryDirectory() as td:
     _c, _l, calls = run_check(host=None, result=(3, "MAC_PREMERGE=unknown reason=no host\n"))
     check(len(calls) == 1, "an unset host is the script's unknown, not a skip")
 
+# ---- the caller's timeout outlasts the scaffold script's worst case, so the script's verdict ends a slow run ----
+# Tests 600 + cold install 900 + busy-Mac wait 900 + SSH slack 300, plus a full 64 MiB bundle at 256 KiB/s.
+SCRIPT_WORST_CASE_S = 600 + 900 + 900 + 300 + 256
+
+
+def slow_script(argv, *, timeout: float, **_kwargs):
+    """``subprocess.run`` for a script that takes its worst case, with no time actually passing."""
+    if SCRIPT_WORST_CASE_S >= timeout:
+        raise mp.subprocess.TimeoutExpired(argv, timeout)
+    return mp.subprocess.CompletedProcess(argv, 0, "MAC_PREMERGE=pass waited=900\n")
+
+
+real_run, mp.subprocess.run = mp.subprocess.run, slow_script
+try:
+    code, output = mp._run(["mac_premerge.py"], {})
+finally:
+    mp.subprocess.run = real_run
+check((code, output) == (0, "MAC_PREMERGE=pass waited=900\n"), f"a worst-case run is not cut off: {(code, output)}")
+
 # ---- Git Bash's ssh drops empty arguments: Windows' OpenSSH goes first when it exists ----
 with tempfile.TemporaryDirectory() as td:
     native = Path(td) / "System32" / "OpenSSH"

@@ -327,7 +327,7 @@ Decision below is driven by the project's `## CI expectations` block
   and any default-branch sync):
   `E:/automation/fleet-config/.venv/Scripts/python.exe $HOME/.claude/skills/_lib/mac_premerge/check.py .`
   It decides from `.fleet.toml` `[ci.nightly]` and the `/e2e` routing whether the
-  Mac applies, and can take about 30 minutes: where the shell tool's limit is
+  Mac applies, and can take about 50 minutes: where the shell tool's limit is
   shorter, start it in the background and wait for it inside this turn. Act on
   its last line:
   - `MAC_PREMERGE=pass` → merge; report a `flaky=N`.
