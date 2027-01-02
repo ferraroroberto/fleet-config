@@ -328,6 +328,7 @@
     "slides_lint_deck": 2,
     "slides_rebase_deck": 1,
     "spacing_rules": 1,
+    "spacing_step": 1,
     "spawn_flake_trend": 8,
     "stall_probe": 5,
     "standalone_discovery": 1,

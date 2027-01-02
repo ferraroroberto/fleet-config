@@ -12,7 +12,7 @@ stdlib only.
 """
 from __future__ import annotations
 
-from typing import List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 Derived = Tuple[Optional[float], List[object], Optional[str]]
 
@@ -82,3 +82,10 @@ def tight_controls(m: dict, not_applicable: str) -> Derived:
     if not pairs:
         return None, [], f"{not_applicable}: no two neighbouring controls with a visible shape"
     return 0.0, [], None
+
+
+def derived(not_applicable: str) -> Dict[str, Callable[..., Derived]]:
+    """This module's rules as `evaluate`'s derived metrics, keyed by metric path."""
+    rules = {"spacing.stack_gap_violations": stack_gaps, "spacing.kv_wide_violations": kv_wide,
+             "spacing.tight_control_violations": tight_controls}
+    return {path: lambda m, rule, ctx, score=score: score(m, not_applicable) for path, score in rules.items()}
