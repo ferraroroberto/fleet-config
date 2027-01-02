@@ -3,7 +3,7 @@
 `contracts()` is a thin orchestrator — it builds the shared `_ContractsCtx`
 once and runs `_CONTRACT_CHECKS` in numbered order. Each check lives in the
 per-concern module its subject belongs to (a11y, controls, modal, nav, icons,
-charts, states, typography, vendored_tokens, page_foot, color_scheme, dark_fills, foundations, palette, shadows, gradients, tints, radius, stripes, counters, settings_markup, class_override, js_colors, type_style, color_roles), so adding a design.md rule
+charts, states, typography, vendored_tokens, page_foot, color_scheme, dark_fills, foundations, palette, shadows, gradients, tints, radius, stripes, counters, settings_markup, class_override, js_colors, type_style, color_roles, spacing_step), so adding a design.md rule
 means editing one small file and adding one row to the tuple below, not
 growing a single 1200-line section.
 """
@@ -78,6 +78,7 @@ from .palette import _check_palette_role
 from .radius import _check_radius_role
 from .settings_markup import _check_settings_markup
 from .shadows import _check_shadow_layer
+from .spacing_step import _check_spacing_step
 from .states import _check_async_lifecycle
 from .stripes import _check_accent_stripe
 from .tints import _check_tint_mix
@@ -149,6 +150,7 @@ _CONTRACT_CHECKS: Tuple[Callable[["_ContractsCtx"], List[dict]], ...] = (
     _check_js_color_literal,
     _check_type_style,
     _check_color_role,
+    _check_spacing_step,
 )
 
 #: Checks that judge what an app adds around the components, so the repo that publishes them has no answer.

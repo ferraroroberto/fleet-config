@@ -601,6 +601,11 @@ def _d_kv_wide(m: dict, rule: Rule, ctx: dict) -> Derived:
     return gap_rule.kv_wide(m, NOT_APPLICABLE)
 
 
+def _d_tight_controls(m: dict, rule: Rule, ctx: dict) -> Derived:
+    """LAYOUT-14: neighbouring controls too close together (`gap_rule.tight_controls`)."""
+    return gap_rule.tight_controls(m, NOT_APPLICABLE)
+
+
 def _d_chip_dense(m: dict, rule: Rule, ctx: dict) -> Derived:
     return tells_rules.chip_dense_lists(m, int(rule.params.get("min_rows", 4)), float(rule.params.get("share", 0.5)), NOT_APPLICABLE)
 
@@ -612,6 +617,7 @@ def _d_eyebrows(m: dict, rule: Rule, ctx: dict) -> Derived:
 DERIVED: Dict[str, Callable[[dict, Rule, dict], tuple]] = {
     "spacing.stack_gap_violations": _d_stack_gaps,
     "spacing.kv_wide_violations": _d_kv_wide,
+    "spacing.tight_control_violations": _d_tight_controls,
     "tells.extra_primary_count": lambda m, rule, ctx: tells_rules.extra_primaries(m, NOT_APPLICABLE),
     "tells.chip_dense_lists": _d_chip_dense,
     "tells.eyebrow_count": _d_eyebrows,

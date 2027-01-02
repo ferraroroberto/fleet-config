@@ -94,4 +94,18 @@ check(verdict("LAYOUT-13", spacing(kv_wide=[kv], kv_wide_count=1, kv_unread_list
 check(verdict("LAYOUT-13", spacing(kv_scan_truncated=True))["status"] == "unmeasured", "LAYOUT-13: a scan that stopped at its bound is not confirmed")
 check(verdict("LAYOUT-13", None, drop=True)["status"] == "unmeasured", "LAYOUT-13: a screen with no spacing reading is unmeasured")
 
+# ---- LAYOUT-14
+r14 = next((r for r in rubric.rules if r.id == "LAYOUT-14"), None)
+check(r14 is not None and r14.severity == "P3" and r14.devices == ["iphone", "android"] and rubric.params["control_gap_min"]["token"] == "spacing.gutter",
+      f"LAYOUT-14: a P3 phone rule on spacing.gutter -- {r14}")
+check(measure.default_params(control_gap_min=8)["controlGapMin"] == 8.0, "the page script receives the control gap")
+reading = {"control_pairs_read": 3, "tight_controls": [], "tight_controls_count": 0, "control_scan_truncated": False}
+check(verdict("LAYOUT-14", spacing(**reading))["status"] == "pass", "LAYOUT-14: controls a step apart pass")
+near = {"sel": "button#save", "next": "button#share", "gap_px": 8, "why": "8px between button#save and button#share (under 12px)"}
+check(verdict("LAYOUT-14", spacing(**{**reading, "tight_controls": [near], "tight_controls_count": 1}))["status"] == "fail",
+      "LAYOUT-14: a pair 8px apart fails")
+check(verdict("LAYOUT-14", spacing(**{**reading, "control_scan_truncated": True}))["status"] == "unmeasured",
+      "LAYOUT-14: a scan that stopped at its bound is not confirmed")
+check(verdict("LAYOUT-14", spacing())["status"] == "unmeasured", "LAYOUT-14: a reading without its count is unmeasured")
+
 _h.report_and_exit("test_spacing_rules")

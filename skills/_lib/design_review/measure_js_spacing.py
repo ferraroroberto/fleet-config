@@ -1,7 +1,8 @@
 """The spacing section of the in-page measurement script `measure.py` assembles.
 
-Two reads of rendered geometry, between `measure_js_core.py`'s sections and `measure_js_layout.py`'s: the gap between
-stacked siblings (LAYOUT-12) and the distance from a key's text to its value in a list of key/value rows (LAYOUT-13).
+Three reads of rendered geometry, between `measure_js_core.py`'s sections and `measure_js_layout.py`'s: the gap between
+stacked siblings (LAYOUT-12), the distance from a key's text to its value in a list of key/value rows (LAYOUT-13) and
+the space between neighbouring controls that draw a shape (LAYOUT-14).
 It continues `measure_js_core.py`'s function body (it uses its `q`, `visible`, `sel`, `filled`, `rgba`, `pane`,
 `dialog` and `layerOf` helpers), so it is only valid JS between the two halves.
 
@@ -11,6 +12,8 @@ Read only: it opens, clicks and scrolls nothing. Scoring is `gap_rule.py`.
             stack_scan_truncated
     spacing.kv_lists_read, kv_wide [{sel, rows, min_gap_px, key, value}], kv_wide_count, kv_unread_lists,
             kv_scan_truncated
+    spacing.control_pairs_read, tight_controls [{sel, next, gap_px, why}], tight_controls_count,
+            control_scan_truncated
 """
 
 MEASURE_JS_SPACING = r"""
@@ -131,7 +134,39 @@ MEASURE_JS_SPACING = r"""
       if (worst.gap > kvMax + TOL) { kvBadCount++; if (kvBad.length < ITEM_CAP)
         kvBad.push({ sel: sel(c), rows: inline.length, min_gap_px: Math.round(worst.gap), key: txt(worst.k).slice(0, 24), value: txt(worst.v).slice(0, 24) }); }
     });
-    return { stack_pairs_read: pairs, stack_gap_bad: stackBad, stack_gap_bad_count: stackBadCount, stack_scan_truncated: list.length > CONTAINER_MAX,
+    // ---- neighbouring controls (LAYOUT-14): two that draw a shape and face each other across less than the step.
+    const CONTROL_MAX = 800, controlMin = +params.controlGapMin || 12;
+    const JOINED = '.segmented, .tabs, nav, [role=tablist], [role=radiogroup], [role=menu], [role=menubar], [role=listbox]';
+    const shadowed = (s) => s.boxShadow !== 'none' && s.boxShadow.split(/,(?![^(]*\))/).some(l => !/inset|rgba\(0, 0, 0, 0\)/.test(l));
+    // A single hairline (a list row's divider) is no shape: a border counts from three sides.
+    const shaped = (el) => { const s = getComputedStyle(el);
+      const sides = ['Top', 'Right', 'Bottom', 'Left'].filter(side => (parseFloat(s['border' + side + 'Width']) || 0) >= 1 && s['border' + side + 'Style'] !== 'none' && rgba(s['border' + side + 'Color'])[3] > 0.05);
+      return sides.length >= 3 || shadowed(s) || filled(el); };
+    const found = new Set();
+    roots.forEach(root => root.querySelectorAll(CONTROL).forEach(e => { if (!e.closest(JOINED) && visible(e)) found.add(e); }));
+    const controls = [...found].slice(0, CONTROL_MAX).filter(shaped)
+      .map(el => ({ el, r: el.getBoundingClientRect(), layer: layerOf(el) })).filter(x => x.r.width >= 8 && x.r.height >= 8);
+    // Two touching controls with square corners where they meet are drawn as one joined group.
+    const square = (el, corners) => corners.every(c => !(parseFloat(getComputedStyle(el)['border' + c + 'Radius']) || 0));
+    const tight = []; let controlPairs = 0, tightCount = 0;
+    controls.forEach((a, i) => controls.slice(i + 1).forEach(other => {
+      if (a.layer !== other.layer || a.el.contains(other.el) || other.el.contains(a.el)) return;
+      const acrossX = Math.min(a.r.right, other.r.right) - Math.max(a.r.left, other.r.left);
+      const acrossY = Math.min(a.r.bottom, other.r.bottom) - Math.max(a.r.top, other.r.top);
+      const beside = acrossY > 2 && acrossX <= TOL, under = acrossX > 2 && acrossY <= TOL;
+      if (!beside && !under) return;
+      controlPairs++;
+      const gap = -(beside ? acrossX : acrossY);
+      if (gap >= controlMin - TOL) return;
+      const [first, second] = (beside ? a.r.left <= other.r.left : a.r.top <= other.r.top) ? [a, other] : [other, a];
+      if (gap <= TOL && (beside ? square(first.el, ['TopRight', 'BottomRight']) && square(second.el, ['TopLeft', 'BottomLeft'])
+                                : square(first.el, ['BottomLeft', 'BottomRight']) && square(second.el, ['TopLeft', 'TopRight']))) return;
+      tightCount++;
+      if (tight.length < ITEM_CAP) { const px = Math.max(0, Math.round(gap));
+        tight.push({ sel: sel(first.el), next: sel(second.el), gap_px: px, why: px + 'px between ' + sel(first.el) + ' and ' + sel(second.el) + ' (under ' + controlMin + 'px)' }); }
+    }));
+    return { control_pairs_read: controlPairs, tight_controls: tight, tight_controls_count: tightCount, control_scan_truncated: found.size > CONTROL_MAX,
+      stack_pairs_read: pairs, stack_gap_bad: stackBad, stack_gap_bad_count: stackBadCount, stack_scan_truncated: list.length > CONTAINER_MAX,
       kv_lists_read: kvLists, kv_wide: kvBad, kv_wide_count: kvBadCount, kv_unread_lists: kvUnread, kv_scan_truncated: list.length > CONTAINER_MAX };
   });
 """

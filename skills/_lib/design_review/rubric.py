@@ -92,6 +92,7 @@ DERIVED_METRICS = (
     "fit.violation_count",
     "spacing.stack_gap_violations",
     "spacing.kv_wide_violations",
+    "spacing.tight_control_violations",
     "tells.extra_primary_count",
     "tells.chip_dense_lists",
     "tells.eyebrow_count",
