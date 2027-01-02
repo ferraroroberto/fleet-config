@@ -305,7 +305,7 @@ boundary or focus ring: `color`, `fill`, `stroke`, `border-color`,
 `border-color` of a card or divider (no floor). **On** lists the grounds a text or
 graphic role may sit on; `x-tint` is that colour at 16% over `card`. Every pair
 the table allows clears its floor in both themes, and `spec-contrast` reports
-one that does not. `[lint: spec-contrast]` In an app's stylesheet `color-role`
+one that does not. `[review]` In an app's stylesheet `color-role`
 fails a role with no `text` under `color`, a role with no `background` behind
 words, and `fg-muted` words on a ground under 4.5:1. A `background` with no
 words (a dot, a meter, a track) is a shape and takes any role.
