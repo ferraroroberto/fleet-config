@@ -70,10 +70,13 @@ north = inv.app_inventory("app-north", _metrics("app-north"))
 check([s["id"] for s in north["screens"]] == ["desktop-light-home", "iphone-dark-home"],
       f"an errored or absent inventory is dropped, an uncatalogued one kept: {[s['id'] for s in north['screens']]}")
 check(inv.app_inventory("x", {"screens": [{"id": "a", "metrics": {}}]}) is None, "no measured inventory -> None, never an empty app")
-check(REF == {"heading-1": "system-ui 32px/700", "heading-2": "system-ui 24px/700", "heading-3": "system-ui 20px/700",
+check(REF == {"heading-1": "system-ui 24px/700", "heading-2": "system-ui 24px/700", "heading-3": "system-ui 20px/700",
+              "heading-4": "system-ui 16px/400",
               "row-title": "system-ui 16px/600", "secondary": "system-ui 14px/400", "button-label": "system-ui 14px/600",
+              "tab-label": "system-ui 12px/600", "menu-item": "system-ui 16px/500",
+              "code": "ui-monospace 13px/400 or ui-monospace 14px/400",
               "caption": "system-ui 12px/600", "overline": "system-ui 12px/600", "body": "system-ui 16px/400"},
-      f"type roles resolve from design.md tokens (rem at a 16px root; row-title takes action-row's titleWeight): {REF}")
+      f"type roles resolve from design.md tokens (rem at a 16px root; row-title and menu-item take their component's weight): {REF}")
 check(inv.type_reference({}) == {}, "no design.md tokens -> no reference, never a guessed one")
 
 # newest_inventory walks back past a run with no inventory to the newest that has one
@@ -111,13 +114,15 @@ check(by_id["INV-01-secondary"]["renderings"] == [
           {"rendering": "system-ui 14px/400", "apps": ["app-north"], "count": 1}]
       and by_id["INV-01-secondary"]["reference_source"] == "design.md",
       "INV-01: off design.md's value in two apps, counted per rendering (secondary: 13px in 2 apps, 14px in 1)")
-check(by_id["INV-01-heading-4"]["reference"] is None and by_id["INV-01-heading-4"]["scope"] == "fleet",
+no_h4 = {k: v for k, v in REF.items() if k != "heading-4"}
+h4 = {f["id"]: f for f in inv.compare(_apps(), no_h4, CATALOG, None)["findings"]}["INV-01-heading-4"]
+check(h4["reference"] is None and h4["scope"] == "fleet",
       "INV-01: a role design.md has no value for, rendered two ways in a tie, has no reference and every app diverges")
-check(by_id["INV-02-destructive"]["reference"] == "vendored:button 14px/600"
-      and by_id["INV-02-destructive"]["reference_source"] == "most apps, vendored",
-      "INV-02: the reference is the vendored rendering most apps use; the one bespoke app diverges alone")
-check(len(by_id["INV-02-commit"]["renderings"]) == 3 and by_id["INV-02-commit"]["reference"] == "vendored:button 14px/600",
-      "INV-02: a lone vendored rendering outranks two different bespoke ones")
+TWO = "vendored:button 14px/600 or vendored:icon-button"
+check(by_id["INV-02-destructive"]["reference"] == TWO and by_id["INV-02-destructive"]["reference_source"] == "design.md",
+      "INV-02: design.md sanctions a labelled vendored control at the label style or the icon-button; the bespoke app diverges alone")
+check(len(by_id["INV-02-commit"]["renderings"]) == 3 and by_id["INV-02-commit"]["reference"] == TWO,
+      "INV-02: two different bespoke renderings are both off design.md's value")
 check(by_id["INV-03-button"]["counts"] == {"app-east": 4, "app-south": 2} and by_id["INV-03-switch"]["counts"] == {"app-north": 1},
       f"INV-03: bespoke controls counted per app, `n` included: {by_id['INV-03-button']['counts']}")
 check(by_id["INV-04-time-range-2-5"]["reference"] == "segmented" and by_id["INV-04-other-6-plus"]["reference"] == "select",
@@ -163,6 +168,28 @@ check(all(inv.action_of({"label": label, "kind": "button", "component": "bespoke
 check(all(inv.action_of({"label": label, "kind": "icon-button", "component": "vendored:icon-button"}) == ("overflow menu", None)
           for label in ("More", "More actions", "Actions", "Menu", "Options")),
       "a bare More, a kebab and the menu/actions/options words stay the overflow menu")
+
+def _one_app(name: str, controls: list, text: list) -> dict:
+    return {"target": name, "run": "r", "source": "s",
+            "screens": [{"id": "a", "inventory": {"controls": controls, "text": text}}]}
+
+
+def _button(label: str, component: str, kind: str, px: int, weight: str, key: str = "button#x") -> dict:
+    return {"label": label, "component": component, "kind": kind, "family": "system-ui", "px": px, "weight": weight, "key": key}
+
+
+def _code(*sizes: int) -> list:
+    return [{"role": "code", "variants": [{"family": "ui-monospace", "px": px, "weight": "400"} for px in sizes]}]
+
+
+two = [_one_app("app-north", [_button("Edit", "vendored:icon-button", "icon-button", 12, "400")], _code(13, 14)),
+       _one_app("app-south", [_button("Edit", "vendored:button", "button", 14, "600")], _code(14))]
+ids = [f["id"] for f in inv.compare(two, REF, CATALOG, None)["findings"]]
+check(ids == [], f"a glyph and a labelled action, a listing and inline code are each sanctioned renderings: {ids}")
+two.append(_one_app("app-east", [_button("Edit", "vendored:button", "button", 16, "700")], _code(12)))
+off = {f["id"]: f["divergent"] for f in inv.compare(two, REF, CATALOG, None)["findings"]}
+check(off == {"INV-01-code": ["app-east"], "INV-02-edit": ["app-east"]},
+      f"a third size or weight still diverges, and only in the app that draws it: {off}")
 
 # no catalog: INV-03 still uses the vendored components the inventories show, and says the catalog was missing
 no_cat = inv.compare(_apps(), REF, None, "no scaffold checkout")

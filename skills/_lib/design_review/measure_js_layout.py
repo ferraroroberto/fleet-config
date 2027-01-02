@@ -560,6 +560,8 @@ MEASURE_JS_LAYOUT = r"""  // ---- layout
       if (has(e, CHIP)) return 'caption';
       if (has(e, SECONDARY)) return 'secondary';
       if (has(e, TITLE)) return 'row-title';
+      if (e.matches('nav.tabs [role=tab], nav.tabs button')) return 'tab-label';
+      if (e.getAttribute('role') === 'menuitem') return 'menu-item';
       if (e.matches(CONTROL)) return 'button-label';
       if (/^(SMALL|FIGCAPTION|CAPTION)$/.test(t)) return 'caption';
       return null; };

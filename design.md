@@ -421,6 +421,11 @@ no screen sets a size outside this table. `[lint: font-scale, type-style]`
   small to read a diff on it. Use the stack `ui-monospace, SFMono-Regular, Menlo,
   Consolas, "Liberation Mono", monospace`. Both sizes and the dark fill are
   measured as `COMP-17` (fleet-config#1342). `[review]`
+- **A heading's level picks its style:** `h1` and `h2` take `heading-lg`, `h3`
+  takes `heading-md`, `h4` takes `headline`. `[review]`
+- **An action has two renderings, both vendored:** the `icon-button` glyph, or a
+  labelled control whose text is the `label` style. A third size, weight or a
+  hand-built control is a finding (measured as `INV-02`). `[review]`
 - **`label`** carries field and control labels and button text;
   **`heading-md`** titles a section or group inside a view. A heading is never
   rendered smaller than the body text it introduces (measured as `TYPE-07`,

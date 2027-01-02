@@ -10,6 +10,8 @@
   .field-label { font-size: 14px; font-weight: 600; }
   .hint { font-size: 14px; font-weight: 400; }
   .panel-title-big { font-size: 20px; font-weight: 700; }
+  nav.tabs button { font: 600 11px system-ui; }
+  [role=menuitem] { font: 500 17px system-ui; }
 </style>
 </head>
 <body>
@@ -19,5 +21,8 @@
 <div class="field-label">Name</div>
 <div class="panel-title-big">Plain heading drawn as a div</div>
 <div class="hint">A hint line</div>
+<!-- A primary tab and a menu item each have their own type token, so neither counts as a button label. -->
+<nav class="tabs" role="tablist" aria-label="Primary"><button type="button" role="tab">Home</button></nav>
+<div role="menu"><button type="button" role="menuitem">Rename</button></div>
 </body>
 </html>
