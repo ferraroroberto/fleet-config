@@ -42,9 +42,10 @@ from no_window import NO_WINDOW  # noqa: E402
 
 HOST_ENV = "MAC_PREMERGE_HOST"
 SCRIPT_REL = Path("scripts/ci/mac_premerge.py")
-# Above the scaffold script's own caps (tests, a cold venv install, SSH setup),
+# Above the scaffold script's worst case (tests 600 s, cold venv install 900 s,
+# busy-Mac wait 900 s, SSH setup 300 s, up to 256 s sending a private bundle),
 # so its verdict is what ends a slow run, not this timeout.
-RUN_TIMEOUT_SECONDS = 2100
+RUN_TIMEOUT_SECONDS = 3100
 EXITS = {"pass": 0, "fail": 1, "unknown": 3}
 _VERDICT = re.compile(r"^MAC_PREMERGE=(pass|fail|unknown)\b.*$")
 _REPO_URL = re.compile(r"[/:]([A-Za-z0-9._-]+?)(?:\.git)?/?$")
