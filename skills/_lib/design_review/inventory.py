@@ -10,9 +10,11 @@ every place the fleet renders one thing more than one way:
   INV-04  one kind of choice, at an equivalent option count, rendered as different controls
 
 **Reference** ("the one right way") per group. design.md's value is used where it has one: the type roles
-from `typography.*`, and for choices 2-5 options -> `segmented`, 6+ -> `select` (design.md's
-segmented-control contract; `range-tab` is retired). Otherwise INV-02 uses the vendored rendering most
-apps use, and failing that the rendering most apps use. A tie leaves no reference, and every app counts as
+from `typography.*` (code has two: a listing and inline code in body text), for an action a vendored
+icon-button or a labelled vendored control at the `label` style, and for choices 2-5 options -> `segmented`,
+6+ -> `select` (design.md's segmented-control contract; `range-tab` is retired). Otherwise (row open, setting
+open, glyph and menu actions) INV-02 uses the vendored rendering most apps use, and failing that the
+rendering most apps use. A tie leaves no reference, and every app counts as
 divergent. An app is **divergent** when it renders anything other than the reference.
 
 **Routing.** With one divergent app the finding has scope `app` and goes to that app's managed
@@ -90,17 +92,25 @@ FLEET_OWNER = "fleet"
 
 # A text role -> the design.md typography token holding its value, plus an optional weight override token.
 ROLE_TOKENS: Dict[str, Tuple[str, Optional[str]]] = {
-    "heading-1": ("heading-xl", None),
+    "heading-1": ("heading-lg", None),  # heading-xl is retired from app screens
     "heading-2": ("heading-lg", None),
     "heading-3": ("heading-md", None),
+    "heading-4": ("headline", None),
     "row-title": ("headline", "components.action-row.titleWeight"),
     "secondary": ("body-sm", None),
     "button-label": ("label", None),
+    "tab-label": ("tab-label", None),
+    "menu-item": ("body", "components.row-menu.itemWeight"),
     "caption": ("caption", None),
     "overline": ("overline", None),
     "body": ("body", None),
 }
 ROOT_PX = 16.0
+# design.md's mono stack leads with this face; code is a listing at `footnote` or inline in body text at `body-sm`.
+CODE_FAMILY = "ui-monospace"
+CODE_TOKENS = ("footnote", "body-sm")
+# A reference with more than one sanctioned rendering reads "a or b".
+OR = " or "
 # The capture tags text whose class names no role with this, and the comparator never guesses a role for it.
 UNCLASSIFIED_ROLE = "unclassified"
 
@@ -134,6 +144,10 @@ OTHER_COMMIT_WORD = re.compile(r"\b(save|apply|confirm|done|ok|submit|create|sen
 # action rather than a commit or a labelled copy; only a label with no other commit word is carved out.
 GLYPH_VERBS = {"commit": ("send", re.compile(r"\bsend\b")), "copy": ("copy", re.compile(r"\bcopy\b"))}
 GLYPH_OTHER_COMMIT_WORD = re.compile(r"\b(save|apply|confirm|done|ok|submit|create|add)\b")
+
+# These actions take their size from their component, not from the button label, so most apps decide them.
+COMPONENT_SIZED_ACTIONS = ("row open", "setting open", "send glyph", "copy glyph")
+GLYPH_RENDERING = "vendored:icon-button"
 
 # A bespoke control of this kind has this vendored equivalent, when the catalog carries it.
 KIND_COMPONENT: Dict[str, str] = {
@@ -241,6 +255,11 @@ def type_reference(spec: Dict[str, str]) -> Dict[str, str]:
             weight = spec[weight_token]
         if family and _px(size) is not None and weight:
             out[role] = _variant(family, size, weight)
+    weight = spec.get(f"typography.{CODE_TOKENS[0]}.fontWeight")
+    sizes = [spec.get(f"typography.{t}.fontSize") for t in CODE_TOKENS]
+    code = [_variant(CODE_FAMILY, size, weight) for size in sizes if weight and _px(size) is not None]
+    if code:
+        out["code"] = OR.join(code)
     return out
 
 
@@ -323,12 +342,14 @@ def _majority(renderings: Dict[str, Dict[str, str]],
 
 def _finding(cls: str, group: str, renderings: Dict[str, Dict[str, str]], reference: Optional[str],
              source: Optional[str]) -> Optional[dict]:
-    divergent = sorted({a for r, apps in renderings.items() if r != reference for a in apps})
+    allowed = set(reference.split(OR)) if reference else set()
+    off = {r: apps for r, apps in renderings.items() if r not in allowed}
+    divergent = sorted({a for apps in off.values() for a in apps})
     if not divergent:
         return None
     examples: Dict[str, str] = {}
     for app in divergent:
-        examples[app] = min(apps[app] for r, apps in renderings.items() if r != reference and app in apps)
+        examples[app] = min(apps[app] for apps in off.values() if app in apps)
     rows = sorted(({"rendering": r, "apps": sorted(apps), "count": len(apps)} for r, apps in renderings.items()),
                   key=lambda x: (-x["count"], x["rendering"]))
     return {"id": f"{cls}-{_slug(group)}", "class": cls, "group": group,
@@ -466,6 +487,19 @@ def compare(apps: List[dict], reference: Dict[str, str], catalog: Optional[Itera
     }
 
 
+def _action_reference(action: str, renderings: Dict[str, Dict[str, str]],
+                      label: Optional[str]) -> Tuple[Optional[str], str]:
+    """design.md draws a labelled action at the `label` style and a glyph one as the icon-button: both are right."""
+    if label and action not in COMPONENT_SIZED_ACTIONS and not action.endswith(" in menu"):
+        style = " " + label.split(" ", 1)[1]
+        labelled = sorted(r for r in renderings if r.startswith("vendored:") and r.endswith(style))
+        return OR.join((labelled or ["vendored:button" + style]) + [GLYPH_RENDERING]), "design.md"
+    vendored = [x for x in renderings if x.startswith("vendored:")]
+    if vendored:
+        return _majority(renderings, vendored), "most apps, vendored"
+    return _majority(renderings), "most apps"
+
+
 # ---- filing ------------------------------------------------------------------------
 
 
@@ -480,10 +514,8 @@ def _inventory_findings(text: Seen, actions: Seen, choices: Seen,
         if f:
             findings.append(f)
     for action in sorted(actions):
-        r = actions[action]
-        vendored = [x for x in r if x.startswith("vendored:")]
-        ref = _majority(r, vendored) if vendored else _majority(r)
-        f = _finding("INV-02", action, r, ref, "most apps, vendored" if vendored else "most apps")
+        ref, source = _action_reference(action, actions[action], reference.get("button-label"))
+        f = _finding("INV-02", action, actions[action], ref, source)
         if f:
             findings.append(f)
 

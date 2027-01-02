@@ -11,6 +11,9 @@ typography:
   label:      { fontFamily: "system-ui, sans-serif", fontSize: 0.875rem, fontWeight: 600 }
   caption:    { fontFamily: "system-ui, sans-serif", fontSize: 0.75rem,  fontWeight: 600 }
   overline:   { fontFamily: "system-ui, sans-serif", fontSize: 0.75rem,  fontWeight: 600 }
+  tab-label:  { fontFamily: "system-ui, sans-serif", fontSize: 0.75rem,  fontWeight: 600 }
+  footnote:   { fontFamily: "system-ui, sans-serif", fontSize: 0.8125rem, fontWeight: 400 }
 components:
   action-row: { titleWeight: 600 }
+  row-menu: { itemWeight: 500 }
 ---

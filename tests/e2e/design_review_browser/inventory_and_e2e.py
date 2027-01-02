@@ -95,6 +95,8 @@ check(_tr_roles.get("body") == [(16, "400")],
       f"inventory text: body is the paragraph's own 16px/400 and nothing else -- {_tr_roles}")
 check(_tr_roles.get("unclassified") == [(12, "600"), (14, "600"), (20, "700")] and _tr_roles.get("secondary") == [(14, "400")],
       f"inventory text: a count, a field label and a bare title are unclassified, a `.hint` stays secondary -- {_tr_roles} ({_tr_out.stderr[-300:]})")
+check(_tr_roles.get("tab-label") == [(11, "600")] and _tr_roles.get("menu-item") == [(17, "500")],
+      f"inventory text: a primary tab and a menu item have their own roles, apart from button labels -- {_tr_roles}")
 
 # openers, disclosures, glyph actions and navigation rows: the capture reads a control's job from its DOM, never its words
 _op_out = _walk_run([str(interp), str(FIX / "inventory_driver.py"), (FIX / "inventory_openers.html").as_uri(), str(_ch_params)],
