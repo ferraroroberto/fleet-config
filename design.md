@@ -71,12 +71,12 @@ mixes:   # theme-independent. A tinted fill takes accent-soft's strength and a h
   top-glass:      "color-mix(in srgb, var(--canvas) 50%, transparent)"         # the installed app's glass under the status bar
 typography:   # sizes, new or outgoing [lint: token-values, font-scale]; weights and line heights [lint: type-style]; case [review]
   heading-xl: { fontSizeOutgoing: 2rem }   # retired from app screens: no new use; accepted until the Apple text-style rollout closes
-  heading-lg: { fontFamily: "system-ui, sans-serif", fontSize: 1.375rem,  fontWeight: 700, lineHeight: 1.2727, fontSizeOutgoing: 1.5rem }   # 22/28, Title 2: dialog titles and every big number
-  heading-md: { fontFamily: "system-ui, sans-serif", fontSize: 1.25rem,   fontWeight: 600, lineHeight: 1.25 }   # 20/25, Title 3: section and group titles
-  headline:   { fontFamily: "system-ui, sans-serif", fontSize: 1.0625rem, fontWeight: 600, lineHeight: 1.2941, fontSizeOutgoing: 1rem }   # 17/22, Headline: row and card titles
+  heading-lg: { fontFamily: "system-ui, sans-serif", fontSize: 1.375rem,  fontWeight: 700, lineHeight: 1.2727, fontSizeOutgoing: 1.5rem }   # 22/28, Title 2: dialog titles, every big number, h1 and h2
+  heading-md: { fontFamily: "system-ui, sans-serif", fontSize: 1.25rem,   fontWeight: 600, lineHeight: 1.25 }   # 20/25, Title 3: section and group titles, h3
+  headline:   { fontFamily: "system-ui, sans-serif", fontSize: 1.0625rem, fontWeight: 600, lineHeight: 1.2941, fontSizeOutgoing: 1rem }   # 17/22, Headline: row and card titles, h4
   body:       { fontFamily: "system-ui, sans-serif", fontSize: 1.0625rem, fontWeight: 400, lineHeight: 1.2941, fontSizeOutgoing: 1rem }   # 17/22, Body
   body-sm:    { fontFamily: "system-ui, sans-serif", fontSize: 0.9375rem, fontWeight: 400, lineHeight: 1.3333, fontSizeOutgoing: 0.875rem }   # 15/20, Subheadline: every secondary line (paths, status, "last run", row meta, helper copy)
-  label:      { fontFamily: "system-ui, sans-serif", fontSize: 0.9375rem, fontWeight: 600, lineHeight: 1.3333, fontSizeOutgoing: 0.875rem }   # 15/20, Subheadline: field and control labels, button text
+  label:      { fontFamily: "system-ui, sans-serif", fontSize: 0.9375rem, fontWeight: 600, lineHeight: 1.3333, fontSizeOutgoing: 0.875rem }   # 15/20, Subheadline: field and control labels, button text; an action is this on a vendored control or the icon-button glyph (INV-02)
   overline:   { fontFamily: "system-ui, sans-serif", fontSize: 0.9375rem, fontWeight: 600, lineHeight: 1.3333, fontSizeOutgoing: 0.875rem }   # 15/20, Subheadline, in fg-muted: list group headers only (date groups), in sentence case with no added tracking; never a Settings group label (that is `settings-group.label*`)
   footnote:   { fontFamily: "system-ui, sans-serif", fontSize: 0.8125rem, fontWeight: 400, lineHeight: 1.3846 }   # 13/18, Footnote: mono code only (a listing, and inline code inside 15px text)
   caption:    { fontFamily: "system-ui, sans-serif", fontSize: 0.75rem,   fontWeight: 600, lineHeight: 1.3333 }   # 12/16, Caption 1: chips, badges and timestamps only
@@ -421,11 +421,6 @@ no screen sets a size outside this table. `[lint: font-scale, type-style]`
   small to read a diff on it. Use the stack `ui-monospace, SFMono-Regular, Menlo,
   Consolas, "Liberation Mono", monospace`. Both sizes and the dark fill are
   measured as `COMP-17` (fleet-config#1342). `[review]`
-- **A heading's level picks its style:** `h1` and `h2` take `heading-lg`, `h3`
-  takes `heading-md`, `h4` takes `headline`. `[review]`
-- **An action has two renderings, both vendored:** the `icon-button` glyph, or a
-  labelled control whose text is the `label` style. A third size, weight or a
-  hand-built control is a finding (measured as `INV-02`). `[review]`
 - **`label`** carries field and control labels and button text;
   **`heading-md`** titles a section or group inside a view. A heading is never
   rendered smaller than the body text it introduces (measured as `TYPE-07`,
