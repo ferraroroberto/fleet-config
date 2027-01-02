@@ -1,4 +1,32 @@
 {
   "version": 1,
-  "entries": []
+  "entries": [
+    {"key": ".claude/skills/audit-fleet/SKILL.md", "hits": {"S-05": 150}},
+    {"key": ".claude/skills/chief/SKILL.md", "hits": {"S-05": 300}},
+    {"key": ".claude/skills/cleanup-fleet-all/SKILL.md", "hits": {"S-05": 173}},
+    {"key": ".claude/skills/cleanup-fleet/SKILL.md", "hits": {"S-05": 194}},
+    {"key": ".claude/skills/prompt-audit/SKILL.md", "hits": {"S-05": 56}},
+    {"key": ".claude/skills/prompt-audit/rules.md", "hits": {"S-05": 312}},
+    {"key": "README.md", "hits": {"S-05": 52}},
+    {"key": "architecture/README.md", "hits": {"S-05": 305}},
+    {"key": "design.dark.md", "hits": {"S-05": 140}},
+    {"key": "design.md", "hits": {"S-05": 1577}},
+    {"key": "design.web.md", "hits": {"S-05": 129}},
+    {"key": "docs/chief-mailbox.md", "hits": {"S-05": 384}},
+    {"key": "docs/chief-plan.md", "hits": {"S-05": 9}},
+    {"key": "skills/codebase-audit/SKILL.md", "hits": {"S-05": 92}},
+    {"key": "skills/design-review/SKILL.md", "hits": {"S-05": 299}},
+    {"key": "skills/design-sync/SKILL.md", "hits": {"S-05": 119}},
+    {"key": "skills/design-sync/lint-sections.md", "hits": {"S-05": 259}},
+    {"key": "skills/e2e-audit/SKILL.md", "hits": {"S-05": 201}},
+    {"key": "skills/e2e/SKILL.md", "hits": {"S-05": 114}},
+    {"key": "skills/issue-batch/SKILL.md", "hits": {"S-05": 96}},
+    {"key": "skills/issue-finish/SKILL.md", "hits": {"S-05": 279}},
+    {"key": "skills/issue-start/SKILL.md", "hits": {"S-05": 98}},
+    {"key": "skills/issue-yolo/SKILL.md", "hits": {"S-05": 90}},
+    {"key": "skills/perf-review/SKILL.md", "hits": {"S-05": 83}},
+    {"key": "skills/perf-review/playbook.md", "hits": {"S-05": 12}},
+    {"key": "skills/propagate-vendored/SKILL.md", "hits": {"S-05": 263}},
+    {"key": "skills/slides/assets/components.md", "hits": {"S-05": 309}}
+  ]
 }

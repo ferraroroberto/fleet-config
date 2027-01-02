@@ -48,7 +48,7 @@ Fenced code blocks, inline code spans and frontmatter are not linted (R-36 reads
 
 ### File-shape rules (opt-in)
 
-Four rules check the shape of the instruction files rather than their lines (S-04 has its own section below). Each is **off until the repo's `[instruction_ratchet]` table turns it on**, so re-vendoring the script never turns an adopter red. Once on, a finding is baselined like any other count (key = the file it is about, even a missing one), may only shrink, and its report line names the fix.
+Five rules check the shape of the instruction files rather than their lines (S-04 and S-05 have their own sections below). Each is **off until the repo's `[instruction_ratchet]` table turns it on**, so re-vendoring the script never turns an adopter red. Once on, a finding is baselined like any other count (key = the file it is about, even a missing one), may only shrink, and its report line names the fix.
 
 | Rule | Option | Counts |
 |---|---|---|
@@ -56,6 +56,23 @@ Four rules check the shape of the instruction files rather than their lines (S-0
 | S-02 | `agents_pointer = true` | An `AGENTS.md` that is missing, does not name `CLAUDE.md`, or has more than 10 non-blank lines (a copy rather than a pointer). One hit, on `AGENTS.md`. |
 | S-03 | `claude_md_max_lines = N` | The root `CLAUDE.md` past `N` lines, counted as the number of lines over, so the baseline falls as the file shrinks. Set it for an app repo (fleet apps use 120); R-14's 200-line cap still applies to every repo. Only the root file is measured, not an `extra_files` entry or a rules file. |
 | S-04 | `repeated_text_words = N`, `repeated_text_global = true` | Text a `CLAUDE.md` repeats from `docs/` or the global file; see the next section. |
+
+### File length limit (S-05, opt-in)
+
+A coding agent works best when most of its context is code, and a skill loads in full on every use. S-05 fails an instruction file past the length the repo sets:
+
+| Key | Limits |
+|---|---|
+| `skill_md_max_lines = N` | The body of each `SKILL.md` (frontmatter excluded, as in R-14) |
+| `instruction_max_lines = N` | Every other file in scope: `CLAUDE.md`, `AGENTS.md`, rules files, skill reference docs and `extra_files` |
+
+Each is **off until set**, and counted as the number of lines over, so a file already past the limit is baselined, may only shrink, and any other file must meet the limit. The failure names the file, its length and the limit:
+
+```
+<file> is <N> lines, over the <limit>-line limit: this file is too long, ask the owner to split it (move event-specific or rare detail into a sub-doc read on demand); do not trim or split it yourself
+```
+
+The check never trims or splits anything, and an agent that hits it asks the owner rather than cutting lines to pass. Unlike the R-14 and S-03 size caps, which the weekly sweep judges, S-05 is judged on every change.
 
 ### Repeated text (S-04, opt-in)
 
@@ -139,6 +156,8 @@ Re-vendoring the script never breaks a repo that has not opted in: an absent `[i
    ci_expectations     = true                            # S-01, optional, default off
    agents_pointer      = true                            # S-02, optional, default off
    claude_md_max_lines = 120                             # S-03, optional, default off; an app repo
+   skill_md_max_lines  = 200                             # S-05, optional, default off; a SKILL.md body
+   instruction_max_lines = 200                           # S-05, optional, default off; every other instruction file
    repeated_text_words = 12                              # S-04, optional, default off; a run of 12 shared words is a hit
    repeated_text_global = false                          # S-04, optional; true also compares ~/.claude/CLAUDE.md (owner's machine only)
    repeated_text_exclude = []                            # S-04, optional; docs/ files that are never a source
@@ -161,4 +180,4 @@ Over 287 instruction files in the fleet's repos the port gave the same hits as t
 
 ## Tests
 
-`tests/unit/ratchets/writing/test_instruction_shape.py` covers the three file-shape rules S-01 to S-03 (options, what each counts and ignores, the ratchet and the fix named in the report, the sibling and the scaffold's own adoption). `tests/unit/ratchets/writing/test_instruction_repeats.py` covers S-04: the finder (merged runs, the word floor, formatting-blind matching), the options, the `docs/` and global sources, self-comparison, the "not confirmed" causes and the sibling. `tests/unit/ratchets/writing/test_instruction_ratchet.py`: the configuration contract, the reader rules (pointer, rules files, scope-marker sections, other-vendor rules), every enforced rule family and what must not count (fences, inline code, frontmatter, R-13, R-37), the size caps per kind with CRLF normalisation, every "not confirmed" cause, every mode and exit code on throwaway git repos, the scaffold's own adoption and gate wiring, and the drift guard against the prompt audit.
+`tests/unit/ratchets/writing/test_instruction_shape.py` covers the file-shape rules S-01 to S-03 and S-05 (options, what each counts and ignores, the ratchet and the fix named in the report, the sibling and the scaffold's own adoption). `tests/unit/ratchets/writing/test_instruction_repeats.py` covers S-04: the finder (merged runs, the word floor, formatting-blind matching), the options, the `docs/` and global sources, self-comparison, the "not confirmed" causes and the sibling. `tests/unit/ratchets/writing/test_instruction_ratchet.py`: the configuration contract, the reader rules (pointer, rules files, scope-marker sections, other-vendor rules), every enforced rule family and what must not count (fences, inline code, frontmatter, R-13, R-37), the size caps per kind with CRLF normalisation, every "not confirmed" cause, every mode and exit code on throwaway git repos, the scaffold's own adoption and gate wiring, and the drift guard against the prompt audit.
