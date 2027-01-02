@@ -35,7 +35,7 @@ dead_code_ratchet_doc = { src = "docs/ratchets/code/dead-code-ratchet.md", sha =
 doc_refs_ratchet_doc = { src = "docs/ratchets/writing/doc-refs-ratchet.md", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "docs/ratchets/writing/doc-refs-ratchet.md" }
 docs_ratchet_doc = { src = "docs/ratchets/writing/docs-ratchet.md", sha = "de45032e921213d76be5b5deb5b2468c784ba83c", dest = "docs/ratchets/writing/docs-ratchet.md" }
 glossary_ratchet_doc = { src = "docs/ratchets/writing/glossary-ratchet.md", sha = "de45032e921213d76be5b5deb5b2468c784ba83c", dest = "docs/ratchets/writing/glossary-ratchet.md" }
-instruction_ratchet_doc = { src = "docs/ratchets/writing/instruction-ratchet.md", sha = "de45032e921213d76be5b5deb5b2468c784ba83c", dest = "docs/ratchets/writing/instruction-ratchet.md" }
+instruction_ratchet_doc = { src = "docs/ratchets/writing/instruction-ratchet.md", sha = "62ea18fae848881712cca3e167e7a4b4a6573fbd", dest = "docs/ratchets/writing/instruction-ratchet.md" }
 personal_data_ratchet_doc = { src = "docs/ratchets/safety/personal-data-ratchet.md", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "docs/ratchets/safety/personal-data-ratchet.md" }
 request_budget_ratchet_doc = { src = "docs/ratchets/web/request-budget-ratchet.md", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "docs/ratchets/web/request-budget-ratchet.md" }
 runtime_write_ratchet_doc = { src = "docs/ratchets/safety/runtime-write-ratchet.md", sha = "de45032e921213d76be5b5deb5b2468c784ba83c", dest = "docs/ratchets/safety/runtime-write-ratchet.md" }
@@ -93,6 +93,9 @@ extra_files = ["global-CLAUDE.md"]
 ci_expectations     = true
 agents_pointer      = true
 claude_md_max_lines = 120
+# S-05: past these lengths the gate fails and asks the owner to split the file; nothing is trimmed for him.
+skill_md_max_lines    = 200
+instruction_max_lines = 200
 repeated_text_words = 12
 # A vendored page is the scaffold's text, byte for byte, so what it shares with the global file is no copy
 # authored here. Exactly the [vendored] docs/ pages; tests/acceptance/test_ratchet_stages.py holds it.
