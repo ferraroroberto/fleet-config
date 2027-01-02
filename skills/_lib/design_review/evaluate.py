@@ -591,16 +591,6 @@ def _d_fit_violations(m: dict, rule: Rule, ctx: dict) -> Derived:
     return fit_rule.violations(m, ctx, NOT_APPLICABLE)
 
 
-def _d_stack_gaps(m: dict, rule: Rule, ctx: dict) -> Derived:
-    """LAYOUT-12: uneven gaps between stacked siblings (`gap_rule.stack_gaps`)."""
-    return gap_rule.stack_gaps(m, NOT_APPLICABLE)
-
-
-def _d_kv_wide(m: dict, rule: Rule, ctx: dict) -> Derived:
-    """LAYOUT-13: key/value lists with a wide key column (`gap_rule.kv_wide`)."""
-    return gap_rule.kv_wide(m, NOT_APPLICABLE)
-
-
 def _d_chip_dense(m: dict, rule: Rule, ctx: dict) -> Derived:
     return tells_rules.chip_dense_lists(m, int(rule.params.get("min_rows", 4)), float(rule.params.get("share", 0.5)), NOT_APPLICABLE)
 
@@ -610,8 +600,6 @@ def _d_eyebrows(m: dict, rule: Rule, ctx: dict) -> Derived:
 
 
 DERIVED: Dict[str, Callable[[dict, Rule, dict], tuple]] = {
-    "spacing.stack_gap_violations": _d_stack_gaps,
-    "spacing.kv_wide_violations": _d_kv_wide,
     "tells.extra_primary_count": lambda m, rule, ctx: tells_rules.extra_primaries(m, NOT_APPLICABLE),
     "tells.chip_dense_lists": _d_chip_dense,
     "tells.eyebrow_count": _d_eyebrows,
@@ -621,6 +609,7 @@ DERIVED: Dict[str, Callable[[dict, Rule, dict], tuple]] = {
     "rows.hover_bad": lambda m, rule, ctx: tells_rules.row_state(m, "hover", ("none", "partial", "tinted"), NOT_APPLICABLE),
     "rows.open_bad": lambda m, rule, ctx: tells_rules.row_state(m, "open", ("grey", "unmarked"), NOT_APPLICABLE),
     "fit.violation_count": _d_fit_violations,
+    **gap_rule.derived(NOT_APPLICABLE),
     "targets.small_count": _d_small_targets,
     "targets.overlap_count": _d_overlap_count,
     "text.under14_share": _d_under14_share,

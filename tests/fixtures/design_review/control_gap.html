@@ -1,0 +1,42 @@
+<!doctype html>
+<!-- Static fixture for LAYOUT-14. Fails: two filled buttons 8px apart side by side (#tight) and two bordered ones 8px
+     apart one under the other (#stacked). Passes: 12px apart (#even), a segmented control and a tablist, two joined
+     buttons with square corners where they meet, plain text buttons with no shape, and rows divided by a hairline.
+     Asserted by tests/e2e/design_review_browser/spacing_rules.py. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>design_review control gap fixture</title>
+<style>
+  html, body { margin: 0; background: #ffffff; color: #1f2328; font-family: system-ui, sans-serif; font-size: 16px; }
+  body { padding: 16px; }
+  main { display: flex; flex-direction: column; gap: 24px; }
+  button { min-width: 64px; min-height: 44px; font-size: 16px; border: 0; border-radius: 8px; background: #dbe4ee; color: #1f2328; }
+  .row { display: flex; }
+  #tight { gap: 8px; }
+  #stacked { flex-direction: column; align-items: flex-start; gap: 8px; }
+  #stacked button { background: none; border: 1px solid #59636e; }
+  #even { gap: 12px; }
+  .segmented, [role=tablist] { gap: 2px; }
+  #joined button { border-radius: 8px 0 0 8px; }
+  #joined button + button { border-radius: 0 8px 8px 0; }
+  #plain { gap: 4px; }
+  #plain button { background: none; }
+  #hairline { flex-direction: column; }
+  #hairline button { background: none; border-radius: 0; border-top: 1px solid #d1d9e0; width: 100%; }
+</style>
+</head>
+<body>
+  <main>
+    <div class="row" id="tight"><button type="button" id="save">Save</button><button type="button" id="share">Share</button></div>
+    <div class="row" id="stacked"><button type="button" id="first">Open report</button><button type="button" id="second">Open log</button></div>
+    <div class="row" id="even"><button type="button">Back</button><button type="button">Next</button></div>
+    <div class="row segmented"><button type="button">Day</button><button type="button">Week</button></div>
+    <div class="row" role="tablist"><button type="button" role="tab">Home</button><button type="button" role="tab">History</button></div>
+    <div class="row" id="joined"><button type="button">Play</button><button type="button">More</button></div>
+    <div class="row" id="plain"><button type="button">Skip</button><button type="button">Later</button></div>
+    <div class="row" id="hairline"><button type="button">Kitchen tablet</button><button type="button">Hall sensor</button></div>
+  </main>
+</body>
+</html>

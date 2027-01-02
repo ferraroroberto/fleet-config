@@ -1,4 +1,4 @@
-"""LAYOUT-12 and LAYOUT-13 scoring: uneven gaps between stacked siblings, and a key/value list's wide key column.
+"""LAYOUT-12, -13 and -14 scoring: uneven stacked gaps, a key/value list's wide key column, and crowded controls.
 
 Pure: reads one screen's `metrics.spacing` (written by `measure_js_spacing.MEASURE_JS_SPACING`) and returns the
 `(value, evidence items, unmeasured reason)` triple `evaluate.py`'s derived metrics return. `evaluate.py` owns the
@@ -12,7 +12,7 @@ stdlib only.
 """
 from __future__ import annotations
 
-from typing import List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 Derived = Tuple[Optional[float], List[object], Optional[str]]
 
@@ -65,3 +65,27 @@ def kv_wide(m: dict, not_applicable: str) -> Derived:
     if not lists:
         return None, [], f"{not_applicable}: no key/value list of three rows or more"
     return 0.0, [], None
+
+
+def tight_controls(m: dict, not_applicable: str) -> Derived:
+    """LAYOUT-14: neighbouring controls with a visible shape closer than `spacing.gutter`."""
+    sp, why = _spacing(m)
+    if sp is None:
+        return None, [], why
+    bad, pairs = _count(sp, "tight_controls_count"), _count(sp, "control_pairs_read")
+    if bad is None or pairs is None:
+        return None, [], "spacing.tight_controls_count missing: the control pairs were not read"
+    if bad:
+        return float(bad), list(sp.get("tight_controls") or []), None
+    if sp.get("control_scan_truncated") is not False:
+        return None, [], "the control scan stopped at its bound (or did not record whether it did): controls past it were not checked"
+    if not pairs:
+        return None, [], f"{not_applicable}: no two neighbouring controls with a visible shape"
+    return 0.0, [], None
+
+
+def derived(not_applicable: str) -> Dict[str, Callable[..., Derived]]:
+    """This module's rules as `evaluate`'s derived metrics, keyed by metric path."""
+    rules = {"spacing.stack_gap_violations": stack_gaps, "spacing.kv_wide_violations": kv_wide,
+             "spacing.tight_control_violations": tight_controls}
+    return {path: lambda m, rule, ctx, score=score: score(m, not_applicable) for path, score in rules.items()}

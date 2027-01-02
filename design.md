@@ -503,13 +503,17 @@ apply. `[review]`
 
 **Spacing steps: 4, 8, 12, 16, 24 and 32px** (`spacing`). Apple publishes no
 spacing scale, so these are the fleet's. A padding, margin or gap off the steps
-is a finding, except the named component values: the chip's 2px; the inline code
+is a finding (a `px` or `rem` typed by hand, `calc()` read by its literals; `0`
+and a 1px hairline pass; `spacing-step-exempt: <reason>` covers one line),
+`[lint: spacing-step]` except the named component values: the chip's 2px; the inline code
 chip's 1px and 6px; the file chip's 5px; the 14px inset of the page header and
 the disclosure; the toast's 18px; the segmented control's 3px inset; the row
 menu's 2px anchor and row gap, 10px glyph-to-label gap and 1px Qt item margin;
-the nav bar's 21px margin; and the settings group's 20px page inset. Around a
+the nav bar's 21px margin and the bottom reserve below; and the settings group's
+20px page inset. Around a
 control with a visible shape leave about 12px, and about 24px around one without
-(Apple's guidance). `[review]`
+(Apple's guidance); two shaped controls closer than 12px fail the rendered
+review (LAYOUT-14), joined groups aside. `[review]`
 
 A
 single **`spacing.gutter` (12px)** sets every gap — between cards/tiles *and* from

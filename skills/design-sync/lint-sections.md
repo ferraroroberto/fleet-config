@@ -228,6 +228,12 @@ from `docs/`, so it is read. The rule is `design_lint/files.py`'s `app_files`.
       that cannot be read is a finding. Projected slides are left out only
       through `[design] slide_styles` in `.fleet.toml`; one line takes
       `type-style-exempt: <reason>`. Opt-in.
+    - **spacing-step** — a `px` or `rem` typed into `padding`, `margin`, `gap`
+      or a longhand that is no `spacing.*` step, `0` or a 1px hairline, and not
+      a component value design.md names, on that component. One row per
+      stylesheet names each stray value with its count (`10pxx3`, whole px), so
+      a baseline can only shrink. One line takes `spacing-step-exempt: <reason>`.
+      Opt-in.
     - **color-role** — a colour role outside the job the spec's table gives it
       (design.md Colour roles): a role with no `text` on `color` (a surface or
       border colour, a status base where its `-text` twin belongs), a role with
@@ -399,7 +405,7 @@ from `docs/`, so it is read. The rule is `design_lint/files.py`'s `app_files`.
     `[design_lint_ratchet] switch_on` names it (`design_lint/opt_in.py`;
     `palette-role`, `shadow-layer`, `decorative-gradient`, `tint-mix`,
     `radius-role`, `accent-stripe`, `padded-counter`, `overline-caps`,
-    `js-color-literal`, `type-style`, `hit-target-axis`, `color-role` and `vendored-class-override`). The status it would have is in `raised_status`.
+    `js-color-literal`, `type-style`, `hit-target-axis`, `color-role`, `spacing-step` and `vendored-class-override`). The status it would have is in `raised_status`.
     `filing` never lists it: until a repo switches the contract on, the finding
     is reported and not filed.
   - **`ACCEPTED`** — a WARN/FAIL a repo already examined and accepted, via a

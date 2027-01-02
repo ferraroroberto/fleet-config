@@ -53,7 +53,8 @@ present on a successful run:
               clipped_trailing_excluded [{sel, text, why, over_px}] (sample of 8), clipped_trailing_excluded_count,
               turn_headers [{who, count}], repeated_headers [{sel, text, who, blocks}], repeated_header_count
     spacing   stack_pairs_read, stack_gap_bad [{sel, after, gap_px, kind, why}], stack_gap_bad_count, stack_scan_truncated,
-              kv_lists_read, kv_wide [{sel, rows, min_gap_px, key, value}], kv_wide_count, kv_unread_lists, kv_scan_truncated
+              kv_lists_read, kv_wide [{sel, rows, min_gap_px, key, value}], kv_wide_count, kv_unread_lists, kv_scan_truncated,
+              control_pairs_read, tight_controls [{sel, next, gap_px, why}], tight_controls_count, control_scan_truncated
     overlay   surfaces, destructive [..], destructive_bad [..], destructive_bad_count
     dialogs   count, with_commit, quiet_commit [{dialog, commit, label, filled, w, h, rival, rival_label, why}], quiet_commit_count
     clearance bars [..], hidden_rows [..], hidden_row_count
@@ -327,6 +328,7 @@ def default_params(
     segmented_max: int = 5,
     stack_gap_max: float = 24.0,
     kv_gap_max: float = 16.0,
+    control_gap_min: float = 12.0,
     primary_selector: str = "[class*=primary], button[type=submit]",
     exclude_selectors: Sequence[str] = (),
     components: Optional[Dict[str, object]] = None,
@@ -351,6 +353,7 @@ def default_params(
         "segmentedMax": int(segmented_max),
         "stackGapMax": float(stack_gap_max),
         "kvGapMax": float(kv_gap_max),
+        "controlGapMin": float(control_gap_min),
         "primarySelector": primary_selector,
         "interactive": INTERACTIVE_SELECTOR,
         "formControls": FORM_CONTROL_SELECTOR,
@@ -420,7 +423,8 @@ def metric_paths() -> List[str]:
         "tells": ["views", "chip_lists", "chip_list_count", "heading_labels", "heading_label_count"],
         "states": ["loading", "error"],
         "spacing": ["stack_pairs_read", "stack_gap_bad", "stack_gap_bad_count", "stack_scan_truncated", "kv_lists_read", "kv_wide", "kv_wide_count",
-                    "kv_unread_lists", "kv_scan_truncated"],
+                    "kv_unread_lists", "kv_scan_truncated",
+                    "control_pairs_read", "tight_controls", "tight_controls_count", "control_scan_truncated"],
         "layout": ["control_overflow", "control_overflow_count", "clipped_trailing", "clipped_trailing_count", "clipped_trailing_excluded", "clipped_trailing_excluded_count", "turn_headers", "repeated_headers", "repeated_header_count", "overflow_x", "scroll_w", "inner_w", "inner_h", "pane_h", "lists", "rows_over_limit",
                    "rows_over_limit_count", "danger_rows", "content_w", "content_span", "pane_split", "radii", "open_section_count",
                    "empty_open_sections", "empty_open_section_count", "multi_secondary_rows", "multi_secondary_row_count",
